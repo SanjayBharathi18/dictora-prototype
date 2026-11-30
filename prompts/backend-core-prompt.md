@@ -141,7 +141,7 @@ Use an `Idempotency-Key` so a double tap does not double-create tasks.
 - Exactly the table in `docs/system.md` §4. zod-validate every body and query.
 - Error shape `{ error: { code, message, hint } }`; map zod errors to 400 with field paths.
 - `/api/ai/*`: in-memory rate limit 30/min/IP; 20 s timeout via `AbortSignal.timeout`.
-- `/api/queue` stats: waiting, done, avg duration of today's done visits, minutes saved
+- `/api/queue` stats: waiting, done, avg duration of done visits (all days; one day with `?date=`), minutes saved
   (Σ max(0, 240 − duration) / 60), AI edit rate from audit.
 - `/api/share/:code`: only first name, token, clinic name, date, instructions text, language.
 

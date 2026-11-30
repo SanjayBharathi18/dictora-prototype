@@ -30,13 +30,13 @@
       </section>
 
       <section aria-labelledby="stats-title">
-        <h2 id="stats-title" class="visually-hidden">Today</h2>
+        <h2 id="stats-title" class="visually-hidden">Summary</h2>
         <div class="stats" id="stats"></div>
       </section>
 
       <section class="card" aria-labelledby="queue-title">
         <div class="row between">
-          <h2 id="queue-title">Today's queue <span class="muted" id="queue-date"></span></h2>
+          <h2 id="queue-title">Previous queue <span class="muted" id="queue-date"></span></h2>
           <div class="row">
             <span class="muted" id="projection"></span>
             <button class="btn ghost sm" id="reset-btn" type="button" hidden>Reset demo data</button>
@@ -46,6 +46,7 @@
           <table class="data" id="queue">
             <thead>
               <tr>
+                <th scope="col">Date</th>
                 <th scope="col">Token</th>
                 <th scope="col">Patient</th>
                 <th scope="col" class="num">Age</th>

@@ -114,7 +114,7 @@ end to end on the live link and in Docker.
 
 ### Tier 1 — Core voice flow (the submission must have all of this)
 
-- Queue home: today's visits, token, name, age, sex, status, avg consult time, waiting count.
+- Queue home ("Previous queue"): visits from every day, newest day first, with date, token, name, age, sex, status, avg consult time, waiting count.
 - Add patient by voice; new vs revisit lookup; last-visit card.
 - Spoken consent in the patient's language.
 - Consultation tabs: Q&A → Diagnosis → Plan → Prescription → Send, one big mic each.

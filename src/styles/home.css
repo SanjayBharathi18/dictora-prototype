@@ -94,3 +94,8 @@ button.listening {
     grid-template-columns: 1fr;
   }
 }
+
+table.data td.date {
+  white-space: nowrap;
+  color: var(--c-ink-2);
+}

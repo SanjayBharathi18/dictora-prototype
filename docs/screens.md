@@ -29,19 +29,22 @@ sets the patient language for the whole clinic; it does not change the UI langua
 ## 1. Queue (home) `/`
 
 ```
-┌ Today · Mon 30 Nov ─────────────────────────────────────────────────────────┐
-│ [ Waiting 12 ] [ Done 18 ] [ Avg consult 2:41 ] [ Minutes saved 38 ] [ AI edits 6% ] │
-├─────────────────────────────────────────────────────────────────────────────┤
-│  ▶ Start judge tour (3 min, no mic needed)      [ + Add patient (voice) ]   │
-├──────┬──────────────────┬─────┬─────┬──────────┬──────────────┬────────────┤
-│Token │ Name             │ Age │ Sex │ Language │ Status       │            │
-│  14  │ Ramesh Kumar  ↺  │ 45  │ M   │ Hindi    │ ● Waiting    │ [ Start ]  │
-│  15  │ Lakshmi          │ 62  │ F   │ Tamil    │ ● Waiting    │ [ Start ]  │
-│  11  │ Priya Sharma     │ 29  │ F   │ Hinglish │ ✓ Done 2:12  │ [ View ]   │
-└──────┴──────────────────┴─────┴─────┴──────────┴──────────────┴────────────┘
+┌ Summary (all days) ─────────────────────────────────────────────────────────────────┐
+│ [ Waiting 12 ] [ Seen 18 ] [ Avg consult 2:41 ] [ Minutes saved 38 ] [ AI edits 6% ]   │
+├───────────────────────────────────────────────────────────────────────────────────────┤
+│  ▶ Start judge tour (3 min, no mic needed)      [ + Add patient (voice) ]             │
+├─ Previous queue · all days (7 visits over 3 days) ────────────────────────────────────┤
+│Date        │Token │ Name             │ Age │ Sex │ Language │ Status       │           │
+│Today       │  14  │ Ramesh Kumar  ↺  │ 45  │ M   │ Hindi    │ ● Waiting    │ [ Start ] │
+│Today       │  15  │ Lakshmi          │ 62  │ F   │ Tamil    │ ● Waiting    │ [ Start ] │
+│Today       │  11  │ Priya Sharma     │ 29  │ F   │ Hinglish │ ✓ Done 2:12  │ [ View ]  │
+│3 Nov 2026  │   9  │ Irfan Khan       │ 58  │ M   │ Hindi    │ ✓ Done 3:50  │ [ View ]  │
+└────────────┴──────┴──────────────────┴─────┴─────┴──────────┴──────────────┴───────────┘
  ↺ = returning patient · "Projected finish 1:40 pm at current pace"
 ```
 
+- The table is the **Previous queue**: visits from every day, newest day first, then by token. Today's rows show "Today" in the Date column. The stats cover the same visits.
+- New tokens are still per day: the Add dialog proposes the next free token for today.
 - **Start** on the next waiting row is the primary button (teal). "Dictora start next" works.
 - Stats come from `GET /api/queue`. "Minutes saved" = Σ(baseline 4 min − actual) over done visits, floor 0 (baseline configurable).
 - Judge tour button visible when `DEMO_MODE=on`; "Reset demo" in the ⚙ menu.
