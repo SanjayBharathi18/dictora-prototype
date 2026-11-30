@@ -1,0 +1,213 @@
+.print-body {
+  background: var(--c-surface-2);
+}
+
+.print-toolbar {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: var(--s-3);
+  background: var(--c-surface);
+  border-bottom: 1px solid var(--c-line);
+}
+
+#sheet {
+  padding: var(--s-5) var(--s-3);
+}
+
+.sheet {
+  background: #fff;
+  color: #000;
+  margin: 0 auto;
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 10.5pt;
+  line-height: 1.4;
+}
+
+.sheet.a5 {
+  width: 148mm;
+  min-height: 210mm;
+  padding: 10mm;
+}
+
+.doc-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 2px solid var(--c-primary);
+  padding-bottom: 6px;
+}
+
+.doc-head .clinic {
+  font-weight: 800;
+  font-size: 12.5pt;
+  letter-spacing: 0.02em;
+}
+
+.doc-head .doctor {
+  font-weight: 650;
+}
+
+.doc-id {
+  text-align: right;
+  font-size: 9pt;
+  white-space: nowrap;
+}
+
+.doc-title {
+  font-weight: 800;
+}
+
+.token-print {
+  font-weight: 800;
+  font-size: 12pt;
+}
+
+.pt-line {
+  border-bottom: 1px solid #999;
+  padding-bottom: 4px;
+}
+
+.clinical p {
+  margin-bottom: 2px;
+}
+
+.rx-symbol {
+  font-size: 20pt;
+  font-weight: 700;
+  line-height: 1;
+  margin-top: 4px;
+}
+
+.print-rx {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.print-rx th,
+.print-rx td {
+  border: 1px solid #777;
+  padding: 4px 5px;
+  text-align: left;
+  vertical-align: top;
+}
+
+.print-rx th {
+  background: #f0f0f0;
+  font-size: 9pt;
+}
+
+.print-rx tr {
+  page-break-inside: avoid;
+}
+
+.print-rx .brand,
+.print-rx .instr {
+  font-size: 8.5pt;
+  color: #333;
+}
+
+.legend {
+  font-size: 8.5pt;
+  color: #333;
+}
+
+.sheet-bottom {
+  margin-top: auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.qr {
+  margin: 0;
+  text-align: center;
+  font-size: 8pt;
+}
+
+.qr img {
+  width: 26mm;
+  height: 26mm;
+}
+
+.sign {
+  text-align: center;
+  min-width: 55mm;
+}
+
+.sign-line {
+  border-bottom: 1px solid #000;
+  height: 14mm;
+}
+
+.doc-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 8pt;
+  color: #444;
+  border-top: 1px solid #999;
+  padding-top: 4px;
+}
+
+.fill {
+  color: #333;
+  font-size: 9.5pt;
+}
+
+.nursing-list {
+  display: grid;
+  gap: 10px;
+  padding-left: 18px;
+}
+
+.nursing-list li {
+  display: grid;
+  gap: 2px;
+}
+
+.nursing-list .box {
+  display: none;
+}
+
+.patient-text {
+  white-space: pre-line;
+  font-size: 15pt;
+  line-height: 1.7;
+}
+
+.draft-stamp {
+  color: var(--c-danger);
+  font-weight: 800;
+  border: 2px solid var(--c-danger);
+  text-align: center;
+  padding: 4px;
+}
+
+@media print {
+  @page {
+    size: A5;
+    margin: 0;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-body,
+  #sheet {
+    background: #fff;
+    padding: 0;
+  }
+  .sheet {
+    box-shadow: none;
+    margin: 0;
+  }
+}

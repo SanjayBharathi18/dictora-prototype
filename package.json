@@ -1,0 +1,40 @@
+{
+  "name": "dictora",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dictora — voice-first OPD scribe for Indian hospitals",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node --use-system-ca --watch-path=server --watch-path=shared --env-file-if-exists=.env server/main.ts",
+    "dev:web": "vite",
+    "build": "vite build",
+    "start": "node --use-system-ca --env-file-if-exists=.env server/main.ts",
+    "serve": "npm run build && npm start",
+    "check": "tsc -p tsconfig.json && tsc -p src/tsconfig.json",
+    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\"",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "seed": "node --env-file-if-exists=.env server/db/seed-cli.ts"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.11",
+    "better-sqlite3": "^13.2.0",
+    "hono": "^4.13.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@types/better-sqlite3": "^9.6.0",
+    "@types/node": "^22.20.5",
+    "@types/qrcode": "^1.5.6",
+    "lucide": "^1.84.0",
+    "prettier": "^3.10.1",
+    "qrcode": "^1.5.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0"
+  }
+}

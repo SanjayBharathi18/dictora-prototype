@@ -1,0 +1,11 @@
+# Allow-list: only these paths reach the build, so .env, data/ and backups never do.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!src
+!server
+!shared
+!prompts/runtime
+**/*.test.ts

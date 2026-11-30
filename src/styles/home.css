@@ -1,0 +1,96 @@
+.hero {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: var(--s-5);
+  align-items: center;
+  background: linear-gradient(0deg, var(--c-surface), var(--c-surface));
+  border-left: 6px solid var(--c-primary);
+}
+
+.hero h1 {
+  font-size: var(--t-2xl);
+  margin: var(--s-1) 0 var(--s-2);
+  max-width: 24ch;
+}
+
+.hero .muted {
+  max-width: 70ch;
+}
+
+.hero-actions {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.muted-on-primary {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.table-wrap {
+  overflow-x: auto;
+  margin-top: var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+}
+
+table.data td .chip {
+  margin-left: var(--s-2);
+}
+
+table.data td .chip.done,
+table.data td .chip.waiting,
+table.data td .chip.in_consultation {
+  margin-left: 0;
+}
+
+table.data td.actions {
+  text-align: right;
+}
+
+.grow {
+  flex: 1 1 320px;
+}
+
+.align-start {
+  align-items: flex-start;
+}
+
+button.listening {
+  background: var(--c-record);
+  border-color: var(--c-record);
+  color: #fff;
+}
+
+.match-card {
+  display: flex;
+  gap: var(--s-3);
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-md);
+  margin-top: var(--s-2);
+}
+
+.match-card.chosen {
+  border-color: var(--c-verified);
+  background: var(--c-verified-tint);
+}
+
+.match-card.chosen .btn::after {
+  content: " ✓";
+}
+
+.error-text {
+  color: var(--c-danger);
+  font-weight: 600;
+  min-height: 1.5em;
+}
+
+@media (max-width: 900px) {
+  .hero {
+    grid-template-columns: 1fr;
+  }
+}

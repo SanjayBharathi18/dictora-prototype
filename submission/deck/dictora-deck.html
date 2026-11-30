@@ -1,0 +1,438 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Dictora pitch deck</title><style>
+@font-face { font-family: "Inter Deck"; src: url("../../node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; }
+@page { size: 1280px 720px; margin: 0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: #fff; }
+body { font-family: "Inter Deck", "Segoe UI", Arial, sans-serif; color: #1F2937; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.slide { width: 1280px; height: 720px; position: relative; overflow: hidden; padding: 44px 64px 0; break-after: page; background: #fff; }
+.slide:last-child { break-after: auto; }
+.kicker { font-size: 15px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #0F766E; margin-bottom: 8px; }
+h2 { font-size: 38px; line-height: 1.12; font-weight: 750; margin: 0 0 24px; color: #1F2937; letter-spacing: -0.015em; }
+.body { height: 530px; }
+footer { position: absolute; left: 64px; right: 64px; bottom: 18px; border-top: 1px solid #E5E7EB; padding-top: 9px; font-size: 13px; color: #6B7280; display: flex; justify-content: flex-end; }
+.cols { display: flex; gap: 44px; height: 100%; }
+.col-l { flex: 0 0 500px; } .col-r { flex: 1; min-width: 0; }
+.col-l.narrow { flex-basis: 410px; } .col-l.wide2 { flex-basis: 640px; }
+.col-r.center { display: flex; flex-direction: column; align-items: center; }
+.bullets { list-style: none; margin: 0 0 16px; padding: 0; }
+.bullets li { position: relative; padding-left: 26px; font-size: 22px; line-height: 1.32; margin-bottom: 16px; }
+.bullets li::before { content: ""; position: absolute; left: 0; top: 10px; width: 10px; height: 10px; border-radius: 2px; background: #0F766E; }
+.bullets.compact li { font-size: 20px; margin-bottom: 12px; } .bullets.compact li::before { top: 9px; }
+.bullets.tight li { font-size: 19px; margin-bottom: 8px; } .bullets.tight li::before { top: 8px; }
+.tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; border-radius: 4px; padding: 2px 6px; vertical-align: 2px; white-space: nowrap; }
+.tag-b { background: #F0FDFA; color: #115E59; border: 1px solid #99D6CF; }
+.tag-e { background: #FFF7ED; color: #9A3412; border: 1px solid #FDBA74; }
+.tag-p { background: #fff; color: #4B5563; border: 1px dashed #6B7280; }
+.src { font-size: 13.5px; color: #4B5563; margin: 6px 0 0; line-height: 1.4; }
+.chart-title { font-size: 18px; font-weight: 700; margin: 2px 0 10px; color: #1F2937; }
+.chart-title.sm { font-size: 16px; margin: 0 0 4px; }
+.note { font-size: 17px; color: #4B5563; margin: 8px 0 0; } .note.big { font-size: 19px; color: #1F2937; }
+.caption { font-size: 13.5px; color: #6B7280; margin: 10px 0 0; }
+svg text { font-family: "Inter Deck", "Segoe UI", Arial, sans-serif; }
+.ax { font-size: 13px; fill: #4B5563; } .axl { font-size: 14px; font-weight: 600; fill: #4B5563; }
+.dl { font-size: 15px; font-weight: 600; } .dlb { font-size: 17px; font-weight: 700; } .dlm { font-size: 15.5px; font-weight: 700; }
+.dls { font-size: 13px; font-weight: 600; } .dlsb { font-size: 14px; font-weight: 700; } .dlxs { font-size: 12px; font-weight: 600; }
+.kick { font-size: 11px; font-weight: 700; letter-spacing: .08em; } .pill { font-size: 10.5px; font-weight: 700; letter-spacing: .03em; }
+/* title */
+.slide.title { padding: 0 96px; }
+.title-wrap { position: absolute; top: 120px; left: 96px; right: 96px; }
+.icons-row { display: flex; gap: 26px; margin-bottom: 36px; }
+h1 { font-size: 76px; line-height: 1.08; font-weight: 800; margin: 0 0 26px; color: #0F766E; letter-spacing: -0.02em; }
+h1 .tl { color: #1F2937; font-weight: 750; font-size: 50px; letter-spacing: -0.015em; } h1 .colon { color: #0F766E; }
+.bullets.subtitle li { font-size: 26px; color: #4B5563; margin-bottom: 10px; } .bullets.subtitle li::before { top: 12px; background: #F97316; }
+.rule { width: 120px; height: 6px; background: #F97316; border-radius: 3px; margin: 22px 0 22px; }
+.meta { font-size: 20px; color: #4B5563; margin: 0; }
+/* timeline */
+.timeline { list-style: none; margin: 0; padding: 0 0 0 8px; position: relative; }
+.timeline::before { content: ""; position: absolute; left: 25px; top: 20px; bottom: 30px; width: 3px; background: #99D6CF; }
+.timeline li { display: flex; align-items: center; gap: 22px; margin-bottom: 20px; position: relative; }
+.timeline .dot { flex: 0 0 36px; height: 36px; border-radius: 50%; background: #0F766E; color: #fff; font-weight: 700; font-size: 18px; display: grid; place-items: center; z-index: 1; }
+.timeline .bubble { display: inline-flex; align-items: center; gap: 10px; background: #FFF7ED; border: 1.6px solid #F97316; border-radius: 18px 18px 18px 4px; padding: 11px 18px; font-size: 22px; font-weight: 650; flex: 0 0 490px; white-space: nowrap; }
+.timeline .to { font-size: 26px; color: #6B7280; } .timeline .res { font-size: 20px; white-space: nowrap; color: #1F2937; }
+.after5 { display: flex; align-items: center; gap: 14px; margin: 4px 0 0 66px; }
+.after5 .lbl { font-size: 16px; font-weight: 700; color: #4B5563; }
+.otag { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; border: 1.4px solid #0F766E; background: #F0FDFA; border-radius: 8px; padding: 7px 12px; }
+.otag.planned { border: 1.4px dashed #6B7280; background: #F9FAFB; color: #4B5563; }
+/* tables */
+.tbl { width: 100%; border-collapse: collapse; font-size: 18px; }
+.tbl th, .tbl td { border-bottom: 1px solid #E5E7EB; padding: 12px 12px; text-align: left; vertical-align: middle; }
+.tbl thead th { font-size: 14.5px; text-transform: uppercase; letter-spacing: .05em; color: #4B5563; border-bottom: 2px solid #6B7280; }
+.tbl tbody th { font-weight: 700; color: #1F2937; white-space: nowrap; }
+.tbl tbody th .icon { vertical-align: -3px; margin-right: 6px; }
+.tbl .hl { background: #F0FDFA; }
+.tbl thead th.hl { color: #115E59; border-bottom-color: #0F766E; }
+.tbl.why td, .tbl.why th { padding: 11px 12px; }
+.tbl.est { font-size: 16.5px; margin-bottom: 18px; } .tbl.est td, .tbl.est th { padding: 9px 12px; }
+.tbl.risk { font-size: 17px; margin-bottom: 16px; } .tbl.risk td, .tbl.risk th { padding: 10px 12px; }
+.tbl.who { font-size: 16.5px; margin-bottom: 14px; } .tbl.who td, .tbl.who th { padding: 10px 10px; } .tbl.who td.hl { white-space: nowrap; }
+.tbl.price { font-size: 15px; margin-bottom: 20px; } .tbl.price td, .tbl.price th { padding: 8px 10px; text-align: center; }
+/* visits */
+.visits { display: flex; gap: 14px; }
+.visit { flex: 1; border: 1.4px solid #0F766E; border-radius: 12px; padding: 12px 14px; background: #fff; display: flex; flex-direction: column; }
+.visit .vd { font-size: 16px; font-weight: 800; color: #0F766E; margin-bottom: 8px; }
+.visit dl { margin: 0; font-size: 13.5px; line-height: 1.35; flex: 1; }
+.visit dt { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: #6B7280; margin-top: 6px; }
+.visit dd { margin: 1px 0 0; font-weight: 600; color: #1F2937; }
+.stamps { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; }
+.stamp { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: #115E59; background: #F0FDFA; border: 1px solid #99D6CF; border-radius: 6px; padding: 3px 8px; align-self: flex-start; }
+.date-axis { display: flex; gap: 14px; margin-top: 12px; border-top: 2px solid #6B7280; padding-top: 0; }
+.date-axis .tick { flex: 1; text-align: center; font-size: 13px; font-weight: 600; color: #4B5563; position: relative; padding-top: 14px; }
+.date-axis .tick span { position: absolute; top: -7px; left: 50%; margin-left: -6px; width: 12px; height: 12px; border-radius: 50%; background: #F97316; }
+.axl-html { text-align: center; font-size: 14px; font-weight: 600; color: #4B5563; margin-top: 6px; }
+/* kpis */
+.kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+.kpi { border: 1px solid #E5E7EB; border-radius: 12px; padding: 12px 16px; height: 232px; display: flex; flex-direction: column; gap: 5px; }
+.kpi.minor { background: #F9FAFB; border-style: dashed; }
+.kn { font-size: 42px; font-weight: 800; line-height: 1; letter-spacing: -0.02em; } .kn.c { color: #F97316; } .kn.t { color: #0F766E; } .kn.g { color: #6B7280; font-size: 34px; }
+.kl { font-size: 18px; font-weight: 700; margin-bottom: 2px; } .kpi.minor .kl { font-size: 16px; color: #4B5563; }
+.kb, .kd { font-size: 13.5px; line-height: 1.38; color: #4B5563; }
+/* closing */
+.closing { margin-top: 30px; border: 1.6px solid #0F766E; background: #F0FDFA; border-radius: 16px; padding: 36px 40px; text-align: center; width: 100%; }
+.cl-name { font-size: 56px; font-weight: 800; color: #0F766E; margin-top: 10px; }
+.cl-tag { font-size: 24px; font-weight: 650; color: #1F2937; margin-top: 6px; }
+.cl-flows { display: flex; justify-content: center; gap: 12px; margin-top: 22px; }
+.cl-flows span { display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 600; background: #fff; border: 1px solid #99D6CF; border-radius: 8px; padding: 6px 12px; }
+</style></head>
+<body>
+<section class="slide title">
+  
+  
+  <div class="body"><div class="title-wrap">
+     <div class="icons-row"><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></svg><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg><svg class="icon" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></div>
+     <h1>Dictora<span class="colon">:</span><br><span class="tl">It hears, so you can heal.</span></h1>
+     <ul class="bullets subtitle"><li>A voice scribe that makes every OPD consult pharmacy-ready and traceable</li><li>Works in any Indian language</li></ul>
+     <div class="rule"></div>
+     <p class="meta">Track: Healthcare &nbsp;|&nbsp; Team: <b>Hala Madrid</b> — Dhanush, Sanjay Bharathi, Vishnu Muthu</p>
+   </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 1</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">02 · The Problem: Doctor to Pharmacy</div>
+  <h2>The handoff breaks at the pharmacy counter</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets compact"><li>Duration missing on 56.9% of 490 rural OPD prescriptions <span class="tag tag-b">Benchmark</span></li><li>22.4% of 1,000 OPD prescriptions forced a call to the prescriber <span class="tag tag-b">Benchmark</span></li><li>Complete records: every Rx stored in patient history; paper slips get lost</li><li>Convenience: doctor-authorised repeats and refills without a visit; telemedicine-ready <span class="tag tag-p">Planned</span></li><li>Public health: monitor antibiotic use, controlled drugs and shortages <span class="tag tag-p">Planned</span></li></ul>
+    </div>
+    <div class="col-r">
+      <div class="chart-title">What reaches the pharmacy counter today (share of prescriptions)</div>
+      <svg viewBox="0 0 600 266" width="600" height="266" role="img" aria-label="Diagnosis missing 60.1%, duration missing 56.9%, frequency missing 27.4%, needs a call to the prescriber 22.4%, illegible handwriting 13.3%"><line x1="230" y1="0" x2="230" y2="206" stroke="#EEF0F3"/><line x1="294" y1="0" x2="294" y2="206" stroke="#EEF0F3"/><line x1="358" y1="0" x2="358" y2="206" stroke="#EEF0F3"/><line x1="422" y1="0" x2="422" y2="206" stroke="#EEF0F3"/><line x1="486" y1="0" x2="486" y2="206" stroke="#EEF0F3"/><line x1="550" y1="0" x2="550" y2="206" stroke="#EEF0F3"/><text x="220" y="25" text-anchor="end" class="dls" fill="#1F2937">Diagnosis missing</text><rect x="230" y="6" width="192.32" height="28" rx="3" fill="#0F766E"/><text x="430.32" y="25" class="dlsb" fill="#1F2937">60.1%</text><text x="220" y="65" text-anchor="end" class="dls" fill="#1F2937">Duration missing</text><rect x="230" y="46" width="182.07999999999998" height="28" rx="3" fill="#0F766E"/><text x="420.08" y="65" class="dlsb" fill="#1F2937">56.9%</text><text x="220" y="105" text-anchor="end" class="dls" fill="#1F2937">Frequency missing</text><rect x="230" y="86" width="87.67999999999999" height="28" rx="3" fill="#0F766E"/><text x="325.68" y="105" class="dlsb" fill="#1F2937">27.4%</text><text x="220" y="137.5" text-anchor="end" class="dls" fill="#1F2937">Needs a call to</text><text x="220" y="152.5" text-anchor="end" class="dls" fill="#1F2937">the prescriber</text><rect x="230" y="126" width="71.67999999999999" height="28" rx="3" fill="#F97316"/><text x="309.68" y="145" class="dlsb" fill="#1F2937">22.4%</text><text x="220" y="185" text-anchor="end" class="dls" fill="#1F2937">Illegible handwriting</text><rect x="230" y="166" width="42.56" height="28" rx="3" fill="#0F766E"/><text x="280.56" y="185" class="dlsb" fill="#1F2937">13.3%</text><line x1="230" y1="208" x2="550" y2="208" stroke="#6B7280" stroke-width="1.2"/><line x1="230" y1="208" x2="230" y2="214" stroke="#6B7280"/><text x="230" y="230" text-anchor="middle" class="ax">0%</text><line x1="294" y1="208" x2="294" y2="214" stroke="#6B7280"/><text x="294" y="230" text-anchor="middle" class="ax">20%</text><line x1="358" y1="208" x2="358" y2="214" stroke="#6B7280"/><text x="358" y="230" text-anchor="middle" class="ax">40%</text><line x1="422" y1="208" x2="422" y2="214" stroke="#6B7280"/><text x="422" y="230" text-anchor="middle" class="ax">60%</text><line x1="486" y1="208" x2="486" y2="214" stroke="#6B7280"/><text x="486" y="230" text-anchor="middle" class="ax">80%</text><line x1="550" y1="208" x2="550" y2="214" stroke="#6B7280"/><text x="550" y="230" text-anchor="middle" class="ax">100%</text><text x="390" y="254" text-anchor="middle" class="axl">Share of audited prescriptions</text></svg>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Asian J Pharm Clin Res 2022, 490 OPD prescriptions, rural West Bengal hospital: duration, frequency</div>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Med J Armed Forces India 2014, 1,000 OPD prescriptions, tertiary hospital: prescriber contact, diagnosis, legibility</div>
+      <p class="caption">Single-site Indian studies; indicative, not national rates.</p>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 2</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">03 · The Problem: Doctor Time</div>
+  <h2>The consult is spoken; the record is a paper slip</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets compact"><li>A typical OPD consult runs about 15 minutes <span class="tag tag-e">Dictora assumption</span></li><li>Writing notes and Rx takes about 5 of those minutes <span class="tag tag-e">Dictora assumption</span></li><li>Patients speak Kannada, Tamil or Hinglish; notes are English</li><li>About 42 errors per 100 handwritten prescriptions</li><li>The slip is the only record, and it leaves with the patient</li></ul>
+      <div class="src"><span class="tag tag-e">Dictora assumption</span> Specialist and private OPDs; to validate in pilot</div>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Mean consult 12.8 min at a North Indian government tertiary teaching hospital (Int J Community Med Public Health, 2026)</div>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Rx errors: J Gen Intern Med 2010, US office practices</div>
+    </div>
+    <div class="col-r">
+      <div class="chart-title">Where a 15-minute OPD consult goes <span class="tag tag-p">Illustrative</span></div>
+      <svg viewBox="0 0 620 196" width="620" height="196" role="img" aria-label="Stacked bar of a 15.0 minute consult: listening 5.5 min, examination 3.5 min, writing notes and prescription 5.0 min, explaining dosage 1.0 min"><rect x="110" y="46" width="176" height="70" fill="#0F766E" stroke="#fff" stroke-width="1.5"/><text x="198" y="76" text-anchor="middle" class="dl" fill="#fff">Listening</text><text x="198" y="98" text-anchor="middle" class="dlb" fill="#fff">5.5 min</text><rect x="286" y="46" width="112" height="70" fill="#99D6CF" stroke="#fff" stroke-width="1.5"/><text x="342" y="76" text-anchor="middle" class="dl" fill="#1F2937">Examination</text><text x="342" y="98" text-anchor="middle" class="dlb" fill="#1F2937">3.5 min</text><rect x="398" y="46" width="160" height="70" fill="#F97316" stroke="#fff" stroke-width="1.5"/><text x="478" y="76" text-anchor="middle" class="dl" fill="#1F2937">Writing notes + Rx</text><text x="478" y="98" text-anchor="middle" class="dlb" fill="#1F2937">5.0 min</text><rect x="558" y="46" width="32" height="70" fill="#99D6CF" stroke="#fff" stroke-width="1.5"/><text x="574" y="87" text-anchor="middle" class="dlsb" fill="#1F2937">1.0</text><line x1="574" y1="40" x2="574" y2="46" stroke="#6B7280"/><text x="590" y="36" text-anchor="end" class="dls" fill="#1F2937">Explaining dosage 1.0 min</text><text x="98" y="79" text-anchor="end" class="axl">One OPD</text><text x="98" y="98" text-anchor="end" class="axl">consult</text><line x1="110" y1="126" x2="590" y2="126" stroke="#6B7280" stroke-width="1.2"/><line x1="110" y1="126" x2="110" y2="132" stroke="#6B7280"/><text x="110" y="148" text-anchor="middle" class="ax">0</text><line x1="142" y1="126" x2="142" y2="132" stroke="#6B7280"/><text x="142" y="148" text-anchor="middle" class="ax">1</text><line x1="174" y1="126" x2="174" y2="132" stroke="#6B7280"/><text x="174" y="148" text-anchor="middle" class="ax">2</text><line x1="206" y1="126" x2="206" y2="132" stroke="#6B7280"/><text x="206" y="148" text-anchor="middle" class="ax">3</text><line x1="238" y1="126" x2="238" y2="132" stroke="#6B7280"/><text x="238" y="148" text-anchor="middle" class="ax">4</text><line x1="270" y1="126" x2="270" y2="132" stroke="#6B7280"/><text x="270" y="148" text-anchor="middle" class="ax">5</text><line x1="302" y1="126" x2="302" y2="132" stroke="#6B7280"/><text x="302" y="148" text-anchor="middle" class="ax">6</text><line x1="334" y1="126" x2="334" y2="132" stroke="#6B7280"/><text x="334" y="148" text-anchor="middle" class="ax">7</text><line x1="366" y1="126" x2="366" y2="132" stroke="#6B7280"/><text x="366" y="148" text-anchor="middle" class="ax">8</text><line x1="398" y1="126" x2="398" y2="132" stroke="#6B7280"/><text x="398" y="148" text-anchor="middle" class="ax">9</text><line x1="430" y1="126" x2="430" y2="132" stroke="#6B7280"/><text x="430" y="148" text-anchor="middle" class="ax">10</text><line x1="462" y1="126" x2="462" y2="132" stroke="#6B7280"/><text x="462" y="148" text-anchor="middle" class="ax">11</text><line x1="494" y1="126" x2="494" y2="132" stroke="#6B7280"/><text x="494" y="148" text-anchor="middle" class="ax">12</text><line x1="526" y1="126" x2="526" y2="132" stroke="#6B7280"/><text x="526" y="148" text-anchor="middle" class="ax">13</text><line x1="558" y1="126" x2="558" y2="132" stroke="#6B7280"/><text x="558" y="148" text-anchor="middle" class="ax">14</text><line x1="590" y1="126" x2="590" y2="132" stroke="#6B7280"/><text x="590" y="148" text-anchor="middle" class="ax">15</text><text x="350" y="172" text-anchor="middle" class="axl">Minutes (total 15.0 min)</text></svg>
+      <p class="note">Writing notes + Rx: <b>5.0 of 15.0 minutes</b> (one third of the consult)</p>
+      <p class="caption">Consult length varies by setting; Indian studies report about 2 to 13 minutes.</p>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 3</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">04 · The Solution</div>
+  <h2>Speak once. The record flows three ways.</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets "><li>Doctor and patient just talk; Dictora listens and structures the note</li><li>Flow 1: pharmacy-ready Rx, typed, with dose, frequency and duration</li><li>Flow 2: patient record linked to ABHA <span class="tag tag-p">Planned</span></li><li>Flow 3: claim-ready packet with diagnosis and Rx lines <span class="tag tag-p">Planned</span></li><li>The doctor confirms every note; AI never diagnoses or prescribes</li></ul>
+    </div>
+    <div class="col-r center"><svg viewBox="0 0 600 400" width="600" height="400" role="img" aria-label="Speak once into a structured record that flows to a pharmacy-ready prescription, a patient record (ABHA link planned) and a claim-ready packet (planned)"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6B7280"/></marker></defs><circle cx="50" cy="200" r="40" fill="#FFF7ED" stroke="#F97316" stroke-width="1.8"/><g transform="translate(34,184)"><svg class="icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></g><text x="50" y="268" text-anchor="middle" class="dlb" fill="#1F2937">Speak once</text><line x1="92" y1="200" x2="136" y2="200" stroke="#6B7280" stroke-width="1.8" marker-end="url(#ar)"/><rect x="140" y="140" width="170" height="120" rx="12" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.8"/><g transform="translate(209,154)"><svg class="icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><path d="M12 11h4"/><path d="M12 16h4"/><path d="M8 11h.01"/><path d="M8 16h.01"/></svg></g><text x="225" y="212" text-anchor="middle" class="dlb" fill="#1F2937">Structured</text><text x="225" y="232" text-anchor="middle" class="dlb" fill="#1F2937">record</text><line x1="312" y1="200" x2="366" y2="70" stroke="#6B7280" stroke-width="1.8"  marker-end="url(#ar)"/><rect x="370" y="20" width="226" height="100" rx="12" fill="#fff" stroke="#0F766E" stroke-width="1.6" /><g transform="translate(382,36)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></svg></g><text x="418" y="42" class="kick" fill="#0F766E">FLOW 1</text><text x="418" y="62" class="dlm" fill="#1F2937">Pharmacy-ready Rx</text><text x="418" y="81" class="dlxs" fill="#4B5563">Dose, frequency, duration</text><line x1="312" y1="200" x2="366" y2="200" stroke="#6B7280" stroke-width="1.8"  marker-end="url(#ar)"/><rect x="370" y="150" width="226" height="100" rx="12" fill="#fff" stroke="#0F766E" stroke-width="1.6" /><g transform="translate(382,166)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></g><text x="418" y="172" class="kick" fill="#0F766E">FLOW 2</text><text x="418" y="192" class="dlm" fill="#1F2937">Patient record</text><text x="418" y="211" class="dlxs" fill="#4B5563">Stored visit history</text><rect x="418" y="220" width="139.39999999999998" height="18" rx="4" fill="#fff" stroke="#6B7280" stroke-dasharray="3 2"/><text x="487.7" y="233" text-anchor="middle" class="pill" fill="#4B5563">ABHA link · Planned</text><line x1="312" y1="200" x2="366" y2="330" stroke="#6B7280" stroke-width="1.8" stroke-dasharray="5 4" marker-end="url(#ar)"/><rect x="370" y="280" width="226" height="100" rx="12" fill="#fff" stroke="#6B7280" stroke-width="1.6" stroke-dasharray="6 4"/><g transform="translate(382,296)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/><path d="M8 11h8"/><path d="M8 7h8"/><path d="M9 7a4 4 0 0 1 0 8H8l3 2"/></svg></g><text x="418" y="302" class="kick" fill="#0F766E">FLOW 3</text><text x="418" y="322" class="dlm" fill="#1F2937">Claim-ready packet</text><text x="418" y="341" class="dlxs" fill="#4B5563">Diagnosis + Rx lines</text><rect x="418" y="350" width="60.199999999999996" height="18" rx="4" fill="#fff" stroke="#6B7280" stroke-dasharray="3 2"/><text x="448.1" y="363" text-anchor="middle" class="pill" fill="#4B5563">Planned</text></svg></div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 4</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">05 · How It Works</div>
+  <h2>One consultation, five voice commands</h2>
+  <div class="body"><ol class="timeline"><li><span class="dot">1</span><span class="bubble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg>“Next patient”</span><span class="to">→</span><span class="res">Loads the token card</span></li><li><span class="dot">2</span><span class="bubble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg>“Start history”</span><span class="to">→</span><span class="res">Captures the Q&amp;A in any language</span></li><li><span class="dot">3</span><span class="bubble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg>“BP 140 by 90…”</span><span class="to">→</span><span class="res">Fills the vitals and reads them back</span></li><li><span class="dot">4</span><span class="bubble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg>“Paracetamol 650, twice daily, 5 days”</span><span class="to">→</span><span class="res">Adds a prescription row</span></li><li><span class="dot">5</span><span class="bubble"><svg class="icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg>“Confirm”</span><span class="to">→</span><span class="res">Saves the record, prints the Rx, speaks the dosage</span></li></ol>
+    <div class="after5">
+      <span class="lbl">After step 5:</span>
+      <span class="otag"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></svg> Rx to pharmacy</span>
+      <span class="otag"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> Record to patient history</span>
+      <span class="otag planned"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/><path d="M8 11h8"/><path d="M8 7h8"/><path d="M9 7a4 4 0 0 1 0 8H8l3 2"/></svg> Packet to payer <span class="tag tag-p">Planned</span></span>
+    </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 5</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">06 · Why Voice Comes First</div>
+  <h2>The consultation is already spoken</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l narrow">
+      <ul class="bullets "><li>The consultation is already spoken</li><li>Doctor's hands are busy examining; typing is slower than writing</li><li>Many patients can't read English or their own script</li><li>Doctors won't type, so voice is the only way records get made</li></ul>
+    </div>
+    <div class="col-r wide">
+      <table class="tbl why">
+        <thead><tr><th></th><th>Today (handwritten)</th><th class="hl">Dictora (voice)</th></tr></thead>
+        <tbody>
+          <tr><th>Time</th><td>~5 min writing per patient</td><td class="hl">~2 min speak and confirm <span class="tag tag-e">Dictora estimate</span></td></tr>
+          <tr><th>Language</th><td>Doctor translates in their head</td><td class="hl">Any Indian language, original kept</td></tr>
+          <tr><th>Legibility</th><td>Often hard to read</td><td class="hl">Typed, always legible</td></tr>
+          <tr><th>Patient understanding</th><td>A slip they can't read</td><td class="hl">Dosage spoken in their language</td></tr>
+          <tr><th>Record</th><td>Slip leaves with the patient</td><td class="hl">Stored in the patient's history</td></tr>
+          <tr><th>Eye contact</th><td>Eyes on the pad</td><td class="hl">Eyes on the patient</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 6</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">07 · Doctor Workflow: Time Saved</div>
+  <h2>Before vs after: two writing steps disappear</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l narrow">
+      <ul class="bullets "><li>Today: listen → examine → write history → write Rx → explain dosage</li><li>With Dictora: listen → examine → speak Rx → review and confirm</li><li>5 minutes of writing become 2 minutes of speaking and confirming</li><li>Dosage read back in patient's language; doctor only answers questions</li></ul>
+    </div>
+    <div class="col-r wide">
+      <div class="chart-title">Time per patient, before and after (minutes)</div>
+      <svg viewBox="0 0 710 304" width="690" height="295" role="img" aria-label="Before: 15.0 minutes in five steps, including 5.0 minutes of writing. After: 12.0 minutes in five steps. 3.0 minutes saved."><line x1="80" y1="18" x2="80" y2="248" stroke="#EEF0F3"/><line x1="116" y1="18" x2="116" y2="248" stroke="#EEF0F3"/><line x1="152" y1="18" x2="152" y2="248" stroke="#EEF0F3"/><line x1="188" y1="18" x2="188" y2="248" stroke="#EEF0F3"/><line x1="224" y1="18" x2="224" y2="248" stroke="#EEF0F3"/><line x1="260" y1="18" x2="260" y2="248" stroke="#EEF0F3"/><line x1="296" y1="18" x2="296" y2="248" stroke="#EEF0F3"/><line x1="332" y1="18" x2="332" y2="248" stroke="#EEF0F3"/><line x1="368" y1="18" x2="368" y2="248" stroke="#EEF0F3"/><line x1="404" y1="18" x2="404" y2="248" stroke="#EEF0F3"/><line x1="440" y1="18" x2="440" y2="248" stroke="#EEF0F3"/><line x1="476" y1="18" x2="476" y2="248" stroke="#EEF0F3"/><line x1="512" y1="18" x2="512" y2="248" stroke="#EEF0F3"/><line x1="548" y1="18" x2="548" y2="248" stroke="#EEF0F3"/><line x1="584" y1="18" x2="584" y2="248" stroke="#EEF0F3"/><line x1="620" y1="18" x2="620" y2="248" stroke="#EEF0F3"/><text x="68" y="65" text-anchor="end" class="axl">Before</text><rect x="81" y="30" width="196" height="60" rx="4" fill="#0F766E"/><text x="179" y="55" text-anchor="middle" class="dls" fill="#fff">Listen</text><text x="179" y="75" text-anchor="middle" class="dlsb" fill="#fff">5.5 min</text><rect x="279" y="30" width="124" height="60" rx="4" fill="#0F766E"/><text x="341" y="55" text-anchor="middle" class="dls" fill="#fff">Examine</text><text x="341" y="75" text-anchor="middle" class="dlsb" fill="#fff">3.5 min</text><rect x="405" y="30" width="106" height="60" rx="4" fill="#F97316"/><text x="458" y="55" text-anchor="middle" class="dls" fill="#1F2937">Write history</text><text x="458" y="75" text-anchor="middle" class="dlsb" fill="#1F2937">3.0 min</text><rect x="513" y="30" width="70" height="60" rx="4" fill="#F97316"/><text x="548" y="55" text-anchor="middle" class="dls" fill="#1F2937">Write Rx</text><text x="548" y="75" text-anchor="middle" class="dlsb" fill="#1F2937">2.0 min</text><rect x="585" y="30" width="34" height="60" rx="4" fill="#0F766E"/><text x="602" y="65" text-anchor="middle" class="dlsb" fill="#fff">1.0</text><line x1="602" y1="24" x2="602" y2="30" stroke="#6B7280"/><text x="620" y="20" text-anchor="end" class="dls" fill="#1F2937">Explain dosage 1.0 min</text><text x="630" y="66" class="dlb" fill="#1F2937">15.0 min</text><text x="68" y="159" text-anchor="end" class="axl">After</text><rect x="81" y="124" width="196" height="60" rx="4" fill="#0F766E"/><text x="179" y="149" text-anchor="middle" class="dls" fill="#fff">Listen</text><text x="179" y="169" text-anchor="middle" class="dlsb" fill="#fff">5.5 min</text><rect x="279" y="124" width="124" height="60" rx="4" fill="#0F766E"/><text x="341" y="149" text-anchor="middle" class="dls" fill="#fff">Examine</text><text x="341" y="169" text-anchor="middle" class="dlsb" fill="#fff">3.5 min</text><rect x="405" y="124" width="34" height="60" rx="4" fill="#99D6CF"/><text x="422" y="159" text-anchor="middle" class="dlsb" fill="#1F2937">1.0</text><rect x="441" y="124" width="34" height="60" rx="4" fill="#99D6CF"/><text x="458" y="159" text-anchor="middle" class="dlsb" fill="#1F2937">1.0</text><rect x="477" y="124" width="34" height="60" rx="4" fill="#99D6CF"/><text x="494" y="159" text-anchor="middle" class="dlsb" fill="#1F2937">1.0</text><line x1="422" y1="184" x2="422" y2="232" stroke="#6B7280"/><text x="428" y="236" class="dls" fill="#1F2937">Speak Rx 1.0 min</text><line x1="458" y1="184" x2="458" y2="215" stroke="#6B7280"/><text x="464" y="219" class="dls" fill="#1F2937">Review + confirm 1.0 min</text><line x1="494" y1="184" x2="494" y2="198" stroke="#6B7280"/><text x="500" y="202" class="dls" fill="#1F2937">Read-back + questions 1.0 min</text><text x="630" y="160" class="dlb" fill="#1F2937">12.0 min</text><rect x="513" y="124" width="106" height="60" rx="4" fill="#FFF7ED" stroke="#F97316" stroke-dasharray="4 3"/><text x="566" y="150" text-anchor="middle" class="dlsb" fill="#9A3412">3.0 min</text><text x="566" y="167" text-anchor="middle" class="dls" fill="#9A3412">saved</text><line x1="80" y1="248" x2="620" y2="248" stroke="#6B7280" stroke-width="1.2"/><line x1="80" y1="248" x2="80" y2="254" stroke="#6B7280"/><text x="80" y="270" text-anchor="middle" class="ax">0</text><line x1="116" y1="248" x2="116" y2="254" stroke="#6B7280"/><text x="116" y="270" text-anchor="middle" class="ax">1</text><line x1="152" y1="248" x2="152" y2="254" stroke="#6B7280"/><text x="152" y="270" text-anchor="middle" class="ax">2</text><line x1="188" y1="248" x2="188" y2="254" stroke="#6B7280"/><text x="188" y="270" text-anchor="middle" class="ax">3</text><line x1="224" y1="248" x2="224" y2="254" stroke="#6B7280"/><text x="224" y="270" text-anchor="middle" class="ax">4</text><line x1="260" y1="248" x2="260" y2="254" stroke="#6B7280"/><text x="260" y="270" text-anchor="middle" class="ax">5</text><line x1="296" y1="248" x2="296" y2="254" stroke="#6B7280"/><text x="296" y="270" text-anchor="middle" class="ax">6</text><line x1="332" y1="248" x2="332" y2="254" stroke="#6B7280"/><text x="332" y="270" text-anchor="middle" class="ax">7</text><line x1="368" y1="248" x2="368" y2="254" stroke="#6B7280"/><text x="368" y="270" text-anchor="middle" class="ax">8</text><line x1="404" y1="248" x2="404" y2="254" stroke="#6B7280"/><text x="404" y="270" text-anchor="middle" class="ax">9</text><line x1="440" y1="248" x2="440" y2="254" stroke="#6B7280"/><text x="440" y="270" text-anchor="middle" class="ax">10</text><line x1="476" y1="248" x2="476" y2="254" stroke="#6B7280"/><text x="476" y="270" text-anchor="middle" class="ax">11</text><line x1="512" y1="248" x2="512" y2="254" stroke="#6B7280"/><text x="512" y="270" text-anchor="middle" class="ax">12</text><line x1="548" y1="248" x2="548" y2="254" stroke="#6B7280"/><text x="548" y="270" text-anchor="middle" class="ax">13</text><line x1="584" y1="248" x2="584" y2="254" stroke="#6B7280"/><text x="584" y="270" text-anchor="middle" class="ax">14</text><line x1="620" y1="248" x2="620" y2="254" stroke="#6B7280"/><text x="620" y="270" text-anchor="middle" class="ax">15</text><text x="350" y="294" text-anchor="middle" class="axl">Minutes per patient</text></svg>
+      <p class="note big"><b>3 min saved per patient</b> (15 min → 12 min) <span class="tag tag-e">Dictora estimate</span></p>
+      <p class="note big">24 patients in a 6-hour OPD × 3 min = <b>72 min saved per day</b> <span class="tag tag-e">Dictora estimate</span></p>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 7</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">08 · Traceability</div>
+  <h2>Every prescription has a who, what, when and why</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l narrow">
+      <ul class="bullets compact"><li>Each record shows who prescribed what, when, for which diagnosis</li><li>Audit trail: every note carries the doctor's Confirm timestamp</li><li>Longitudinal history: past visits and prescriptions in one place</li><li>Consent logged for every consult; no audio stored</li><li>Diagnosis is missing on 60.1% of audited paper prescriptions <span class="tag tag-b">Benchmark</span></li></ul>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Med J Armed Forces India 2014, 1,000 OPD prescriptions, tertiary hospital</div>
+    </div>
+    <div class="col-r wide"><div class="chart-title">Patient timeline: one patient, three visits <span class="tag tag-p">Illustrative</span></div>
+    <div class="visits"><div class="visit">
+        <div class="vd">12 Aug 2026</div>
+        <dl>
+          <dt>Doctor</dt><dd>Dr A. Rao</dd>
+          <dt>Diagnosis</dt><dd>Acute pharyngitis</dd>
+          <dt>Rx lines</dt><dd>Azithromycin 500 mg, once daily, 3 days<br>Paracetamol 650 mg, SOS</dd>
+        </dl>
+        <div class="stamps"><span class="stamp"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#115E59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Confirmed 10:42</span><span class="stamp"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#115E59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Consent</span></div>
+      </div><div class="visit">
+        <div class="vd">03 Oct 2026</div>
+        <dl>
+          <dt>Doctor</dt><dd>Dr A. Rao</dd>
+          <dt>Diagnosis</dt><dd>Type 2 diabetes, new</dd>
+          <dt>Rx lines</dt><dd>Metformin 500 mg, twice daily, 30 days</dd>
+        </dl>
+        <div class="stamps"><span class="stamp"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#115E59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Confirmed 11:15</span><span class="stamp"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#115E59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Consent</span></div>
+      </div><div class="visit">
+        <div class="vd">28 Nov 2026</div>
+        <dl>
+          <dt>Doctor</dt><dd>Dr S. Iyer</dd>
+          <dt>Diagnosis</dt><dd>Type 2 diabetes, review</dd>
+          <dt>Rx lines</dt><dd>Metformin 500 mg, twice daily, 90 days<br>HbA1c test in 3 months</dd>
+        </dl>
+        <div class="stamps"><span class="stamp"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#115E59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Confirmed 09:58</span><span class="stamp"><svg class="icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#115E59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg> Consent</span></div>
+      </div></div>
+    <div class="date-axis"><div class="tick"><span></span>12 Aug 2026</div><div class="tick"><span></span>03 Oct 2026</div><div class="tick"><span></span>28 Nov 2026</div></div>
+    <div class="axl-html">Visit date</div></div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 8</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">09 · Impact at a Glance</div>
+  <h2>What Dictora should move</h2>
+  <div class="body"><div class="kpis"><div class="kpi "><div class="kn c">−80%</div><div class="kl">Pharmacist callbacks</div>
+      <div class="kb"><span class="tag tag-b">Benchmark</span> 22.4% of 1,000 OPD prescriptions needed prescriber contact (Med J Armed Forces India 2014)</div>
+      <div class="kd"><span class="tag tag-e">Dictora estimate</span> About 22 → 4 per 100 Rx; strength and schedule are mandatory fields</div></div><div class="kpi "><div class="kn t">100%</div><div class="kl">Complete prescriptions</div>
+      <div class="kb"><span class="tag tag-b">Benchmark</span> Duration missing in 56.9%, frequency in 27.4% of 490 OPD prescriptions (West Bengal audit, 2022)</div>
+      <div class="kd"><span class="tag tag-e">Dictora estimate</span> Dose, frequency and duration required before Confirm</div></div><div class="kpi "><div class="kn c">−80%</div><div class="kl">Prescription errors</div>
+      <div class="kb"><span class="tag tag-b">Benchmark</span> E-prescribing cut errors 42.5 → 6.6 per 100 Rx, −84% (J Gen Intern Med 2010, US)</div>
+      <div class="kd"><span class="tag tag-e">Dictora estimate</span> Typed Rx, drug dictionary, spoken read-back</div></div><div class="kpi "><div class="kn t">90%</div><div class="kl">Claim-ready consults <span class="tag tag-p">Planned</span></div>
+      <div class="kb"><span class="tag tag-b">Benchmark</span> 8% of 3.26 crore health claims repudiated in FY25 (IRDAI Annual Report 2024-25)</div>
+      <div class="kd"><span class="tag tag-e">Dictora estimate</span> Pilot target; diagnosis and Rx lines captured at source</div></div><div class="kpi "><div class="kn c">1</div><div class="kl">Stored record per consult</div>
+      <div class="kb"><span class="tag tag-b">Benchmark</span> Over 104 crore records across over 93 crore ABHA accounts, ~1.1 each (PIB, July 2026)</div>
+      <div class="kd"><span class="tag tag-e">Dictora estimate</span> Every confirmed consult adds a record</div></div><div class="kpi minor"><div class="kn g">3 min</div><div class="kl">Saved per patient · supporting metric</div>
+      <div class="kb"><span class="tag tag-b">Benchmark</span> AI scribes saved Kaiser Permanente doctors ~1 hr/day (AMA)</div>
+      <div class="kd"><span class="tag tag-e">Dictora estimate</span> 15 → 12 min; 24 patients × 3 min = 72 min a day</div></div></div>
+    <p class="caption">Benchmarks from published studies and official reports; Dictora figures are estimates to validate in pilot.</p></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 9</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">10 · How We Estimated the Numbers</div>
+  <h2>Every estimate starts from a baseline and a benchmark</h2>
+  <div class="body">
+  <table class="tbl est">
+    <thead><tr><th>Metric</th><th>Baseline assumption</th><th>Benchmark</th><th class="hl">Dictora estimate</th></tr></thead>
+    <tbody>
+      <tr><th>Pharmacist callbacks</th><td>~22 per 100 Rx</td><td>22.4% needed prescriber contact (1,000 OPD Rx)</td><td class="hl"><b>~4 per 100 (−80%)</b></td></tr>
+      <tr><th>Rx completeness</th><td>Duration missing in ~57%</td><td>West Bengal audit, 490 OPD Rx (2022)</td><td class="hl"><b>100% (mandatory fields)</b></td></tr>
+      <tr><th>Rx error rate</th><td>~40 per 100 Rx</td><td>42.5 → 6.6 per 100 Rx (e-prescribing, US)</td><td class="hl"><b>~8 per 100 (−80%)</b></td></tr>
+      <tr><th>Claim-ready consults</th><td>~0% (paper slip)</td><td>8% of health claims repudiated, FY25 (IRDAI)</td><td class="hl"><b>90%</b> (pilot target) <span class="tag tag-p">Planned</span></td></tr>
+      <tr><th>Records per patient</th><td>Slip leaves with patient</td><td>~1.1 records per ABHA account (PIB)</td><td class="hl"><b>1 per confirmed consult</b></td></tr>
+      <tr><th>Writing time</th><td>5 min of a 15-min consult</td><td>Kaiser Permanente: ~1 hr/day saved</td><td class="hl"><b>2 min (−60%)</b></td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets tight"><li>Callback and completeness baselines come from single-site Indian studies</li><li>Rx estimates set below benchmarks; time estimate to validate in pilot</li><li>Pilot validates each metric against a 2-week baseline</li></ul></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 10</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">11 · Who Benefits and Who Pays</div>
+  <h2>One record, four customers</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l wide2">
+      <table class="tbl who">
+        <thead><tr><th>Who</th><th>What they get</th><th class="hl">Who pays</th></tr></thead>
+        <tbody>
+          <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 2v2"/><path d="M5 2v2"/><path d="M5 3H4a2 2 0 0 0-2 2v4a6 6 0 0 0 12 0V5a2 2 0 0 0-2-2h-1"/><path d="M8 15a6 6 0 0 0 12 0v-3"/><circle cx="20" cy="10" r="2"/></svg> Doctors</th><td>3 min saved per patient</td><td class="hl">Pro subscription</td></tr>
+          <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></svg> Pharmacies</th><td>Legible, complete Rx; fewer callbacks</td><td class="hl">Free to receive</td></tr>
+          <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Insurers and TPAs</th><td>Coded, traceable OPD records <span class="tag tag-p">Planned</span></td><td class="hl">Per-packet fee</td></tr>
+          <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 12h4"/><path d="M10 8h4"/><path d="M14 21v-3a2 2 0 0 0-4 0v3"/><path d="M6 10H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-2"/><path d="M6 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/></svg> Corporate OPD plans</th><td>Verified consult and Rx trail <span class="tag tag-p">Planned</span></td><td class="hl">Per-member fee</td></tr>
+          <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg> Patients</th><td>Dosage in their language, history kept</td><td class="hl">Always free</td></tr>
+        </tbody>
+      </table>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Doctors: Health Ministry reply, Rajya Sabha, Dec 2025</div>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Only about 2% of outpatient spending is insured (Praxis Global Alliance–NATHEALTH, Apr 2026)</div>
+      <div class="src"><span class="tag tag-b">Benchmark</span> Medicines are 60.3% of outpatient out-of-pocket spend (JAMA Netw Open 2022)</div>
+      <div class="src"><span class="tag tag-b">Benchmark</span> AIIMS Delhi annual report 2024-25: 48.4 lakh OPD visits</div>
+    </div>
+    <div class="col-r center">
+      <div class="chart-title">Market: TAM → SAM → SOM</div>
+      <svg viewBox="0 0 560 350" width="480" height="300" role="img" aria-label="Funnel: TAM 13.9 lakh doctors; SAM high-volume OPD doctors; SOM 500 doctors and 20 hospitals by month 18"><polygon points="10,10 550,10 515,110 45,110" fill="#0F766E"/><text x="280" y="42" text-anchor="middle" class="dlb" fill="#fff">TAM</text><text x="280" y="68" text-anchor="middle" class="dl" fill="#fff">~13.9 lakh registered allopathic doctors</text><text x="280" y="90" text-anchor="middle" class="dls" fill="#fff">Benchmark</text><polygon points="45,122 515,122 480,222 80,222" fill="#99D6CF"/><text x="280" y="154" text-anchor="middle" class="dlb" fill="#1F2937">SAM</text><text x="280" y="180" text-anchor="middle" class="dl" fill="#1F2937">High-volume OPD doctors (to validate)</text><text x="280" y="202" text-anchor="middle" class="dls" fill="#1F2937">Dictora estimate</text><polygon points="80,234 480,234 445,334 115,334" fill="#F97316"/><text x="280" y="266" text-anchor="middle" class="dlb" fill="#1F2937">SOM</text><text x="280" y="292" text-anchor="middle" class="dl" fill="#1F2937">Month 18: 500 doctors, 20 hospitals</text><text x="280" y="314" text-anchor="middle" class="dls" fill="#1F2937">Dictora estimate</text></svg>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 11</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">12 · What It Depends On</div>
+  <h2>A simple stack with a fallback at every step</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets "><li>Conversation: Indian-language cloud speech-to-text + translation (live)</li><li>Doctor dictation: in-app mic or Wispr Flow; Web Speech fallback</li><li>Gemini structures transcripts into strict JSON: conversation, vitals, diagnosis, Rx</li><li>Drug dictionary: ~80 Indian generics and brands today; 200+ planned</li><li><span class="tag tag-p">Planned</span> diagnosis coding (ICD-10), ABHA record link, NHCX claim format</li></ul>
+    </div>
+    <div class="col-r center"><svg viewBox="0 0 600 462" width="600" height="462" role="img" aria-label="Architecture: mic, speech-to-text, LLM, doctor review, then Rx PDF, TTS read-back and patient record; ABHA record and NHCX claim packet planned"><defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6B7280"/></marker></defs><rect x="1" y="4" width="360" height="56" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/><g transform="translate(14,19)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg></g><text x="52" y="28" class="dlb" fill="#1F2937">Mic</text><text x="52" y="47" class="dlxs" fill="#4B5563">Doctor and patient speak</text><line x1="180" y1="60" x2="180" y2="82" stroke="#6B7280" stroke-width="1.6" marker-end="url(#ar)"/><rect x="1" y="84" width="360" height="56" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/><g transform="translate(14,99)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg></g><text x="52" y="108" class="dlb" fill="#1F2937">Speech-to-text</text><text x="52" y="127" class="dlxs" fill="#4B5563">Indian-language cloud STT + translation · Wispr Flow · Web Speech</text><line x1="180" y1="140" x2="180" y2="162" stroke="#6B7280" stroke-width="1.6" marker-end="url(#ar)"/><rect x="1" y="164" width="360" height="56" rx="10" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/><g transform="translate(14,179)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg></g><text x="52" y="188" class="dlb" fill="#1F2937">LLM</text><text x="52" y="207" class="dlxs" fill="#4B5563">Q&amp;A, vitals, diagnosis, Rx · rules fallback</text><line x1="180" y1="220" x2="180" y2="242" stroke="#6B7280" stroke-width="1.6" marker-end="url(#ar)"/><rect x="1" y="244" width="360" height="56" rx="10" fill="#FFF7ED" stroke="#F97316" stroke-width="1.6"/><g transform="translate(14,259)"><svg class="icon" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#9A3412" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.801 10A10 10 0 1 1 17 3.335"/><path d="m9 11 3 3L22 4"/></svg></g><text x="52" y="268" class="dlb" fill="#1F2937">Doctor review</text><text x="52" y="287" class="dlxs" fill="#4B5563">Read-back, flags, Confirm</text><rect x="1" y="324" width="190" height="56" rx="10" fill="#fff" stroke="#0F766E" stroke-width="1.6"/><g transform="translate(11,340)"><svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></svg></g><text x="43" y="348" class="dlm" fill="#1F2937">Rx PDF</text><text x="43" y="367" class="dlxs" fill="#4B5563">Typed A5 prescription</text><line x1="180" y1="302" x2="96" y2="322" stroke="#6B7280" stroke-width="1.6" marker-end="url(#ar)"/><rect x="201" y="324" width="190" height="56" rx="10" fill="#fff" stroke="#0F766E" stroke-width="1.6"/><g transform="translate(211,340)"><svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg></g><text x="243" y="348" class="dlm" fill="#1F2937">TTS read-back</text><text x="243" y="367" class="dlxs" fill="#4B5563">Patient's language</text><line x1="180" y1="302" x2="296" y2="322" stroke="#6B7280" stroke-width="1.6" marker-end="url(#ar)"/><rect x="401" y="324" width="190" height="56" rx="10" fill="#fff" stroke="#0F766E" stroke-width="1.6"/><g transform="translate(411,340)"><svg class="icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg></g><text x="443" y="348" class="dlm" fill="#1F2937">Patient record</text><text x="443" y="367" class="dlxs" fill="#4B5563">Stored visit history</text><line x1="180" y1="302" x2="496" y2="322" stroke="#6B7280" stroke-width="1.6" marker-end="url(#ar)"/><rect x="201" y="406" width="190" height="52" rx="10" fill="#F9FAFB" stroke="#6B7280" stroke-dasharray="5 4" stroke-width="1.4"/><text x="296" y="428" text-anchor="middle" class="dlm" fill="#1F2937">ABHA record</text><text x="296" y="447" text-anchor="middle" class="dlxs" fill="#4B5563">Planned</text><line x1="496" y1="382" x2="296" y2="403" stroke="#6B7280" stroke-dasharray="4 3" stroke-width="1.4" marker-end="url(#ar)"/><rect x="401" y="406" width="190" height="52" rx="10" fill="#F9FAFB" stroke="#6B7280" stroke-dasharray="5 4" stroke-width="1.4"/><text x="496" y="428" text-anchor="middle" class="dlm" fill="#1F2937">Claim packet (NHCX)</text><text x="496" y="447" text-anchor="middle" class="dlxs" fill="#4B5563">Planned</text><line x1="496" y1="382" x2="496" y2="403" stroke="#6B7280" stroke-dasharray="4 3" stroke-width="1.4" marker-end="url(#ar)"/></svg></div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 12</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">13 · Risks &amp; Fallbacks</div>
+  <h2>If a service fails or gets costly, the consult continues</h2>
+  <div class="body">
+  <table class="tbl risk">
+    <thead><tr><th>Dependency</th><th>Risk</th><th class="hl">Fallback</th></tr></thead>
+    <tbody>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z"/></svg> STT API</th><td>Cost or outage</td><td class="hl">Self-hosted open-source AI4Bharat models</td></tr>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20v2"/><path d="M12 2v2"/><path d="M17 20v2"/><path d="M17 2v2"/><path d="M2 12h2"/><path d="M2 17h2"/><path d="M2 7h2"/><path d="M20 12h2"/><path d="M20 17h2"/><path d="M20 7h2"/><path d="M7 20v2"/><path d="M7 2v2"/><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg> LLM API</th><td>Cost or downtime</td><td class="hl">Smaller open model + rule-based dose parser</td></tr>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h.01"/><path d="M2 8.82a15 15 0 0 1 20 0"/><path d="M5 12.859a10 10 0 0 1 14 0"/><path d="M8.5 16.429a5 5 0 0 1 7 0"/></svg> Internet</th><td>Weak hospital Wi-Fi</td><td class="hl">On-device STT, sync later, typing fallback</td></tr>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/></svg> TTS</th><td>Unavailable</td><td class="hl">Printed instructions in the patient's language</td></tr>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg> Accuracy</th><td>Misheard drug or dose</td><td class="hl">Read-back, confidence flags, mandatory “Confirm”</td></tr>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></svg> Pharmacy adoption</th><td>Pharmacy has no software</td><td class="hl">Typed printed Rx works with zero integration</td></tr>
+      <tr><th><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5"/><path d="m9 15 2 2 4-4"/></svg> Coding</th><td>Wrong diagnosis code</td><td class="hl">Doctor confirms codes; uncoded note still saves</td></tr>
+    </tbody>
+  </table>
+  <ul class="bullets tight"><li>Cost target: under ₹2 of AI cost per consultation <span class="tag tag-e">Dictora estimate</span></li><li>Privacy: spoken consent, no stored audio, DPDP Act-aligned design</li></ul></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 13</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">14 · Go-to-Market: Beachhead &amp; Sales Motion</div>
+  <h2>Land with one doctor, expand to the hospital and its pharmacy</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets compact"><li>Beachhead: Bengaluru private clinics and 50–200-bed hospitals</li><li>Kannada, Tamil, Telugu and Hindi patients mix in one OPD</li><li>Why first: fast decisions, pay for software, busiest OPDs</li><li>“OPD Shadow Demo”: one live session, callbacks and minutes saved on screen</li><li>In-house and nearby pharmacies see typed Rx first and pull adoption</li></ul>
+    </div>
+    <div class="col-r center">
+      <div class="chart-title">Land and expand</div>
+      <svg viewBox="0 0 460 420" width="440" height="402" role="img" aria-label="Land and expand: 1 doctor, then 1 department, then the whole hospital and its pharmacy"><circle cx="230" cy="212" r="200" fill="#F0FDFA" stroke="#0F766E" stroke-width="1.6"/><circle cx="230" cy="212" r="128" fill="#CCEDE8" stroke="#0F766E" stroke-width="1.6"/><circle cx="230" cy="212" r="66" fill="#F97316" stroke="#F97316" stroke-width="1.6"/><text x="230" y="208" text-anchor="middle" class="dlb" fill="#1F2937">1 doctor</text><text x="230" y="230" text-anchor="middle" class="dls" fill="#1F2937">Champion</text><text x="230" y="120" text-anchor="middle" class="dlb" fill="#1F2937">1 department</text><text x="230" y="140" text-anchor="middle" class="dls" fill="#4B5563">Colleagues adopt</text><text x="230" y="40" text-anchor="middle" class="dlb" fill="#1F2937">Whole hospital</text><text x="230" y="59" text-anchor="middle" class="dlb" fill="#1F2937">+ pharmacy</text><text x="230" y="77" text-anchor="middle" class="dls" fill="#4B5563">Hospital-wide licence</text></svg>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 14</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">15 · Go-to-Market: Pricing &amp; Channels</div>
+  <h2>Free to try, paid per doctor, licensed per hospital</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets "><li>Free tier: 50 consultations per doctor per month</li><li>Pro: per-doctor monthly subscription, ~₹999 (to validate)</li><li>Hospital licence: annual per-OPD-seat contract plus admin dashboard</li><li>Payers: per-claim-packet fee for insurers and TPAs, to validate <span class="tag tag-p">Planned</span></li><li>Every printed Rx carries a “Made with Dictora” footer</li></ul>
+    </div>
+    <div class="col-r">
+      <table class="tbl price">
+        <thead><tr><th>Free</th><th class="hl">Pro</th><th>Hospital</th></tr></thead>
+        <tbody>
+          <tr><td><b>₹0</b></td><td class="hl"><b>~₹999</b> / doctor / month</td><td><b>Annual</b> per OPD seat</td></tr>
+          <tr><td>50 consults / month</td><td class="hl">Unlimited consults</td><td>Admin dashboard</td></tr>
+          <tr><td>Product-led trial</td><td class="hl">Clinics</td><td>Hospitals, govt pilots</td></tr>
+        </tbody>
+      </table>
+      <div class="chart-title sm">Target share of Year-1 doctors by channel <span class="tag tag-e">Dictora estimate</span></div>
+      <svg viewBox="0 0 540 212" width="540" height="212" role="img" aria-label="Target share of Year-1 doctors: direct demos 40%, referrals 30%, medical colleges 20%, government pilots 10%"><line x1="140" y1="0" x2="140" y2="150" stroke="#EEF0F3"/><line x1="212" y1="0" x2="212" y2="150" stroke="#EEF0F3"/><line x1="284" y1="0" x2="284" y2="150" stroke="#EEF0F3"/><line x1="356" y1="0" x2="356" y2="150" stroke="#EEF0F3"/><line x1="428" y1="0" x2="428" y2="150" stroke="#EEF0F3"/><line x1="500" y1="0" x2="500" y2="150" stroke="#EEF0F3"/><text x="130" y="25" text-anchor="end" class="dls" fill="#1F2937">Direct demos</text><rect x="140" y="6" width="288" height="26" rx="3" fill="#F97316"/><text x="436" y="25" class="dlsb" fill="#1F2937">40%</text><text x="130" y="61" text-anchor="end" class="dls" fill="#1F2937">Referrals</text><rect x="140" y="42" width="216" height="26" rx="3" fill="#0F766E"/><text x="364" y="61" class="dlsb" fill="#1F2937">30%</text><text x="130" y="97" text-anchor="end" class="dls" fill="#1F2937">Medical colleges</text><rect x="140" y="78" width="144" height="26" rx="3" fill="#0F766E"/><text x="292" y="97" class="dlsb" fill="#1F2937">20%</text><text x="130" y="133" text-anchor="end" class="dls" fill="#1F2937">Govt pilots</text><rect x="140" y="114" width="72" height="26" rx="3" fill="#0F766E"/><text x="220" y="133" class="dlsb" fill="#1F2937">10%</text><line x1="140" y1="152" x2="500" y2="152" stroke="#6B7280" stroke-width="1.2"/><line x1="140" y1="152" x2="140" y2="158" stroke="#6B7280"/><text x="140" y="174" text-anchor="middle" class="ax">0%</text><line x1="212" y1="152" x2="212" y2="158" stroke="#6B7280"/><text x="212" y="174" text-anchor="middle" class="ax">10%</text><line x1="284" y1="152" x2="284" y2="158" stroke="#6B7280"/><text x="284" y="174" text-anchor="middle" class="ax">20%</text><line x1="356" y1="152" x2="356" y2="158" stroke="#6B7280"/><text x="356" y="174" text-anchor="middle" class="ax">30%</text><line x1="428" y1="152" x2="428" y2="158" stroke="#6B7280"/><text x="428" y="174" text-anchor="middle" class="ax">40%</text><line x1="500" y1="152" x2="500" y2="158" stroke="#6B7280"/><text x="500" y="174" text-anchor="middle" class="ax">50%</text><text x="320" y="198" text-anchor="middle" class="axl">Share of Year-1 doctors</text></svg>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 15</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">16 · Growth Roadmap</div>
+  <h2>From 3 pilots to 5,000 doctors in 36 months</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l narrow">
+      <ul class="bullets compact"><li>Phase 1 (0–6 months): 3 pilots; Hindi, Kannada, Tamil; Rx, history</li><li>Phase 2 (6–18 months): 20 hospitals, 500 doctors, paid plans, pharmacy handoff</li><li>Phase 3 (18–36 months): states, 10 languages, ABHA link, claim-ready packet</li><li>North-star metric: weekly confirmed consultations per doctor</li></ul>
+    </div>
+    <div class="col-r wide">
+      <div class="chart-title sm">Roadmap over 36 months</div>
+      <svg viewBox="0 0 680 170" width="680" height="170" role="img" aria-label="Roadmap: phase 1 months 0 to 6, phase 2 months 6 to 18, phase 3 months 18 to 36"><line x1="145" y1="0" x2="145" y2="108" stroke="#EEF0F3"/><line x1="229.16666666666666" y1="0" x2="229.16666666666666" y2="108" stroke="#EEF0F3"/><line x1="313.3333333333333" y1="0" x2="313.3333333333333" y2="108" stroke="#EEF0F3"/><line x1="397.5" y1="0" x2="397.5" y2="108" stroke="#EEF0F3"/><line x1="481.66666666666663" y1="0" x2="481.66666666666663" y2="108" stroke="#EEF0F3"/><line x1="565.8333333333334" y1="0" x2="565.8333333333334" y2="108" stroke="#EEF0F3"/><line x1="650" y1="0" x2="650" y2="108" stroke="#EEF0F3"/><text x="135" y="24" text-anchor="end" class="dls" fill="#1F2937">Phase 1 (0–6 mo)</text><rect x="145" y="6" width="84.16666666666666" height="26" rx="4" fill="#F97316"/><text x="235.16666666666666" y="24" class="dlxs" fill="#1F2937">3 pilots · hi, kn, ta</text><text x="135" y="58" text-anchor="end" class="dls" fill="#1F2937">Phase 2 (6–18 mo)</text><rect x="229.16666666666666" y="40" width="168.33333333333331" height="26" rx="4" fill="#99D6CF"/><text x="237.16666666666666" y="58" class="dlxs" fill="#1F2937">20 hospitals · 500 doctors · pharmacy</text><text x="135" y="92" text-anchor="end" class="dls" fill="#1F2937">Phase 3 (18–36 mo)</text><rect x="397.5" y="74" width="252.5" height="26" rx="4" fill="#0F766E"/><text x="405.5" y="92" class="dlxs" fill="#fff">States · 10 languages · ABHA · claims</text><line x1="145" y1="110" x2="650" y2="110" stroke="#6B7280" stroke-width="1.2"/><line x1="145" y1="110" x2="145" y2="116" stroke="#6B7280"/><text x="145" y="132" text-anchor="middle" class="ax">M0</text><line x1="229.16666666666666" y1="110" x2="229.16666666666666" y2="116" stroke="#6B7280"/><text x="229.16666666666666" y="132" text-anchor="middle" class="ax">M6</text><line x1="313.3333333333333" y1="110" x2="313.3333333333333" y2="116" stroke="#6B7280"/><text x="313.3333333333333" y="132" text-anchor="middle" class="ax">M12</text><line x1="397.5" y1="110" x2="397.5" y2="116" stroke="#6B7280"/><text x="397.5" y="132" text-anchor="middle" class="ax">M18</text><line x1="481.66666666666663" y1="110" x2="481.66666666666663" y2="116" stroke="#6B7280"/><text x="481.66666666666663" y="132" text-anchor="middle" class="ax">M24</text><line x1="565.8333333333334" y1="110" x2="565.8333333333334" y2="116" stroke="#6B7280"/><text x="565.8333333333334" y="132" text-anchor="middle" class="ax">M30</text><line x1="650" y1="110" x2="650" y2="116" stroke="#6B7280"/><text x="650" y="132" text-anchor="middle" class="ax">M36</text><text x="397.5" y="156" text-anchor="middle" class="axl">Months from launch</text></svg>
+      <div class="chart-title sm">Doctors onboarded (target) <span class="tag tag-e">Dictora estimate</span></div>
+      <svg viewBox="0 0 680 256" width="680" height="256" role="img" aria-label="Doctors onboarded target: month 6 30, month 12 200, month 18 500, month 36 5,000"><line x1="70" y1="196" x2="650" y2="196" stroke="#EEF0F3"/><text x="62" y="200" text-anchor="end" class="ax">0</text><line x1="70" y1="162" x2="650" y2="162" stroke="#EEF0F3"/><text x="62" y="166" text-anchor="end" class="ax">1,000</text><line x1="70" y1="128" x2="650" y2="128" stroke="#EEF0F3"/><text x="62" y="132" text-anchor="end" class="ax">2,000</text><line x1="70" y1="94" x2="650" y2="94" stroke="#EEF0F3"/><text x="62" y="98" text-anchor="end" class="ax">3,000</text><line x1="70" y1="60" x2="650" y2="60" stroke="#EEF0F3"/><text x="62" y="64" text-anchor="end" class="ax">4,000</text><line x1="70" y1="26" x2="650" y2="26" stroke="#EEF0F3"/><text x="62" y="30" text-anchor="end" class="ax">5,000</text><polyline points="70,196 166.66666666666666,194.98 263.3333333333333,189.2 360,179 650,26" fill="none" stroke="#0F766E" stroke-width="3"/><circle cx="166.66666666666666" cy="194.98" r="5" fill="#F97316"/><text x="158.66666666666666" y="184.98" text-anchor="end" class="dlsb" fill="#1F2937">M6: 30</text><circle cx="263.3333333333333" cy="189.2" r="5" fill="#F97316"/><text x="255.33333333333331" y="179.2" text-anchor="end" class="dlsb" fill="#1F2937">M12: 200</text><circle cx="360" cy="179" r="5" fill="#F97316"/><text x="352" y="169" text-anchor="end" class="dlsb" fill="#1F2937">M18: 500</text><circle cx="650" cy="26" r="5" fill="#F97316"/><text x="642" y="16" text-anchor="end" class="dlsb" fill="#1F2937">M36: 5,000</text><line x1="70" y1="196" x2="650" y2="196" stroke="#6B7280" stroke-width="1.2"/><line x1="70" y1="196" x2="70" y2="202" stroke="#6B7280"/><text x="70" y="218" text-anchor="middle" class="ax">M0</text><line x1="166.66666666666666" y1="196" x2="166.66666666666666" y2="202" stroke="#6B7280"/><text x="166.66666666666666" y="218" text-anchor="middle" class="ax">M6</text><line x1="263.3333333333333" y1="196" x2="263.3333333333333" y2="202" stroke="#6B7280"/><text x="263.3333333333333" y="218" text-anchor="middle" class="ax">M12</text><line x1="360" y1="196" x2="360" y2="202" stroke="#6B7280"/><text x="360" y="218" text-anchor="middle" class="ax">M18</text><line x1="456.66666666666663" y1="196" x2="456.66666666666663" y2="202" stroke="#6B7280"/><text x="456.66666666666663" y="218" text-anchor="middle" class="ax">M24</text><line x1="553.3333333333334" y1="196" x2="553.3333333333334" y2="202" stroke="#6B7280"/><text x="553.3333333333334" y="218" text-anchor="middle" class="ax">M30</text><line x1="650" y1="196" x2="650" y2="202" stroke="#6B7280"/><text x="650" y="218" text-anchor="middle" class="ax">M36</text><text x="360" y="242" text-anchor="middle" class="axl">Month</text><text transform="translate(16 111) rotate(-90)" text-anchor="middle" class="axl">Doctors onboarded</text></svg>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 16</span></footer>
+</section>
+
+<section class="slide ">
+  <div class="kicker">17 · The Ask</div>
+  <h2>Help us put Dictora in real OPDs</h2>
+  <div class="body">
+  <div class="cols">
+    <div class="col-l">
+      <ul class="bullets "><li>Seeking: pilot hospitals and pharmacies, clinical advisors, cloud and API credits</li><li>Also seeking: one insurer or TPA as a design partner</li><li>Next: live Hindi–English consultation demo at the finale</li><li>Vision: every Indian prescription understood, traceable and claim-ready</li><li>Contact: Team Hala Madrid · sanjaybharathis18@gmail.com</li></ul>
+    </div>
+    <div class="col-r center">
+      <div class="closing">
+        <svg class="icon" width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg>
+        <div class="cl-name">Dictora</div>
+        <div class="cl-tag">It hears, so you can heal.</div>
+        <div class="cl-flows"><span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9a2 2 0 0 0-2 2v2a2 2 0 0 0 2 2h4a1 1 0 0 1 1 1v4a2 2 0 0 0 2 2h2a2 2 0 0 0 2-2v-4a1 1 0 0 1 1-1h4a2 2 0 0 0 2-2v-2a2 2 0 0 0-2-2h-4a1 1 0 0 1-1-1V4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4a1 1 0 0 1-1 1z"/></svg> Pharmacy</span><span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg> Patient</span><span><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 3a1 1 0 0 1 1-1 1.3 1.3 0 0 1 .7.2l.933.6a1.3 1.3 0 0 0 1.4 0l.934-.6a1.3 1.3 0 0 1 1.4 0l.933.6a1.3 1.3 0 0 0 1.4 0l.933-.6a1.3 1.3 0 0 1 1.4 0l.934.6a1.3 1.3 0 0 0 1.4 0l.933-.6A1.3 1.3 0 0 1 19 2a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1 1.3 1.3 0 0 1-.7-.2l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.934.6a1.3 1.3 0 0 1-1.4 0l-.933-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-1.4 0l-.934-.6a1.3 1.3 0 0 0-1.4 0l-.933.6a1.3 1.3 0 0 1-.7.2 1 1 0 0 1-1-1z"/><path d="M8 11h8"/><path d="M8 7h8"/><path d="M9 7a4 4 0 0 1 0 8H8l3 2"/></svg> Payer</span></div>
+      </div>
+    </div>
+  </div></div>
+  <footer><span>Dictora | India Runs on Voice – Scaler × Wispr | 17</span></footer>
+</section></body></html>

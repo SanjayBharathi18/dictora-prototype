@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Dictora — Product brief</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  :root {
+    --ink: #0f1e2a; --ink-2: #3f5262; --ink-3: #647887; --line: #cbd5dc;
+    --surface-2: #eaf0f3; --primary: #0a6e6e; --primary-strong: #075353; --primary-tint: #e3f2f1;
+    --warn: #9a5b00; --warn-tint: #fff1d6; --verified: #1b7a3e; --verified-tint: #e3f4e8;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; color: var(--ink); background: #fff;
+    font: 10.2pt/1.5 "Segoe UI", Inter, Arial, sans-serif; }
+  h1 { font-size: 26pt; line-height: 1.1; margin: 0 0 6pt; color: var(--primary-strong); letter-spacing: -0.01em; }
+  h2 { font-size: 15pt; margin: 0 0 8pt; padding-bottom: 4pt; color: var(--primary-strong);
+    border-bottom: 2px solid var(--primary); break-after: avoid; }
+  h3 { font-size: 11pt; margin: 12pt 0 4pt; color: var(--ink); break-after: avoid; }
+  p { margin: 0 0 6pt; }
+  ul, ol { margin: 0 0 6pt; padding-left: 16pt; }
+  li { margin: 0 0 2pt; }
+  section { margin: 0 0 14pt; } section + section { margin-top: 18pt; }
+  .page-break { break-before: page; }
+  .lede { font-size: 12.5pt; color: var(--ink-2); margin-bottom: 10pt; }
+  .pitch { font-size: 14pt; font-weight: 600; color: var(--primary); margin: 0 0 12pt; }
+  .meta { color: var(--ink-3); font-size: 9pt; margin-bottom: 14pt; }
+  .box { border: 1px solid var(--line); border-left: 4px solid var(--primary); background: var(--primary-tint);
+    padding: 8pt 10pt; margin: 8pt 0 10pt; break-inside: avoid; }
+  .box.warn { border-left-color: var(--warn); background: var(--warn-tint); }
+  .box.ok { border-left-color: var(--verified); background: var(--verified-tint); }
+  .box p:last-child, .box ul:last-child { margin-bottom: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 4pt 0 10pt; font-size: 9.2pt; break-inside: auto; }
+  thead { display: table-header-group; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid var(--line); padding: 4pt 6pt; text-align: left; vertical-align: top; }
+  th { background: var(--surface-2); font-weight: 600; }
+  .num { white-space: nowrap; }
+  .small { font-size: 8.6pt; color: var(--ink-2); }
+  .toc li { margin-bottom: 1pt; }
+  .sources li { font-size: 8.4pt; color: var(--ink-2); word-break: break-all; }
+  .footer-note { font-size: 8.6pt; color: var(--ink-3); margin-top: 10pt; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Dictora</h1>
+  <p class="pitch">The doctor talks. Dictora writes. The patient understands.</p>
+  <p class="lede">A voice scribe for doctors in Indian hospital outpatient departments (OPDs). The doctor and
+    patient talk as usual, in any Indian language. Dictora turns the talk into an English consultation note,
+    a typed prescription, lab and scan orders, nurse tasks, and spoken medicine instructions in the patient's
+    own language.</p>
+  <p class="meta">Product brief · India Runs on Voice (Scaler × Wispr Flow), Healthcare track · 30 November 2026</p>
+</header>
+
+<div class="box">
+  <p><strong>In one paragraph.</strong> OPD doctors in India see 60 to 150 patients a day in a few minutes each,
+    and still write notes and prescriptions by hand. Handwriting gets misread, the patient's language gets lost
+    in translation, and orders for tests and injections get lost between doctor, nurse and lab. Dictora makes the
+    consultation voice-first: what the doctor already says becomes the record. The doctor stays the author:
+    Dictora never suggests a diagnosis or a medicine, reads every medicine back for a "yes", and nothing is
+    final until the doctor confirms.</p>
+</div>
+
+<ol class="toc">
+  <li>Problem and solution</li>
+  <li>Who it is for, and how many users there could be</li>
+  <li>What it depends on, and what happens if a dependency gets costly or stops</li>
+  <li>Launch plan: first users and growth</li>
+</ol>
+
+<!-- ============================================================ -->
+<section>
+  <h2>1. Problem and solution</h2>
+
+  <h3>Who has the problem</h3>
+  <p>The problem sits with the <strong>OPD doctor</strong> in government district hospitals, medical colleges and busy
+    private clinics. It spreads to everyone who depends on the doctor's notes:</p>
+  <table>
+    <thead><tr><th style="width:18%">Who</th><th>What goes wrong today</th></tr></thead>
+    <tbody>
+      <tr><td>Doctor</td><td>Listens, examines, then writes history, findings and the prescription by hand while
+        translating the patient's Kannada, Tamil, Bhojpuri or Hinglish in their head. Writing takes a large share
+        of a consultation that lasts only a few minutes.</td></tr>
+      <tr><td>Patient</td><td>Often elderly or unable to read English, or even their own script. Gets a slip
+        they cannot read. When the queue runs slow, patients with high token numbers are sent home at OPD close
+        after travelling far and losing a day's wages.</td></tr>
+      <tr><td>Pharmacist</td><td>Decodes handwriting and calls the doctor to check doses.</td></tr>
+      <tr><td>Nurse (OPD sister)</td><td>Gets verbal orders for injections, nebulisation and vitals, and has to remember them.</td></tr>
+      <tr><td>Lab or scan centre</td><td>Gets a scribbled test name with no clinical context.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Evidence</h3>
+  <ul>
+    <li><strong>Consultations are very short and waits are long.</strong> Indian government-hospital studies report
+      consultations of about 2 to 7 minutes and waits of 1 to 2 hours. A Kolkata tertiary hospital measured a mean of
+      6.5 minutes of consultation after a mean wait of 99 minutes. Super-specialty clinics that see more than 200
+      patients a day averaged about 2 minutes per patient.</li>
+    <li><strong>Handwritten prescriptions fail.</strong> One rural Maharashtra tertiary-hospital study found 17.6% of
+      prescriptions illegible. Indian studies report prescription error rates of about 17.6% to 44%, depending on method.</li>
+    <li><strong>Digital patient IDs at the OPD counter are already normal.</strong> The national ABHA "Scan &amp; Share"
+      service passed 25 crore OPD registrations by August 2026, so hospitals are used to a digital step at registration.</li>
+  </ul>
+
+  <h3>Why voice, and not another typing screen</h3>
+  <ul>
+    <li>The consultation is <strong>already spoken</strong>. Capturing it costs the doctor no extra effort.</li>
+    <li>The doctor's hands and eyes are on the patient, not a keyboard. Typing into an EMR is slower than
+      handwriting, which is why doctors avoid EMRs. Speech is about 3 to 4 times faster than typing.</li>
+    <li>Many patients can only take part by talking and listening. Voice is the only channel that works for them.</li>
+  </ul>
+
+  <h3>How Dictora solves it</h3>
+  <table>
+    <thead><tr><th style="width:4%">#</th><th style="width:22%">Step</th><th>What happens, by voice</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>Add the patient</td><td>"Token 14, Ramesh Kumar, 45, male, phone 98450…". The fields fill in. A returning
+        patient is found by phone, ABHA number or name and age, and their last visit, medicines and allergies are shown.</td></tr>
+      <tr><td>2</td><td>Consent</td><td>Dictora asks for consent aloud in the patient's language. Nothing records until the patient says "haan" (yes) or the doctor taps.</td></tr>
+      <tr><td>3</td><td>Talk</td><td>Doctor and patient talk naturally in any of 7 languages, mixed with English. Dictora writes an
+        <strong>English question-and-answer history</strong> and keeps the patient's original words under each answer.</td></tr>
+      <tr><td>4</td><td>Examine and diagnose</td><td>The doctor dictates findings ("BP 140 by 90, pulse 88, throat congested") and the
+        diagnosis. Vitals and findings are structured.</td></tr>
+      <tr><td>5</td><td>Plan in one breath</td><td>One dictation is <strong>auto-filed</strong> into the prescription table, the lab and scan slip,
+        the nurse task list, advice and follow-up. Indian conventions are kept: 1-0-1 dosing, before or after food, generic names in capitals.</td></tr>
+      <tr><td>6</td><td>Safety checks</td><td>A missing dose or duration is flagged amber. Sound-alike drugs (for example Clonazepam and Clonidine)
+        and clashes with a recorded allergy are flagged red. These checks compare the doctor's own words against the record; they never suggest.</td></tr>
+      <tr><td>7</td><td>Read-back and confirm</td><td>Each medicine is read aloud. The doctor says "yes" or corrects it. "Dictora, confirm" locks the note.
+        Confirm is blocked while any medicine is incomplete, not read back, or has an open allergy flag.</td></tr>
+      <tr><td>8</td><td>Outputs</td><td>A typed A5 prescription with doctor and hospital details, a lab requisition for the scan centre, a nurse board
+        with Done buttons, a pharmacy view, and the <strong>medicine schedule spoken to the patient in their language</strong>,
+        with a take-home QR link to replay it.</td></tr>
+    </tbody>
+  </table>
+
+  <div class="box ok">
+    <p><strong>Trust rules built into the product.</strong> The doctor is the author. Every AI-filled value is marked as a draft
+      until the doctor confirms. Every structured item must point to the words it came from, or it is dropped. Audio is never
+      stored, only text. Every screen and printout says "Doctor-verified record. AI-assisted transcription."</p>
+  </div>
+
+  <h3>What changes</h3>
+  <table>
+    <thead><tr><th style="width:18%">Who</th><th>With Dictora</th></tr></thead>
+    <tbody>
+      <tr><td>Doctor</td><td>Just talks. History, vitals, diagnosis, prescription, tests and nurse orders are captured as they speak. Confirm takes seconds.</td></tr>
+      <tr><td>Patient</td><td>Answers in their own language and hears what to take, and when, before leaving. Can replay it at home.</td></tr>
+      <tr><td>Pharmacist</td><td>Gets a typed prescription with dose, frequency and duration always present.</td></tr>
+      <tr><td>Nurse</td><td>Sees a task list such as "Inj. Diclofenac 75 mg IM stat, Token 14", with a Done button.</td></tr>
+      <tr><td>Lab</td><td>Gets a typed requisition with the test list, a clinical note and the patient ID.</td></tr>
+    </tbody>
+  </table>
+  <p>Saving one minute per patient frees about 100 minutes a day for a doctor who sees 100 patients. That is time to see about
+    25 more patients, or to give the same patients more care.</p>
+
+  <h3>How we will know it works (pilot targets)</h3>
+  <table>
+    <thead><tr><th>Measure</th><th class="num">Target</th><th>How the product measures it</th></tr></thead>
+    <tbody>
+      <tr><td>Average consultation time</td><td class="num">−30%</td><td>Timer on every visit</td></tr>
+      <tr><td>Patients sent home unseen at OPD close</td><td class="num">−50%</td><td>Waiting count on the queue</td></tr>
+      <tr><td>Pharmacist calls to the doctor to clarify</td><td class="num">−70%</td><td>Pharmacy view; pharmacist log</td></tr>
+      <tr><td>AI-filled fields the doctor edits before confirm</td><td class="num">&lt; 10%</td><td>Audit log</td></tr>
+      <tr><td>Pilot doctors still using it after week 4</td><td class="num">≥ 70%</td><td>Usage log</td></tr>
+    </tbody>
+  </table>
+
+  <div class="box warn">
+    <p><strong>Status today.</strong> A working prototype runs end to end: queue, voice add-patient, consent, conversation to Q&amp;A,
+      findings, diagnosis, auto-filed plan, flags, read-back, confirm, and all printed and shared outputs. It has been run with the
+      rule-based parsers and a scripted demo. The live AI path, a real microphone in a noisy OPD, and the Docker build have not
+      been tested yet. The targets above are pilot goals, not measured results.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>2. Who it is for, and how many users there could be</h2>
+
+  <h3>Primary user: the OPD doctor</h3>
+  <p>A general medicine, paediatrics, ENT or orthopaedics doctor in a government district hospital, a medical college OPD or a
+    busy private clinic, who sees 60 to 150 patients a day, speaks English plus one or two Indian languages, and has a laptop or tablet on the desk.
+    The doctor chooses the tool, so the doctor is the user we must win.</p>
+
+  <h3>Other users who benefit from the same consultation</h3>
+  <table>
+    <thead><tr><th style="width:20%">User</th><th>What they get</th><th style="width:22%">Why it matters for adoption</th></tr></thead>
+    <tbody>
+      <tr><td>Patient</td><td>Consent, conversation and medicine instructions in their own language; take-home replay link</td><td>Patients notice and ask for it; visible to the hospital</td></tr>
+      <tr><td>Nurse</td><td>A live task board per token</td><td>Fewer missed injections and vitals</td></tr>
+      <tr><td>Pharmacist</td><td>Typed, complete prescriptions</td><td>Fewer calls to the doctor; strong word of mouth</td></tr>
+      <tr><td>Lab or scan centre</td><td>Typed requisition with context</td><td>Fewer wrong or repeated tests</td></tr>
+      <tr><td>Hospital administrator</td><td>Queue, consult-time and unseen-patient numbers</td><td>The person who signs off on a hospital rollout</td></tr>
+    </tbody>
+  </table>
+
+  <h3>Personas we design for</h3>
+  <ul>
+    <li><strong>Dr. Ananya Rao</strong>, general medicine, district hospital in Karnataka. 90 to 120 patients a day; speaks English, Kannada and Hindi.
+      Needs zero typing, a fast confirm and never a wrong dose.</li>
+    <li><strong>Ramesh Kumar</strong>, 45, farmer, on a revisit. Speaks Hindi and Bhojpuri, reads little. Needs to be understood and to hear what to take, in Hindi.</li>
+    <li><strong>Lakshmi</strong>, 62, speaks only Tamil. Needs to answer in Tamil and get instructions in Tamil.</li>
+    <li><strong>Sister Mary</strong>, OPD nurse, and <strong>Imran</strong>, a hospital pharmacist who dispenses about 400 prescriptions a day.</li>
+  </ul>
+
+  <h3>How many users there could be</h3>
+  <table>
+    <thead><tr><th>Group</th><th class="num">Size</th><th>Basis</th></tr></thead>
+    <tbody>
+      <tr><td>Registered allopathic doctors in India (the outer limit)</td><td class="num">≈ 13.9 lakh</td><td>Health Ministry reply in Rajya Sabha, December 2025 (13,88,185). These are registrations, not active practitioners.</td></tr>
+      <tr><td>Doctors who run high-volume OPDs (our real market)</td><td class="num">≈ 3 to 4 lakh</td><td><em>Our assumption:</em> roughly a quarter of registered doctors work in high-volume outpatient settings. To be checked with state health data during the pilot.</td></tr>
+      <tr><td>Beachhead: general medicine OPD doctors in district hospitals and medical colleges in one state (Karnataka)</td><td class="num">≈ 1,000 to 2,000</td><td><em>Our assumption</em>, to be checked with the state health department.</td></tr>
+      <tr><td>Patients reached, one state</td><td class="num">≈ 26 crore visits a year</td><td>Uttar Pradesh government hospitals reported 26.21 crore OPD visits in a year (Hospital Information System data, as reported).</td></tr>
+      <tr><td>Patients reached, one hospital network</td><td class="num">≈ 1.45 crore a year</td><td>OPD consultations across the new AIIMS hospitals in 2025-26.</td></tr>
+      <tr><td>Patients already registering digitally at OPDs</td><td class="num">25 crore+</td><td>ABHA "Scan &amp; Share" OPD registrations, August 2026 (cumulative).</td></tr>
+    </tbody>
+  </table>
+  <p>Every OPD doctor brings their patients, nurses and pharmacists with them. One doctor who sees 100 patients a day touches
+    about 2,000 to 2,500 patient visits a month, so a 10-doctor pilot covers about 1,000 consultations a day.</p>
+
+  <h3>Languages at launch</h3>
+  <p>Hindi (including Hinglish), Kannada, Tamil, Telugu, Bengali, Marathi and English (India). Bhojpuri and other dialects are captured
+    through Hindi on a best-effort basis, and the original words are always kept so the doctor can check them.</p>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>3. What it depends on, and what happens if it gets costly or stops</h2>
+
+  <p>Dictora is built so that <strong>no single outside service can stop a consultation</strong>. Every voice input has a second path,
+    every AI step has a rule-based fallback, and the whole app runs with zero API keys. When a fallback is in use, the screen shows a badge
+    ("Rules mode", "Demo data") so the doctor knows.</p>
+
+  <h3>Dependencies</h3>
+  <table>
+    <thead><tr><th style="width:17%">Dependency</th><th style="width:22%">What it does</th><th style="width:22%">Cost today</th><th style="width:19%">If it gets costly</th><th>If it stops working</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><strong>Wispr Flow</strong> desktop app (sponsor tool)</td>
+        <td>The doctor's dictation engine: hold Ctrl+Win, speak, and the text lands in the focused Dictora box. A custom dictionary of drug names keeps spelling right. Hinglish mode fits how doctors speak.</td>
+        <td>Free plan: 2,000 words a week on desktop, too little for a full OPD day. Pro: about US$12 to 15 per doctor per month. Paid by the doctor or the hospital.</td>
+        <td>Use the free in-app mic for routine dictation and keep Flow for the doctors who want it. Negotiate a hospital or government licence.</td>
+        <td>Every box also takes the in-app mic and typing. Nothing in Dictora needs Flow to work; Flow makes dictation faster and more accurate.</td>
+      </tr>
+      <tr>
+        <td><strong>Wispr Flow API</strong> (optional, needs approval)</td>
+        <td>Server-side speech recognition with a drug-name dictionary, for a mic inside the app.</td>
+        <td>Access by approval only; price not public, billed by usage under contract. Not used yet: the server token route is built, the browser client is not.</td>
+        <td>Stay on the desktop app and the browser mic.</td>
+        <td>No effect on today's product.</td>
+      </tr>
+      <tr>
+        <td><strong>Cloud Indian-language speech-to-text and translation</strong> (browser Web Speech API as fallback)</td>
+        <td>The in-app mic for the conversation, consent answers and "yes" during read-back.</td>
+        <td>Usage-based (per audio minute). Audio is sent only for transcription and not stored by Dictora.</td>
+        <td>Not applicable.</td>
+        <td>Swap in another recogniser behind the same voice interface: the Wispr Flow API, India's government Bhashini service, or open-source Indian-language models (AI4Bharat) run on the hospital's own server. Until then, Wispr Flow desktop or typing.</td>
+      </tr>
+      <tr>
+        <td><strong>Browser speech output</strong> (speechSynthesis)</td>
+        <td>Speaks consent, the medicine read-back and patient instructions.</td>
+        <td>Free. Voice quality depends on the device.</td>
+        <td>Not applicable.</td>
+        <td>Text is shown large on screen and printed; the take-home page still works. Later: server voices from Bhashini or open-source models.</td>
+      </tr>
+      <tr>
+        <td><strong>AI model: Google Gemini</strong> (default Gemini 3.5 Flash-Lite, with automatic fallback models)</td>
+        <td>Turns the transcript into the English Q&amp;A, structures findings and the plan, and writes patient instructions. Code checks every output.</td>
+        <td>Billed per token by Google. <em>Not yet measured</em>: we expect about 15,000 tokens in and 5,000 out per consultation across five steps, on a small, low-cost model.</td>
+        <td>One setting switches the model. The default is already a small Flash-Lite model; Rules mode costs nothing.</td>
+        <td>Every AI step has a 20-second timeout. On a timeout, error or refusal, Dictora uses its rule-based parsers for vitals, medicines, tests and orders and marks that section "Rules mode". Patient instructions fall back to fixed phrase templates that keep medicine names and numbers exact.</td>
+      </tr>
+      <tr>
+        <td><strong>Hosting</strong>: one Docker container with a SQLite database</td>
+        <td>Runs the web app, the API and the AI calls.</td>
+        <td>A small server (2 CPUs, 2 GB memory) per hospital, in the cloud or on the hospital's own machine.</td>
+        <td>Run it on a machine the hospital already owns.</td>
+        <td>The same image runs on any host that runs Docker. Patient data stays in the hospital's own container.</td>
+      </tr>
+      <tr>
+        <td><strong>Internet connection</strong></td>
+        <td>Needed by Wispr Flow, browser speech recognition and the AI model.</td>
+        <td>Hospital Wi-Fi or a mobile hotspot.</td>
+        <td>Not applicable.</td>
+        <td>With the app on a local hospital server, typing, rule-based filing, read-back on screen, confirm and printing still work. Offline drafts are on the roadmap.</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>What one doctor costs to run (estimate)</h3>
+  <table>
+    <thead><tr><th>Item</th><th>Per doctor per month (about 2,000 consultations)</th></tr></thead>
+    <tbody>
+      <tr><td>AI on Gemini Flash-Lite</td><td>To be measured in the pilot (about 2,000 × 20,000 tokens)</td></tr>
+      <tr><td>AI in Rules mode</td><td>US$0</td></tr>
+      <tr><td>Wispr Flow Pro (optional)</td><td>About US$12 to 15</td></tr>
+      <tr><td>Hosting</td><td>A share of one small server per hospital</td></tr>
+    </tbody>
+  </table>
+  <p>For Indian public hospitals the Opus cost is too high at full volume. Our plan is to measure accuracy on real pilot transcripts and
+    use the cheapest model that meets the quality bar, with the larger model kept for hard cases such as long mixed-language conversations.
+    The AI token figures are estimates from prompt sizes; we will replace them with measured numbers from the pilot.</p>
+
+  <div class="box">
+    <p><strong>Why this design is safe to depend on.</strong> The doctor confirms every item anyway, so a cheaper or simpler fallback never
+      puts an unchecked value on a prescription. A fallback only means the doctor may need to fix more by voice or by tap before confirming.</p>
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>4. Launch plan: first users and growth</h2>
+
+  <h3>Who we start with</h3>
+  <p>General medicine OPD doctors in <strong>one hospital in one state</strong>: a district hospital or medical college in Karnataka, where
+    doctors switch between Kannada, Hindi and English through the day. Medical college OPDs are a good first door: they have the highest
+    patient load, residents who are comfortable with new tools, and heads of department who can approve a pilot.</p>
+
+  <h3>Phase 0 — Now to the hackathon finale (December 2026)</h3>
+  <ul>
+    <li>Keep the live demo link working; collect feedback from judges and mentors.</li>
+    <li>Recruit 3 to 5 doctor champions through the team's own network and medical college contacts.</li>
+    <li>Test the real microphone, Wispr Flow and the live AI path in a noisy room with these doctors.</li>
+  </ul>
+
+  <h3>Phase 1 — First pilot (months 1 to 2)</h3>
+  <ul>
+    <li>One hospital, 5 to 10 doctors, one department. Approval from the hospital administration and ethics committee; patient consent captured in the app.</li>
+    <li>The app runs in a Docker container on a hospital machine, so patient data stays inside the hospital.</li>
+    <li>A 2-week baseline without Dictora, then 4 weeks with it, measured on the pilot targets in section 1 (consult time, unseen patients, pharmacist calls, fields edited, doctors still using it).</li>
+    <li>Free for the pilot hospital. A team member sits in the OPD for the first week to fix problems the same day.</li>
+  </ul>
+
+  <h3>Phase 2 — More departments and hospitals (months 3 to 6)</h3>
+  <ul>
+    <li>Add templates for paediatrics, ENT and orthopaedics in the pilot hospital.</li>
+    <li>Publish the pilot numbers and use them to reach 3 to 5 more hospitals in the same state through medical colleges and the district health office.</li>
+    <li>Approach the state National Health Mission team with the results, since state health departments buy for district hospitals.</li>
+    <li>Add Tamil Nadu or Uttar Pradesh as the second state, with native speakers reviewing the patient-language text.</li>
+  </ul>
+
+  <h3>Phase 3 — Scale (months 6 to 12)</h3>
+  <ul>
+    <li>Connect to the national digital health stack (ABHA IDs and Scan &amp; Share registration), so the patient's token and ID arrive automatically.</li>
+    <li>Partner with hospital information system vendors so Dictora can sit inside the systems hospitals already use.</li>
+    <li>Offer a self-serve version for busy private clinics, paid by monthly subscription.</li>
+  </ul>
+
+  <h3>Channels that spread it</h3>
+  <table>
+    <thead><tr><th style="width:26%">Channel</th><th>How it helps</th></tr></thead>
+    <tbody>
+      <tr><td>Doctor champions</td><td>Doctors trust other doctors. Each pilot doctor demos it to colleagues and at department meetings and medical education talks.</td></tr>
+      <tr><td>Pharmacists</td><td>They gain the most from typed prescriptions and talk to every doctor in the hospital.</td></tr>
+      <tr><td>Patients</td><td>The take-home replay link and the spoken instructions are visible to every patient and family.</td></tr>
+      <tr><td>Hospital administrators</td><td>The queue numbers (consult time, patients sent home unseen) are what they report upward.</td></tr>
+      <tr><td>State health missions and medical colleges</td><td>One approval opens many hospitals.</td></tr>
+      <tr><td>Wispr Flow</td><td>A healthcare showcase for the sponsor; co-marketing and a possible hospital licence.</td></tr>
+    </tbody>
+  </table>
+
+  <h3>How we pay for growth</h3>
+  <ul>
+    <li><strong>Public hospitals:</strong> a yearly licence per hospital or per doctor, bought through state health programmes, after a free pilot.</li>
+    <li><strong>Private clinics:</strong> a monthly subscription per doctor.</li>
+    <li>The price must cover the running cost per doctor in section 3, which is why choosing the cheapest model that meets the quality bar matters.</li>
+  </ul>
+
+  <h3>What we track as we grow</h3>
+  <ul>
+    <li>Doctors active each week, and consultations per doctor per day.</li>
+    <li>Share of AI-filled fields the doctor edits (accuracy).</li>
+    <li>Doctors still using it after 4 weeks (retention).</li>
+    <li>Consult time and patients sent home unseen, per hospital (impact).</li>
+  </ul>
+
+  <h3>Launch risks we will handle early</h3>
+  <ul>
+    <li><strong>Privacy law:</strong> designed with India's Digital Personal Data Protection Act 2023 in mind: spoken consent, no audio stored, data kept in the hospital's container, and an audit log.</li>
+    <li><strong>Medical device rules:</strong> Dictora records and formats only and makes no clinical suggestions. We will get legal advice on whether medical device software rules apply before a paid rollout.</li>
+    <li><strong>Accuracy in noisy, multilingual rooms:</strong> measured in the pilot by the share of fields edited; the read-back and confirm steps catch errors before anything is final.</li>
+  </ul>
+</section>
+
+<!-- ============================================================ -->
+<section>
+  <h2>Sources</h2>
+  <ol class="sources">
+    <li>Registered allopathic doctors (13,88,185), Rajya Sabha reply, December 2025: https://www.deccanherald.com/amp/story/india%2Fdoctor-population-ratio-1811-in-india-union-health-minister-j-p-nadda-3817146</li>
+    <li>OPD waiting and consultation time, Kolkata tertiary hospital, Indian Journal of Community Medicine (2024): https://doaj.org/article/eddf9f61ef654d8ea8c61cea48214dd9</li>
+    <li>Patient-doctor ratio in super-specialty clinics of a government hospital: https://search.bvsalud.org/gim/resource/en/sea-201648</li>
+    <li>Illegible prescriptions (17.6%), rural Maharashtra tertiary hospital: https://pmc.ncbi.nlm.nih.gov/articles/PMC3562966</li>
+    <li>Prescription error rates in India (17.6% to 44.18%): https://pmc.ncbi.nlm.nih.gov/articles/PMC4963665</li>
+    <li>ABHA Scan &amp; Share crosses 25 crore OPD registrations (August 2026): https://newsonair.gov.in/national-health-authoritys-scan-share-service-crosses-landmark-milestone-of-25-crore-opd-registrations/</li>
+    <li>New AIIMS OPD consultations, 1.45 crore in 2025-26: https://investmentguruindia.com/newsdetail/new-aiims-opd-consultations-jump-nearly-3-fold-to-1-45-crore-in-2025-26-government210652</li>
+    <li>Uttar Pradesh government hospital OPD visits (Hospital Information System data, as reported): https://www.omnicuris.com/medshots/daily_updates/up-government-hospital-footfall-rises-16-percent-his-data_26-Aug-26_08-07</li>
+    <li>Wispr Flow pricing: https://wisprflow.ai/pricing</li>
+    <li>Wispr Flow API access and documentation: https://api-docs.wisprflow.ai</li>
+    <li>Bhashini, India's national language technology platform: https://pib.gov.in/PressReleasePage.aspx?PRID=2239132</li>
+    <li>AI4Bharat IndicConformer speech recognition model: https://aikosh.indiaai.gov.in/home/models/details/indic_conformer_model_for_asr.html</li>
+    <li>Gemini model pricing: Google Gemini API documentation.</li>
+  </ol>
+  <p class="footer-note">Doctor-verified record. AI-assisted transcription. · Dictora never suggests a diagnosis, medicine, dose, test or treatment.
+    Figures marked as estimates or assumptions are the team's own and will be replaced with pilot data.</p>
+</section>
+
+</body>
+</html>

@@ -1,0 +1,71 @@
+:root {
+  color-scheme: light;
+
+  --c-bg: #f4f7f9;
+  --c-surface: #ffffff;
+  --c-surface-2: #eaf0f3;
+  --c-line: #cbd5dc;
+  --c-ink: #0f1e2a;
+  --c-ink-2: #3f5262;
+  --c-ink-3: #647887;
+
+  --c-primary: #0a6e6e;
+  --c-primary-strong: #075353;
+  --c-primary-tint: #e3f2f1;
+  --c-record: #c0264f;
+  --c-record-tint: #fbe7ec;
+  --c-ai: #5b4bc4;
+  --c-ai-tint: #eeebfb;
+  --c-verified: #1b7a3e;
+  --c-verified-tint: #e3f4e8;
+  --c-warn: #9a5b00;
+  --c-warn-tint: #fff1d6;
+  --c-warn-line: #e8a23a;
+  --c-danger: #b42318;
+  --c-danger-tint: #fde8e6;
+  --c-info: #1f5fae;
+  --c-info-tint: #e6effa;
+
+  --f-ui:
+    "Inter Variable", "Inter", "Noto Sans", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Kannada",
+    "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", system-ui, sans-serif;
+
+  --t-xs: 0.8125rem;
+  --t-sm: 0.875rem;
+  --t-md: 1rem;
+  --t-lg: 1.25rem;
+  --t-xl: 1.5625rem;
+  --t-2xl: 1.953rem;
+  --t-3xl: 2.441rem;
+
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 24px;
+  --s-6: 32px;
+  --s-7: 48px;
+  --s-8: 64px;
+
+  --r-sm: 6px;
+  --r-md: 10px;
+  --r-full: 999px;
+
+  --shadow: 0 8px 24px rgb(15 30 42 / 0.12);
+
+  --m-fast: 120ms;
+  --m-base: 200ms;
+  --m-slow: 320ms;
+}
+
+:root.large-text {
+  font-size: 120%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --m-fast: 0ms;
+    --m-base: 0ms;
+    --m-slow: 0ms;
+  }
+}
