@@ -1,0 +1,10 @@
+dist
+node_modules
+data
+package-lock.json
+docs
+guides
+prompts
+*.md
+# Generated / print-only HTML for submission documents
+submission/**/*.html

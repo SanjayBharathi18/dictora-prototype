@@ -1,0 +1,125 @@
+---
+title: AGENTS
+purpose: Rules for every coding agent (Claude Code, Cursor, Codex) working in this repo, and the map of the context files.
+read-when: Always, before any task.
+owns: hard rules, stack, context map, definition of done
+---
+
+# AGENTS — Dictora harness
+
+Dictora is a **voice-first OPD scribe** for Indian hospitals, built for the
+Scaler × Wispr Flow hackathon "India Runs on Voice" (Healthcare track).
+The deliverable is a **working prototype of the voice flow**, not a finished product.
+Judges must be able to open a live link and see the whole flow in about 3 minutes.
+
+Read this file first. Then read only the files that the task needs.
+
+## Context map
+
+A fact lives in one file. Other files point to it. When two files disagree, the
+file that **owns** the fact wins, and you fix the other file.
+
+| Task | Read |
+|---|---|
+| Hackathon rules, dates, submission items, how judges review | [docs/brief.md](docs/brief.md) |
+| Problem, users, impact, pilot metrics, risks | [docs/problem.md](docs/problem.md) |
+| Product concept, glossary, personas, scope tiers, product rules | [docs/concept.md](docs/concept.md) |
+| **Voice flows**: every voice interaction, command grammar, state machines, read-back | [docs/voice-flows.md](docs/voice-flows.md) |
+| Job of Wispr Flow, Docker and the LLM; how they connect | [docs/integration.md](docs/integration.md) |
+| Architecture, folders, data model, API, env vars, logging | [docs/system.md](docs/system.md) |
+| LLM stages, JSON contracts, extraction rules, rule-based fallbacks | [docs/ai-pipeline.md](docs/ai-pipeline.md) |
+| Runtime LLM system prompts (loaded by the server) | [prompts/runtime/](prompts/runtime/) |
+| Design system: palette, type, spacing, components, motion | [docs/design.md](docs/design.md) |
+| Screen-by-screen spec and wireframes | [docs/screens.md](docs/screens.md) |
+| Printed and shared documents (Rx, lab slip, nursing sheet, patient sheet) | [docs/documents.md](docs/documents.md) |
+| Build order, tiers, acceptance tests | [docs/plan.md](docs/plan.md) |
+| Seed patients, the scripted demo consultation, judge tour, video script | [docs/demo.md](docs/demo.md) |
+| Kick-off prompt for building the whole prototype | [prompts/build-prompt.md](prompts/build-prompt.md) |
+| Detailed instruction prompt for the backend core | [prompts/backend-core-prompt.md](prompts/backend-core-prompt.md) |
+| Set up Wispr Flow (humans) | [guides/wispr-flow-setup.md](guides/wispr-flow-setup.md) |
+| Set up Docker, run locally, deploy the live link (humans) | [guides/docker-setup.md](guides/docker-setup.md) |
+| Prerequisites and accounts checklist (humans) | [guides/setup-checklist.md](guides/setup-checklist.md) |
+
+## Hard rules (never break)
+
+1. **Doctor is the author.** Dictora records and formats. It **never suggests** a
+   diagnosis, a medicine, a dose, a test or a treatment that the doctor did not say.
+   The LLM prompts forbid it, and the server drops any item that has no `source_text`.
+2. **Nothing is final until the doctor confirms.** Every AI-filled value is a
+   *draft* (violet "AI draft" marker) until the doctor confirms the note.
+3. **Every medicine is read back.** Before confirm, each prescription row is read
+   aloud (or shown for a tap) and the doctor says "yes" / "haan" or corrects it.
+   A row with a missing dose, frequency or duration blocks confirm until it is fixed
+   or the doctor explicitly accepts it ("as directed").
+4. **Show the banner** on every clinical screen and printout:
+   "Doctor-verified record. AI-assisted transcription."
+5. **Consent first.** A consultation cannot start recording until patient consent is
+   captured (spoken "yes" in the patient's language, or a tap by the doctor).
+6. **Wispr Flow does real work** (see [docs/integration.md](docs/integration.md)). Every
+   dictation field accepts Wispr Flow text. Do not hide or remove that path.
+7. **The app must run with zero API keys.** With no keys (`USE_BUILTIN_KEYS=off`, or
+   keys that fail) it uses the scripted demo, the rule-based parsers and the browser
+   mic, and shows the "Demo data" / "Rules mode" / "Browser mic" badges.
+   Never show scripted or rule output as live AI output.
+8. **Docker first.** `docker compose up --build` must start the full app on
+   `http://localhost:8080` after every merged change.
+9. **No secrets in logs or the browser.** Keys are used on the server only. Exception by
+   owner decision: a shared prototype key for the speech service lives in
+   `server/builtin-keys.ts` so a fresh clone has Indian-language speech; an environment
+   variable overrides it. The Gemini key is never committed: it comes from `.env` or the
+   host's variables. Never add other secrets to git, and never import that file from `src/`.
+10. **Credit and disclose.** Keep third-party licence notices. The README has a
+    "How we used AI" section.
+
+## Stack (fixed; change only before the build starts)
+
+Same technology choices as the team's previous project. **Do not copy its look.**
+The look is defined in [docs/design.md](docs/design.md).
+
+| Layer | Choice | Notes |
+|---|---|---|
+| Frontend | Vite 8 + TypeScript (strict), **no UI framework** | Multi-page app: one folder per page under `src/`, each with `index.html` + `main.ts` |
+| Backend | Node.js ≥ 22.18 running `.ts` directly + **Hono** (`@hono/node-server`) | One service. Serves `dist/`, the API, and the LLM calls |
+| Validation | **zod** v4 | One schema per shape, in `shared/` |
+| Storage | SQLite via **better-sqlite3** | File in `DATA_DIR` (Docker volume `/data`). Re-seeded demo data on empty DB |
+| LLM | Google Gemini via REST (`fetch`, no SDK) | Model from `LLM_MODEL` (default `gemini-3.5-flash-lite`) + `LLM_FALLBACK_MODELS`. Fallback: rule-based parsers |
+| Voice in | Cloud Indian-language speech service (in-app mic, server-side key) · **Wispr Flow** desktop dictation into every box · Web Speech API (fallback) · scripted (demo) | `src/voice/cloud.ts` → `/api/speech/transcribe`; see [docs/integration.md](docs/integration.md) |
+| Voice out | Cloud text-to-speech for the patient's language · browser `speechSynthesis` fallback, behind `speak()` | `/api/speech/speak` |
+| Tests | `node --test` for units, Playwright for one end-to-end path | |
+| Format | Prettier defaults | |
+| Container | Multi-stage `Dockerfile` + `docker-compose.yml` | Port 8080, volume `/data` |
+
+## Code rules
+
+1. Each page's `main.ts` only wires modules together. Logic lives in modules
+   (one concern per file, one folder per feature). Factories with closures, no classes.
+2. Validate every external input at the boundary with zod: request bodies, LLM
+   output, Wispr Flow text, local storage.
+3. Pure functions for parsing (vitals, prescription lines, commands). Each has a
+   `*.test.ts` with the examples from [docs/ai-pipeline.md](docs/ai-pipeline.md).
+4. Every outbound call has a timeout (LLM: 20 s) and an `AbortSignal`. On failure,
+   fall back to the rule-based parser and show "Rules mode" on that section.
+5. Save drafts optimistically (debounced 800 ms). Never block the microphone on the network.
+6. Semantic HTML and native elements (`<dialog>`, `<details>`, `<form>`, `<table>`).
+   Every control has an accessible name and works with the keyboard.
+7. No sound or speech output while a microphone is open. Stop mic tracks when recording ends.
+8. Use CSS custom properties from [docs/design.md](docs/design.md) only. No raw hex in components.
+9. One JSON log line per request with `requestId`, route, status, latency, `llmMode`.
+
+## Definition of done (each work item)
+
+- [ ] Works in Chrome/Edge on a 1280×800 laptop and a 1024×768 tablet (landscape).
+- [ ] Works through `docker compose up --build` on a clean machine.
+- [ ] Works with **no API keys** (demo/rules path) and with keys (live path).
+- [ ] `npm run check` (tsc), `npm test`, `npm run format:check` pass.
+- [ ] The judge tour in [docs/demo.md](docs/demo.md) still runs end to end.
+- [ ] Docs updated if a fact changed (in the file that owns it).
+
+## Workflow
+
+1. Build in the order of [docs/plan.md](docs/plan.md). Finish a tier end to end
+   before starting the next. Do not build what the plan does not list.
+2. Small commits, Conventional Commit messages (`feat:`, `fix:`, `docs:`).
+3. Shell on the team's machines is Windows PowerShell; scripts in `package.json`
+   must be cross-platform (no bash-only syntax).
+4. Give a reason in the commit message for each new dependency. Prefer the platform.

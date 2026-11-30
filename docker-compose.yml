@@ -1,0 +1,18 @@
+services:
+  app:
+    build: .
+    image: dictora:local
+    ports:
+      - "8080:8080"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      DATA_DIR: /data
+      PORT: "8080"
+    volumes:
+      - dictora-data:/data
+    restart: unless-stopped
+
+volumes:
+  dictora-data:

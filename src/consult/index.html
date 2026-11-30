@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a6e6e" />
+    <title>Dictora · Consultation</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header id="app-header"></header>
+    <div id="app-banner"></div>
+    <div class="consult" id="consult" aria-busy="true">
+      <aside class="rail" id="rail" aria-label="Patient"></aside>
+      <main class="consult-main">
+        <nav class="stage-tabs" id="tabs" aria-label="Consultation stages"></nav>
+        <div class="consult-body">
+          <div class="stage-area">
+            <section class="panel" id="panel-consent" data-stage="consent" aria-labelledby="h-consent" hidden>
+              <h2 id="h-consent">Patient consent</h2>
+              <div id="consent-body"></div>
+            </section>
+
+            <section class="panel" id="panel-talk" data-stage="talk" aria-labelledby="h-talk" hidden>
+              <div class="row between">
+                <h2 id="h-talk">Q&amp;A — talk with the patient</h2>
+                <div class="row">
+                  <span class="muted">Speaker</span>
+                  <div class="seg" id="speaker-seg" role="group" aria-label="Who is speaking"></div>
+                </div>
+              </div>
+              <p class="muted" id="talk-lead"></p>
+              <div class="talk-grid">
+                <div class="card-lite">
+                  <p class="eyebrow">Live transcript</p>
+                  <ol class="transcript" id="transcript" aria-live="polite"></ol>
+                  <p class="interim" id="interim"></p>
+                  <div id="talk-dictation"></div>
+                </div>
+                <div class="card-lite">
+                  <div class="row between">
+                    <p class="eyebrow">Conversation · English</p>
+                    <button class="btn sm" id="talk-process" type="button">Write it up now</button>
+                  </div>
+                  <p class="muted cc" id="chief"></p>
+                  <ol class="convo" id="convo" aria-live="polite"></ol>
+                  <div id="mentioned"></div>
+                  <details class="qa-summary" id="qa-summary">
+                    <summary>Clinical Q&amp;A summary</summary>
+                    <ol class="qa" id="qa-list"></ol>
+                  </details>
+                </div>
+              </div>
+            </section>
+
+            <section
+              class="panel"
+              id="panel-diagnose"
+              data-stage="diagnose"
+              aria-labelledby="h-diagnose"
+              hidden
+            >
+              <h2 id="h-diagnose">Diagnosis — speak your findings and diagnosis</h2>
+              <p class="muted">
+                e.g. “BP 140 by 90, pulse 88, throat congested, chest clear. Acute pharyngitis. Rule out strep
+                throat.” Dictora records only what you say.
+              </p>
+              <div id="diagnose-dictation"></div>
+              <div class="dx-grid">
+                <section class="card-lite" aria-labelledby="h-findings">
+                  <h3 class="eyebrow" id="h-findings">Findings</h3>
+                  <div id="vitals" class="vitals"></div>
+                  <div id="exam-list"></div>
+                </section>
+                <section class="card-lite" aria-labelledby="h-dx">
+                  <h3 class="eyebrow" id="h-dx">Diagnosis</h3>
+                  <div id="dx-list"></div>
+                </section>
+              </div>
+            </section>
+
+            <section class="panel" id="panel-plan" data-stage="plan" aria-labelledby="h-plan" hidden>
+              <h2 id="h-plan">Plan — tests, nursing, advice, follow-up</h2>
+              <p class="muted">
+                Say it in one go: “Get CBC and throat swab. Give injection diclofenac 75 IM stat. Warm saline
+                gargles. Review after 5 days.” Medicines you say here go to the Prescription tab.
+              </p>
+              <div id="plan-dictation"></div>
+              <div id="plan-body"></div>
+            </section>
+
+            <section class="panel" id="panel-review" data-stage="review" aria-labelledby="h-review" hidden>
+              <h2 id="h-review">Prescription — medicines, read-back, confirm</h2>
+              <p class="muted">
+                e.g. “Paracetamol 650 one tablet twice daily after food for 5 days.” Each medicine is read
+                back for your “yes” before you confirm.
+              </p>
+              <div id="rx-dictation"></div>
+              <div id="readback"></div>
+              <div id="rx-body"></div>
+              <details class="record-summary">
+                <summary>Full record summary</summary>
+                <div id="review-body"></div>
+              </details>
+              <div id="confirm-area"></div>
+            </section>
+
+            <section class="panel" id="panel-done" data-stage="done" aria-labelledby="h-done" hidden>
+              <div id="done-body"></div>
+            </section>
+          </div>
+          <div class="dock-area" id="dock-area"></div>
+        </div>
+      </main>
+    </div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

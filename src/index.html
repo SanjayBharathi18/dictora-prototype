@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a6e6e" />
+    <title>Dictora · OPD queue</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header id="app-header"></header>
+    <div id="app-banner"></div>
+    <main class="page" id="main">
+      <section class="hero card" aria-labelledby="hero-title">
+        <div class="hero-text">
+          <p class="eyebrow">Voice scribe for OPD doctors</p>
+          <h1 id="hero-title">The doctor talks. Dictora writes. The patient understands.</h1>
+          <p class="muted">
+            Speak with the patient in any Indian language. Dictora writes the English history, findings,
+            diagnosis and prescription, reads each medicine back, and explains the schedule to the patient in
+            their own language.
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn primary lg" id="tour-btn" type="button">
+            ▶ Start judge tour <span class="muted-on-primary">(3 min, no mic needed)</span>
+          </button>
+          <button class="btn lg" id="add-btn" type="button">+ Add patient by voice</button>
+        </div>
+      </section>
+
+      <section aria-labelledby="stats-title">
+        <h2 id="stats-title" class="visually-hidden">Today</h2>
+        <div class="stats" id="stats"></div>
+      </section>
+
+      <section class="card" aria-labelledby="queue-title">
+        <div class="row between">
+          <h2 id="queue-title">Today's queue <span class="muted" id="queue-date"></span></h2>
+          <div class="row">
+            <span class="muted" id="projection"></span>
+            <button class="btn ghost sm" id="reset-btn" type="button" hidden>Reset demo data</button>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data" id="queue">
+            <thead>
+              <tr>
+                <th scope="col">Token</th>
+                <th scope="col">Patient</th>
+                <th scope="col" class="num">Age</th>
+                <th scope="col">Sex</th>
+                <th scope="col">Language</th>
+                <th scope="col">Status</th>
+                <th scope="col"><span class="visually-hidden">Action</span></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="add-dialog" aria-labelledby="add-title">
+      <form method="dialog" id="add-form" novalidate>
+        <div class="row between">
+          <h2 id="add-title">Add patient</h2>
+          <button class="icon-btn" value="cancel" aria-label="Close" formnovalidate>✕</button>
+        </div>
+        <p class="muted">
+          Say: <strong>"Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi"</strong>
+        </p>
+        <div class="row align-start" id="quick-row"></div>
+        <div class="form-grid">
+          <label class="field"
+            >Token <input name="tokenNo" type="number" min="1" max="9999" inputmode="numeric" required
+          /></label>
+          <label class="field">Name <input name="name" required autocomplete="off" /></label>
+          <label class="field"
+            >Age <input name="ageYears" type="number" min="0" max="130" inputmode="numeric"
+          /></label>
+          <label class="field"
+            >Sex
+            <select name="sex">
+              <option value="">—</option>
+              <option value="M">Male</option>
+              <option value="F">Female</option>
+              <option value="O">Other</option>
+            </select>
+          </label>
+          <label class="field"
+            >Phone <input name="phone" inputmode="numeric" maxlength="10" autocomplete="off"
+          /></label>
+          <label class="field"
+            >ABHA (optional) <input name="abha" inputmode="numeric" maxlength="14" autocomplete="off"
+          /></label>
+          <label class="field"
+            >Language
+            <select name="language"></select>
+          </label>
+        </div>
+        <div id="lookup-result"></div>
+        <p class="error-text" id="add-error" role="alert"></p>
+        <div class="row end">
+          <button class="btn" value="cancel" formnovalidate>Cancel</button>
+          <button class="btn primary lg" id="add-submit" value="default">Add to queue</button>
+        </div>
+      </form>
+    </dialog>
+    <script type="module" src="./home/main.ts"></script>
+  </body>
+</html>
