@@ -6,7 +6,7 @@ Built for **India Runs on Voice** (Scaler × Wispr Flow), Healthcare track.
 
 | | |
 |---|---|
-| **Live demo** | **<https://dictora.up.railway.app>** — no install, no keys. Click **Start judge tour** (3 min, no mic needed), or open a waiting patient and talk. |
+| **Live demo** | **<dictora-prototype-production.up.railway.app>** — no install, no keys. Click **Start judge tour** (3 min, no mic needed), or open a waiting patient and talk. |
 | Video | _add the public link_ |
 | Deck | _add the link_ |
 | Status | **Working prototype of the full voice flow.** Build status per milestone: [docs/plan.md](docs/plan.md) |
