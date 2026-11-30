@@ -50,10 +50,19 @@ test("queue is seeded with stats", async () => {
   const { call } = setup();
   const q = await call("GET", "/api/queue");
   assert.equal(q.status, 200);
-  assert.equal(q.json.visits.length, 5);
-  assert.equal(q.json.stats.done, 2);
+  // Default: every day's visits, newest day first.
+  assert.equal(q.json.visits.length, 7);
+  assert.equal(q.json.stats.done, 4);
   assert.equal(q.json.stats.waiting, 3);
   assert.ok(q.json.stats.avgConsultSec > 0);
+  const dates = q.json.visits.map((r: { visit: { visitDate: string } }) => r.visit.visitDate);
+  assert.deepEqual(dates, [...dates].sort().reverse());
+  assert.equal(dates[0], q.json.date);
+
+  const today = await call("GET", `/api/queue?date=${q.json.date}`);
+  assert.equal(today.json.visits.length, 5);
+  assert.equal(today.json.stats.done, 2);
+  assert.equal(today.json.stats.waiting, 3);
 });
 
 test("demo flow: structure, gate, fix, read back, confirm", async () => {

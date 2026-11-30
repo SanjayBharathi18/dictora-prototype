@@ -208,7 +208,7 @@ tells the user what to do next. Mutating routes accept `Idempotency-Key`.
 
 | Method & path | Body → Response | Notes |
 |---|---|---|
-| `GET /api/queue?date=` | → `{ visits: QueueRow[], stats: { waiting, done, avgConsultSec, minutesSavedToday, aiEditRate } }` | Default today (IST) |
+| `GET /api/queue?date=` | → `{ visits: QueueRow[], stats: { waiting, done, avgConsultSec, minutesSavedToday, aiEditRate } }` | No `date`: every day, newest day first (the queue home, "Previous queue"). With `date`: that day only. `date` in the reply is the requested day, else today (IST) |
 | `POST /api/patients/lookup` | `{ phone?, abha?, name?, age? }` → `{ matches: PatientSummary[] }` | Order: phone, ABHA, name+age±2 |
 | `POST /api/patients` | `PatientInput` → `Patient` | New MRN |
 | `GET /api/patients/:id/summary` | → `{ patient, lastVisit: { date, diagnosis[], rx[] } \| null }` | For revisit card and "last time" queries |

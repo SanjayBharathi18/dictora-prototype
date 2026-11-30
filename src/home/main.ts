@@ -27,6 +27,7 @@ const langSelect = form.elements.namedItem("language") as HTMLSelectElement;
 for (const l of LANGUAGES) langSelect.append(h("option", { value: l.code }, `${l.name} · ${l.native}`));
 
 let rows: QueueRow[] = [];
+let today = "";
 let chosenPatient: Patient | null = null;
 let lookupTimer: number | undefined;
 
@@ -83,7 +84,10 @@ if (tourActive() || new URLSearchParams(location.search).get("tour") === "1") vo
 async function load(): Promise<void> {
   const q = await api<{ date: string; visits: QueueRow[]; stats: QueueStats }>("GET", "/queue");
   rows = q.visits;
-  $("#queue-date").textContent = `· ${fmtDate(q.date)}`;
+  today = q.date;
+  const days = new Set(rows.map((r) => r.visit.visitDate)).size;
+  $("#queue-date").textContent =
+    `· all days (${rows.length} ${rows.length === 1 ? "visit" : "visits"} over ${days} ${days === 1 ? "day" : "days"})`;
   renderStats(q.stats);
   renderQueue();
 }
@@ -99,7 +103,7 @@ function renderStats(s: QueueStats): void {
   replace(
     $("#stats"),
     tile(String(s.waiting), "Waiting"),
-    tile(String(s.done), "Seen today"),
+    tile(String(s.done), "Seen"),
     tile(fmtDuration(s.avgConsultSec), "Avg consultation (min:s)"),
     tile(`${s.minutesSavedToday} min`, "Saved vs 4-min baseline", true),
     tile(s.aiEditRate == null ? "—" : `${Math.round(s.aiEditRate * 100)}%`, "AI fields edited by doctor"),
@@ -122,7 +126,7 @@ function renderQueue(): void {
         {},
         h(
           "td",
-          { colspan: 7, class: "empty" },
+          { colspan: 8, class: "empty" },
           "No patients yet. Tap “Add patient by voice” and say the token, name, age and sex.",
         ),
       ),
@@ -152,6 +156,11 @@ function renderQueue(): void {
       return h(
         "tr",
         {},
+        h(
+          "td",
+          { class: "num date" },
+          v.visitDate === today ? h("strong", {}, "Today") : fmtDate(v.visitDate),
+        ),
         h("td", {}, h("span", { class: "token" }, v.tokenNo)),
         h(
           "td",
@@ -184,8 +193,10 @@ function openAdd(): void {
   chosenPatient = null;
   replace(lookupEl);
   errorEl.textContent = "";
-  const used = new Set(rows.map((r) => r.visit.tokenNo));
-  let t = Math.max(0, ...rows.map((r) => r.visit.tokenNo)) + 1;
+  // Tokens are per day: only today's visits decide the next free token.
+  const todays = rows.filter((r) => r.visit.visitDate === today).map((r) => r.visit.tokenNo);
+  const used = new Set(todays);
+  let t = Math.max(0, ...todays) + 1;
   while (used.has(t)) t++;
   field("tokenNo").value = String(t);
   langSelect.value = getPatientLang(cfg.defaultPatientLanguage);

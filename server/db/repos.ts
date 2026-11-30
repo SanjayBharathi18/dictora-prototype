@@ -178,13 +178,16 @@ export function createRepos(db: Db) {
         VisitRow | undefined;
       return r ? toVisit(r) : null;
     },
-    listByDate(date: string): QueueRow[] {
-      const rows = db
-        .prepare(
-          `SELECT v.*, (SELECT COUNT(*) FROM visit pv WHERE pv.patient_id = v.patient_id AND pv.visit_date < v.visit_date) AS prior
-           FROM visit v WHERE v.visit_date = ? ORDER BY v.token_no`,
-        )
-        .all(date) as (VisitRow & { prior: number })[];
+    /** One day's visits by token, or (no date) every visit: newest day first, then by token. */
+    listByDate(date?: string): QueueRow[] {
+      const prior = `(SELECT COUNT(*) FROM visit pv WHERE pv.patient_id = v.patient_id AND pv.visit_date < v.visit_date) AS prior`;
+      const rows = (
+        date
+          ? db
+              .prepare(`SELECT v.*, ${prior} FROM visit v WHERE v.visit_date = ? ORDER BY v.token_no`)
+              .all(date)
+          : db.prepare(`SELECT v.*, ${prior} FROM visit v ORDER BY v.visit_date DESC, v.token_no`).all()
+      ) as (VisitRow & { prior: number })[];
       return rows.map((r) => ({
         visit: toVisit(r),
         patient: patients.get(r.patient_id)!,
@@ -232,7 +235,7 @@ export function createRepos(db: Db) {
       db.prepare("DELETE FROM note WHERE visit_id = ?").run(id);
       db.prepare("DELETE FROM visit WHERE id = ?").run(id);
     },
-    stats(date: string, baselineSec: number): QueueStats {
+    stats(date: string | undefined, baselineSec: number): QueueStats {
       const rows = visits.listByDate(date);
       const done = rows.filter((r) => r.visit.status === "done" && r.visit.durationSeconds != null);
       const avg = done.length

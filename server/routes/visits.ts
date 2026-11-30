@@ -23,9 +23,10 @@ export function visitRoutes(d: Deps) {
   const aiLimit = createRateLimiter(40, 60_000);
 
   r.get("/queue", (c) => {
-    const date = c.req.query("date") ?? todayIst();
+    // No ?date= → every day's visits (newest day first); `date` in the reply is then today.
+    const date = c.req.query("date") || undefined;
     return c.json({
-      date,
+      date: date ?? todayIst(),
       visits: d.repos.visits.listByDate(date),
       stats: d.repos.visits.stats(date, d.cfg.BASELINE_CONSULT_SEC),
     });
