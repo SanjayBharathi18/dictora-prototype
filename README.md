@@ -1,126 +1,92 @@
-# Dictora — the voice scribe for India's OPDs
+<div align="center">
 
-> **The doctor talks. Dictora writes. The patient understands.**
+# Dictora
 
-Built for **India Runs on Voice** (Scaler × Wispr Flow), Healthcare track.
+### The doctor talks. Dictora writes. The patient understands.
 
-| | |
-|---|---|
-| **Live demo** | **<[dictora-prototype-production.up.railway.app](https://dictora-prototype-production.up.railway.app/)>** — no install, no keys. Click **Start judge tour** (3 min, no mic needed), or open a waiting patient and talk. |
-| Video | _add the public link_ |
-| Deck | _add the link_ |
-| Status | **Working prototype of the full voice flow.** Build status per milestone: [docs/plan.md](docs/plan.md) |
+**A voice scribe for busy hospital OPDs in India.**<br>
+The doctor and the patient just talk, in the patient's own language. Dictora writes the record and the prescription, and sends it to the patient's phone.
 
-## What it does
+<a href="https://dictora-prototype-production.up.railway.app/"><img alt="Live demo, hosted on Railway" src="https://img.shields.io/badge/Live_demo-Hosted_on_Railway-0F1E2A?style=for-the-badge&labelColor=0A6E6E"></a>
 
-In a busy Indian OPD the doctor listens, examines, then writes notes and a
-prescription by hand while translating the patient's Tamil, Kannada or Hinglish in
-their head. Dictora makes the consultation voice-first:
+<sub>Built for <b>India Runs on Voice</b> (Scaler × Wispr Flow), Healthcare track.</sub>
 
-0. **Pick the patients' language once** — top-right **Patients speak** picker (Tamil, Hindi, Kannada, Telugu, Bengali, Marathi, English). A regional doctor's patients share one language. The app itself stays in English.
-1. **Consent** — asked aloud in the patient's language; the spoken "yes" is heard.
-2. **Q&A** — doctor and patient just talk. Speech is transcribed in the patient's language and translated to English live. When the doctor stops, Dictora writes the **conversation as Doctor / Patient turns in English** (original words kept), the chief complaint, and allergies/medicines mentioned.
-3. **Diagnosis** — the doctor speaks findings and diagnosis in one go; they become **bullet points** (vitals, exam findings, diagnosis).
-4. **Plan** — tests, injections for the nurse, advice and follow-up, auto-filed as bullets.
-5. **Prescription** — medicines into a typed table. Missing doses/durations, sound-alike drugs and **allergy clashes** are flagged. Every medicine is **read back aloud** for the doctor's "yes"; nothing is final until the doctor confirms.
-6. **Send** — the prescription goes to the **patient's mobile on WhatsApp or SMS**: instructions in the patient's language, the schedule in English, and a link to hear it again. Plus A5 print, lab slip, nurse board, pharmacy view and spoken instructions.
+</div>
 
-Dictora **never suggests** a diagnosis or medicine. It only records and formats what the doctor says.
+---
 
-## Run it locally
+## The problem
 
-### Before you run: add your Gemini key
+An OPD doctor in an Indian hospital sees 60 to 150 patients a day, with a few minutes for each one. A large part of those minutes goes to **writing**: the history, the findings, the diagnosis and the prescription, all by hand. That is time the doctor does not spend looking at the patient.
 
-1. Copy the example environment file:
+The writing is also where things go wrong:
 
-   ```powershell
-   Copy-Item .env.example .env
+- **Language.** The patient speaks Tamil, Kannada or Hinglish. The doctor writes in English and translates in their head, so details get lost.
+- **Patient records.** The record is a paper slip that the patient carries. It is often hard to read, fields are missing, and the next visit starts from zero.
+- **Handover.** The pharmacist has to decode the handwriting. Tests and injections that the doctor orders aloud get lost between the doctor, the nurse and the lab.
+- **The patient.** Many patients cannot read the slip. They go home unsure how to take their medicines.
+- **The queue.** Every minute of writing slows the line. Patients with high token numbers are sent home when the OPD closes.
+
+## The product
+
+- **One language for the clinic.** The doctor picks the language their patients speak, one time. The app itself stays in English.
+- **Consent, then conversation.** Dictora asks the patient for consent aloud, in their language. Then the doctor and the patient talk normally. Dictora transcribes, translates, and writes the conversation as Doctor and Patient turns in English, with the original words kept.
+- **Diagnosis and plan as bullet points.** The doctor speaks the findings, the diagnosis, the tests and the advice. Each one is filed in the right place.
+- **A prescription that is checked.** Medicines go into a typed table. Missing doses, sound-alike drugs and allergy clashes are flagged. Each medicine is read back aloud for the doctor's "yes". Nothing is final until the doctor confirms.
+- **Sent to the patient's phone.** The prescription goes to the patient on WhatsApp or SMS: instructions in their language, the schedule in English, and a link to hear it again.
+- **A record for the next visit.** A returning patient is found by phone number, with the last visit and prescription on screen. The pharmacy and the nurse get their own boards.
+
+Dictora **never suggests** a diagnosis or a medicine. It records and formats what the doctor says, and the doctor checks every line.
+
+## Quick start
+
+### Pathway A: use the hosted demo (recommended)
+
+No install and no setup. Use Chrome or Edge.
+
+1. Open **[dictora-prototype-production.up.railway.app](https://dictora-prototype-production.up.railway.app/)**.
+2. Click **Start judge tour**. It walks through the whole consultation in about 3 minutes, and it needs no microphone.
+3. Or try it yourself: click **Add patient by voice** to start with a new patient (or open a waiting patient from the queue). Pick the language in **Patients speak**, allow the microphone, and go through the tabs: **Q&A → Diagnosis → Plan → Prescription → Send**.
+
+All patients and data in the demo are made up.
+
+### Pathway B: run it on your computer
+
+You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22.18 or later.
+
+1. Get the code:
+
+   ```sh
+   git clone https://github.com/SanjayBharathi18/dictora-prototype.git
+   cd dictora-prototype
    ```
 
-2. Open `.env` and paste your Gemini API key after `GEMINI_API_KEY=` (get one free at
-   <https://aistudio.google.com/apikey>). All other values can stay as they are.
+2. Make your settings file, then open `.env` and add the AI key as the comments in the file explain:
 
-The app **starts without this step** and shows its main screen, but then it runs in
-**Rules mode** (rule-based parsing, "Rules mode" badge) instead of Live AI. The
-Indian-language speech key is already built in (server-side only), so the microphone,
-translation and voice work either way. To run with **zero keys** (Rules mode + browser
-mic), set `USE_BUILTIN_KEYS=off`. All variables are listed in [.env.example](.env.example).
+   ```sh
+   cp .env.example .env
+   ```
 
-### Start it (one command)
+   The app also starts without this step. It then runs in a simpler rule-based mode and shows a **Rules mode** badge.
 
-```powershell
-docker compose up --build
-```
+3. Start the app:
 
-Open <http://localhost:8080>.
+   ```sh
+   docker compose up --build
+   ```
 
-Without Docker (Node 22.18+):
+   Without Docker:
 
-```powershell
-npm install
-```
+   ```sh
+   npm install
+   npm run serve
+   ```
 
-```powershell
-npm run serve
-```
+4. Open <http://localhost:8080> in Chrome or Edge.
 
-Tests and checks: `npm test` (parsers, safety rules, API end to end) · `npm run check` · `npm run format:check`.
+## More
 
-Guides: [Docker + Railway](guides/docker-setup.md) · [Wispr Flow](guides/wispr-flow-setup.md) · [Checklist](guides/setup-checklist.md).
-
-### Try it in 3 minutes
-
-1. Click **Start judge tour** on the home page — a scripted Hindi consultation, no mic needed.
-2. Pick your language in **Patients speak**, open a waiting patient, tap **Patient agreed**, then tap the mic (or `F2`) and talk. Tap again to stop and watch the conversation appear in English.
-3. Speak or type the diagnosis, plan and medicines; confirm; then **Send** the prescription.
-4. Open **Pharmacy** and **Nursing** in the header to see what the other staff receive.
-
-Use Chrome or Edge and allow the microphone.
-
-## How we used Wispr Flow
-
-- **In the product**: every Dictora section has an auto-focused dictation box. With
-  Wispr Flow running, the doctor holds `Ctrl+Win` / `Fn` and speaks findings,
-  diagnosis, plan, corrections and commands ("Dictora confirm"); the text lands in the
-  box and is filed automatically. A drug-and-test **dictionary pack**
-  (`/flow-dictionary.txt`) helps Flow spell medicines right.
-- **In the build**: the team dictated prompts, reviews, docs and commits with Flow.
-
-Details: [docs/integration.md](docs/integration.md).
-
-## Architecture
-
-Vite + TypeScript pages (no framework) · Hono on Node 22 · SQLite · zod · Google
-Gemini (structuring + patient-language text) with rule-based fallbacks · a cloud
-Indian-language speech service (speech-to-text, translation, text-to-speech) with the
-browser's Web Speech API as fallback · one Docker container. See [docs/system.md](docs/system.md).
-
-## Safety and privacy
-
-Doctor is the author · no AI suggestions · every item grounded in what was said ·
-missing-field, sound-alike and allergy flags · spoken read-back per medicine ·
-confirm gate · consent in the patient's language · audio is sent only for
-transcription and **never stored by Dictora** · keys stay on the server · audit log ·
-designed with India's DPDP Act 2023 in mind.
-
-## How we used AI
-
-- Runtime: Google Gemini turns transcripts into structured JSON (conversation turns,
-  findings, diagnosis, plan) and writes patient-language instructions; code validates,
-  grounds and checks every output. A cloud speech service transcribes and translates
-  Indian languages. Prompts are in [prompts/runtime/](prompts/runtime/).
-- Build: the team used AI coding agents (Claude Code / Cursor) with the context
-  harness in this repo (`AGENTS.md`, `docs/`, `prompts/`). A team member can explain every part.
-
-## Repository map
-
-| Path | What |
-|---|---|
-| [AGENTS.md](AGENTS.md) | Rules for coding agents + context map (start here) |
-| [docs/](docs/) | Brief, problem, concept, voice flows, integration, system, AI pipeline, design, screens, documents, plan, demo |
-| [prompts/](prompts/) | Build prompts and runtime LLM prompts |
-| [guides/](guides/) | Human setup: Wispr Flow, Docker + Railway, checklist |
-
-## Licence
-
-MIT (add `LICENSE` before submission). Third-party: Lucide icons (ISC), Inter and Noto fonts (OFL).
+- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output, and anything that was not said is dropped. In the build, the team used AI coding agents with the specs in [`AGENTS.md`](AGENTS.md) and [`docs/`](docs/). A team member can explain every part.
+- **Wispr Flow.** Every dictation box also takes text from Wispr Flow, so the doctor can dictate with it instead of the in-app microphone. See [`docs/integration.md`](docs/integration.md).
+- **Docs.** The design, the voice flows and the setup guides are in [`docs/`](docs/) and [`guides/`](guides/).
+- **Licence.** MIT. Third-party: Lucide icons (ISC), Inter and Noto fonts (OFL).
