@@ -10,6 +10,9 @@ import { createLimits } from "./guard.ts";
 import { patientRoutes } from "./routes/patients.ts";
 import { visitRoutes } from "./routes/visits.ts";
 import { speechRoutes } from "./routes/speech.ts";
+import { authRoutes } from "./routes/auth.ts";
+import { doctorSession } from "./auth/guard.ts";
+import { ensureDefaults } from "./platform/hospitals.ts";
 import { prepareTour, resetDemo } from "./db/seed.ts";
 import { flowDictionary } from "../shared/clinical/formulary.ts";
 import type { AppConfig, TourStart } from "../shared/schemas/api.ts";
@@ -24,6 +27,8 @@ function isDemoAdmin(sent: string | undefined, code: string): boolean {
 
 export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean }) {
   const app = new Hono();
+  // The env clinic and doctor are the default hospital and doctor, at every boot (CH-09.R1.1).
+  ensureDefaults(d.db, d.cfg);
 
   app.use("*", async (c, next) => {
     const reqId = randomUUID().slice(0, 8);
@@ -89,6 +94,8 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
 
   const api = new Hono();
   api.get("/config", (c) => {
+    // A signed-in demo doctor's hospital and name replace the env clinic and doctor (CH-09.R1.4).
+    const signed = doctorSession(c, d);
     const body: AppConfig = {
       llmMode: d.cfg.llmMode,
       sttProvider: d.cfg.sttProvider,
@@ -97,18 +104,40 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
       demo: d.cfg.DEMO_MODE,
       hosted: d.cfg.hosted,
       publicUrl: d.cfg.hosted ? d.cfg.publicUrl : null,
-      clinic: {
-        name: d.cfg.CLINIC_NAME,
-        address: d.cfg.CLINIC_ADDRESS,
-        phone: d.cfg.CLINIC_PHONE,
-        department: d.cfg.CLINIC_DEPARTMENT,
-      },
-      doctor: {
-        name: d.cfg.DOCTOR_NAME,
-        qualification: d.cfg.DOCTOR_QUALIFICATION,
-        regNo: d.cfg.DOCTOR_REG_NO,
-        specialty: d.cfg.DOCTOR_SPECIALTY,
-      },
+      clinic: signed
+        ? {
+            name: signed.hospital.name,
+            address: signed.hospital.address ?? "",
+            phone: signed.hospital.phone ?? "",
+            department: signed.hospital.department ?? signed.doctor.specialty ?? "",
+          }
+        : {
+            name: d.cfg.CLINIC_NAME,
+            address: d.cfg.CLINIC_ADDRESS,
+            phone: d.cfg.CLINIC_PHONE,
+            department: d.cfg.CLINIC_DEPARTMENT,
+          },
+      doctor: signed
+        ? {
+            name: signed.doctor.name,
+            qualification: signed.doctor.qualification ?? "",
+            regNo: signed.doctor.regNo ?? "",
+            specialty: signed.doctor.specialty ?? "",
+          }
+        : {
+            name: d.cfg.DOCTOR_NAME,
+            qualification: d.cfg.DOCTOR_QUALIFICATION,
+            regNo: d.cfg.DOCTOR_REG_NO,
+            specialty: d.cfg.DOCTOR_SPECIALTY,
+          },
+      signedInDoctor: signed
+        ? {
+            id: signed.doctor.id,
+            name: signed.doctor.name,
+            hospitalId: signed.hospital.id,
+            hospitalName: signed.hospital.name,
+          }
+        : null,
     };
     return c.json(body);
   });
@@ -141,6 +170,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
     return c.json(body);
   });
   const limits = createLimits(d.cfg);
+  api.route("/", authRoutes(d, limits));
   api.route("/", speechRoutes(d, limits));
   api.route("/", patientRoutes(d, limits));
   api.route("/", visitRoutes(d, limits));

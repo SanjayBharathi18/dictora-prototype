@@ -3,6 +3,7 @@ import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/components.css";
 import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
+import type { DoctorListItem } from "../../shared/schemas/platform.ts";
 import { LANGUAGES } from "../../shared/i18n/languages.ts";
 import { api, ApiErr } from "./api.ts";
 import { toast } from "./toast.ts";
@@ -116,6 +117,46 @@ function languagePicker(cfg: AppConfig): HTMLElement {
   );
 }
 
+/**
+ * "Demo sign-in" (CH-09.R1.3): pick one of the fictional doctors. Their hospital's queue and boards are
+ * shown, and new visits carry their name. Only in demo mode; there is no real doctor login yet.
+ */
+function doctorPicker(cfg: AppConfig): HTMLElement {
+  const signed = cfg.signedInDoctor;
+  const none = () => h("option", { value: "" }, "Not signed in");
+  const option = (id: string, name: string, hospital: string) =>
+    h("option", { value: id, selected: id === signed?.id ? true : null }, `${name} · ${hospital}`);
+  const select = h(
+    "select",
+    {
+      id: "demo-doctor",
+      class: "lang-select",
+      title: "Demo sign-in with a fictional doctor: their hospital's queue and boards are shown",
+    },
+    none(),
+    signed ? option(signed.id, signed.name, signed.hospitalName) : null,
+  );
+  void api<{ doctors: DoctorListItem[] }>("GET", "/doctors")
+    .then(({ doctors }) =>
+      replace(select, none(), ...doctors.map((x) => option(x.id, x.name, x.hospitalName))),
+    )
+    .catch(() => undefined); // the list stays as it is; the header still works
+  select.addEventListener("change", () => {
+    select.disabled = true;
+    const doctorId = select.value;
+    void (doctorId ? api("POST", "/auth/doctor", { doctorId }) : api("POST", "/auth/doctor/logout", {}))
+      .then(() => location.reload())
+      .finally(() => (select.disabled = false));
+  });
+  return h(
+    "label",
+    { class: "lang-pick", for: "demo-doctor" },
+    icon("stethoscope"),
+    h("span", {}, "Demo sign-in"),
+    select,
+  );
+}
+
 function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
   el.className = "app-header";
   const link = (href: string, label: string, name: PageName, ic: Parameters<typeof icon>[0]) =>
@@ -163,6 +204,7 @@ function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
       "div",
       { class: "header-tools" },
       page === "patient" ? null : languagePicker(cfg),
+      cfg.demo && page !== "patient" ? doctorPicker(cfg) : null,
       modeBadges(cfg),
       sound,
       large,

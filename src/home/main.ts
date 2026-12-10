@@ -38,6 +38,8 @@ for (const l of LANGUAGES) langSelect.append(h("option", { value: l.code }, `${l
 
 let rows: QueueRow[] = [];
 let today = "";
+/** The server's next free token at the signed-in doctor's hospital (CH-09). */
+let nextToken: number | null = null;
 let chosenPatient: Patient | null = null;
 let lookupTimer: number | undefined;
 
@@ -118,13 +120,24 @@ if (clearStaleTour()) {
   void startTour();
 }
 
+// A signed-in demo doctor sees their own hospital's queue (CH-09.R1.4).
+if (cfg.signedInDoctor) {
+  const chip = $("#queue-hospital");
+  chip.textContent = cfg.signedInDoctor.hospitalName;
+  chip.hidden = false;
+}
+
 async function load(): Promise<void> {
-  const q = await api<{ date: string; visits: QueueRow[]; total?: number; stats: QueueStats }>(
-    "GET",
-    "/queue",
-  );
+  const q = await api<{
+    date: string;
+    visits: QueueRow[];
+    total?: number;
+    stats: QueueStats;
+    nextToken?: number;
+  }>("GET", "/queue");
   rows = q.visits;
   today = q.date;
+  nextToken = q.nextToken ?? null;
   const days = new Set(rows.map((r) => r.visit.visitDate)).size;
   const span = `${rows.length} ${rows.length === 1 ? "visit" : "visits"} over ${days} ${days === 1 ? "day" : "days"}`;
   // A long-running shared demo lists only the latest visits (BUG-101).
@@ -250,6 +263,8 @@ function openAdd(): void {
   const used = new Set(todays);
   let t = Math.max(0, ...todays) + 1;
   while (used.has(t)) t++;
+  // Another hospital's tokens are not on this queue: a signed-in doctor gets the server's (CH-09).
+  if (cfg.signedInDoctor && nextToken) t = nextToken;
   field("tokenNo").value = String(t);
   langSelect.value = getPatientLang(cfg.defaultPatientLanguage);
   dialog.showModal();

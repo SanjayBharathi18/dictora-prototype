@@ -73,6 +73,12 @@ export const Visit = z.object({
   shareCode: z.string().nullable(),
   dispensedAt: z.string().nullable(),
   teachBackAt: z.string().nullable(),
+  /** The hospital the visit was made at (CH-09); visits from before CH-09 are at `h-default`. */
+  hospitalId: z.string(),
+  /** Who made the visit: the signed-in doctor, else the env doctor `d-default`; null before CH-09. */
+  doctorId: z.string().nullable(),
+  /** The patient hid it from doctors she shares with. Her own hospital still sees it. */
+  hidden: z.boolean(),
 });
 export type Visit = z.infer<typeof Visit>;
 
@@ -114,7 +120,8 @@ export const LookupInput = z.object({
 
 export const CreateVisitInput = z.object({
   patientId: z.string(),
-  tokenNo: z.number().int().min(1).max(9999),
+  /** Left out: the next free token today at the doctor's hospital (CH-09). */
+  tokenNo: z.number().int().min(1).max(9999).optional(),
 });
 
 export const ConsentInput = Consent.omit({ at: true });
@@ -199,10 +206,16 @@ export const AppConfig = z.object({
   hosted: z.boolean(),
   /** PUBLIC_URL or https://RAILWAY_PUBLIC_DOMAIN; null when not hosted (BUG-042). */
   publicUrl: z.string().nullable(),
+  /** The signed-in doctor's hospital when a doctor is signed in (CH-09), else the env clinic. */
   clinic: z.object({ name: z.string(), address: z.string(), phone: z.string(), department: z.string() }),
+  /** The signed-in doctor when there is one, else the env doctor. */
   doctor: z.object({ name: z.string(), qualification: z.string(), regNo: z.string(), specialty: z.string() }),
+  signedInDoctor: z
+    .object({ id: z.string(), name: z.string(), hospitalId: z.string(), hospitalName: z.string() })
+    .nullable(),
 });
 export type AppConfig = z.infer<typeof AppConfig>;
+export type SignedInDoctor = NonNullable<AppConfig["signedInDoctor"]>;
 
 /** What `POST /api/demo/tour` returns: the demo patient and a free token for today. */
 export type TourStart = { patient: Patient; tokenNo: number };

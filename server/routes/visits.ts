@@ -22,6 +22,8 @@ import { refreshFlags } from "../../shared/clinical/stage-patch.ts";
 import { summary } from "./patients.ts";
 import { LANGUAGES } from "../../shared/i18n/languages.ts";
 import type { Visit } from "../../shared/schemas/api.ts";
+import { doctorSession, scopeHospitalId } from "../auth/guard.ts";
+import { createHospitals, DEFAULT_DOCTOR_ID, DEFAULT_HOSPITAL_ID } from "../platform/hospitals.ts";
 
 /** Longest audit payload kept, as JSON. The app's own events are a few fields (BUG-081 d). */
 const MAX_AUDIT_PAYLOAD_BYTES = 2048;
@@ -41,6 +43,7 @@ const INSTRUCTIONS_EXTRA_MS = 5000;
 
 export function visitRoutes(d: Deps, limits: Limits) {
   const r = new Hono();
+  const hospitals = createHospitals(d.db);
 
   /** A confirmed visit by its share code. The take-home page says "valid for 30 days", so it is. */
   function shareVisit(code: string): Visit {
@@ -64,7 +67,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const out = await patientInstructions({
       note: n.note,
       patient,
-      doctorName: d.cfg.DOCTOR_NAME,
+      doctorName: hospitals.forVisit(visit).doctor?.name ?? d.cfg.DOCTOR_NAME,
       language,
       llm: d.llm,
       speech: d.speech,
@@ -81,26 +84,38 @@ export function visitRoutes(d: Deps, limits: Limits) {
   r.get("/queue", (c) => {
     // No ?date= → every day's visits (newest day first); `date` in the reply is then today.
     // Stats are always for one day: today, or the day asked for (BUG-089).
+    // Only the visits of the signed-in doctor's hospital; with no doctor, the default one (CH-09.R1.4).
     const today = todayIst();
     d.repos.visits.sweepNoShows(today);
+    const hospitalId = scopeHospitalId(c, d);
     const date = c.req.query("date") || undefined;
-    const visits = d.repos.visits.listByDate(date);
+    const visits = d.repos.visits.listByDate(date, undefined, hospitalId);
     return c.json({
       date: date ?? today,
       visits,
       // All days lists the latest visits only; `total` says how many there are (BUG-101).
-      total: date ? visits.length : d.repos.visits.count(),
-      stats: d.repos.visits.stats(date ?? today, d.cfg.BASELINE_CONSULT_SEC),
+      total: date ? visits.length : d.repos.visits.count(hospitalId),
+      stats: d.repos.visits.stats(date ?? today, d.cfg.BASELINE_CONSULT_SEC, hospitalId),
+      // The next free token today at this hospital, for the "Add patient" form (CH-09).
+      nextToken: hospitals.nextToken(hospitalId, today),
     });
   });
 
   r.post("/visits", async (c) => {
-    const { patientId, tokenNo } = await body(c, CreateVisitInput);
+    const input = await body(c, CreateVisitInput);
+    const { patientId } = input;
     if (!d.repos.patients.get(patientId)) throw notFound("Patient");
     const today = todayIst();
+    // The visit is the signed-in doctor's, at their hospital; with no doctor, the default ones (CH-09.R1.4).
+    const signed = doctorSession(c, d);
+    const at = {
+      hospitalId: signed?.hospital.id ?? DEFAULT_HOSPITAL_ID,
+      doctorId: signed?.doctor.id ?? DEFAULT_DOCTOR_ID,
+    };
+    const tokenNo = input.tokenNo ?? hospitals.nextToken(at.hospitalId, today);
     const existing = d.repos.visits.byToken(today, tokenNo);
     if (existing) {
-      if (existing.patientId === patientId) return c.json(existing);
+      if (existing.patientId === patientId && existing.hospitalId === at.hospitalId) return c.json(existing);
       throw new ApiError(
         409,
         "token_taken",
@@ -108,13 +123,14 @@ export function visitRoutes(d: Deps, limits: Limits) {
         "Say or type a different token number.",
       );
     }
-    return c.json(d.repos.visits.create(patientId, tokenNo, today), 201);
+    return c.json(d.repos.visits.create(patientId, tokenNo, today, undefined, at), 201);
   });
 
   r.get("/visits/:id", (c) => {
     const visit = d.repos.visits.get(c.req.param("id"));
     if (!visit) throw notFound("Visit");
-    const s = summary(d, visit.patientId)!;
+    // Her last visit at this hospital only: another hospital's notes come through her share (C18).
+    const s = summary(d, visit.patientId, visit.hospitalId)!;
     const n = d.repos.notes.get(visit.id)!;
     return c.json({
       visit,
@@ -335,7 +351,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
   r.get("/pharmacy", (c) => {
     const date = c.req.query("date") || todayIst(); // "?date=" is today too (BUG-081 a)
     const rows = d.repos.visits
-      .listByDate(date)
+      .listByDate(date, undefined, scopeHospitalId(c, d))
       .filter((q) => q.visit.status === "done")
       // One unreadable note is logged and left out; the board still shows everyone else (BUG-100).
       .flatMap((q) => {
@@ -360,7 +376,9 @@ export function visitRoutes(d: Deps, limits: Limits) {
     if (!q.success)
       throw new ApiError(400, "invalid_query", "Unknown task status.", "Use status=pending or status=done.");
     const { status } = q.data;
-    const list = d.repos.nursing.list(date).filter((t) => !status || t.status === status);
+    const list = d.repos.nursing
+      .list(date, scopeHospitalId(c, d))
+      .filter((t) => !status || t.status === status);
     const tasks = list.map((t) => {
       const v = d.repos.visits.get(t.visitId)!;
       const p = d.repos.patients.get(v.patientId)!;
@@ -389,14 +407,16 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const v = shareVisit(c.req.param("code"));
     const p = d.repos.patients.get(v.patientId)!;
     const n = d.repos.notes.get(v.id)!;
+    // The visit's own hospital and doctor: for the default ones, the env clinic and doctor as before.
+    const place = hospitals.forVisit(v);
     return c.json({
       firstName: p.name.split(" ")[0],
       tokenNo: v.tokenNo,
       date: v.visitDate,
       language: p.preferredLanguage,
       languages: LANGUAGES.map((l) => l.code),
-      clinic: d.cfg.CLINIC_NAME,
-      doctor: d.cfg.DOCTOR_NAME,
+      clinic: place.hospital?.name ?? d.cfg.CLINIC_NAME,
+      doctor: place.doctor?.name ?? d.cfg.DOCTOR_NAME,
       instructions: n.note.patientInstructions,
       rx: n.note.plan.rx.map((x) => ({
         name: x.generic ?? x.drugSpoken,

@@ -51,8 +51,9 @@ const crossSite = () =>
 
 /**
  * Only Dictora's own pages may change data: any web page could otherwise POST a form to a local
- * install, e.g. reset the demo (BUG-086). No cookies or tokens are involved, so checking where the
- * request comes from and that it is JSON (or audio) is enough.
+ * install, e.g. reset the demo (BUG-086). Checking where the request comes from and that it is JSON
+ * (or audio) is enough. The session cookies (CH-09) are SameSite=Lax, so another site's page can't
+ * send them with a write either.
  */
 export function sameOriginWrites(opts: { hosted: boolean; publicHost: string | null }): MiddlewareHandler {
   return async (c, next) => {

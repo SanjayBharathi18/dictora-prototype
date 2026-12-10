@@ -14,13 +14,15 @@ import { todayIst } from "../db/repos.ts";
 import { amountText, rxDisplayName } from "../../shared/clinical/readback.ts";
 import { groundQuickAdd, quickAddPrompt } from "../ai/quick-add.ts";
 import { log } from "../log.ts";
+import { scopeHospitalId } from "../auth/guard.ts";
 
 export function patientRoutes(d: Deps, limits: Limits) {
   const r = new Hono();
 
   r.post("/patients/lookup", async (c) => {
     const q = await body(c, LookupInput);
-    const matches = d.repos.patients.lookup(q).map((p) => summary(d, p.id)!);
+    const hospitalId = scopeHospitalId(c, d);
+    const matches = d.repos.patients.lookup(q).map((p) => summary(d, p.id, hospitalId)!);
     return c.json({ matches });
   });
 
@@ -30,7 +32,7 @@ export function patientRoutes(d: Deps, limits: Limits) {
   });
 
   r.get("/patients/:id/summary", (c) => {
-    const s = summary(d, c.req.param("id"));
+    const s = summary(d, c.req.param("id"), scopeHospitalId(c, d));
     if (!s) throw notFound("Patient");
     return c.json(s);
   });
@@ -67,10 +69,14 @@ export function patientRoutes(d: Deps, limits: Limits) {
   return r;
 }
 
-export function summary(d: Deps, patientId: string): PatientSummary | null {
+/**
+ * A patient and her last confirmed visit. With `hospitalId`, the last visit at that hospital only:
+ * a hospital sees its own notes, and others' only through her share (CH-09, C18).
+ */
+export function summary(d: Deps, patientId: string, hospitalId?: string): PatientSummary | null {
   const patient = d.repos.patients.get(patientId);
   if (!patient) return null;
-  const last = d.repos.visits.lastConfirmed(patientId, todayIst());
+  const last = d.repos.visits.lastConfirmed(patientId, todayIst(), hospitalId);
   return {
     patient,
     lastVisit: last

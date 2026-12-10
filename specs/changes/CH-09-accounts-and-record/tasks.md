@@ -12,7 +12,7 @@ Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
     build `Deps`.
   - Done when: a fresh and an existing database both migrate, and the feature lists run once each.
   - Satisfies: R1.1, R1.2
-- [ ] **T2 — Hospitals, doctors, demo doctor sign-in, config and queue scoping**
+- [x] **T2 — Hospitals, doctors, demo doctor sign-in, config and queue scoping** · ✓ `feat/platform`
   - Files: `server/platform/hospitals.ts`, `server/routes/auth.ts`, `server/app.ts`, `server/routes/visits.ts`,
     `src/lib/shell.ts`.
   - Done when: signing in as Dr Vikram scopes the queue to Banyan Tree; with no doctor, all old tests pass.
@@ -59,3 +59,4 @@ Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
 
 ## Log
 - 2026-12-10: T1 done. Core migration 4 appended (hospitals, doctors, accounts, profiles, OTP, sessions, record items, check-ins; `visit` gains `hospital_id`, `doctor_id`, `hidden`). `migrate()` then runs each feature list in `server/db/migrations/*.ts` once, counted by name in `schema_migration`. `Deps` gains `db`. Tested on a fresh database and on one already at `user_version` 3 (`server/db/connection.test.ts`).
+- 2026-12-10: T2 done. `h-default` and `d-default` are written from the env at every boot (`ensureDefaults`). Demo doctor sign-in (`GET /api/doctors`, `POST /api/auth/doctor`, `/logout`; 404 with `DEMO_MODE=off`) sets `dx_doc` (httpOnly, SameSite=Lax, `Secure` when hosted; only a hash is stored). `/api/config` gains `signedInDoctor`; queue, pharmacy, nursing, lookup and last visit are scoped to the doctor's hospital (default `h-default`); new visits carry `hospital_id` and `doctor_id`, and a left-out token is the hospital's next (501 up away from the default). The shell has a "Demo sign-in" select; the queue shows the hospital.

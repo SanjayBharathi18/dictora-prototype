@@ -54,6 +54,9 @@ type VisitRow = {
   share_code: string | null;
   dispensed_at: string | null;
   teachback_at: string | null;
+  hospital_id: string;
+  doctor_id: string | null;
+  hidden: number;
 };
 
 const StrList = z.array(z.string());
@@ -88,6 +91,9 @@ function toVisit(r: VisitRow): Visit {
     shareCode: r.share_code,
     dispensedAt: r.dispensed_at,
     teachBackAt: r.teachback_at,
+    hospitalId: r.hospital_id,
+    doctorId: r.doctor_id,
+    hidden: r.hidden === 1,
   };
 }
 
@@ -180,12 +186,21 @@ export function createRepos(db: Db) {
       const r = db.prepare("SELECT * FROM visit WHERE id = ?").get(id) as VisitRow | undefined;
       return r ? toVisit(r) : null;
     },
-    /** The visit and its empty note, together or not at all (BUG-099). */
-    create(patientId: string, tokenNo: number, date = todayIst(), id = randomUUID()): Visit {
+    /**
+     * The visit and its empty note, together or not at all (BUG-099). `at` is where and by whom
+     * (CH-09); left out, the visit is at the default hospital with no doctor, as before.
+     */
+    create(
+      patientId: string,
+      tokenNo: number,
+      date = todayIst(),
+      id = randomUUID(),
+      at: { hospitalId?: string; doctorId?: string | null } = {},
+    ): Visit {
       db.transaction(() => {
         db.prepare(
-          "INSERT INTO visit (id, patient_id, visit_date, token_no, status, arrived_at) VALUES (?,?,?,?, 'waiting', ?)",
-        ).run(id, patientId, date, tokenNo, nowIso());
+          "INSERT INTO visit (id, patient_id, visit_date, token_no, status, arrived_at, hospital_id, doctor_id) VALUES (?,?,?,?, 'waiting', ?, ?, ?)",
+        ).run(id, patientId, date, tokenNo, nowIso(), at.hospitalId ?? "h-default", at.doctorId ?? null);
         notes.init(id);
       })();
       return visits.get(id)!;
@@ -197,18 +212,25 @@ export function createRepos(db: Db) {
     },
     /**
      * One day's visits by token, or (no date) the latest `limit` visits: newest day first, then by
-     * token. Two queries, not one per row (BUG-101).
+     * token. Two queries, not one per row (BUG-101). With `hospitalId`, that hospital's only (CH-09);
+     * "returning" means an earlier visit at the same hospital.
      */
-    listByDate(date?: string, limit = ALL_DAYS_MAX): QueueRow[] {
-      const prior = `EXISTS (SELECT 1 FROM visit pv WHERE pv.patient_id = v.patient_id AND pv.visit_date < v.visit_date) AS prior`;
+    listByDate(date?: string, limit = ALL_DAYS_MAX, hospitalId?: string): QueueRow[] {
+      const prior = `EXISTS (SELECT 1 FROM visit pv WHERE pv.patient_id = v.patient_id AND pv.hospital_id = v.hospital_id AND pv.visit_date < v.visit_date) AS prior`;
+      const where = hospitalId ? "AND v.hospital_id = ?" : "";
+      const scope = hospitalId ? [hospitalId] : [];
       const rows = (
         date
           ? db
-              .prepare(`SELECT v.*, ${prior} FROM visit v WHERE v.visit_date = ? ORDER BY v.token_no`)
-              .all(date)
+              .prepare(
+                `SELECT v.*, ${prior} FROM visit v WHERE v.visit_date = ? ${where} ORDER BY v.token_no`,
+              )
+              .all(date, ...scope)
           : db
-              .prepare(`SELECT v.*, ${prior} FROM visit v ORDER BY v.visit_date DESC, v.token_no LIMIT ?`)
-              .all(limit)
+              .prepare(
+                `SELECT v.*, ${prior} FROM visit v WHERE 1 ${where} ORDER BY v.visit_date DESC, v.token_no LIMIT ?`,
+              )
+              .all(...scope, limit)
       ) as (VisitRow & { prior: number })[];
       const ids = [...new Set(rows.map((r) => r.patient_id))];
       const byId = new Map<string, Patient>();
@@ -225,9 +247,13 @@ export function createRepos(db: Db) {
         return patient ? [{ visit: toVisit(r), patient, returning: r.prior > 0 }] : [];
       });
     },
-    /** How many visits there are in all; the all-days list shows at most ALL_DAYS_MAX of them. */
-    count(): number {
-      return (db.prepare("SELECT COUNT(*) AS n FROM visit").get() as { n: number }).n;
+    /** How many visits there are in all (or at one hospital); the all-days list shows at most ALL_DAYS_MAX. */
+    count(hospitalId?: string): number {
+      return (
+        (hospitalId
+          ? db.prepare("SELECT COUNT(*) AS n FROM visit WHERE hospital_id = ?").get(hospitalId)
+          : db.prepare("SELECT COUNT(*) AS n FROM visit").get()) as { n: number }
+      ).n;
     },
     start(id: string): Visit | null {
       db.prepare(
@@ -254,12 +280,28 @@ export function createRepos(db: Db) {
       const r = db.prepare("SELECT * FROM visit WHERE share_code = ?").get(code) as VisitRow | undefined;
       return r ? toVisit(r) : null;
     },
-    lastConfirmed(patientId: string, beforeDate: string): { visit: Visit; note: ConsultationNote } | null {
-      const r = db
-        .prepare(
-          "SELECT * FROM visit WHERE patient_id = ? AND status = 'done' AND visit_date < ? ORDER BY visit_date DESC LIMIT 1",
-        )
-        .get(patientId, beforeDate) as VisitRow | undefined;
+    /**
+     * The latest confirmed visit before a day. With `hospitalId`, at that hospital only: a hospital
+     * sees its own visits, and others only through the patient's share (B1, C18).
+     */
+    lastConfirmed(
+      patientId: string,
+      beforeDate: string,
+      hospitalId?: string,
+    ): { visit: Visit; note: ConsultationNote } | null {
+      const r = (
+        hospitalId
+          ? db
+              .prepare(
+                "SELECT * FROM visit WHERE patient_id = ? AND status = 'done' AND visit_date < ? AND hospital_id = ? ORDER BY visit_date DESC LIMIT 1",
+              )
+              .get(patientId, beforeDate, hospitalId)
+          : db
+              .prepare(
+                "SELECT * FROM visit WHERE patient_id = ? AND status = 'done' AND visit_date < ? ORDER BY visit_date DESC LIMIT 1",
+              )
+              .get(patientId, beforeDate)
+      ) as VisitRow | undefined;
       if (!r) return null;
       const n = notes.tryGet(r.id);
       return n ? { visit: toVisit(r), note: n.note } : null;
@@ -280,12 +322,17 @@ export function createRepos(db: Db) {
         db.prepare("DELETE FROM visit WHERE id = ?").run(id);
       })();
     },
-    /** Stats for one day. "minutesSavedToday" and "waiting" mean nothing summed over all days (BUG-089). */
-    stats(date: string, baselineSec: number): QueueStats {
+    /**
+     * Stats for one day (at one hospital, when given). "minutesSavedToday" and "waiting" mean nothing
+     * summed over all days (BUG-089).
+     */
+    stats(date: string, baselineSec: number, hospitalId?: string): QueueStats {
       // Counted in SQL: no patients loaded, no audit rows parsed in JavaScript (BUG-101).
+      const where = hospitalId ? "AND hospital_id = ?" : "";
+      const scope = hospitalId ? [hospitalId] : [];
       const rows = db
-        .prepare("SELECT status, duration_seconds FROM visit WHERE visit_date = ?")
-        .all(date) as { status: string; duration_seconds: number | null }[];
+        .prepare(`SELECT status, duration_seconds FROM visit WHERE visit_date = ? ${where}`)
+        .all(date, ...scope) as { status: string; duration_seconds: number | null }[];
       const done = rows.filter((r) => r.status === "done" && r.duration_seconds != null);
       const avg = done.length
         ? Math.round(done.reduce((s, r) => s + r.duration_seconds!, 0) / done.length)
@@ -300,9 +347,9 @@ export function createRepos(db: Db) {
              COALESCE(SUM(a.type = 'edit' AND json_type(a.payload_json, '$.aiFilled') = 'true'), 0) AS edits,
              COALESCE(SUM(a.type = 'dictation' AND json_extract(a.payload_json, '$.source') = 'wispr'), 0) AS wispr
            FROM audit_event a JOIN visit v ON v.id = a.visit_id
-           WHERE v.visit_date = ? AND a.type IN ('ai_fill', 'edit', 'dictation') AND json_valid(a.payload_json)`,
+           WHERE v.visit_date = ? ${hospitalId ? "AND v.hospital_id = ?" : ""} AND a.type IN ('ai_fill', 'edit', 'dictation') AND json_valid(a.payload_json)`,
         )
-        .get(date) as { aiFilled: number; edits: number; wispr: number };
+        .get(date, ...scope) as { aiFilled: number; edits: number; wispr: number };
       const { aiFilled, edits, wispr } = ev;
       return {
         waiting: rows.filter((r) => r.status === "waiting").length,
@@ -445,7 +492,11 @@ export function createRepos(db: Db) {
         "INSERT OR IGNORE INTO nursing_task (id, visit_id, order_id, summary, status, created_at) VALUES (?,?,?,?, 'pending', ?)",
       ).run(randomUUID(), visitId, orderId, summary, nowIso());
     },
-    list(date: string): {
+    /** One day's tasks (at one hospital, when given), newest first. */
+    list(
+      date: string,
+      hospitalId?: string,
+    ): {
       id: string;
       visitId: string;
       summary: string;
@@ -457,9 +508,9 @@ export function createRepos(db: Db) {
       return (
         db
           .prepare(
-            `SELECT t.* FROM nursing_task t JOIN visit v ON v.id = t.visit_id WHERE v.visit_date = ? ORDER BY t.created_at DESC`,
+            `SELECT t.* FROM nursing_task t JOIN visit v ON v.id = t.visit_id WHERE v.visit_date = ? ${hospitalId ? "AND v.hospital_id = ?" : ""} ORDER BY t.created_at DESC`,
           )
-          .all(date) as {
+          .all(date, ...(hospitalId ? [hospitalId] : [])) as {
           id: string;
           visit_id: string;
           summary: string;
