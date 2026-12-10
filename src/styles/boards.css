@@ -94,3 +94,124 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Patient app (/me/, CH-09): the patient page's look, with room for long words and big taps. */
+.me-app .btn {
+  white-space: normal;
+  text-align: center;
+}
+
+.me-app .error-text {
+  color: var(--c-danger);
+  font-weight: 600;
+  min-height: 1.5em;
+}
+
+.me-head .brand .mark {
+  width: 36px;
+  height: 36px;
+}
+
+.me-who {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
+}
+
+.me-back {
+  justify-self: start;
+}
+
+.me-banner {
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  padding: var(--s-2) var(--s-3);
+}
+
+.me-code {
+  font-size: var(--t-3xl);
+  font-weight: 750;
+  letter-spacing: 0.2em;
+}
+
+.me-profile {
+  justify-content: flex-start;
+  text-align: start;
+  padding: var(--s-3) var(--s-4);
+}
+
+.me-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: var(--s-3);
+}
+
+.me-tiles .btn {
+  min-height: 88px;
+  flex-direction: column;
+  padding: var(--s-3);
+}
+
+.me-dose {
+  display: grid;
+  gap: var(--s-3);
+}
+
+.me-what {
+  font-size: var(--t-lg);
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+.me-answer {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: var(--s-2);
+}
+
+.me-lines {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: var(--s-2);
+}
+
+.me-lines li {
+  padding: var(--s-2) var(--s-3);
+  background: var(--c-bg);
+  border-radius: var(--r-sm);
+}
+
+.me-transcript .orig {
+  font-size: var(--t-lg);
+}
+
+.me-ask .me-question {
+  font-size: var(--t-xl);
+  line-height: 1.6;
+}
+
+.me-ask-mic {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-2);
+  text-align: center;
+}
+
+.me-ask .mic-label {
+  max-width: none;
+  min-height: 1.5em;
+}
+
+.me-yesno {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-3);
+}
+
+.me-yesno .btn[aria-pressed="true"] {
+  outline: 3px solid var(--c-primary);
+  outline-offset: 2px;
+}

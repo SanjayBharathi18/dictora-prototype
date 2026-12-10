@@ -273,7 +273,8 @@ const ADVICE: { match: RegExp; text: Record<LangCode, string> }[] = [
   },
 ];
 
-function adviceText(text: string, lang: LangCode): string {
+/** A doctor's advice in her language when it is a common one, else as the doctor said it. */
+export function adviceText(text: string, lang: LangCode): string {
   return ADVICE.find((a) => a.match.test(text))?.text[lang] ?? text;
 }
 
@@ -299,6 +300,22 @@ function doseText(rx: RxItem, w: Words): string {
   return rx.dose.replace(/tablet/, w.tablet).replace(/capsule/, w.capsule);
 }
 
+/** One medicine as the instructions say it: "PARACETAMOL 650 — 1 tablet, morning and night, after food, for 3 days." */
+export function rxInstructionLine(rx: RxItem, lang: LangCode): string {
+  const w = WORDS[lang];
+  const name = [rxDisplayName(rx), rx.strength?.replace(/\s*(mg|mcg|ml|g|%)$/i, "")]
+    .filter(Boolean)
+    .join(" ");
+  const timing =
+    rx.timing && rx.timing !== "any" && !(rx.timing === "bedtime" && rx.pattern === "0-0-1")
+      ? w[rx.timing]
+      : "";
+  const dur =
+    rx.durationValue != null && rx.durationUnit ? w.forDuration(rx.durationValue, w[rx.durationUnit]) : "";
+  const bits = [doseText(rx, w), whenText(rx, w), timing, dur].filter(Boolean).join(", ");
+  return `${name} — ${bits}${w.stop}`;
+}
+
 export function templateInstructions(
   note: ConsultationNote,
   lang: LangCode,
@@ -307,19 +324,7 @@ export function templateInstructions(
 ): string {
   const w = WORDS[lang];
   const lines: string[] = [w.hello(patientFirstName)];
-  for (const rx of note.plan.rx) {
-    const name = [rxDisplayName(rx), rx.strength?.replace(/\s*(mg|mcg|ml|g|%)$/i, "")]
-      .filter(Boolean)
-      .join(" ");
-    const timing =
-      rx.timing && rx.timing !== "any" && !(rx.timing === "bedtime" && rx.pattern === "0-0-1")
-        ? w[rx.timing]
-        : "";
-    const dur =
-      rx.durationValue != null && rx.durationUnit ? w.forDuration(rx.durationValue, w[rx.durationUnit]) : "";
-    const bits = [doseText(rx, w), whenText(rx, w), timing, dur].filter(Boolean).join(", ");
-    lines.push(`${name} — ${bits}${w.stop}`);
-  }
+  for (const rx of note.plan.rx) lines.push(rxInstructionLine(rx, lang));
   for (const a of note.plan.advice) lines.push(adviceText(a.text, lang));
   const fu = note.plan.followUp;
   if (fu?.afterValue != null && fu.afterUnit) {
