@@ -29,7 +29,7 @@ const llm = createLlm(cfg);
 const speech = createSpeech(cfg);
 const distDir = relative(process.cwd(), fileURLToPath(new URL("../dist/", import.meta.url))) || ".";
 
-const app = createApp({ cfg, repos, llm, speech, prompts }, { distDir, ready: () => ready });
+const app = createApp({ cfg, db, repos, llm, speech, prompts }, { distDir, ready: () => ready });
 const server = serve({ fetch: app.fetch, port: cfg.PORT, hostname: cfg.HOST }, (info) => {
   ready = true;
   log("info", "started", {

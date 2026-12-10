@@ -12,10 +12,11 @@ import { leakedIds, runProbe } from "./juror-probe.ts";
 
 test("the juror probe passes locally with zero keys", async () => {
   const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on" } as NodeJS.ProcessEnv);
-  const repos = createRepos(openDb(":memory:"));
+  const db = openDb(":memory:");
+  const repos = createRepos(db);
   seedIfEmpty(repos);
   const app = createApp(
-    { cfg, repos, llm: null, speech: null, prompts: loadPrompts() },
+    { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },
   );
   const viaApp = ((url: string | URL | Request, init?: RequestInit) =>

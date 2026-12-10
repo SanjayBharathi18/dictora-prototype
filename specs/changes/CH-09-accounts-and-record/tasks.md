@@ -7,7 +7,7 @@ title: Accounts, hospitals and the record — Tasks
 
 Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
 
-- [ ] **T1 — Core migration, feature migration runner, `Deps.db`**
+- [x] **T1 — Core migration, feature migration runner, `Deps.db`** · ✓ `feat/platform`
   - Files: `server/db/connection.ts`, `server/db/migrations/*.ts`, `server/http.ts`, `server/main.ts`, tests that
     build `Deps`.
   - Done when: a fresh and an existing database both migrate, and the feature lists run once each.
@@ -58,3 +58,4 @@ Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
 | R7 | T9 |
 
 ## Log
+- 2026-12-10: T1 done. Core migration 4 appended (hospitals, doctors, accounts, profiles, OTP, sessions, record items, check-ins; `visit` gains `hospital_id`, `doctor_id`, `hidden`). `migrate()` then runs each feature list in `server/db/migrations/*.ts` once, counted by name in `schema_migration`. `Deps` gains `db`. Tested on a fresh database and on one already at `user_version` 3 (`server/db/connection.test.ts`).

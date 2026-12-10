@@ -2,6 +2,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
 import type { Config } from "./config.ts";
+import type { Db } from "./db/connection.ts";
 import type { Repos } from "./db/repos.ts";
 import type { LlmCall } from "./ai/llm.ts";
 import type { PromptName } from "./ai/prompts.ts";
@@ -9,6 +10,8 @@ import type { Speech } from "./speech.ts";
 
 export type Deps = {
   cfg: Config;
+  /** The database itself: a feature builds its own repo factory from it (CH-09 scaffold). */
+  db: Db;
   repos: Repos;
   llm: LlmCall | null;
   speech: Speech | null;

@@ -17,10 +17,11 @@ function setup(env: Record<string, string> = {}, deps: { speech?: Speech } = {})
     DEMO_MODE: "on",
     ...env,
   } as NodeJS.ProcessEnv);
-  const repos = createRepos(openDb(":memory:"));
+  const db = openDb(":memory:");
+  const repos = createRepos(db);
   seedIfEmpty(repos);
   const app = createApp(
-    { cfg, repos, llm: null, speech: deps.speech ?? null, prompts: loadPrompts() },
+    { cfg, db, repos, llm: null, speech: deps.speech ?? null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },
   );
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
@@ -606,10 +607,11 @@ function setupLive(llm: FakeLlm, env: Record<string, string> = {}) {
     LLM_MODE: "live",
     ...env,
   } as NodeJS.ProcessEnv);
-  const repos = createRepos(openDb(":memory:"));
+  const db = openDb(":memory:");
+  const repos = createRepos(db);
   seedIfEmpty(repos);
   const app = createApp(
-    { cfg, repos, llm, speech: null, prompts: loadPrompts() },
+    { cfg, db, repos, llm, speech: null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },
   );
   const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {

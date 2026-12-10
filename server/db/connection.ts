@@ -1,10 +1,17 @@
 import Database from "better-sqlite3";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { migrations as p4share } from "./migrations/p4share.ts";
+import { migrations as p4sources } from "./migrations/p4sources.ts";
+import { migrations as p2 } from "./migrations/p2.ts";
+import { migrations as p3 } from "./migrations/p3.ts";
+import { migrations as p1 } from "./migrations/p1.ts";
+import { migrations as p5 } from "./migrations/p5.ts";
 
 export type Db = Database.Database;
 
-const MIGRATIONS: string[] = [
+/** The core schema, counted in SQLite's `user_version`. Append only: never edit a merged migration. */
+export const MIGRATIONS: string[] = [
   `
   CREATE TABLE patient (
     id TEXT PRIMARY KEY, mrn TEXT UNIQUE NOT NULL,
@@ -42,6 +49,56 @@ const MIGRATIONS: string[] = [
   `ALTER TABLE transcript_segment ADD COLUMN english TEXT;`,
   // 3: a visit's transcript is read by visit, in time order (BUG-101).
   `CREATE INDEX IF NOT EXISTS segment_visit ON transcript_segment(visit_id, at);`,
+  // 4 (CH-09): hospitals and doctors, phone accounts and their profiles, sessions, the record's own
+  // items and dose check-ins. Every existing visit belongs to the default hospital from the env.
+  `
+  CREATE TABLE schema_migration (feature TEXT PRIMARY KEY, version INTEGER NOT NULL);
+  CREATE TABLE hospital (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'hospital',
+    ownership TEXT NOT NULL DEFAULT 'private' CHECK (ownership IN ('private','public')),
+    address TEXT, city TEXT, state TEXT, pincode TEXT, phone TEXT, lat REAL, lng REAL,
+    department TEXT, pmjay_json TEXT NOT NULL DEFAULT '{}', demo INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+  CREATE TABLE doctor (id TEXT PRIMARY KEY, hospital_id TEXT NOT NULL REFERENCES hospital(id), name TEXT NOT NULL,
+    qualification TEXT, specialty TEXT, reg_no TEXT, languages_json TEXT NOT NULL DEFAULT '[]',
+    demo INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+  ALTER TABLE visit ADD COLUMN hospital_id TEXT NOT NULL DEFAULT 'h-default';
+  ALTER TABLE visit ADD COLUMN doctor_id TEXT;
+  ALTER TABLE visit ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;
+  CREATE INDEX visit_hospital ON visit(hospital_id, visit_date);
+  CREATE TABLE account (id TEXT PRIMARY KEY, phone TEXT UNIQUE NOT NULL, ui_language TEXT, created_at TEXT NOT NULL);
+  CREATE TABLE account_patient (account_id TEXT NOT NULL REFERENCES account(id), patient_id TEXT NOT NULL REFERENCES patient(id),
+    role TEXT NOT NULL CHECK (role IN ('self','family')), relation TEXT, consent_json TEXT,
+    created_at TEXT NOT NULL, removed_at TEXT, PRIMARY KEY (account_id, patient_id));
+  CREATE TABLE otp (phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+  CREATE TABLE session (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('patient','doctor')),
+    account_id TEXT, doctor_id TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);
+  CREATE TABLE record_item (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patient(id),
+    kind TEXT NOT NULL CHECK (kind IN ('upload','recording','abha','guest_note')), title TEXT NOT NULL, item_date TEXT,
+    source TEXT NOT NULL, author TEXT, file_path TEXT, mime TEXT, pages INTEGER, text TEXT, extract_json TEXT,
+    extract_mode TEXT, hidden INTEGER NOT NULL DEFAULT 0, demo INTEGER NOT NULL DEFAULT 0, created_by TEXT,
+    created_at TEXT NOT NULL);
+  CREATE INDEX record_item_patient ON record_item(patient_id, item_date);
+  CREATE TABLE checkin (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL, visit_id TEXT, rx_item_id TEXT, medicine TEXT,
+    due_at TEXT NOT NULL, answer TEXT NOT NULL CHECK (answer IN ('taken','not_taken','unsure')),
+    method TEXT NOT NULL CHECK (method IN ('voice','tap')), by_account TEXT, feeling_json TEXT, created_at TEXT NOT NULL);
+  CREATE INDEX checkin_patient ON checkin(patient_id, due_at);
+  `,
+];
+
+/**
+ * One feature's own migrations (`server/db/migrations/<feature>.ts`), counted by name in
+ * `schema_migration`, so changes built in parallel never fight over `user_version`.
+ */
+export type FeatureMigrations = { feature: string; migrations: readonly string[] };
+
+/** Run after the core list, in this order (CH-10, CH-11, CH-12, CH-13, CH-14, CH-15). */
+export const FEATURE_MIGRATIONS: readonly FeatureMigrations[] = [
+  { feature: "p4share", migrations: p4share },
+  { feature: "p4sources", migrations: p4sources },
+  { feature: "p2", migrations: p2 },
+  { feature: "p3", migrations: p3 },
+  { feature: "p1", migrations: p1 },
+  { feature: "p5", migrations: p5 },
 ];
 
 export function openDb(dataDir: string, file = "dictora.db"): Db {
@@ -58,12 +115,29 @@ export function openDb(dataDir: string, file = "dictora.db"): Db {
   return db;
 }
 
-function migrate(db: Db): void {
+/**
+ * Brings the schema up to date: the core migrations first, then each feature's list in order.
+ * Every migration runs once, in its own transaction with its counter, so a failed one changes nothing.
+ */
+export function migrate(db: Db, features: readonly FeatureMigrations[] = FEATURE_MIGRATIONS): void {
   const current = db.pragma("user_version", { simple: true }) as number;
   for (let v = current; v < MIGRATIONS.length; v++) {
     db.transaction(() => {
       db.exec(MIGRATIONS[v]!);
       db.pragma(`user_version = ${v + 1}`);
     })();
+  }
+  const done = db.prepare("SELECT version FROM schema_migration WHERE feature = ?");
+  const bump = db.prepare(
+    "INSERT INTO schema_migration (feature, version) VALUES (?, ?) ON CONFLICT (feature) DO UPDATE SET version = excluded.version",
+  );
+  for (const f of features) {
+    const ran = (done.get(f.feature) as { version: number } | undefined)?.version ?? 0;
+    for (let v = ran; v < f.migrations.length; v++) {
+      db.transaction(() => {
+        db.exec(f.migrations[v]!);
+        bump.run(f.feature, v + 1);
+      })();
+    }
   }
 }
