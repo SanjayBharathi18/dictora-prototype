@@ -15,7 +15,7 @@ import { ApiError, body, deadline, notFound, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
 import { nowIso, todayIst } from "../db/repos.ts";
 import { runStage } from "../ai/stage-runner.ts";
-import { patientInstructions } from "../ai/instructions.ts";
+import { visitInstructions } from "../platform/record.ts";
 import { blockingIssues } from "../../shared/clinical/gates.ts";
 import { assertCaptureAllowed } from "../consent.ts";
 import { refreshFlags } from "../../shared/clinical/stage-patch.ts";
@@ -52,31 +52,6 @@ export function visitRoutes(d: Deps, limits: Limits) {
     if (v.confirmedAt && Date.now() - Date.parse(v.confirmedAt) > 30 * 86_400_000)
       throw new ApiError(404, "expired", "This link has expired.", "Ask the hospital for a new printout.");
     return v;
-  }
-
-  /** Patient instructions in one language; cached in the note once it is confirmed. */
-  async function instructionsFor(
-    visit: Visit,
-    language: LangCode,
-    signal: AbortSignal,
-  ): Promise<{ text: string; mode: string }> {
-    const patient = d.repos.patients.get(visit.patientId)!;
-    const n = d.repos.notes.get(visit.id)!;
-    const cached = n.locked ? n.note.patientInstructions[language] : undefined;
-    if (cached) return { text: cached, mode: "cached" };
-    const out = await patientInstructions({
-      note: n.note,
-      patient,
-      doctorName: hospitals.forVisit(visit).doctor?.name ?? d.cfg.DOCTOR_NAME,
-      language,
-      llm: d.llm,
-      speech: d.speech,
-      live: d.cfg.llmMode === "live",
-      system: d.prompts.instructions,
-      signal,
-    });
-    if (n.locked) d.repos.notes.cacheInstructions(visit.id, language, out.text);
-    return out;
   }
 
   const instructionsDeadline = (c: Context) => deadline(c, d.cfg.LLM_TIMEOUT_MS + INSTRUCTIONS_EXTRA_MS);
@@ -269,7 +244,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
         "Patient instructions are made from the confirmed note.",
         "Confirm the consultation first.",
       );
-    return c.json(await instructionsFor(visit, language, instructionsDeadline(c)));
+    return c.json(await visitInstructions(d, visit, language, instructionsDeadline(c)));
   });
 
   r.post("/visits/:id/confirm", async (c) => {
@@ -444,7 +419,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
         "These instructions are not final yet.",
         "Ask the doctor or the pharmacist.",
       );
-    const out = await instructionsFor(v, lang.data, instructionsDeadline(c));
+    const out = await visitInstructions(d, v, lang.data, instructionsDeadline(c));
     return c.json({ text: out.text, cached: out.mode === "cached" });
   });
 

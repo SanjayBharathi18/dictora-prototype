@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LangCode } from "./api.ts";
+import { DiagnosisItem, Plan } from "./note.ts";
 
 /**
  * Shapes of the patient-first platform (CH-09): hospitals and doctors, phone accounts and the
@@ -96,3 +97,112 @@ export const NewProfile = z.object({
   sex: z.enum(["M", "F", "O"]).nullable(),
   preferredLanguage: LangCode,
 });
+
+/** `PATCH /api/me`: the account's own interface language, or null to follow each profile's. */
+export const MePatch = z.object({ uiLanguage: LangCode.nullable() });
+
+/** `PATCH /api/me/patients/:pid`: her language. */
+export const ProfilePatch = z.object({ preferredLanguage: LangCode });
+
+/** `PATCH /api/me/patients/:pid/visits/:vid` and `.../items/:iid`. */
+export const HiddenPatch = z.object({ hidden: z.boolean() });
+
+/**
+ * The only source labels (platform.md §4.0, C19). The text comes from `sourceLabel()` in
+ * `shared/record/provenance.ts`, so a label reads the same everywhere.
+ */
+export const SourceKey = z.enum([
+  "doctor_confirmed",
+  "transcript",
+  "patient_recording",
+  "ai_read_upload",
+  "abha_demo",
+  "guest_note",
+]);
+export type SourceKey = z.infer<typeof SourceKey>;
+
+export const SourceLabel = z.object({ key: SourceKey, text: z.string() });
+export type SourceLabel = z.infer<typeof SourceLabel>;
+
+/** The kinds of `record_item` (CH-11 fills them). */
+export const RecordItemKind = z.enum(["upload", "recording", "abha", "guest_note"]);
+export type RecordItemKind = z.infer<typeof RecordItemKind>;
+
+/** One line of her record timeline: a confirmed visit at any hospital, or a record item (R4.1). */
+export const TimelineEntry = z.object({
+  type: z.enum(["visit", "item"]),
+  id: z.string(),
+  /** YYYY-MM-DD; an item may have no date. */
+  date: z.string().nullable(),
+  /** Visits: the diagnoses as the doctor wrote them (else the complaint). Items: their title. */
+  title: z.string(),
+  hospital: z.string().nullable(),
+  doctor: z.string().nullable(),
+  label: SourceLabel,
+  /** Visits: the medicines, as written. Items: the start of their text. */
+  summary: z.string(),
+  /** Hidden from doctors she shares with; still in her own timeline (R4.4). */
+  hidden: z.boolean(),
+  demo: z.boolean(),
+  /** Visits: the diagnoses, as written. Items: []. */
+  diagnoses: z.array(z.string()),
+  /** Visits: how many medicines. Items: 0. */
+  rxCount: z.number(),
+  /** Items: what kind. Visits: null. */
+  kind: RecordItemKind.nullable(),
+});
+export type TimelineEntry = z.infer<typeof TimelineEntry>;
+
+/** `GET /api/me/patients/:pid/record`. */
+export const RecordResponse = z.object({ profile: Profile, entries: z.array(TimelineEntry) });
+export type RecordResponse = z.infer<typeof RecordResponse>;
+
+/** One stored line of the visit's conversation: the original words and the English. */
+export const TranscriptLine = z.object({
+  speaker: z.string(),
+  lang: z.string(),
+  text: z.string(),
+  english: z.string().nullable(),
+  at: z.string(),
+});
+export type TranscriptLine = z.infer<typeof TranscriptLine>;
+
+/** `GET /api/me/patients/:pid/visits/:vid`: one confirmed visit, as her doctor confirmed it (R4.3). */
+export const PatientVisit = z.object({
+  id: z.string(),
+  patientId: z.string(),
+  date: z.string(),
+  hospital: Hospital.nullable(),
+  doctor: Doctor.nullable(),
+  label: SourceLabel,
+  hidden: z.boolean(),
+  demo: z.boolean(),
+  chiefComplaint: z.string().nullable(),
+  diagnosis: z.array(DiagnosisItem),
+  plan: Plan,
+  transcript: z.array(TranscriptLine),
+  transcriptLabel: SourceLabel,
+});
+export type PatientVisit = z.infer<typeof PatientVisit>;
+
+/** `POST /api/me/patients/:pid/family`: a recorded yes, in her language, comes first (R3.2, C4). */
+export const FamilyInvite = z.object({
+  phone: z.string().min(1).max(24),
+  relation: z.string().trim().min(1).max(40),
+  consent: z.object({
+    given: z.boolean(),
+    method: z.enum(["voice", "tap"]),
+    transcript: z.string().max(500).nullable(),
+    language: LangCode,
+  }),
+});
+export type FamilyInvite = z.infer<typeof FamilyInvite>;
+
+/** One family member who can open her profile (`GET /api/me/patients/:pid/family`). */
+export const FamilyMember = z.object({
+  accountId: z.string(),
+  phoneMasked: z.string(),
+  relation: z.string().nullable(),
+  since: z.string(),
+});
+export type FamilyMember = z.infer<typeof FamilyMember>;

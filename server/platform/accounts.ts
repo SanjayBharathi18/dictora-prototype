@@ -3,7 +3,14 @@ import type { Db } from "../db/connection.ts";
 import { nowIso } from "../db/repos.ts";
 import { maskedPhone } from "../../shared/patient/phone.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
-import type { Account, Me, Profile, Role } from "../../shared/schemas/platform.ts";
+import type {
+  Account,
+  FamilyInvite,
+  FamilyMember,
+  Me,
+  Profile,
+  Role,
+} from "../../shared/schemas/platform.ts";
 
 /**
  * Phone accounts and the profiles they reach (CH-09.R2, R3). An account is a phone number; it reaches
@@ -98,6 +105,60 @@ export function createAccounts(db: Db) {
     },
     me(a: AccountRow): Me {
       return { account: accounts.out(a), profiles: accounts.profiles(a.id) };
+    },
+    setUiLanguage(accountId: string, lang: LangCode | null): void {
+      db.prepare("UPDATE account SET ui_language = ? WHERE id = ?").run(lang, accountId);
+    },
+    /** Who else can open her profile: live family links, oldest first. */
+    family(patientId: string): FamilyMember[] {
+      return (
+        db
+          .prepare(
+            `SELECT a.id, a.phone, ap.relation, ap.created_at FROM account_patient ap JOIN account a ON a.id = ap.account_id
+             WHERE ap.patient_id = ? AND ap.role = 'family' AND ap.removed_at IS NULL ORDER BY ap.created_at, a.id`,
+          )
+          .all(patientId) as { id: string; phone: string; relation: string | null; created_at: string }[]
+      ).map((r) => ({
+        accountId: r.id,
+        phoneMasked: maskedPhone(r.phone),
+        relation: r.relation,
+        since: r.created_at,
+      }));
+    },
+    /**
+     * Gives a phone `family` access to her profile, with her recorded yes (R3.2, C4). The phone's
+     * account is made if new. A removed member invited again gets access back; an account that is
+     * already hers (`self`) is left as it is. Returns the member's account id.
+     */
+    invite(
+      patientId: string,
+      phone: string,
+      relation: string,
+      consent: FamilyInvite["consent"],
+      by: string,
+    ): string {
+      return db.transaction(() => {
+        const member = accounts.ensure(phone);
+        const at = nowIso();
+        db.prepare(
+          `INSERT INTO account_patient (account_id, patient_id, role, relation, consent_json, created_at)
+           VALUES (?, ?, 'family', ?, ?, ?)
+           ON CONFLICT (account_id, patient_id) DO UPDATE SET relation = excluded.relation,
+             consent_json = excluded.consent_json, created_at = excluded.created_at, removed_at = NULL
+           WHERE account_patient.role = 'family'`,
+        ).run(member.id, patientId, relation, JSON.stringify({ ...consent, at, by }), at);
+        return member.id;
+      })();
+    },
+    /** Ends a family member's access at once (R3.3). False when there was no live family link. */
+    remove(patientId: string, accountId: string): boolean {
+      return (
+        db
+          .prepare(
+            "UPDATE account_patient SET removed_at = ? WHERE patient_id = ? AND account_id = ? AND role = 'family' AND removed_at IS NULL",
+          )
+          .run(nowIso(), patientId, accountId).changes > 0
+      );
     },
     /** The account's live access to a patient, or null (none, or removed). */
     access(accountId: string, patientId: string): Access | null {

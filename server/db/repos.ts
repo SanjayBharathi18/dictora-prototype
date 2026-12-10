@@ -306,6 +306,20 @@ export function createRepos(db: Db) {
       const n = notes.tryGet(r.id);
       return n ? { visit: toVisit(r), note: n.note } : null;
     },
+    /** Her confirmed visits at every hospital, newest first: her own record (CH-09.R4.1). */
+    confirmedFor(patientId: string): Visit[] {
+      return (
+        db
+          .prepare(
+            "SELECT * FROM visit WHERE patient_id = ? AND status = 'done' ORDER BY visit_date DESC, confirmed_at DESC",
+          )
+          .all(patientId) as VisitRow[]
+      ).map(toVisit);
+    },
+    /** She hides a visit from doctors she shares with, or shows it again (CH-09.R4.4). */
+    setHidden(id: string, hidden: boolean): void {
+      db.prepare("UPDATE visit SET hidden = ? WHERE id = ?").run(hidden ? 1 : 0, id);
+    },
     /** A visit still waiting on an earlier day was never seen: it becomes a no-show (BUG-089). */
     sweepNoShows(today: string): number {
       return db

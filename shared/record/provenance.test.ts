@@ -1,0 +1,46 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { labelDate, sourceLabel } from "./provenance.ts";
+import { SourceKey } from "../schemas/platform.ts";
+
+test("sourceLabel gives the fixed words of platform.md §4.0", () => {
+  const m = { doctor: "Dr Ananya Rao", hospital: "City District Hospital", date: "2026-08-12" };
+  assert.deepEqual(sourceLabel("doctor_confirmed", m), {
+    key: "doctor_confirmed",
+    text: "Doctor-confirmed · Dr Ananya Rao · 12 Aug 2026",
+  });
+  assert.equal(sourceLabel("transcript", m).text, "What was said in the visit · Dr Ananya Rao · 12 Aug 2026");
+  assert.equal(
+    sourceLabel("patient_recording", m).text,
+    "AI summary of your recording · not checked by a doctor",
+  );
+  assert.equal(
+    sourceLabel("ai_read_upload", m).text,
+    "Read by AI from your upload · not checked by a doctor",
+  );
+  assert.equal(sourceLabel("abha_demo", m).text, "ABHA record (demo) · City District Hospital · 12 Aug 2026");
+  assert.equal(
+    sourceLabel("guest_note", m).text,
+    "Note by Dr Ananya Rao (guest, City District Hospital) · not through Dictora",
+  );
+});
+
+test("sourceLabel leaves out what it doesn't know, and every key has words", () => {
+  assert.equal(
+    sourceLabel("doctor_confirmed", { date: "2026-10-11" }).text,
+    "Doctor-confirmed · 11 Oct 2026",
+  );
+  assert.equal(sourceLabel("guest_note", {}).text, "Note by a doctor (guest) · not through Dictora");
+  for (const key of SourceKey.options) {
+    const l = sourceLabel(key, {});
+    assert.equal(l.key, key);
+    assert.ok(l.text.length > 5, key);
+    assert.doesNotMatch(l.text, /undefined|null|· ·|·$/, key);
+  }
+});
+
+test("labelDate reads a visit date in the label's language", () => {
+  assert.equal(labelDate("2026-09-01"), "1 Sep 2026");
+  assert.equal(labelDate("not a date"), "not a date");
+  assert.match(labelDate("2026-09-01", "ta-IN"), /2026/);
+});

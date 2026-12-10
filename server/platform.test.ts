@@ -393,3 +393,226 @@ test("CH-09 requireAccess: 401 when nobody is signed in, then 403 without a live
   s.db.prepare("UPDATE account_patient SET removed_at = ?").run(nowIso());
   assert.equal((await get(`/probe/${ramesh}`, { cookie })).status, 403);
 });
+
+const RAMESH_PHONE = "9845012345";
+const SURESH_PHONE = "9000000013";
+const yes = { given: true, method: "voice", transcript: "haan", language: "hi-IN" };
+
+test("CH-09 record: her confirmed visits with labels, the visit view and its instructions", async () => {
+  const s = setup();
+  const b = s.browser();
+  const pid = (await signIn(b, RAMESH_PHONE)).json.profiles[0].patientId as string;
+  const rec = await b.call("GET", `/api/me/patients/${pid}/record`);
+  assert.equal(rec.status, 200);
+  assert.equal(rec.json.profile.patientId, pid);
+  assert.equal(rec.json.entries.length, 1, "his one confirmed visit; nothing unconfirmed");
+  const e = rec.json.entries[0];
+  assert.equal(e.type, "visit");
+  assert.equal(e.hospital, s.cfg.CLINIC_NAME);
+  assert.equal(e.doctor, s.cfg.DOCTOR_NAME);
+  assert.equal(e.label.key, "doctor_confirmed");
+  assert.match(
+    e.label.text,
+    new RegExp(`^Doctor-confirmed · ${s.cfg.DOCTOR_NAME} · \\d{1,2} [A-Z][a-z]{2} \\d{4}$`),
+  );
+  assert.equal(e.rxCount, 2);
+  assert.match(e.summary, /PARACETAMOL/);
+  assert.equal(e.hidden, false);
+  assert.equal(e.demo, true);
+
+  const v = await b.call("GET", `/api/me/patients/${pid}/visits/${e.id}`);
+  assert.equal(v.status, 200);
+  assert.equal(v.json.date, e.date);
+  assert.equal(v.json.plan.rx.length, 2);
+  assert.equal(v.json.doctor.name, s.cfg.DOCTOR_NAME);
+  assert.equal(v.json.hospital.id, "h-default");
+  assert.equal(v.json.transcriptLabel.key, "transcript");
+  assert.ok(Array.isArray(v.json.transcript));
+
+  const ins = await b.call("GET", `/api/me/patients/${pid}/visits/${e.id}/instructions?lang=hi-IN`);
+  assert.equal(ins.status, 200);
+  assert.equal(ins.json.mode, "template", "zero keys: the fixed phrases, said so");
+  assert.ok(ins.json.text.length > 20);
+  const again = await b.call("GET", `/api/me/patients/${pid}/visits/${e.id}/instructions?lang=hi-IN`);
+  assert.deepEqual(again.json, { text: ins.json.text, mode: "cached" });
+  assert.equal((await b.call("GET", `/api/me/patients/${pid}/record?lang=xx`)).status, 400);
+  assert.equal((await b.call("GET", `/api/me/patients/${pid}/visits/nope`)).status, 404);
+
+  // A visit the doctor has not confirmed is not in her record, nor can it be opened.
+  const suresh = s.browser();
+  const spid = (await signIn(suresh, SURESH_PHONE)).json.profiles[0].patientId as string;
+  assert.equal((await suresh.call("GET", `/api/me/patients/${spid}/record`)).json.entries.length, 0);
+  const waiting = s.repos.visits.listByDate().find((r) => r.patient.id === spid)!.visit;
+  assert.equal((await suresh.call("GET", `/api/me/patients/${spid}/visits/${waiting.id}`)).status, 404);
+  assert.equal(
+    (await suresh.call("GET", `/api/me/patients/${spid}/visits/${waiting.id}/instructions`)).status,
+    404,
+  );
+  // Nor is another patient's visit, under her own profile.
+  assert.equal((await suresh.call("GET", `/api/me/patients/${spid}/visits/${e.id}`)).status, 404);
+});
+
+test("CH-09 access: nobody signed in is 401; a stranger is 403 on every profile route", async () => {
+  const s = setup();
+  const pid = (await signIn(s.browser(), RAMESH_PHONE)).json.profiles[0].patientId as string;
+  const anon = s.browser();
+  const stranger = s.browser();
+  await signIn(stranger, "9123400009");
+  const routes: [string, string, unknown?][] = [
+    ["GET", `/api/me/patients/${pid}/record`],
+    ["GET", `/api/me/patients/${pid}/visits/x`],
+    ["GET", `/api/me/patients/${pid}/visits/x/instructions`],
+    ["PATCH", `/api/me/patients/${pid}`, { preferredLanguage: "ta-IN" }],
+    ["PATCH", `/api/me/patients/${pid}/visits/x`, { hidden: true }],
+    ["PATCH", `/api/me/patients/${pid}/items/x`, { hidden: true }],
+    ["GET", `/api/me/patients/${pid}/family`],
+    ["POST", `/api/me/patients/${pid}/family`, { phone: "9123400010", relation: "son", consent: yes }],
+    ["POST", `/api/me/patients/${pid}/family/x/remove`, {}],
+  ];
+  for (const [method, path, payload] of routes) {
+    const a = await anon.call(method, path, payload);
+    assert.equal(a.status, 401, `${method} ${path}`);
+    assert.equal(a.json.error.code, "auth_required");
+    const f = await stranger.call(method, path, payload);
+    assert.equal(f.status, 403, `${method} ${path}`);
+    assert.equal(f.json.error.code, "forbidden");
+  }
+});
+
+test("CH-09 family: invite after a yes, the member sees her profile, removal ends it at once", async () => {
+  const s = setup();
+  const ramesh = s.browser();
+  const pid = (await signIn(ramesh, RAMESH_PHONE)).json.profiles[0].patientId as string;
+  const invite = (body: unknown) => ramesh.call("POST", `/api/me/patients/${pid}/family`, body);
+
+  const noYes = await invite({ phone: "9123400001", relation: "son", consent: { ...yes, given: false } });
+  assert.equal(noYes.status, 400);
+  assert.equal(noYes.json.error.code, "consent_required");
+  assert.equal((await invite({ phone: "123", relation: "son", consent: yes })).status, 400);
+  assert.equal((await invite({ phone: RAMESH_PHONE, relation: "self", consent: yes })).status, 400);
+  assert.equal((await invite({ phone: "+91 91234 00001", relation: "son", consent: yes })).status, 200);
+  const row = s.db
+    .prepare("SELECT role, relation, consent_json FROM account_patient WHERE role = 'family'")
+    .get() as {
+    relation: string;
+    consent_json: string;
+  };
+  assert.equal(row.relation, "son");
+  assert.deepEqual(
+    { ...JSON.parse(row.consent_json), at: "" },
+    { ...yes, at: "", by: (await ramesh.call("GET", "/api/me")).json.account.id },
+  );
+  const fam = await ramesh.call("GET", `/api/me/patients/${pid}/family`);
+  assert.equal(fam.json.members.length, 1);
+  assert.equal(fam.json.members[0].phoneMasked, "91xxxxxx01");
+  assert.equal(fam.json.members[0].relation, "son");
+
+  const son = s.browser();
+  const sonMe = await signIn(son, "9123400001");
+  assert.deepEqual(
+    sonMe.json.profiles.map((p: any) => [p.patientId, p.role, p.relation]),
+    [[pid, "family", "son"]],
+  );
+  assert.equal((await son.call("GET", `/api/me/patients/${pid}/record`)).status, 200);
+  assert.equal((await son.call("GET", `/api/me/patients/${pid}/family`)).status, 200);
+  // Family never changes sharing (C18): no hiding, no adding or removing family.
+  const entry = (await son.call("GET", `/api/me/patients/${pid}/record`)).json.entries[0];
+  assert.equal(
+    (await son.call("PATCH", `/api/me/patients/${pid}/visits/${entry.id}`, { hidden: true })).status,
+    403,
+  );
+  assert.equal(
+    (
+      await son.call("POST", `/api/me/patients/${pid}/family`, {
+        phone: "9123400002",
+        relation: "x",
+        consent: yes,
+      })
+    ).status,
+    403,
+  );
+  // Family may set her language for her.
+  const lang = await son.call("PATCH", `/api/me/patients/${pid}`, { preferredLanguage: "ta-IN" });
+  assert.equal(lang.json.language, "ta-IN");
+
+  const member = fam.json.members[0].accountId as string;
+  assert.equal(
+    (await son.call("POST", `/api/me/patients/${pid}/family/${member}/remove`, {})).status,
+    403,
+    "only she removes",
+  );
+  assert.equal(
+    (await ramesh.call("POST", `/api/me/patients/${pid}/family/${member}/remove`, {})).status,
+    200,
+  );
+  assert.equal((await son.call("GET", `/api/me/patients/${pid}/record`)).status, 403, "at once");
+  assert.deepEqual((await son.call("GET", "/api/me")).json.profiles, []);
+  assert.equal((await ramesh.call("GET", `/api/me/patients/${pid}/family`)).json.members.length, 0);
+  assert.equal(
+    (await ramesh.call("POST", `/api/me/patients/${pid}/family/${member}/remove`, {})).status,
+    404,
+  );
+  const audit = s.db.prepare("SELECT type FROM audit_event WHERE type LIKE 'family_%' ORDER BY at").all();
+  assert.deepEqual(
+    audit.map((a: any) => a.type),
+    ["family_added", "family_removed"],
+  );
+  assert.ok(!JSON.stringify(s.db.prepare("SELECT * FROM audit_event").all()).includes("9123400001"));
+
+  // Invited again: access is back.
+  assert.equal((await invite({ phone: "9123400001", relation: "son", consent: yes })).status, 200);
+  assert.equal((await son.call("GET", `/api/me/patients/${pid}/record`)).status, 200);
+});
+
+test("CH-09 hiding: she hides a visit; it stays in her timeline, marked", async () => {
+  const s = setup();
+  const b = s.browser();
+  const pid = (await signIn(b, RAMESH_PHONE)).json.profiles[0].patientId as string;
+  const entry = (await b.call("GET", `/api/me/patients/${pid}/record`)).json.entries[0];
+  assert.deepEqual(
+    (await b.call("PATCH", `/api/me/patients/${pid}/visits/${entry.id}`, { hidden: true })).json,
+    {
+      ok: true,
+    },
+  );
+  const after = (await b.call("GET", `/api/me/patients/${pid}/record`)).json.entries;
+  assert.equal(after.length, 1);
+  assert.equal(after[0].hidden, true);
+  assert.equal(s.repos.visits.get(entry.id)!.hidden, true);
+  assert.equal((await b.call("GET", `/api/me/patients/${pid}/visits/${entry.id}`)).json.hidden, true);
+  await b.call("PATCH", `/api/me/patients/${pid}/visits/${entry.id}`, { hidden: false });
+  assert.equal(s.repos.visits.get(entry.id)!.hidden, false);
+  assert.equal((await b.call("PATCH", `/api/me/patients/${pid}/items/nope`, { hidden: true })).status, 404);
+  assert.equal(
+    (await b.call("PATCH", `/api/me/patients/${pid}/visits/${entry.id}`, { hidden: "yes" })).status,
+    400,
+  );
+
+  // A record item (CH-11 adds them) is in the timeline with its label, and can be hidden too.
+  s.db
+    .prepare(
+      "INSERT INTO record_item (id, patient_id, kind, title, item_date, source, author, text, demo, created_at) VALUES ('ri-1', ?, 'abha', 'Discharge summary', '2026-01-05', 'Some Hospital', NULL, 'Admitted for fever.', 1, ?)",
+    )
+    .run(pid, nowIso());
+  const withItem = (await b.call("GET", `/api/me/patients/${pid}/record`)).json.entries;
+  const item = withItem.find((x: any) => x.id === "ri-1");
+  assert.equal(item.label.text, "ABHA record (demo) · Some Hospital · 5 Jan 2026");
+  assert.equal(item.kind, "abha");
+  assert.equal((await b.call("PATCH", `/api/me/patients/${pid}/items/ri-1`, { hidden: true })).status, 200);
+  assert.equal(
+    (await b.call("GET", `/api/me/patients/${pid}/record`)).json.entries.find((x: any) => x.id === "ri-1")
+      .hidden,
+    true,
+  );
+});
+
+test("CH-09 the account's own language may differ from hers", async () => {
+  const s = setup();
+  const b = s.browser();
+  await signIn(b, RAMESH_PHONE);
+  const me = await b.call("PATCH", "/api/me", { uiLanguage: "en-IN" });
+  assert.equal(me.json.account.uiLanguage, "en-IN");
+  assert.equal(me.json.profiles[0].language, "hi-IN");
+  assert.equal((await b.call("PATCH", "/api/me", { uiLanguage: null })).json.account.uiLanguage, null);
+  assert.equal((await b.call("PATCH", "/api/me", { uiLanguage: "fr-FR" })).status, 400);
+});
