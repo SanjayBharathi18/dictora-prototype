@@ -1,9 +1,11 @@
 import type { LangCode } from "../schemas/api.ts";
 import type { SourceKey, SourceLabel } from "../schemas/platform.ts";
+import { t } from "../i18n/t.ts";
 
 /**
  * Source labels (C19, platform.md §4.0). Every line of her record carries exactly one, and its words
- * come only from here, so a label reads the same on every screen, share and answer.
+ * come only from here (in 7 languages, from `label.*` in `shared/i18n/ui/core.ts`), so a label reads
+ * the same on every screen, share and answer.
  *
  *   doctor_confirmed   Doctor-confirmed · Dr X · date
  *   transcript         What was said in the visit · Dr X · date
@@ -36,26 +38,23 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
 
 const join = (...parts: (string | null | undefined)[]) => parts.filter((p) => p && p.trim()).join(" · ");
 
-export function sourceLabel(key: SourceKey, meta: SourceMeta = {}, _lang: LangCode = "en-IN"): SourceLabel {
-  // English words for now, so the date is English too; the 7 languages come with the interface text.
-  const date = meta.date ? labelDate(meta.date, "en-IN") : null;
+export function sourceLabel(key: SourceKey, meta: SourceMeta = {}, lang: LangCode = "en-IN"): SourceLabel {
+  const date = meta.date ? labelDate(meta.date, lang) : null;
   const text = (() => {
     switch (key) {
       case "doctor_confirmed":
-        return join("Doctor-confirmed", meta.doctor, date);
       case "transcript":
-        return join("What was said in the visit", meta.doctor, date);
+        return join(t(`label.${key}`, lang), meta.doctor, date);
       case "patient_recording":
-        return "AI summary of your recording · not checked by a doctor";
       case "ai_read_upload":
-        return "Read by AI from your upload · not checked by a doctor";
+        return t(`label.${key}`, lang);
       case "abha_demo":
-        return join("ABHA record (demo)", meta.hospital, date);
+        return join(t("label.abha_demo", lang), meta.hospital, date);
       case "guest_note": {
-        const who = [meta.doctor || "a doctor", meta.hospital ? `(guest, ${meta.hospital})` : "(guest)"].join(
-          " ",
-        );
-        return `Note by ${who} · not through Dictora`;
+        const doctor = meta.doctor?.trim() || t("label.a_doctor", lang);
+        return meta.hospital?.trim()
+          ? t("label.guest_note", lang, { doctor, hospital: meta.hospital.trim() })
+          : t("label.guest_note_nohospital", lang, { doctor });
       }
     }
   })();

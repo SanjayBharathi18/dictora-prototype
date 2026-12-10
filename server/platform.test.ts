@@ -413,8 +413,11 @@ test("CH-09 record: her confirmed visits with labels, the visit view and its ins
   assert.equal(e.hospital, s.cfg.CLINIC_NAME);
   assert.equal(e.doctor, s.cfg.DOCTOR_NAME);
   assert.equal(e.label.key, "doctor_confirmed");
+  // In his language (Hindi) by default; any of the 7 on request.
+  assert.ok(e.label.text.startsWith(`डॉक्टर द्वारा पुष्ट · ${s.cfg.DOCTOR_NAME} · `), e.label.text);
+  const en = (await b.call("GET", `/api/me/patients/${pid}/record?lang=en-IN`)).json.entries[0];
   assert.match(
-    e.label.text,
+    en.label.text,
     new RegExp(`^Doctor-confirmed · ${s.cfg.DOCTOR_NAME} · \\d{1,2} [A-Z][a-z]{2} \\d{4}$`),
   );
   assert.equal(e.rxCount, 2);
@@ -596,7 +599,7 @@ test("CH-09 hiding: she hides a visit; it stays in her timeline, marked", async 
       "INSERT INTO record_item (id, patient_id, kind, title, item_date, source, author, text, demo, created_at) VALUES ('ri-1', ?, 'abha', 'Discharge summary', '2026-01-05', 'Some Hospital', NULL, 'Admitted for fever.', 1, ?)",
     )
     .run(pid, nowIso());
-  const withItem = (await b.call("GET", `/api/me/patients/${pid}/record`)).json.entries;
+  const withItem = (await b.call("GET", `/api/me/patients/${pid}/record?lang=en-IN`)).json.entries;
   const item = withItem.find((x: any) => x.id === "ri-1");
   assert.equal(item.label.text, "ABHA record (demo) · Some Hospital · 5 Jan 2026");
   assert.equal(item.kind, "abha");

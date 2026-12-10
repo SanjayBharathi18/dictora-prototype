@@ -44,3 +44,17 @@ test("labelDate reads a visit date in the label's language", () => {
   assert.equal(labelDate("not a date"), "not a date");
   assert.match(labelDate("2026-09-01", "ta-IN"), /2026/);
 });
+
+test("sourceLabel speaks her language, date included", () => {
+  const m = { doctor: "Dr Ananya Rao", hospital: "City District Hospital", date: "2026-08-12" };
+  const ta = sourceLabel("doctor_confirmed", m, "ta-IN").text;
+  assert.ok(ta.startsWith("மருத்துவர் உறுதிசெய்தது · Dr Ananya Rao · "), ta);
+  assert.match(ta, /2026$/);
+  assert.equal(
+    sourceLabel("guest_note", { doctor: "Dr Rao" }, "hi-IN").text,
+    "Dr Rao का नोट (अतिथि) · Dictora से नहीं",
+  );
+  for (const key of SourceKey.options)
+    for (const lang of ["hi-IN", "kn-IN", "ta-IN", "te-IN", "bn-IN", "mr-IN"] as const)
+      assert.notEqual(sourceLabel(key, m, lang).text, sourceLabel(key, m).text, `${key} ${lang}`);
+});
