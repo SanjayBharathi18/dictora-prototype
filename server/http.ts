@@ -25,7 +25,7 @@ export class ApiError extends HTTPException {
   /** Response headers sent with the error, e.g. Retry-After on a 429 (BUG-097). */
   readonly headers: Record<string, string>;
   constructor(
-    status: 400 | 403 | 404 | 409 | 413 | 415 | 422 | 423 | 429 | 500 | 502 | 503,
+    status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 423 | 429 | 500 | 502 | 503,
     code: string,
     message: string,
     hint: string,

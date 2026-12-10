@@ -17,7 +17,7 @@ Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
     `src/lib/shell.ts`.
   - Done when: signing in as Dr Vikram scopes the queue to Banyan Tree; with no doctor, all old tests pass.
   - Satisfies: R1.3, R1.4
-- [ ] **T3 — Phone + OTP, accounts, sessions, guard**
+- [x] **T3 — Phone + OTP, accounts, sessions, guard** · ✓ `feat/platform`
   - Files: `shared/patient/phone.ts`, `server/auth/*.ts`, `server/routes/auth.ts`.
   - Satisfies: R2.1–R2.5, R3.1
 - [ ] **T4 — Profiles, family, record timeline, visit view, hiding**
@@ -60,3 +60,4 @@ Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
 ## Log
 - 2026-12-10: T1 done. Core migration 4 appended (hospitals, doctors, accounts, profiles, OTP, sessions, record items, check-ins; `visit` gains `hospital_id`, `doctor_id`, `hidden`). `migrate()` then runs each feature list in `server/db/migrations/*.ts` once, counted by name in `schema_migration`. `Deps` gains `db`. Tested on a fresh database and on one already at `user_version` 3 (`server/db/connection.test.ts`).
 - 2026-12-10: T2 done. `h-default` and `d-default` are written from the env at every boot (`ensureDefaults`). Demo doctor sign-in (`GET /api/doctors`, `POST /api/auth/doctor`, `/logout`; 404 with `DEMO_MODE=off`) sets `dx_doc` (httpOnly, SameSite=Lax, `Secure` when hosted; only a hash is stored). `/api/config` gains `signedInDoctor`; queue, pharmacy, nursing, lookup and last visit are scoped to the doctor's hospital (default `h-default`); new visits carry `hospital_id` and `doctor_id`, and a left-out token is the hospital's next (501 up away from the default). The shell has a "Demo sign-in" select; the queue shows the hospital.
+- 2026-12-10: T3 done. `normalizePhone` / `maskedPhone` (`shared/patient/phone.ts`). `POST /api/auth/otp` issues a 6-digit code (hashed with a per-boot secret, 5 min, 5 tries; 3 per phone and 20 per client in 10 min; the code is in the reply only with `DEMO_MODE=on`, else `503 sms_unavailable`); `POST /api/auth/verify` makes the account, links her patients by phone as `self` and sets `dx_pat` (30 days); `POST /api/auth/logout`. Guards: `patientSession`, `requirePatient`, `requireAccess` (401, then 403), `requireDoctor`. `GET /api/me` and `POST /api/me/patients` (R2.5) start `server/routes/me.ts`. `ApiError` gains 401.

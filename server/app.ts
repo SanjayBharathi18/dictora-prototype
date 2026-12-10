@@ -11,6 +11,7 @@ import { patientRoutes } from "./routes/patients.ts";
 import { visitRoutes } from "./routes/visits.ts";
 import { speechRoutes } from "./routes/speech.ts";
 import { authRoutes } from "./routes/auth.ts";
+import { meRoutes } from "./routes/me.ts";
 import { doctorSession } from "./auth/guard.ts";
 import { ensureDefaults } from "./platform/hospitals.ts";
 import { prepareTour, resetDemo } from "./db/seed.ts";
@@ -171,6 +172,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   });
   const limits = createLimits(d.cfg);
   api.route("/", authRoutes(d, limits));
+  api.route("/", meRoutes(d, limits));
   api.route("/", speechRoutes(d, limits));
   api.route("/", patientRoutes(d, limits));
   api.route("/", visitRoutes(d, limits));
