@@ -1,5 +1,5 @@
 import type { LangCode } from "../schemas/api.ts";
-import type { ConsultationNote, RxItem } from "../schemas/note.ts";
+import type { ConsultationNote, DurationUnit, RxItem } from "../schemas/note.ts";
 import { rxDisplayName } from "../clinical/readback.ts";
 
 type Words = {
@@ -27,6 +27,8 @@ type Words = {
   earlierIf: string;
   closing: (doctor: string) => string;
   times: (n: number) => string;
+  /** The unit for a count of one where it is not the plural: "1 மாதம்", not "1 மாதங்கள்" (BUG-123). */
+  one?: Record<DurationUnit, string>;
 };
 
 /** English unit words are plural: "for 1 day", not "for 1 days" (BUG-116). */
@@ -107,6 +109,7 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "தொந்தரவு அதிகமானால் முன்னதாகவே வாருங்கள்.",
     closing: (d) => `— ${d}. சந்தேகம் இருந்தால் மருந்தாளர் அல்லது மருத்துவரிடம் கேளுங்கள்.`,
     times: (n) => `ஒரு நாளைக்கு ${n} முறை`,
+    one: { days: "நாள்", weeks: "வாரம்", months: "மாதம்" },
   },
   "te-IN": {
     hello: (n) => `నమస్కారం ${n}.`,
@@ -132,6 +135,7 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "ఇబ్బంది పెరిగితే ముందే రండి.",
     closing: (d) => `— ${d}. సందేహం ఉంటే ఫార్మసిస్ట్ లేదా డాక్టర్‌ని అడగండి.`,
     times: (n) => `రోజుకు ${n} సార్లు`,
+    one: { days: "రోజు", weeks: "వారం", months: "నెల" },
   },
   "bn-IN": {
     hello: (n) => `নমস্কার ${n}।`,
@@ -182,6 +186,7 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "त्रास वाढला तर आधी या.",
     closing: (d) => `— ${d}. काही शंका असल्यास फार्मासिस्ट किंवा डॉक्टरांना विचारा.`,
     times: (n) => `दिवसातून ${n} वेळा`,
+    one: { days: "दिवस", weeks: "आठवडा", months: "महिना" },
   },
   "en-IN": {
     hello: (n) => `Hello ${n}.`,
@@ -273,6 +278,12 @@ const ADVICE: { match: RegExp; text: Record<LangCode, string> }[] = [
   },
 ];
 
+/** The unit word for `n` of `unit` in a language: the singular for one where it differs (BUG-123). */
+export function unitWord(lang: LangCode, unit: DurationUnit, n: number): string {
+  const w = WORDS[lang];
+  return (n === 1 ? w.one?.[unit] : undefined) ?? w[unit];
+}
+
 /** A doctor's advice in her language when it is a common one, else as the doctor said it. */
 export function adviceText(text: string, lang: LangCode): string {
   return ADVICE.find((a) => a.match.test(text))?.text[lang] ?? text;
@@ -311,7 +322,9 @@ export function rxInstructionLine(rx: RxItem, lang: LangCode): string {
       ? w[rx.timing]
       : "";
   const dur =
-    rx.durationValue != null && rx.durationUnit ? w.forDuration(rx.durationValue, w[rx.durationUnit]) : "";
+    rx.durationValue != null && rx.durationUnit
+      ? w.forDuration(rx.durationValue, unitWord(lang, rx.durationUnit, rx.durationValue))
+      : "";
   const bits = [doseText(rx, w), whenText(rx, w), timing, dur].filter(Boolean).join(", ");
   return `${name} — ${bits}${w.stop}`;
 }
@@ -328,7 +341,10 @@ export function templateInstructions(
   for (const a of note.plan.advice) lines.push(adviceText(a.text, lang));
   const fu = note.plan.followUp;
   if (fu?.afterValue != null && fu.afterUnit) {
-    lines.push(w.comeBack(fu.afterValue, w[fu.afterUnit]) + (fu.condition ? " " + w.earlierIf : ""));
+    lines.push(
+      w.comeBack(fu.afterValue, unitWord(lang, fu.afterUnit, fu.afterValue)) +
+        (fu.condition ? " " + w.earlierIf : ""),
+    );
   }
   lines.push(w.closing(doctorName));
   return lines.join("\n");

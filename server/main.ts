@@ -23,7 +23,7 @@ const db = openDb(cfg.DATA_DIR);
 const repos = createRepos(db);
 let ready = false;
 
-const seeded = cfg.DEMO_MODE ? seedIfEmpty(repos) : false;
+const seeded = cfg.DEMO_MODE ? seedIfEmpty({ cfg, db, repos }) : null;
 const prompts = loadPrompts();
 const llm = createLlm(cfg);
 const speech = createSpeech(cfg);

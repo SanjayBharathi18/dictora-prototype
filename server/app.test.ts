@@ -19,7 +19,7 @@ function setup(env: Record<string, string> = {}, deps: { speech?: Speech } = {})
   } as NodeJS.ProcessEnv);
   const db = openDb(":memory:");
   const repos = createRepos(db);
-  seedIfEmpty(repos);
+  seedIfEmpty({ cfg, db, repos });
   const app = createApp(
     { cfg, db, repos, llm: null, speech: deps.speech ?? null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },
@@ -62,8 +62,9 @@ test("queue is seeded with stats", async () => {
   const { call } = setup();
   const q = await call("GET", "/api/queue");
   assert.equal(q.status, 200);
-  // Default: every day's visits, newest day first; the stats are today's (BUG-089).
-  assert.equal(q.json.visits.length, 7);
+  // Default: every day's visits, newest day first; the stats are today's (BUG-089). Seven Round 2
+  // visits, and Meenakshi's three at the same hospital (CH-09.R7).
+  assert.equal(q.json.visits.length, 10);
   assert.equal(q.json.stats.done, 2);
   assert.equal(q.json.stats.waiting, 3);
   assert.ok(q.json.stats.avgConsultSec > 0);
@@ -609,7 +610,7 @@ function setupLive(llm: FakeLlm, env: Record<string, string> = {}) {
   } as NodeJS.ProcessEnv);
   const db = openDb(":memory:");
   const repos = createRepos(db);
-  seedIfEmpty(repos);
+  seedIfEmpty({ cfg, db, repos });
   const app = createApp(
     { cfg, db, repos, llm, speech: null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },

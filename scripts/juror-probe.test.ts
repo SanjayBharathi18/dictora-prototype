@@ -14,7 +14,7 @@ test("the juror probe passes locally with zero keys", async () => {
   const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on" } as NodeJS.ProcessEnv);
   const db = openDb(":memory:");
   const repos = createRepos(db);
-  seedIfEmpty(repos);
+  seedIfEmpty({ cfg, db, repos });
   const app = createApp(
     { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },

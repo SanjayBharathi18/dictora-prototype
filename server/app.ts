@@ -159,7 +159,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
         "Ask the team, or run Dictora locally to reset freely.",
       );
     }
-    resetDemo(d.repos);
+    resetDemo(d);
     return c.json({ ok: true });
   });
   api.post("/demo/tour", (c) => {

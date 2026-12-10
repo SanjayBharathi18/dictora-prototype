@@ -1,6 +1,6 @@
 import { AI_TIMEOUT_MS } from "../../lib/api.ts";
 import { h, icon, replace } from "../../lib/dom.ts";
-import { adviceText, rxInstructionLine, WORDS } from "../../../shared/i18n/instructions.ts";
+import { adviceText, rxInstructionLine, unitWord, WORDS } from "../../../shared/i18n/instructions.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
 import type { PatientVisit } from "../../../shared/schemas/platform.ts";
 import type { ViewCtx } from "../ctx.ts";
@@ -39,7 +39,9 @@ export async function render(ctx: ViewCtx): Promise<void> {
 
   const fu = v.plan.followUp;
   const next = [
-    fu?.afterValue != null && fu.afterUnit ? w.comeBack(fu.afterValue, w[fu.afterUnit]) : null,
+    fu?.afterValue != null && fu.afterUnit
+      ? w.comeBack(fu.afterValue, unitWord(lang, fu.afterUnit, fu.afterValue))
+      : null,
     fu?.condition ?? null,
   ].filter((x): x is string => Boolean(x));
 

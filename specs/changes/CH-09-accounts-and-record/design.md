@@ -30,6 +30,25 @@ per-feature migration, route, seed, string and view files, all created empty her
 `ViewCtx = { api, session: MeSession, patient: Profile, lang: LangCode, t, go(view, params?), speak(text), askYesNo(prompt) }`,
 exported from `src/me/ctx.ts`.
 
+### Demo data: seed order, boot and reset (rule for feature tables)
+
+- **Order.** `seed(d)` runs, in one transaction: the Round 2 patients and visits, then `seedPlatform(d)`
+  (`server/db/seed-platform.ts`, data and fixed ids in `shared/demo/meenakshi.ts`), then every feature's
+  `seed(db)` in `FEATURE_SEEDS` order (p4share, p4sources, p2, p3, p1, p5).
+- **Boot (demo mode).** An empty database gets all of it. A database that already holds Round 2 data but has no
+  platform seed (no `h-banyan` row; the hosted volume) gets `seedPlatform` and every feature seed once, in one
+  transaction, and its own rows are not changed. Otherwise nothing runs. A feature merged after a database got
+  its platform seed gets its own demo rows at the next demo reset.
+- **Reset.** `resetDemo(d)` deletes the core tables children first: `checkin`, `record_item`,
+  `account_patient`, `otp`, `account`, `nursing_task`, `transcript_segment`, `audit_event`, `note`, `visit`,
+  `patient`, `idempotency`, `doctor`, `hospital`; then `seed(d)`. `session` and `schema_migration` stay, so a
+  demo account or doctor signed in before a reset is still signed in after it (the ids are fixed).
+- **Rule for feature tables.** Any foreign key from a feature table to a core table uses `ON DELETE CASCADE`:
+  the reset deletes core rows without knowing feature tables, so a plain foreign key would make the reset fail
+  (and roll back). Each feature `seed(db)` deletes its own rows first, so it is idempotent: it runs on an empty
+  database, at every reset and once at boot, and a second call changes nothing. A feature row with no foreign
+  key to a core table survives a reset unless its seed deletes it.
+
 ## Data (core migration 4)
 
 ```sql

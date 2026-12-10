@@ -1,20 +1,18 @@
-import { randomUUID } from "node:crypto";
 import type { Repos } from "./repos.ts";
 import { nowIso, todayIst } from "./repos.ts";
-import { emptyNote, type ConsultationNote } from "../../shared/schemas/note.ts";
 import type { Patient, PatientInput } from "../../shared/schemas/api.ts";
-import { parsePlan } from "../../shared/parse/plan-router.ts";
-import { parseDiagnosis } from "../../shared/parse/diagnosis.ts";
-import { parseFindings } from "../../shared/parse/findings.ts";
-import { applyPatch, toPatch } from "../../shared/clinical/stage-patch.ts";
 import { DEMO_PHONE } from "../../shared/demo/script.ts";
 import type { Db } from "./connection.ts";
+import { addDoneVisit, buildNote, daysAgo, type SeedDeps } from "./seed-helpers.ts";
+import { hasPlatformSeed, seedPlatform } from "./seed-platform.ts";
 import { seed as seedP4share } from "./seed-p4share.ts";
 import { seed as seedP4sources } from "./seed-p4sources.ts";
 import { seed as seedP2 } from "./seed-p2.ts";
 import { seed as seedP3 } from "./seed-p3.ts";
 import { seed as seedP1 } from "./seed-p1.ts";
 import { seed as seedP5 } from "./seed-p5.ts";
+
+export type { SeedDeps } from "./seed-helpers.ts";
 
 type SeedPatient = PatientInput & { key: string };
 
@@ -87,67 +85,6 @@ const PATIENTS: SeedPatient[] = [
   },
 ];
 
-function daysAgo(n: number): string {
-  return todayIst(new Date(Date.now() - n * 86400000));
-}
-
-function buildNote(
-  allergies: string[],
-  findings: string,
-  diagnosis: string,
-  plan: string,
-  chief: string,
-): ConsultationNote {
-  const ctx = { allergies };
-  let note = emptyNote();
-  note.chiefComplaint = chief;
-  for (const [stage, raw] of [
-    ["findings", parseFindings(findings)],
-    ["diagnosis", parseDiagnosis(diagnosis)],
-    ["plan", parsePlan(plan)],
-  ] as const) {
-    note = applyPatch(note, toPatch(stage, raw, "doctor", randomUUID, ctx, note), ctx).note;
-  }
-  for (const rx of note.plan.rx) rx.readBack = "confirmed";
-  return note;
-}
-
-function addDoneVisit(
-  repos: Repos,
-  patientId: string,
-  date: string,
-  token: number,
-  duration: number,
-  note: ConsultationNote,
-): void {
-  const v = repos.visits.create(patientId, token, date);
-  // Times on the visit's own day, in order: arrival 5–20 min before the start, then the confirm
-  // (BUG-011: every arrival was the seed time, after the start; past visits started today).
-  const start =
-    date === todayIst()
-      ? Math.max(
-          Date.now() - duration * 1000 - (10 + Math.max(0, 12 - token) * 15) * 60_000,
-          Date.parse(`${date}T00:30:00+05:30`), // a seed just after midnight stays on today
-        )
-      : Date.parse(`${date}T09:30:00+05:30`) + token * 8 * 60_000;
-  const arrived = new Date(start - (5 + ((token * 7) % 16)) * 60_000).toISOString();
-  const started = new Date(start).toISOString();
-  repos.db
-    .prepare("UPDATE visit SET arrived_at = ?, started_at = ? WHERE id = ?")
-    .run(arrived, started, v.id);
-  repos.visits.setConsent(v.id, {
-    given: true,
-    method: "voice",
-    language: "hi-IN",
-    transcript: "haan",
-    at: started,
-  });
-  repos.notes.forcePut(v.id, note, true);
-  repos.visits.confirm(v.id, new Date(Date.parse(started) + duration * 1000).toISOString(), duration);
-  repos.audit.add(v.id, "ai_fill", { items: 6, seed: true });
-  for (const n of note.plan.nursing) repos.nursing.create(v.id, n.id, n.details);
-}
-
 /**
  * Each feature's demo data (CH-10 to CH-15), run in this order after the core seed, inside the same
  * transaction (CH-09 scaffold). Each `seed(db)` deletes its own rows first, so it can run again.
@@ -165,24 +102,67 @@ export function seedFeatures(db: Db): void {
   for (const f of FEATURE_SEEDS) f.seed(db);
 }
 
-export function seedIfEmpty(repos: Repos): boolean {
-  const n = (repos.db.prepare("SELECT COUNT(*) AS n FROM patient").get() as { n: number }).n;
-  if (n > 0) return false;
-  seed(repos);
-  return true;
+/**
+ * At boot, in demo mode. An empty database gets all the demo data. One that already holds Round 2 data
+ * but not the platform seed (the hosted volume from before CH-09) gets the platform seed and every
+ * feature seed once, in one transaction, without a change to its own rows. Says which it did.
+ */
+export function seedIfEmpty(d: SeedDeps): "all" | "platform" | null {
+  const n = (d.db.prepare("SELECT COUNT(*) AS n FROM patient").get() as { n: number }).n;
+  if (n === 0) {
+    seed(d);
+    return "all";
+  }
+  if (hasPlatformSeed(d.db)) return null;
+  d.db.transaction(() => {
+    seedPlatform(d);
+    seedFeatures(d.db);
+  })();
+  return "platform";
 }
 
+/**
+ * The core tables a reset empties, children before parents, so no delete breaks a foreign key. Sessions
+ * stay: a demo account or doctor signed in before a reset has the same id after it. Feature tables
+ * follow the rule in CH-09's design: their foreign keys to core tables cascade, and their seeds delete
+ * their own rows first.
+ */
+const RESET_TABLES = [
+  "checkin",
+  "record_item",
+  "account_patient",
+  "otp",
+  "account",
+  "nursing_task",
+  "transcript_segment",
+  "audit_event",
+  "note",
+  "visit",
+  "patient",
+  "idempotency",
+  "doctor",
+  "hospital",
+];
+
 /** Wipes and re-seeds in one transaction, so a failure never leaves a half-empty database (BUG-092). */
-export function resetDemo(repos: Repos): void {
-  repos.db.transaction(() => {
-    repos.db.exec(
-      "DELETE FROM nursing_task; DELETE FROM transcript_segment; DELETE FROM audit_event; DELETE FROM note; DELETE FROM visit; DELETE FROM patient; DELETE FROM idempotency;",
-    );
-    seed(repos);
+export function resetDemo(d: SeedDeps): void {
+  d.db.transaction(() => {
+    d.db.exec(RESET_TABLES.map((t) => `DELETE FROM ${t};`).join(" "));
+    seed(d);
   })();
 }
 
-export function seed(repos: Repos): void {
+/** All the demo data: the Round 2 patients and visits, then the platform (CH-09), then each feature. */
+export function seed(d: SeedDeps): void {
+  d.db.transaction(() => {
+    seedRound2(d.repos);
+    seedPlatform(d);
+    seedFeatures(d.db);
+  })();
+}
+
+/** The six Round 2 patients and their visits (docs/demo.md), at the default hospital. */
+function seedRound2(repos: Repos): void {
   const ids: Record<string, string> = {};
   repos.db.transaction(() => {
     for (const p of PATIENTS) {
@@ -255,7 +235,6 @@ export function seed(repos: Repos): void {
       repos.visits.create(ids[key]!, token, today);
     }
     repos.audit.add(null, "seed", { at: nowIso() }, "system");
-    seedFeatures(repos.db);
   })();
 }
 

@@ -21,7 +21,7 @@ function setup(env: Record<string, string> = {}) {
   const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on", ...env } as NodeJS.ProcessEnv);
   const db = openDb(":memory:");
   const repos = createRepos(db);
-  seedIfEmpty(repos);
+  seedIfEmpty({ cfg, db, repos });
   const app = createApp(
     { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() },
     { distDir: "__none__", ready: () => true },
@@ -257,8 +257,14 @@ test("CH-09 phone sign-in: code, verify, me; her own patients are linked by phon
   assert.deepEqual(me.json, v.json);
   // Signing in again keeps one account and one link.
   await signIn(b, "9845012345");
-  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM account").get() as { n: number }).n, 1);
-  assert.equal((s.db.prepare("SELECT COUNT(*) AS n FROM account_patient").get() as { n: number }).n, 1);
+  const count = (sql: string) => (s.db.prepare(sql).get("9845012345") as { n: number }).n;
+  assert.equal(count("SELECT COUNT(*) AS n FROM account WHERE phone = ?"), 1);
+  assert.equal(
+    count(
+      "SELECT COUNT(*) AS n FROM account_patient ap JOIN account a ON a.id = ap.account_id WHERE a.phone = ?",
+    ),
+    1,
+  );
 
   assert.equal((await b.call("POST", "/api/auth/logout", {})).status, 200);
   assert.equal(b.jar.has("dx_pat"), false);
@@ -501,8 +507,10 @@ test("CH-09 family: invite after a yes, the member sees her profile, removal end
   assert.equal((await invite({ phone: RAMESH_PHONE, relation: "self", consent: yes })).status, 400);
   assert.equal((await invite({ phone: "+91 91234 00001", relation: "son", consent: yes })).status, 200);
   const row = s.db
-    .prepare("SELECT role, relation, consent_json FROM account_patient WHERE role = 'family'")
-    .get() as {
+    .prepare(
+      "SELECT role, relation, consent_json FROM account_patient WHERE role = 'family' AND patient_id = ?",
+    )
+    .get(pid) as {
     relation: string;
     consent_json: string;
   };

@@ -5,6 +5,6 @@ import { resetDemo } from "./seed.ts";
 
 const cfg = loadConfig();
 const db = openDb(cfg.DATA_DIR);
-resetDemo(createRepos(db));
+resetDemo({ cfg, db, repos: createRepos(db) });
 db.close();
 console.log(`Demo data reset in ${cfg.DATA_DIR}`);

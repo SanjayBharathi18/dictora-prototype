@@ -106,7 +106,7 @@ export function createRepos(db: Db) {
       const r = db.prepare("SELECT * FROM patient WHERE id = ?").get(id) as PatientRow | undefined;
       return r ? toPatient(r) : null;
     },
-    create(input: PatientInput, id = randomUUID()): Patient {
+    create(input: PatientInput, id: string = randomUUID()): Patient {
       // The next MRN after the highest one, read and used in one write transaction: COUNT(*) + 1
       // gave a taken MRN once a row was deleted (BUG-081 h).
       db.transaction(() => {
@@ -194,7 +194,7 @@ export function createRepos(db: Db) {
       patientId: string,
       tokenNo: number,
       date = todayIst(),
-      id = randomUUID(),
+      id: string = randomUUID(),
       at: { hospitalId?: string; doctorId?: string | null } = {},
     ): Visit {
       db.transaction(() => {
