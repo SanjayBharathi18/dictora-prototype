@@ -7,10 +7,13 @@ owns: hard rules, stack, context map, definition of done
 
 # AGENTS — Dictora harness
 
-Dictora is a **voice-first OPD scribe** for Indian hospitals, built for the
-Scaler × Wispr Flow hackathon "India Runs on Voice" (Healthcare track).
-Round 2 shipped a **working prototype of the voice flow**. We are now a finalist; the finale
-(13 Dec 2026) asks us to "turn it into a finished product". Finale scope is in
+Dictora is a **voice-first, patient-first health platform** for India, built for the
+Scaler × Wispr Flow hackathon "India Runs on Voice" (Healthcare track). Round 2 shipped a
+**voice scribe for OPD doctors**; from 10 Dec 2026 that scribe is the input to a record the patient owns,
+which follows her to the next doctor and talks to her in her language
+([ADR-007](specs/adr/ADR-007-patient-first-platform.md)). We are a finalist; the finale (13 Dec 2026) asks
+us to "turn it into a finished product". The platform is defined in
+[specs/product/platform.md](specs/product/platform.md); finale scope and order are in
 [specs/product/finale-prd.md](specs/product/finale-prd.md).
 Judges must be able to open a live link and see the whole flow in about 3 minutes.
 
@@ -88,6 +91,10 @@ file that **owns** the fact wins, and you fix the other file.
    owner must revoke it at the provider.
 10. **Credit and disclose.** Keep third-party licence notices. The README has a
     "How we used AI" section.
+11. **The patient side has its own rules** (C15–C21 in [specs/constitution.md](specs/constitution.md)):
+    every answer has a source; treatment questions go to the doctor; emergencies are rules-first; the
+    patient controls sharing; provenance is always visible; others' cases are shown only de-identified and
+    consented; cover answers are indicative, sourced and handed to a desk.
 
 ## Stack (fixed; change only before the build starts)
 

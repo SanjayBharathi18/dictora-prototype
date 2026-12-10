@@ -70,30 +70,38 @@ Commit messages carry the ID: `feat(CH-02.T5): kiosk question audio cache`, `fix
 
 ## 3. Change index and status board
 
-> **Phase 1, stabilise (team decision, 9 Dec): all bugs first, then improvements.**
-> - **What gets fixed:** every bug in [discovery/bug-backlog.md](discovery/bug-backlog.md), in severity order (P0 → P1 → P2 → P3).
-> - **How:** in place, with the smallest change. This includes bugs that the tables below schedule inside feature changes, such as the judge-tour bugs (CH-06.T1–T4) and the recorder bugs (CH-02.T5). Those are fixed in the current code; the rewrites wait.
-> - **Not in this phase:**
->   - manual work: key rotation, host variables, the volume;
->   - designs for after the finale: BUG-071, BUG-085;
->   - cost and performance improvements: BUG-063, BUG-094, BUG-096. They move to Phase 2. (BUG-101 was small enough to fix in Phase 1. BUG-095 got env pins that send nothing until set; choosing the values needs a key.)
-> - **Commits:** all fixes land as **one squashed commit** on the branch `fix/stabilise`, not one commit per bug. The backlog marks each one `Fixed (fix/stabilise)`.
-> - **Phase 2, improve:** CH-02, CH-03, CH-05, the CH-06 features and CH-07, re-planned once Phase 1 is done.
+> **Phase 1, stabilise: done.** Every backlog bug is fixed, committed as `adbf91a` on `fix/stabilise` (10 Dec).
+>
+> **Phase 2, the patient-first platform** ([ADR-007](adr/ADR-007-patient-first-platform.md), defined in
+> [product/platform.md](product/platform.md)):
+> - CH-09 to CH-16, built in the order below on `feat/platform`, one commit per task.
+> - Nothing is cut (A5). Very basic, testable UI until everything works; the redesign comes after (A4).
+> - CH-02, CH-03, CH-05 and CH-07 are parked; CH-06 and CH-08 are retargeted to the knee journey (A8).
+>
+> Decision IDs (A5, B1, P4.2, …) refer to [product/platform-discovery.md](product/platform-discovery.md) §5.
 
-Priority is for the 13 Dec finale (MoSCoW). The reasoning is in [product/finale-prd.md](product/finale-prd.md).
+The build order and the reasoning are in [product/finale-prd.md](product/finale-prd.md) and [product/platform.md](product/platform.md) §9.
 
 | ID | Change | Priority | Status | Spec | Depends on |
 |---|---|---|---|---|---|
-| CH-01 | Demo-ready hosting and key hygiene: Live AI on the live link, rotate the committed key, model self-test, usage budgets, demo status | **Must** | In progress: T1, T4, T6, T8, T10 done on `fix/stabilise`; T2 needs the owner's push protection; T0 (keys), T3, T5, T7, T9 open | [req](changes/CH-01-demo-ready-hosting/requirements.md) · [design](changes/CH-01-demo-ready-hosting/design.md) · [tasks](changes/CH-01-demo-ready-hosting/tasks.md) | — (T0 is manual, **today**) |
-| CH-02 | Voice intake on the patient's own phone, in their language, shown to the doctor in English | **Must** | Proposed | [req](changes/CH-02-voice-intake/requirements.md) · [design](changes/CH-02-voice-intake/design.md) · [tasks](changes/CH-02-voice-intake/tasks.md) | CH-01 (budgets), CH-04 (yes/no fix) |
-| CH-03 | Interpreter mode: doctor and patient talk across languages with push-to-talk | Should | Proposed (go/no-go 11 Dec 20:00) | [req](changes/CH-03-interpreter-mode/requirements.md) · [design](changes/CH-03-interpreter-mode/design.md) · [tasks](changes/CH-03-interpreter-mode/tasks.md) | CH-01, CH-02.T5 |
-| CH-04 | Fix batch from discovery: safety, privacy, rules parser, voice lifecycle, data integrity | **Must** (P0/P1) | **Done** on `fix/stabilise` (all tasks; 9 Dec) | [req](changes/CH-04-fix-batch/requirements.md) · [design](changes/CH-04-fix-batch/design.md) · [tasks](changes/CH-04-fix-batch/tasks.md) | — |
-| CH-05 | Voice edits: "Dictora, change cetirizine to 5 days" | Could | Proposed | [req](changes/CH-05-voice-edit/requirements.md) · [design](changes/CH-05-voice-edit/design.md) · [tasks](changes/CH-05-voice-edit/tasks.md) | All Musts merged |
-| CH-06 | Stage demo: hardened tour engine, judge tour v2 ("Lakshmi's visit"), presenter mode, impact meter | **Must** | Proposed | [req](changes/CH-06-stage-demo/requirements.md) · [design](changes/CH-06-stage-demo/design.md) · [tasks](changes/CH-06-stage-demo/tasks.md) | CH-02 for the intake beat only (T1–T8 start now) |
-| CH-07 | Speech cost and latency: usage ledger, phrase cache, one STT call per chunk | Should | Proposed | [req](changes/CH-07-speech-cost/requirements.md) · [design](changes/CH-07-speech-cost/design.md) · [tasks](changes/CH-07-speech-cost/tasks.md) | CH-01; CH-03.T1 for T5 |
-| CH-08 | End-to-end regression: Playwright judge tours + intake + interpreter smoke | Should | Proposed | [req](changes/CH-08-e2e-regression/requirements.md) · [design](changes/CH-08-e2e-regression/design.md) · [tasks](changes/CH-08-e2e-regression/tasks.md) | Follows the features it tests |
+| CH-01 | Demo-ready hosting and key hygiene: Live AI on the live link, rotate the committed key, model self-test, usage budgets, demo status | **Must** | In progress: T1, T4, T6, T8, T10 done; T2 needs the owner's push protection; T0 (keys), T3, T5, T7, T9 open | [req](changes/CH-01-demo-ready-hosting/requirements.md) · [design](changes/CH-01-demo-ready-hosting/design.md) · [tasks](changes/CH-01-demo-ready-hosting/tasks.md) | — (T0 is manual) |
+| CH-02 | Voice intake on the patient's own phone, in their language, shown to the doctor in English | Could | **Parked** (A8) | [req](changes/CH-02-voice-intake/requirements.md) · [design](changes/CH-02-voice-intake/design.md) · [tasks](changes/CH-02-voice-intake/tasks.md) | CH-01, CH-04 |
+| CH-03 | Interpreter mode: doctor and patient talk across languages with push-to-talk | Could | **Parked** (A8) | [req](changes/CH-03-interpreter-mode/requirements.md) · [design](changes/CH-03-interpreter-mode/design.md) · [tasks](changes/CH-03-interpreter-mode/tasks.md) | CH-01, CH-02.T5 |
+| CH-04 | Fix batch from discovery: safety, privacy, rules parser, voice lifecycle, data integrity | **Must** | **Done** (`adbf91a`) | [req](changes/CH-04-fix-batch/requirements.md) · [design](changes/CH-04-fix-batch/design.md) · [tasks](changes/CH-04-fix-batch/tasks.md) | — |
+| CH-05 | Voice edits: "Dictora, change cetirizine to 5 days" | Could | **Parked** (A8) | [req](changes/CH-05-voice-edit/requirements.md) · [design](changes/CH-05-voice-edit/design.md) · [tasks](changes/CH-05-voice-edit/tasks.md) | — |
+| CH-06 | Stage demo: hardened tour engine, presenter mode, impact meter | Should | **Re-scoped** (A8): its tour engine is reused for the knee journey in CH-16 | [req](changes/CH-06-stage-demo/requirements.md) · [design](changes/CH-06-stage-demo/design.md) · [tasks](changes/CH-06-stage-demo/tasks.md) | — |
+| CH-07 | Speech cost and latency: usage ledger, phrase cache, one STT call per chunk | Could | **Parked** (A8) | [req](changes/CH-07-speech-cost/requirements.md) · [design](changes/CH-07-speech-cost/design.md) · [tasks](changes/CH-07-speech-cost/tasks.md) | CH-01 |
+| CH-08 | End-to-end regression with Playwright | Should | **Re-scoped** (A8): its setup tests the knee journey in CH-16 | [req](changes/CH-08-e2e-regression/requirements.md) · [design](changes/CH-08-e2e-regression/design.md) · [tasks](changes/CH-08-e2e-regression/tasks.md) | — |
+| CH-09 | Accounts, hospitals and the record: phone + OTP, profiles and family, hospitals and doctors, the patient app shell, the timeline with labels and hiding, UI text in 7 languages, reminders | **Must** | Proposed | [folder](changes/CH-09-accounts-and-record/) | — |
+| CH-10 | P4 · Share and the next-doctor brief: QR sharing with approval, guest view, brief, open loops, ask the record | **Must** | Proposed | [folder](changes/CH-10-next-doctor-brief/) | CH-09 |
+| CH-11 | Record sources: uploads read by AI, the patient's own recordings, ABHA (demo) | **Must** | Proposed | [folder](changes/CH-11-record-sources/) | CH-09 |
+| CH-12 | P2 · Talk to my prescription: emergencies, answers with sources, ask my doctor, education, check-ins | **Must** | Proposed | [folder](changes/CH-12-talk-to-my-prescription/) | CH-10 |
+| CH-13 | P3 · Is it covered here: PM-JAY 70+ in Karnataka, four answers, checklist, desk | **Must** | Proposed | [folder](changes/CH-13-is-it-covered/) | CH-09 |
+| CH-14 | P1 · My medicines nearby: real pharmacies, demo stock, prices, send ahead | **Must** | Proposed | [folder](changes/CH-14-medicines-nearby/) | CH-09 |
+| CH-15 | P5 · Patients like this one: similarity, masking, k-check, synthetic cohort | **Must** | Proposed | [folder](changes/CH-15-patients-like-me/) | CH-09 |
+| CH-16 | The knee journey: full seed, tour, end-to-end test, runbook | **Must** | Proposed | [folder](changes/CH-16-knee-journey/) | All of the above |
 
-Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`).
+Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`, `Parked`, `Re-scoped`).
 
 ## 4. How an AI coding agent uses this folder
 

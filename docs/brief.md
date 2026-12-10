@@ -79,7 +79,7 @@ Organisers' method:
 ## Open questions for the organisers (ask now)
 
 1. **(TO CONFIRM)** The finale rubric, and whether R1/R2 scores carry into the ranking.
-2. **(TO CONFIRM)** Can we keep building between now and 13 Dec, or must finale code be written on site?
+2. ~~Can we keep building between now and 13 Dec?~~ **Yes**: building before the finale is allowed (team, 10 Dec; [platform-discovery.md](../specs/product/platform-discovery.md) A1).
 3. **(TO CONFIRM)** What we submit at the finale (repo, video, deck again?); pitch, demo and Q&A length.
 4. **(TO CONFIRM)** What the "live reveal with Wispr leadership" is: a new constraint on the day?
 5. **(TO CONFIRM)** Venue Wi-Fi, power, projector/HDMI; can we bring our own mic and hotspot?
