@@ -1,4 +1,5 @@
 import { Hono, type Context } from "hono";
+import { z } from "zod";
 import { ApiError, body, deadline, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
 import { requireAccess, requirePatient } from "../auth/guard.ts";
@@ -6,8 +7,11 @@ import { createAccounts } from "../platform/accounts.ts";
 import { createRecord, visitInstructions } from "../platform/record.ts";
 import { log } from "../log.ts";
 import { maskedPhone, normalizePhone } from "../../shared/patient/phone.ts";
+import { dosesForDay, followUpsDue } from "../../shared/patient/reminders.ts";
+import { todayIst } from "../db/repos.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import {
+  CheckinInput,
   FamilyInvite,
   HiddenPatch,
   MePatch,
@@ -58,6 +62,21 @@ export function meRoutes(d: Deps, limits: Limits) {
       return l.data;
     }
     return accounts.out(account(accountId)).uiLanguage ?? p.language;
+  };
+
+  /** "Now": the real clock, or in demo mode the demo clock's `?now=` (R5.4). */
+  const nowOf = (c: Context): number => {
+    const q = c.req.query("now");
+    if (!q || !d.cfg.DEMO_MODE) return Date.now();
+    const t = z.iso.datetime({ offset: true }).safeParse(q);
+    if (!t.success)
+      throw new ApiError(
+        400,
+        "invalid_query",
+        "The demo clock time is not a date and time.",
+        "Pick a time again.",
+      );
+    return Date.parse(t.data);
   };
 
   const visitNotFound = () =>
@@ -156,6 +175,33 @@ export function meRoutes(d: Deps, limits: Limits) {
         "Go back to the record and open it again.",
       );
     return c.json({ ok: true });
+  });
+
+  // Today (R5.1, R5.2): the doses due now, missed or still to come, and follow-ups within 7 days.
+  r.get("/me/patients/:pid/today", (c) => {
+    const { profile } = access(c);
+    const now = nowOf(c);
+    const day = todayIst(new Date(now));
+    const plans = record.plans(profile.patientId);
+    return c.json({
+      now: new Date(now).toISOString(),
+      doses: dosesForDay(plans, day, now, record.checkins(profile.patientId, day)),
+      followUps: followUpsDue(plans, day),
+      demoClock: d.cfg.DEMO_MODE,
+    });
+  });
+
+  // Her yes or no to "Did you take it?", by voice or tap; family may answer for her (R5.3).
+  r.post("/me/patients/:pid/checkins", async (c) => {
+    const { accountId, profile } = access(c);
+    const input = await body(c, CheckinInput);
+    const visit = record.confirmedVisit(profile.patientId, input.visitId);
+    const rx = visit
+      ? d.repos.notes.tryGet(visit.id)?.note.plan.rx.find((x) => x.id === input.rxItemId)
+      : undefined;
+    if (!rx) throw new ApiError(404, "not_found", "Medicine not found.", "Reload today's medicines.");
+    const id = record.addCheckin(profile.patientId, rx.generic ?? rx.drugSpoken, input, accountId);
+    return c.json({ ok: true, id }, 201);
   });
 
   r.get("/me/patients/:pid/family", (c) => {

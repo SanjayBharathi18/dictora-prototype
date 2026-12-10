@@ -1,11 +1,16 @@
+import { randomUUID } from "node:crypto";
 import type { Deps } from "../http.ts";
+import { nowIso } from "../db/repos.ts";
+import type { CheckinLite, VisitPlan } from "../../shared/patient/reminders.ts";
 import { createHospitals } from "./hospitals.ts";
 import { patientInstructions, type InstructionsMode } from "../ai/instructions.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
 import type { LangCode, Visit } from "../../shared/schemas/api.ts";
 import {
+  CheckinAnswer,
   RecordItemKind,
+  type CheckinInput,
   type PatientVisit,
   type SourceKey,
   type TimelineEntry,
@@ -134,6 +139,80 @@ export function createRecord(d: Deps) {
           .map((s) => ({ speaker: s.speaker, lang: s.lang, text: s.text, english: s.english, at: s.at })),
         transcriptLabel: sourceLabel("transcript", { doctor: doctor?.name, date: v.visitDate }, lang),
       };
+    },
+    /** Her confirmed visits' plans, for today's doses and follow-ups (R5.1). Hidden ones too: they're hers. */
+    plans(patientId: string): VisitPlan[] {
+      return d.repos.visits.confirmedFor(patientId).flatMap((v) => {
+        const n = d.repos.notes.tryGet(v.id);
+        if (!n) return [];
+        const { hospital, doctor } = hospitals.forVisit(v);
+        return [
+          {
+            visitId: v.id,
+            visitDate: v.visitDate,
+            rx: n.note.plan.rx,
+            followUp: n.note.plan.followUp,
+            doctor: doctor?.name ?? null,
+            hospital: hospital?.name ?? null,
+          },
+        ];
+      });
+    },
+    /** Her check-ins for doses due on one IST day. */
+    checkins(patientId: string, day: string): CheckinLite[] {
+      const from = new Date(`${day}T00:00:00+05:30`).toISOString();
+      const to = new Date(Date.parse(from) + 86_400_000).toISOString();
+      return (
+        d.db
+          .prepare(
+            "SELECT visit_id, rx_item_id, due_at, answer, created_at FROM checkin WHERE patient_id = ? AND due_at >= ? AND due_at < ? ORDER BY created_at, rowid",
+          )
+          .all(patientId, from, to) as {
+          visit_id: string | null;
+          rx_item_id: string | null;
+          due_at: string;
+          answer: string;
+          created_at: string;
+        }[]
+      ).flatMap((r) => {
+        const answer = CheckinAnswer.safeParse(r.answer);
+        return answer.success
+          ? [
+              {
+                visitId: r.visit_id,
+                rxItemId: r.rx_item_id,
+                dueAt: r.due_at,
+                answer: answer.data,
+                createdAt: r.created_at,
+              },
+            ]
+          : [];
+      });
+    },
+    /**
+     * Stores her answer to "Did you take it?" (R5.3): the medicine, the due time, the answer, voice or
+     * tap, and who answered. The due time is kept in UTC so a day's check-ins sort and select by text.
+     */
+    addCheckin(patientId: string, medicine: string, input: CheckinInput, byAccount: string): string {
+      const id = randomUUID();
+      d.db
+        .prepare(
+          `INSERT INTO checkin (id, patient_id, visit_id, rx_item_id, medicine, due_at, answer, method, by_account, created_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          id,
+          patientId,
+          input.visitId,
+          input.rxItemId,
+          medicine,
+          new Date(input.dueAt).toISOString(),
+          input.answer,
+          input.method,
+          byAccount,
+          nowIso(),
+        );
+      return id;
     },
     /** Hides or shows one of her record items; false when it isn't hers. */
     setItemHidden(patientId: string, itemId: string, hidden: boolean): boolean {

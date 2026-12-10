@@ -2,13 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
 import { openDb } from "./db/connection.ts";
-import { createRepos, nowIso } from "./db/repos.ts";
+import { createRepos, nowIso, todayIst } from "./db/repos.ts";
 import { seedIfEmpty } from "./db/seed.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { Hono } from "hono";
 import type { ApiError } from "./http.ts";
 import { requireAccess } from "./auth/guard.ts";
+import { createAccounts } from "./platform/accounts.ts";
+import { createSessions } from "./auth/sessions.ts";
 
 /** CH-09: hospitals and doctors, sign-in, accounts and the patient's record, through the API. */
 function setup(env: Record<string, string> = {}) {
@@ -615,4 +617,91 @@ test("CH-09 the account's own language may differ from hers", async () => {
   assert.equal(me.json.profiles[0].language, "hi-IN");
   assert.equal((await b.call("PATCH", "/api/me", { uiLanguage: null })).json.account.uiLanguage, null);
   assert.equal((await b.call("PATCH", "/api/me", { uiLanguage: "fr-FR" })).status, 400);
+});
+
+const IRFAN_PHONE = "9000000012";
+
+test("CH-09 today: doses from her confirmed prescriptions at the demo clock's time, and check-ins", async () => {
+  const s = setup();
+  const b = s.browser();
+  const me = await signIn(b, IRFAN_PHONE);
+  const pid = me.json.profiles[0].patientId as string;
+  const day = todayIst();
+  const at = `${day}T20:10:00+05:30`;
+  const t = await b.call("GET", `/api/me/patients/${pid}/today?now=${encodeURIComponent(at)}`);
+  assert.equal(t.status, 200);
+  assert.equal(t.json.now, new Date(at).toISOString());
+  assert.equal(t.json.demoClock, true);
+  // Today's visit renews his metformin (BD) and telmisartan (OD): the newer rows, once each.
+  const doses = t.json.doses as any[];
+  assert.deepEqual(
+    doses.map((x) => [x.medicine.toLowerCase(), x.dueAt.slice(11, 16), x.status]),
+    [
+      ["metformin", "08:00", "missed"],
+      ["telmisartan", "08:00", "missed"],
+      ["metformin", "20:00", "due"],
+    ],
+  );
+  const todays = s.repos.visits.confirmedFor(pid)[0]!;
+  assert.ok(doses.every((x) => x.visitId === todays.id));
+  assert.deepEqual(t.json.followUps, [], "his follow-ups are weeks away");
+
+  const night = doses[2];
+  const ci = await b.call("POST", `/api/me/patients/${pid}/checkins`, {
+    visitId: night.visitId,
+    rxItemId: night.rxItemId,
+    dueAt: night.dueAt,
+    answer: "taken",
+    method: "voice",
+  });
+  assert.equal(ci.status, 201);
+  assert.equal(ci.json.ok, true);
+  const row = s.db.prepare("SELECT * FROM checkin WHERE id = ?").get(ci.json.id) as Record<string, unknown>;
+  assert.equal(row["by_account"], me.json.account.id);
+  assert.equal(String(row["medicine"]).toLowerCase(), "metformin");
+  assert.equal(row["due_at"], new Date(night.dueAt).toISOString());
+  assert.equal(row["method"], "voice");
+  const after = await b.call("GET", `/api/me/patients/${pid}/today?now=${encodeURIComponent(at)}`);
+  assert.deepEqual(
+    after.json.doses.map((x: any) => x.status),
+    ["missed", "missed", "taken"],
+  );
+  // At 07:30 the morning doses are due; tonight's is still to come.
+  const early = await b.call(
+    "GET",
+    `/api/me/patients/${pid}/today?now=${encodeURIComponent(`${day}T07:30:00+05:30`)}`,
+  );
+  assert.deepEqual(
+    early.json.doses.map((x: any) => x.status),
+    ["due", "due", "taken"],
+  );
+
+  const post = (over: Record<string, unknown>) =>
+    b.call("POST", `/api/me/patients/${pid}/checkins`, {
+      visitId: night.visitId,
+      rxItemId: night.rxItemId,
+      dueAt: night.dueAt,
+      answer: "taken",
+      method: "tap",
+      ...over,
+    });
+  assert.equal((await post({ rxItemId: "nope" })).status, 404);
+  assert.equal((await post({ visitId: "nope" })).status, 404);
+  assert.equal((await post({ answer: "maybe" })).status, 400);
+  assert.equal((await post({ dueAt: "tonight" })).status, 400);
+  assert.equal((await b.call("GET", `/api/me/patients/${pid}/today?now=soon`)).status, 400);
+});
+
+test("CH-09 today: without demo mode the clock can't be moved", async () => {
+  const s = setup({ DEMO_MODE: "off" });
+  const account = createAccounts(s.db).signIn(IRFAN_PHONE);
+  const token = createSessions(s.db).start("patient", { accountId: account.id });
+  const pid = createAccounts(s.db).profiles(account.id)[0]!.patientId;
+  const b = s.browser();
+  b.jar.set("dx_pat", token);
+  const t = await b.call("GET", `/api/me/patients/${pid}/today?now=2000-01-01T00:00:00Z`);
+  assert.equal(t.status, 200);
+  assert.equal(t.json.demoClock, false);
+  assert.ok(Math.abs(Date.parse(t.json.now) - Date.now()) < 60_000, "the real clock");
+  assert.equal((await b.call("GET", `/api/me/patients/${pid}/today?now=soon`)).status, 200, "ignored");
 });

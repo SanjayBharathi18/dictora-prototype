@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { LangCode } from "./api.ts";
-import { DiagnosisItem, Plan } from "./note.ts";
+import { DiagnosisItem, Plan, RxForm, RxTiming } from "./note.ts";
 
 /**
  * Shapes of the patient-first platform (CH-09): hospitals and doctors, phone accounts and the
@@ -206,3 +206,54 @@ export const FamilyMember = z.object({
   since: z.string(),
 });
 export type FamilyMember = z.infer<typeof FamilyMember>;
+
+export const DoseStatus = z.enum(["due", "missed", "upcoming", "taken", "not_taken"]);
+export type DoseStatus = z.infer<typeof DoseStatus>;
+
+/** One dose today, from a confirmed prescription (R5.1). `dueAt` is IST, e.g. 2026-12-10T20:00:00+05:30. */
+export const Dose = z.object({
+  visitId: z.string(),
+  rxItemId: z.string(),
+  /** As the doctor wrote it (the generic, else the name said). */
+  medicine: z.string(),
+  dose: z.string().nullable(),
+  timing: RxTiming.nullable(),
+  dueAt: z.string(),
+  status: DoseStatus,
+  strength: z.string().nullable(),
+  form: RxForm.nullable(),
+});
+export type Dose = z.infer<typeof Dose>;
+
+/** A follow-up a doctor asked for, due within the next 7 days (R5.1). */
+export const FollowUpDue = z.object({
+  visitId: z.string(),
+  /** YYYY-MM-DD */
+  date: z.string(),
+  condition: z.string().nullable(),
+  doctor: z.string().nullable(),
+  hospital: z.string().nullable(),
+});
+export type FollowUpDue = z.infer<typeof FollowUpDue>;
+
+/** `GET /api/me/patients/:pid/today?now=`. `demoClock`: the app may offer the demo clock (demo mode). */
+export const Today = z.object({
+  now: z.string(),
+  doses: z.array(Dose),
+  followUps: z.array(FollowUpDue),
+  demoClock: z.boolean(),
+});
+export type Today = z.infer<typeof Today>;
+
+export const CheckinAnswer = z.enum(["taken", "not_taken", "unsure"]);
+export type CheckinAnswer = z.infer<typeof CheckinAnswer>;
+
+/** `POST /api/me/patients/:pid/checkins`: her yes or no to "Did you take it?" (R5.3). */
+export const CheckinInput = z.object({
+  visitId: z.string().min(1).max(64),
+  rxItemId: z.string().min(1).max(64),
+  dueAt: z.iso.datetime({ offset: true }),
+  answer: CheckinAnswer,
+  method: z.enum(["voice", "tap"]),
+});
+export type CheckinInput = z.infer<typeof CheckinInput>;
