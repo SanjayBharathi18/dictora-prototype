@@ -4,13 +4,21 @@ import { log } from "../log.ts";
 
 export class LlmUnusable extends Error {}
 
+/** A file sent with the prompt (a photo or a PDF), for the stages that read documents. */
+export type LlmImage = { mime: string; base64: string };
+
 export type LlmCall = <S extends z.ZodType>(args: {
   system: string;
   user: string;
   schema: S;
   label: string;
   signal?: AbortSignal;
+  /** Photos or PDFs to read with the prompt (CH-11 uploads, CH-13 cards). Sent inline, never logged. */
+  images?: readonly LlmImage[];
 }) => Promise<z.infer<S>>;
+
+/** The image and PDF types Gemini reads inline. Anything else is rejected before a call. */
+export const LLM_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -24,6 +32,10 @@ const DEFAULT_BUDGET: LlmBudget = { firstMs: 4000, fallbackMs: 3000 };
 const STAGE_BUDGETS: Record<string, LlmBudget> = {
   qa: { firstMs: 6000, fallbackMs: 3000 }, // "< 6 s for 2 min of talk"
   instructions: { firstMs: 5000, fallbackMs: 3000 }, // "< 5 s"
+  // Reading a photo or a PDF takes longer than text (CH-11, CH-13). The whole call still stops at LLM_TIMEOUT_MS.
+  read_upload: { firstMs: 15000, fallbackMs: 8000 },
+  read_card: { firstMs: 12000, fallbackMs: 8000 },
+  summarise_recording: { firstMs: 8000, fallbackMs: 5000 },
 };
 
 export function budgetFor(label: string): LlmBudget {
@@ -81,7 +93,10 @@ export function createLlm(
   if (!cfg.GEMINI_API_KEY) return null;
   const fetchFn: typeof fetch = deps.fetch ?? ((input, init) => fetch(input, init));
   const budgetOf = deps.budgetFor ?? budgetFor;
-  return async ({ system, user, schema, label, signal }) => {
+  return async ({ system, user, schema, label, signal, images = [] }) => {
+    for (const img of images) {
+      if (!LLM_IMAGE_MIMES.has(img.mime)) throw new LlmUnusable(`unsupported file type: ${img.mime}`);
+    }
     const started = performance.now();
     const budget = budgetOf(label);
     const deadline = AbortSignal.any(
@@ -89,7 +104,15 @@ export function createLlm(
     );
     const body = JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
-      contents: [{ role: "user", parts: [{ text: user }] }],
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: user },
+            ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.base64 } })),
+          ],
+        },
+      ],
       generationConfig: {
         temperature: 0,
         responseMimeType: "application/json",
