@@ -35,7 +35,7 @@ pass are C1–C21 in [constitution.md](../constitution.md).
 |---|---|---|---|
 | **Patient** | Meenakshi, 72, speaks Tamil, reads little | The patient web app (`/me/`), voice first | Phone + OTP [B2]; demo code on screen |
 | **Family member** | Her son Karthik; reads English | The same app, her profile, invited by her [B7] | His own phone + OTP |
-| **Doctor A** | Her GP, Dr Ananya Rao, at a clinic that runs Dictora | Today's queue and consult screens; the inbox | Demo doctor sign-in |
+| **Doctor A** | Her doctor, Dr Ananya Rao (general medicine), at City District Hospital, the default hospital from the env (fictional, government) | Today's queue and consult screens; the inbox | Demo doctor sign-in |
 | **Doctor B** | Her orthopaedic surgeon, Dr Vikram Shetty, at a hospital that runs Dictora | The shared record view (`/record/`), the consult screen, the inbox | Demo doctor sign-in |
 | **Guest doctor** | Any doctor whose hospital doesn't run Dictora [B4] | The shared record view in guest mode, read-only plus a labelled note [P4.7] | Nothing: a name and hospital, typed once |
 | **Hospital desk** | The Arogya Mitra (PM-JAY) desk; the front desk | P3's checklist and draft request (printed or shown) | — |
@@ -331,7 +331,7 @@ her language, the doctor's reply stays in English with a note, and speech uses t
 **Cast (fictional) [B8]**
 - **Meenakshi Sundaram**, 72, Tamil, lives with her son **Karthik** in Jayanagar, Bengaluru. Type 2 diabetes and
   hypertension; allergic to sulfa drugs (rash). Her right knee is worse than her left.
-- **Dr Ananya Rao**, GP, Jayanagar Family Clinic (the default hospital).
+- **Dr Ananya Rao**, general medicine, City District Hospital, MG Road: the default hospital from the env, a fictional government district hospital. Her referral to orthopaedics is the government-hospital referral Karnataka asks for (P3).
 - **Dr Vikram Shetty**, orthopaedic surgeon, Banyan Tree Orthopaedic Hospital (private, PM-JAY empanelled for
   orthopaedics in the demo data, not one of the four pilot hospitals).
 
@@ -339,7 +339,7 @@ her language, the doctor's reply stays in English with a note, and speech uses t
 1. **Aug.** Knee pain. Dr Ananya stops diclofenac because of gastritis, starts paracetamol as needed, and advises
    physiotherapy.
 2. **Sep.** BP review (amlodipine). Watch for ankle swelling. Orders a knee X-ray.
-3. **Oct.** Orders HbA1c (no result yet: **an open loop**). Refers her to orthopaedics.
+3. **Oct.** Orders HbA1c (no result yet: **an open loop**). Refers her to orthopaedics: a referral from a government hospital, as Karnataka's rule asks.
 4. **Uploads:** her X-ray report ("severe tricompartmental OA, right knee, KL grade IV") and an old 2019
    discharge summary (cataract surgery, ABHA demo).
 
@@ -404,10 +404,11 @@ Pure logic lives in `shared/` with tests, and I/O in `server/`, as today ([codeb
 | `hospital`, `doctor` | CH-09 | Fictional hospitals and doctors; `demo` flag; `hospital.pmjay_json` (empanelled specialities, pilot flag, desk) |
 | `visit` (rebuilt) | CH-09 | Adds `hospital_id` (not null, default hospital), `doctor_id`, `hidden`; uniqueness becomes `(hospital_id, visit_date, token_no)` |
 | `account`, `account_patient`, `otp`, `session` | CH-09 | Phone accounts; profile access (`self` / `family`, with consent and removal); hashed codes; sessions for patients and doctors |
-| `record_item` | CH-11 | Uploads, recordings, ABHA (demo), guest notes: `kind`, `source`, `author`, `item_date`, `file_path`, `text`, `extract_json` (each line with its page or span), `extract_mode`, `hidden`, `demo` |
+| `record_item` | CH-09 (table), CH-11 (sources) | Uploads, recordings, ABHA (demo), guest notes: `kind`, `source`, `author`, `item_date`, `file_path`, `text`, `extract_json` (each line with its page or span), `extract_mode`, `hidden`, `demo` |
 | `share`, `share_view` | CH-10 | QR or code shares (`open → claimed → approved / declined / revoked / expired`), the claimer (doctor or guest), consent, `expires_at`; the view log she sees |
 | `visit_extract` | CH-10 | Open loops and stopped medicines extracted per visit and note version, with `mode` |
-| `thread_message`, `checkin` | CH-12 | Her conversation: questions, answers (with `sources_json` and `mode`), forwards, doctor replies, emergency alerts, reminders; dose and feeling check-ins |
+| `checkin` | CH-09 | Dose and feeling check-ins from in-app reminders |
+| `thread_message` | CH-12 | Her conversation: questions, answers (with `sources_json` and `mode`), forwards, doctor replies, emergency alerts |
 | `patient_cover` | CH-13 | Her PM-JAY card details (masked ID), how they were captured, when confirmed |
 | `pmjay_package` | CH-13 | The curated procedures, each with its rate, source tag, URL and as-of date |
 | `pharmacy`, `pharmacy_stock`, `medicine_price`, `pincode` | CH-14 | Real places (OSM / public lists), demo stock, real prices with source and date, pincode centroids |

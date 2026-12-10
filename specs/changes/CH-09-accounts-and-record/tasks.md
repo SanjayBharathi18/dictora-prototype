@@ -1,0 +1,60 @@
+---
+change: CH-09
+title: Accounts, hospitals and the record — Tasks
+---
+
+# CH-09 · Accounts, hospitals and the record — Tasks
+
+Rules: one task = one commit (`feat(CH-09.T<n>): …`), in order.
+
+- [ ] **T1 — Core migration, feature migration runner, `Deps.db`**
+  - Files: `server/db/connection.ts`, `server/db/migrations/*.ts`, `server/http.ts`, `server/main.ts`, tests that
+    build `Deps`.
+  - Done when: a fresh and an existing database both migrate, and the feature lists run once each.
+  - Satisfies: R1.1, R1.2
+- [ ] **T2 — Hospitals, doctors, demo doctor sign-in, config and queue scoping**
+  - Files: `server/platform/hospitals.ts`, `server/routes/auth.ts`, `server/app.ts`, `server/routes/visits.ts`,
+    `src/lib/shell.ts`.
+  - Done when: signing in as Dr Vikram scopes the queue to Banyan Tree; with no doctor, all old tests pass.
+  - Satisfies: R1.3, R1.4
+- [ ] **T3 — Phone + OTP, accounts, sessions, guard**
+  - Files: `shared/patient/phone.ts`, `server/auth/*.ts`, `server/routes/auth.ts`.
+  - Satisfies: R2.1–R2.5, R3.1
+- [ ] **T4 — Profiles, family, record timeline, visit view, hiding**
+  - Files: `server/routes/me.ts`, `server/platform/record.ts`, `shared/record/provenance.ts`,
+    `shared/schemas/platform.ts`.
+  - Satisfies: R3.2–R3.4, R4.1–R4.4
+- [ ] **T5 — Reminders and check-ins**
+  - Files: `shared/patient/reminders.ts` (+ test), `server/routes/me.ts`.
+  - Satisfies: R5.1–R5.4
+- [ ] **T6 — Interface text in 7 languages**
+  - Files: `shared/i18n/t.ts`, `shared/i18n/ui/*.ts`.
+  - Satisfies: R6.2
+- [ ] **T7 — Patient app `/me/`**
+  - Files: `src/me/*`, `src/public/me.webmanifest`.
+  - Satisfies: R6.1, R6.3, R6.4
+- [ ] **T8 — Scaffold for CH-10 to CH-15**
+  - Files: the per-feature route, seed, migration, string and view stubs; `src/record/` and `src/inbox/` stub
+    pages.
+  - Done when: everything builds, and each stub is reachable.
+  - Satisfies: the design's scaffold table
+- [ ] **T9 — Seed: hospitals, doctors, Meenakshi, Karthik, three GP visits**
+  - Files: `server/db/seed-platform.ts`, `shared/demo/meenakshi.ts`, `server/db/seed.ts`.
+  - Satisfies: R7.1, R7.2
+- [ ] **T10 — Tests and docs**
+  - Files: `server/platform.test.ts`, `docs/system.md`, `specs/discovery/codebase-map.md`.
+  - Done when: `npm run check`, `npm test` and `npm run format:check` pass, and the Hindi tour still runs.
+
+## Coverage check
+
+| Requirement | Tasks |
+|---|---|
+| R1 | T1, T2 |
+| R2 | T3 |
+| R3 | T3, T4 |
+| R4 | T4 |
+| R5 | T5 |
+| R6 | T6, T7 |
+| R7 | T9 |
+
+## Log

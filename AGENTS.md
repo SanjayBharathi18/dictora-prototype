@@ -51,7 +51,7 @@ file that **owns** the fact wins, and you fix the other file.
 | Set up Docker, run locally, deploy the live link (humans) | [guides/docker-setup.md](guides/docker-setup.md) |
 | Prerequisites and accounts checklist (humans) | [guides/setup-checklist.md](guides/setup-checklist.md) |
 | **Spec workflow**: how changes, bugs and enhancements flow; IDs; status board | [specs/README.md](specs/README.md) |
-| Non-negotiable principles every change must satisfy (C1–C14) and the PR gate | [specs/constitution.md](specs/constitution.md) |
+| Non-negotiable principles every change must satisfy (C1–C21) and the PR gate | [specs/constitution.md](specs/constitution.md) |
 | Finale strategy, scope (MoSCoW), roles and day plan | [specs/product/](specs/product/) |
 | As-is state of the code, gaps, known bugs, risks | [specs/discovery/](specs/discovery/) |
 | Where code lives; which file to open for a given change; where new modules go | [specs/discovery/codebase-map.md](specs/discovery/codebase-map.md) |
