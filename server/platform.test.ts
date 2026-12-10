@@ -1,13 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
-import { openDb } from "./db/connection.ts";
+import { FEATURE_MIGRATIONS, openDb } from "./db/connection.ts";
 import { createRepos, nowIso, todayIst } from "./db/repos.ts";
-import { seedIfEmpty } from "./db/seed.ts";
+import { FEATURE_SEEDS, seedFeatures, seedIfEmpty } from "./db/seed.ts";
+import { createLimits } from "./guard.ts";
+import { DICTIONARIES } from "../shared/i18n/t.ts";
+import { similarPanel } from "./similar/panel.ts";
+import { coverPanel } from "./cover/panel.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { Hono } from "hono";
-import type { ApiError } from "./http.ts";
+import type { ApiError, Deps } from "./http.ts";
 import { requireAccess } from "./auth/guard.ts";
 import { createAccounts } from "./platform/accounts.ts";
 import { createSessions } from "./auth/sessions.ts";
@@ -707,4 +711,47 @@ test("CH-09 today: without demo mode the clock can't be moved", async () => {
   assert.equal(t.json.demoClock, false);
   assert.ok(Math.abs(Date.parse(t.json.now) - Date.now()) < 60_000, "the real clock");
   assert.equal((await b.call("GET", `/api/me/patients/${pid}/today?now=soon`)).status, 200, "ignored");
+});
+
+test("CH-09 scaffold: each feature's router, seed, migrations, strings and panels are wired once", async () => {
+  const s = setup();
+  const d: Deps = { cfg: s.cfg, db: s.db, repos: s.repos, llm: null, speech: null, prompts: loadPrompts() };
+  // Routers: one per feature, each a Hono router (mounted under /api by createApp).
+  const limits = createLimits(s.cfg);
+  for (const [file, name] of [
+    ["p4-share", "p4ShareRoutes"],
+    ["p4-sources", "p4SourcesRoutes"],
+    ["p2-assistant", "p2AssistantRoutes"],
+    ["p3-cover", "p3CoverRoutes"],
+    ["p1-nearby", "p1NearbyRoutes"],
+    ["p5-similar", "p5SimilarRoutes"],
+  ] as const) {
+    const m = (await import(`./routes/${file}.ts`)) as Record<string, unknown>;
+    const make = m[name] as (d: Deps, l: typeof limits) => unknown;
+    assert.equal(typeof make, "function", name);
+    assert.ok(make(d, limits) instanceof Hono, name);
+  }
+  // Seeds: in order, and each runs again without harm (it deletes its own rows first).
+  assert.deepEqual(
+    FEATURE_SEEDS.map((f) => f.feature),
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5"],
+  );
+  seedFeatures(s.db);
+  seedFeatures(s.db);
+  // Migrations: one list per feature, each run to its end (schema_migration counts them).
+  assert.deepEqual(
+    FEATURE_MIGRATIONS.map((f) => f.feature),
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5"],
+  );
+  const ran = s.db.prepare("SELECT version FROM schema_migration WHERE feature = ?");
+  for (const f of FEATURE_MIGRATIONS)
+    assert.equal((ran.get(f.feature) as { version: number } | undefined)?.version ?? 0, f.migrations.length);
+  // Strings: one dictionary per feature.
+  assert.deepEqual(
+    DICTIONARIES.map((x) => x.feature),
+    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5"],
+  );
+  // Panels (CH-15, CH-13): the server side exists for CH-10 to call.
+  assert.equal(typeof similarPanel, "function");
+  assert.equal(typeof coverPanel, "function");
 });

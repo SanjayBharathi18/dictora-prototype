@@ -12,6 +12,12 @@ import { visitRoutes } from "./routes/visits.ts";
 import { speechRoutes } from "./routes/speech.ts";
 import { authRoutes } from "./routes/auth.ts";
 import { meRoutes } from "./routes/me.ts";
+import { p4ShareRoutes } from "./routes/p4-share.ts";
+import { p4SourcesRoutes } from "./routes/p4-sources.ts";
+import { p2AssistantRoutes } from "./routes/p2-assistant.ts";
+import { p3CoverRoutes } from "./routes/p3-cover.ts";
+import { p1NearbyRoutes } from "./routes/p1-nearby.ts";
+import { p5SimilarRoutes } from "./routes/p5-similar.ts";
 import { doctorSession } from "./auth/guard.ts";
 import { ensureDefaults } from "./platform/hospitals.ts";
 import { prepareTour, resetDemo } from "./db/seed.ts";
@@ -176,6 +182,13 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   api.route("/", speechRoutes(d, limits));
   api.route("/", patientRoutes(d, limits));
   api.route("/", visitRoutes(d, limits));
+  // The platform features (CH-10 to CH-15), each in its own file, mounted once here (CH-09 scaffold).
+  api.route("/", p4ShareRoutes(d, limits));
+  api.route("/", p4SourcesRoutes(d, limits));
+  api.route("/", p2AssistantRoutes(d, limits));
+  api.route("/", p3CoverRoutes(d, limits));
+  api.route("/", p1NearbyRoutes(d, limits));
+  api.route("/", p5SimilarRoutes(d, limits));
   api.all("*", () => {
     throw new ApiError(404, "not_found", "No such API route.", "Check the URL.");
   });

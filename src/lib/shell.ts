@@ -11,7 +11,8 @@ import { h, icon, replace } from "./dom.ts";
 import { getPatientLang, getPref, setPatientLang, setPref } from "./prefs.ts";
 import { configureVoice } from "../voice/speak.ts";
 
-export type PageName = "queue" | "consult" | "pharmacy" | "nursing" | "print" | "patient";
+export type PageName =
+  "queue" | "consult" | "pharmacy" | "nursing" | "print" | "patient" | "record" | "inbox";
 
 // A failure with no handler of its own (a board button, the allergy add, a lookup) still tells
 // the user, instead of failing silently. A cancel on purpose stays quiet, and the same message is

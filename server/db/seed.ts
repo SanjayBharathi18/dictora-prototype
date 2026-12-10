@@ -8,6 +8,13 @@ import { parseDiagnosis } from "../../shared/parse/diagnosis.ts";
 import { parseFindings } from "../../shared/parse/findings.ts";
 import { applyPatch, toPatch } from "../../shared/clinical/stage-patch.ts";
 import { DEMO_PHONE } from "../../shared/demo/script.ts";
+import type { Db } from "./connection.ts";
+import { seed as seedP4share } from "./seed-p4share.ts";
+import { seed as seedP4sources } from "./seed-p4sources.ts";
+import { seed as seedP2 } from "./seed-p2.ts";
+import { seed as seedP3 } from "./seed-p3.ts";
+import { seed as seedP1 } from "./seed-p1.ts";
+import { seed as seedP5 } from "./seed-p5.ts";
 
 type SeedPatient = PatientInput & { key: string };
 
@@ -141,6 +148,23 @@ function addDoneVisit(
   for (const n of note.plan.nursing) repos.nursing.create(v.id, n.id, n.details);
 }
 
+/**
+ * Each feature's demo data (CH-10 to CH-15), run in this order after the core seed, inside the same
+ * transaction (CH-09 scaffold). Each `seed(db)` deletes its own rows first, so it can run again.
+ */
+export const FEATURE_SEEDS: readonly { feature: string; seed: (db: Db) => void }[] = [
+  { feature: "p4share", seed: seedP4share },
+  { feature: "p4sources", seed: seedP4sources },
+  { feature: "p2", seed: seedP2 },
+  { feature: "p3", seed: seedP3 },
+  { feature: "p1", seed: seedP1 },
+  { feature: "p5", seed: seedP5 },
+];
+
+export function seedFeatures(db: Db): void {
+  for (const f of FEATURE_SEEDS) f.seed(db);
+}
+
 export function seedIfEmpty(repos: Repos): boolean {
   const n = (repos.db.prepare("SELECT COUNT(*) AS n FROM patient").get() as { n: number }).n;
   if (n > 0) return false;
@@ -231,6 +255,7 @@ export function seed(repos: Repos): void {
       repos.visits.create(ids[key]!, token, today);
     }
     repos.audit.add(null, "seed", { at: nowIso() }, "system");
+    seedFeatures(repos.db);
   })();
 }
 
