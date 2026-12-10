@@ -19,6 +19,8 @@ type Words = {
   weeks: string;
   months: string;
   forDuration: (n: number, unit: string) => string;
+  /** The full stop that ends a medicine's line: "।" in Hindi and Bengali (BUG-120). */
+  stop: string;
   tablet: string;
   capsule: string;
   comeBack: (n: number, unit: string) => string;
@@ -26,6 +28,9 @@ type Words = {
   closing: (doctor: string) => string;
   times: (n: number) => string;
 };
+
+/** English unit words are plural: "for 1 day", not "for 1 days" (BUG-116). */
+const enAmount = (n: number, unit: string) => `${n} ${n === 1 ? unit.replace(/s$/, "") : unit}`;
 
 export const WORDS: Record<LangCode, Words> = {
   "hi-IN": {
@@ -45,6 +50,7 @@ export const WORDS: Record<LangCode, Words> = {
     weeks: "हफ़्ते",
     months: "महीने",
     forDuration: (n, u) => `${n} ${u} तक`,
+    stop: "।",
     tablet: "गोली",
     capsule: "कैप्सूल",
     comeBack: (n, u) => `${n} ${u} बाद फिर से दिखाने आएँ।`,
@@ -69,6 +75,7 @@ export const WORDS: Record<LangCode, Words> = {
     weeks: "ವಾರ",
     months: "ತಿಂಗಳು",
     forDuration: (n, u) => `${n} ${u}`,
+    stop: ".",
     tablet: "ಮಾತ್ರೆ",
     capsule: "ಕ್ಯಾಪ್ಸೂಲ್",
     comeBack: (n, u) => `${n} ${u} ನಂತರ ಮತ್ತೆ ತೋರಿಸಲು ಬನ್ನಿ.`,
@@ -93,6 +100,7 @@ export const WORDS: Record<LangCode, Words> = {
     weeks: "வாரங்கள்",
     months: "மாதங்கள்",
     forDuration: (n, u) => `${n} ${u}`,
+    stop: ".",
     tablet: "மாத்திரை",
     capsule: "கேப்சூல்",
     comeBack: (n, u) => `${n} ${u} கழித்து மீண்டும் காட்ட வாருங்கள்.`,
@@ -117,6 +125,7 @@ export const WORDS: Record<LangCode, Words> = {
     weeks: "వారాలు",
     months: "నెలలు",
     forDuration: (n, u) => `${n} ${u}`,
+    stop: ".",
     tablet: "మాత్ర",
     capsule: "క్యాప్సూల్",
     comeBack: (n, u) => `${n} ${u} తర్వాత మళ్ళీ చూపించుకోవడానికి రండి.`,
@@ -141,6 +150,7 @@ export const WORDS: Record<LangCode, Words> = {
     weeks: "সপ্তাহ",
     months: "মাস",
     forDuration: (n, u) => `${n} ${u}`,
+    stop: "।",
     tablet: "ট্যাবলেট",
     capsule: "ক্যাপসুল",
     comeBack: (n, u) => `${n} ${u} পরে আবার দেখাতে আসুন।`,
@@ -165,6 +175,7 @@ export const WORDS: Record<LangCode, Words> = {
     weeks: "आठवडे",
     months: "महिने",
     forDuration: (n, u) => `${n} ${u}`,
+    stop: ".",
     tablet: "गोळी",
     capsule: "कॅप्सूल",
     comeBack: (n, u) => `${n} ${u} नंतर पुन्हा दाखवायला या.`,
@@ -188,10 +199,11 @@ export const WORDS: Record<LangCode, Words> = {
     days: "days",
     weeks: "weeks",
     months: "months",
-    forDuration: (n, u) => `for ${n} ${u}`,
+    forDuration: (n, u) => `for ${enAmount(n, u)}`,
+    stop: ".",
     tablet: "tablet",
     capsule: "capsule",
-    comeBack: (n, u) => `Come back after ${n} ${u}.`,
+    comeBack: (n, u) => `Come back after ${enAmount(n, u)}.`,
     earlierIf: "Come earlier if you feel worse.",
     closing: (d) => `— ${d}. If you have any doubt, ask the pharmacist or the doctor.`,
     times: (n) => `${n} times a day`,
@@ -306,7 +318,7 @@ export function templateInstructions(
     const dur =
       rx.durationValue != null && rx.durationUnit ? w.forDuration(rx.durationValue, w[rx.durationUnit]) : "";
     const bits = [doseText(rx, w), whenText(rx, w), timing, dur].filter(Boolean).join(", ");
-    lines.push(`${name} — ${bits}.`);
+    lines.push(`${name} — ${bits}${w.stop}`);
   }
   for (const a of note.plan.advice) lines.push(adviceText(a.text, lang));
   const fu = note.plan.followUp;

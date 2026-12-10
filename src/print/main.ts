@@ -4,12 +4,20 @@ import "../styles/base.css";
 import "../styles/components.css";
 import "../styles/print.css";
 import QRCode from "qrcode";
-import { api } from "../lib/api.ts";
+import { AI_TIMEOUT_MS, ApiErr, api } from "../lib/api.ts";
+import { boot } from "../lib/boot.ts";
+import { shareLink } from "../lib/share-link.ts";
 import { $, h, param, replace } from "../lib/dom.ts";
 import { fmtDate, fmtTime, maskPhone, sexLabel } from "../lib/format.ts";
 import type { AppConfig, LastVisit, Patient, Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
-import { durationLabel, formAbbrev, rxDisplayName, timingLabel } from "../../shared/clinical/readback.ts";
+import {
+  amountText,
+  durationLabel,
+  formAbbrev,
+  rxDisplayName,
+  timingLabel,
+} from "../../shared/clinical/readback.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
 
 type Loaded = {
@@ -20,12 +28,17 @@ type Loaded = {
   locked: boolean;
 };
 
+const DOCS = ["rx", "lab", "nursing", "patient", "all"] as const;
+type Doc = (typeof DOCS)[number];
+type Sheet = Exclude<Doc, "all">;
+
 const visitId = param("visit") ?? "";
-const doc = param("doc") ?? "rx";
-const [cfg, data] = await Promise.all([
-  api<AppConfig>("GET", "/config"),
-  api<Loaded>("GET", `/visits/${visitId}`),
-]);
+const asked = param("doc") ?? "rx";
+// An unknown doc prints the prescription, and the switch shows that (BUG-053).
+const doc: Doc = (DOCS as readonly string[]).includes(asked) ? (asked as Doc) : "rx";
+const [cfg, data] = await boot(() =>
+  Promise.all([api<AppConfig>("GET", "/config"), api<Loaded>("GET", `/visits/${visitId}`)]),
+);
 const { visit, patient, note } = data;
 const dateKey = visit.visitDate.replaceAll("-", "");
 const ids = {
@@ -33,33 +46,37 @@ const ids = {
   lab: `LAB-${dateKey}-${String(visit.tokenNo).padStart(3, "0")}`,
   nursing: `NUR-${dateKey}-${String(visit.tokenNo).padStart(3, "0")}`,
 };
-const shareUrl = visit.shareCode ? `${location.origin}/patient/?code=${visit.shareCode}` : null;
+const shareUrl = visit.shareCode ? shareLink(cfg, visit.shareCode) : null;
 const qr = shareUrl ? await QRCode.toDataURL(shareUrl, { margin: 0, width: 200 }) : null;
 const when = visit.confirmedAt
   ? `${fmtDate(visit.confirmedAt)} · ${fmtTime(visit.confirmedAt)}`
   : fmtDate(visit.visitDate);
 
-const docs: [string, string, boolean][] = [
+const docs: [Sheet, string, boolean][] = [
   ["rx", "Prescription", true],
   ["lab", "Lab / scan slip", note.plan.investigations.length > 0],
   ["nursing", "Nursing orders", note.plan.nursing.length > 0],
-  ["patient", "Patient sheet", true],
+  ["patient", "Patient sheet", data.locked], // made from the confirmed note only (BUG-076)
+];
+const available = docs.filter(([, , show]) => show);
+/** "All" prints every sheet this visit has, one per page (BUG-053). */
+const choices: [Doc, string][] = [
+  ...available.map(([id, label]): [Doc, string] => [id, label]),
+  ...(available.length > 1 ? [["all", "All"] as [Doc, string]] : []),
 ];
 replace(
   $("#doc-switch"),
-  docs
-    .filter(([, , show]) => show)
-    .map(([id, label]) =>
-      h(
-        "button",
-        {
-          type: "button",
-          "aria-pressed": String(id === doc),
-          onclick: () => (location.href = `/print/?visit=${visitId}&doc=${id}`),
-        },
-        label,
-      ),
+  choices.map(([id, label]) =>
+    h(
+      "button",
+      {
+        type: "button",
+        "aria-pressed": String(id === doc),
+        onclick: () => (location.href = `/print/?visit=${visitId}&doc=${id}`),
+      },
+      label,
     ),
+  ),
 );
 $("#print-btn").addEventListener("click", () => {
   void api("POST", `/visits/${visitId}/audit`, { type: "print", payload: { doc } }).catch(() => undefined);
@@ -86,7 +103,10 @@ function header(title: string | null, id: string): HTMLElement {
       { class: "doc-id" },
       title ? h("p", { class: "doc-title" }, title) : null,
       h("p", {}, id),
-      h("p", {}, when),
+      // A printout says plainly whether the doctor has confirmed it (BUG-055).
+      data.locked
+        ? h("p", { class: "verified-stamp" }, `Doctor-verified · ${when}`)
+        : h("p", { class: "draft-stamp" }, `Draft — not confirmed · ${when}`),
       h("p", { class: "token-print" }, `Token ${visit.tokenNo}`),
     ),
   );
@@ -248,7 +268,7 @@ function rxSheet(): HTMLElement {
           {},
           h("b", {}, "Follow-up: "),
           note.plan.followUp.afterValue != null
-            ? `after ${note.plan.followUp.afterValue} ${note.plan.followUp.afterUnit}`
+            ? `after ${amountText(note.plan.followUp.afterValue, note.plan.followUp.afterUnit)}`
             : "",
           note.plan.followUp.condition ? `; ${note.plan.followUp.condition.toLowerCase()}` : "",
         )
@@ -365,7 +385,27 @@ function nursingSheet(): HTMLElement {
 
 async function patientSheet(): Promise<HTMLElement> {
   const lang = param("lang") ?? patient.preferredLanguage;
-  const r = await api<{ text: string }>("POST", "/ai/instructions", { visitId, language: lang });
+  let r: { text: string };
+  try {
+    r = await api<{ text: string }>(
+      "POST",
+      "/ai/instructions",
+      { visitId, language: lang },
+      { timeoutMs: AI_TIMEOUT_MS },
+    );
+  } catch (err) {
+    // Not confirmed yet (409), or the server could not make them: say so, never a blank page (BUG-117).
+    return h(
+      "article",
+      { class: "sheet a5 patient-sheet" },
+      header(null, ids.rx),
+      h(
+        "p",
+        { role: "alert" },
+        err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not load the patient instructions.",
+      ),
+    );
+  }
   return h(
     "article",
     { class: "sheet a5 patient-sheet" },
@@ -389,15 +429,27 @@ async function patientSheet(): Promise<HTMLElement> {
   );
 }
 
-const sheet =
-  doc === "lab"
-    ? labSheet()
-    : doc === "nursing"
-      ? nursingSheet()
-      : doc === "patient"
-        ? await patientSheet()
-        : rxSheet();
-if (!data.locked) sheet.prepend(h("p", { class: "draft-stamp" }, "DRAFT — not confirmed by the doctor"));
-replace($("#sheet"), sheet);
-document.title = `${doc === "rx" ? ids.rx : doc === "lab" ? ids.lab : ids.nursing} · ${patient.name}`;
+async function sheetFor(d: Sheet): Promise<HTMLElement> {
+  const sheet =
+    d === "lab"
+      ? labSheet()
+      : d === "nursing"
+        ? nursingSheet()
+        : d === "patient"
+          ? await patientSheet()
+          : rxSheet();
+  if (!data.locked) sheet.prepend(h("p", { class: "draft-stamp" }, "DRAFT — not confirmed by the doctor"));
+  return sheet;
+}
+
+replace($("#sheet"), await Promise.all((doc === "all" ? available.map(([id]) => id) : [doc]).map(sheetFor)));
+// The title names the saved PDF, so each document gets its own (BUG-053).
+const titles: Record<Doc, string> = {
+  rx: ids.rx,
+  lab: ids.lab,
+  nursing: ids.nursing,
+  patient: `${ids.rx} patient sheet`,
+  all: `${ids.rx} all sheets`,
+};
+document.title = `${titles[doc]} · ${patient.name}`;
 if (param("auto") === "1") setTimeout(() => window.print(), 400);

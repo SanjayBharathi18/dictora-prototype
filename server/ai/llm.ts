@@ -13,10 +13,45 @@ export type LlmCall = <S extends z.ZodType>(args: {
 }) => Promise<z.infer<S>>;
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
-/** One model gets at most this long; the rest of the budget goes to the fallbacks. */
-const PER_MODEL_MS = 10_000;
-/** Busy / missing model: try the next one. Other errors are final. */
+
+/**
+ * Latency budget of one stage call (BUG-098): the first model gets `firstMs`, each fallback
+ * `fallbackMs`. The whole call also stops at LLM_TIMEOUT_MS, or when the caller's signal aborts.
+ */
+export type LlmBudget = { firstMs: number; fallbackMs: number };
+const DEFAULT_BUDGET: LlmBudget = { firstMs: 4000, fallbackMs: 3000 };
+/** Stages with a longer latency target in docs/ai-pipeline.md §2 give the first model that target. */
+const STAGE_BUDGETS: Record<string, LlmBudget> = {
+  qa: { firstMs: 6000, fallbackMs: 3000 }, // "< 6 s for 2 min of talk"
+  instructions: { firstMs: 5000, fallbackMs: 3000 }, // "< 5 s"
+};
+
+export function budgetFor(label: string): LlmBudget {
+  return STAGE_BUDGETS[label] ?? DEFAULT_BUDGET;
+}
+
+/** Busy / missing model: try the next one. A 400 also moves on, once (BUG-090). Other errors are final. */
 const RETRYABLE = new Set([404, 408, 429, 500, 502, 503, 504]);
+
+/** What a 400 objected to: Google's error status and the request fields it names, never message text. */
+const BadRequest = z.object({
+  error: z.object({
+    status: z.string().optional(),
+    details: z
+      .array(z.object({ fieldViolations: z.array(z.object({ field: z.string() })).optional() }))
+      .optional(),
+  }),
+});
+
+async function badRequestDetail(res: Response): Promise<Record<string, unknown>> {
+  const parsed = BadRequest.safeParse(await res.json().catch(() => null));
+  if (!parsed.success) return {};
+  const fields = (parsed.data.error.details ?? [])
+    .flatMap((d) => d.fieldViolations ?? [])
+    .map((v) => v.field.slice(0, 80))
+    .slice(0, 3);
+  return { reason: parsed.data.error.status?.slice(0, 40), ...(fields.length ? { fields } : {}) };
+}
 
 /** zod → the JSON Schema subset Gemini accepts for `responseJsonSchema`. */
 export function geminiSchema(schema: z.ZodType): unknown {
@@ -39,10 +74,16 @@ type GeminiResponse = {
   usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
 };
 
-export function createLlm(cfg: Config): LlmCall | null {
+export function createLlm(
+  cfg: Config,
+  deps: { fetch?: typeof fetch; budgetFor?: (label: string) => LlmBudget } = {},
+): LlmCall | null {
   if (!cfg.GEMINI_API_KEY) return null;
+  const fetchFn: typeof fetch = deps.fetch ?? ((input, init) => fetch(input, init));
+  const budgetOf = deps.budgetFor ?? budgetFor;
   return async ({ system, user, schema, label, signal }) => {
     const started = performance.now();
+    const budget = budgetOf(label);
     const deadline = AbortSignal.any(
       [AbortSignal.timeout(cfg.LLM_TIMEOUT_MS), signal].filter((s): s is AbortSignal => Boolean(s)),
     );
@@ -57,15 +98,19 @@ export function createLlm(cfg: Config): LlmCall | null {
       },
     });
     let lastKind = "other";
-    for (const model of cfg.llmModels) {
+    let skipped400 = false;
+    for (const [i, model] of cfg.llmModels.entries()) {
       if (deadline.aborted) break;
       const t0 = performance.now();
       try {
-        const res = await fetch(`${API}/${encodeURIComponent(model)}:generateContent`, {
+        const res = await fetchFn(`${API}/${encodeURIComponent(model)}:generateContent`, {
           method: "POST",
           headers: { "content-type": "application/json", "x-goog-api-key": cfg.GEMINI_API_KEY },
           body,
-          signal: AbortSignal.any([deadline, AbortSignal.timeout(PER_MODEL_MS)]),
+          signal: AbortSignal.any([
+            deadline,
+            AbortSignal.timeout(i === 0 ? budget.firstMs : budget.fallbackMs),
+          ]),
         });
         if (!res.ok) {
           lastKind = `api_${res.status}`;
@@ -73,9 +118,16 @@ export function createLlm(cfg: Config): LlmCall | null {
             label,
             model,
             kind: lastKind,
+            ...(res.status === 400 ? await badRequestDetail(res) : {}),
             ms: Math.round(performance.now() - t0),
           });
           if (RETRYABLE.has(res.status)) continue;
+          // One model may reject one setting (a thinking level, a schema keyword): try the next model
+          // once. A second 400 means the request itself is wrong, so stop (BUG-090).
+          if (res.status === 400 && !skipped400) {
+            skipped400 = true;
+            continue;
+          }
           break;
         }
         const j = (await res.json()) as GeminiResponse;
@@ -104,7 +156,8 @@ export function createLlm(cfg: Config): LlmCall | null {
         });
         return parsed.data as z.infer<typeof schema>;
       } catch (err) {
-        lastKind = err instanceof DOMException && err.name === "TimeoutError" ? "timeout" : "connection";
+        const name = err instanceof DOMException ? err.name : "";
+        lastKind = name === "TimeoutError" ? "timeout" : name === "AbortError" ? "aborted" : "connection";
         if (err instanceof SyntaxError) lastKind = "bad_json";
         log("warn", "llm_model_failed", {
           label,

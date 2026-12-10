@@ -8,11 +8,16 @@ import {
   type QueueRow,
   type QueueStats,
   type SegmentInput,
+  type SegmentOut,
   type Visit,
   type VisitStatus,
 } from "../../shared/schemas/api.ts";
 import { ConsultationNote, emptyNote } from "../../shared/schemas/note.ts";
 import { z } from "zod";
+import { ApiError } from "../http.ts";
+import { log } from "../log.ts";
+
+type StoredNote = { note: ConsultationNote; version: number; locked: boolean };
 
 export function nowIso(): string {
   return new Date().toISOString();
@@ -86,6 +91,9 @@ function toVisit(r: VisitRow): Visit {
   };
 }
 
+/** The all-days queue lists the latest visits only, so it stays quick as a shared demo fills up (BUG-101). */
+export const ALL_DAYS_MAX = 500;
+
 export function createRepos(db: Db) {
   const patients = {
     get(id: string): Patient | null {
@@ -93,26 +101,32 @@ export function createRepos(db: Db) {
       return r ? toPatient(r) : null;
     },
     create(input: PatientInput, id = randomUUID()): Patient {
-      const n = (db.prepare("SELECT COUNT(*) AS n FROM patient").get() as { n: number }).n + 1;
-      const mrn = `DT-${String(n).padStart(6, "0")}`;
-      const t = nowIso();
-      db.prepare(
-        `INSERT INTO patient (id, mrn, name, age_years, sex, phone, abha_number, preferred_language, allergies_json, chronic_json, created_at, updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
-      ).run(
-        id,
-        mrn,
-        input.name,
-        input.ageYears,
-        input.sex,
-        input.phone,
-        input.abhaNumber,
-        input.preferredLanguage,
-        JSON.stringify(input.allergies),
-        JSON.stringify(input.chronic),
-        t,
-        t,
-      );
+      // The next MRN after the highest one, read and used in one write transaction: COUNT(*) + 1
+      // gave a taken MRN once a row was deleted (BUG-081 h).
+      db.transaction(() => {
+        const top = db
+          .prepare("SELECT MAX(CAST(SUBSTR(mrn, 4) AS INTEGER)) AS n FROM patient WHERE mrn LIKE 'DT-%'")
+          .get() as { n: number | null };
+        const mrn = `DT-${String((top.n ?? 0) + 1).padStart(6, "0")}`;
+        const t = nowIso();
+        db.prepare(
+          `INSERT INTO patient (id, mrn, name, age_years, sex, phone, abha_number, preferred_language, allergies_json, chronic_json, created_at, updated_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        ).run(
+          id,
+          mrn,
+          input.name,
+          input.ageYears,
+          input.sex,
+          input.phone,
+          input.abhaNumber,
+          input.preferredLanguage,
+          JSON.stringify(input.allergies),
+          JSON.stringify(input.chronic),
+          t,
+          t,
+        );
+      }).immediate();
       return patients.get(id)!;
     },
     update(id: string, patch: Partial<PatientInput>): Patient | null {
@@ -166,11 +180,14 @@ export function createRepos(db: Db) {
       const r = db.prepare("SELECT * FROM visit WHERE id = ?").get(id) as VisitRow | undefined;
       return r ? toVisit(r) : null;
     },
+    /** The visit and its empty note, together or not at all (BUG-099). */
     create(patientId: string, tokenNo: number, date = todayIst(), id = randomUUID()): Visit {
-      db.prepare(
-        "INSERT INTO visit (id, patient_id, visit_date, token_no, status, arrived_at) VALUES (?,?,?,?, 'waiting', ?)",
-      ).run(id, patientId, date, tokenNo, nowIso());
-      notes.init(id);
+      db.transaction(() => {
+        db.prepare(
+          "INSERT INTO visit (id, patient_id, visit_date, token_no, status, arrived_at) VALUES (?,?,?,?, 'waiting', ?)",
+        ).run(id, patientId, date, tokenNo, nowIso());
+        notes.init(id);
+      })();
       return visits.get(id)!;
     },
     byToken(date: string, tokenNo: number): Visit | null {
@@ -178,21 +195,39 @@ export function createRepos(db: Db) {
         VisitRow | undefined;
       return r ? toVisit(r) : null;
     },
-    /** One day's visits by token, or (no date) every visit: newest day first, then by token. */
-    listByDate(date?: string): QueueRow[] {
-      const prior = `(SELECT COUNT(*) FROM visit pv WHERE pv.patient_id = v.patient_id AND pv.visit_date < v.visit_date) AS prior`;
+    /**
+     * One day's visits by token, or (no date) the latest `limit` visits: newest day first, then by
+     * token. Two queries, not one per row (BUG-101).
+     */
+    listByDate(date?: string, limit = ALL_DAYS_MAX): QueueRow[] {
+      const prior = `EXISTS (SELECT 1 FROM visit pv WHERE pv.patient_id = v.patient_id AND pv.visit_date < v.visit_date) AS prior`;
       const rows = (
         date
           ? db
               .prepare(`SELECT v.*, ${prior} FROM visit v WHERE v.visit_date = ? ORDER BY v.token_no`)
               .all(date)
-          : db.prepare(`SELECT v.*, ${prior} FROM visit v ORDER BY v.visit_date DESC, v.token_no`).all()
+          : db
+              .prepare(`SELECT v.*, ${prior} FROM visit v ORDER BY v.visit_date DESC, v.token_no LIMIT ?`)
+              .all(limit)
       ) as (VisitRow & { prior: number })[];
-      return rows.map((r) => ({
-        visit: toVisit(r),
-        patient: patients.get(r.patient_id)!,
-        returning: r.prior > 0,
-      }));
+      const ids = [...new Set(rows.map((r) => r.patient_id))];
+      const byId = new Map<string, Patient>();
+      // In chunks: SQLite caps the number of "?" in one statement.
+      for (let i = 0; i < ids.length; i += 500) {
+        const chunk = ids.slice(i, i + 500);
+        const found = db
+          .prepare(`SELECT * FROM patient WHERE id IN (${chunk.map(() => "?").join(",")})`)
+          .all(...chunk) as PatientRow[];
+        for (const p of found) byId.set(p.id, toPatient(p));
+      }
+      return rows.flatMap((r) => {
+        const patient = byId.get(r.patient_id);
+        return patient ? [{ visit: toVisit(r), patient, returning: r.prior > 0 }] : [];
+      });
+    },
+    /** How many visits there are in all; the all-days list shows at most ALL_DAYS_MAX of them. */
+    count(): number {
+      return (db.prepare("SELECT COUNT(*) AS n FROM visit").get() as { n: number }).n;
     },
     start(id: string): Visit | null {
       db.prepare(
@@ -204,7 +239,8 @@ export function createRepos(db: Db) {
       db.prepare("UPDATE visit SET consent_json = ? WHERE id = ?").run(JSON.stringify(consent), id);
       return visits.get(id);
     },
-    confirm(id: string, at: string, durationSeconds: number): string {
+    /** `durationSeconds` is null for a visit that was never started (BUG-077). */
+    confirm(id: string, at: string, durationSeconds: number | null): string {
       const code = randomBytes(8).toString("base64url").slice(0, 10);
       db.prepare(
         "UPDATE visit SET status = 'done', confirmed_at = ?, duration_seconds = ?, share_code = ? WHERE id = ?",
@@ -225,44 +261,53 @@ export function createRepos(db: Db) {
         )
         .get(patientId, beforeDate) as VisitRow | undefined;
       if (!r) return null;
-      const n = notes.get(r.id);
+      const n = notes.tryGet(r.id);
       return n ? { visit: toVisit(r), note: n.note } : null;
     },
-    deleteVisit(id: string): void {
-      db.prepare("DELETE FROM nursing_task WHERE visit_id = ?").run(id);
-      db.prepare("DELETE FROM transcript_segment WHERE visit_id = ?").run(id);
-      db.prepare("DELETE FROM audit_event WHERE visit_id = ?").run(id);
-      db.prepare("DELETE FROM note WHERE visit_id = ?").run(id);
-      db.prepare("DELETE FROM visit WHERE id = ?").run(id);
+    /** A visit still waiting on an earlier day was never seen: it becomes a no-show (BUG-089). */
+    sweepNoShows(today: string): number {
+      return db
+        .prepare("UPDATE visit SET status = 'no_show' WHERE status = 'waiting' AND visit_date < ?")
+        .run(today).changes;
     },
-    stats(date: string | undefined, baselineSec: number): QueueStats {
-      const rows = visits.listByDate(date);
-      const done = rows.filter((r) => r.visit.status === "done" && r.visit.durationSeconds != null);
+    /** Every row of the visit, or none (BUG-099). */
+    deleteVisit(id: string): void {
+      db.transaction(() => {
+        db.prepare("DELETE FROM nursing_task WHERE visit_id = ?").run(id);
+        db.prepare("DELETE FROM transcript_segment WHERE visit_id = ?").run(id);
+        db.prepare("DELETE FROM audit_event WHERE visit_id = ?").run(id);
+        db.prepare("DELETE FROM note WHERE visit_id = ?").run(id);
+        db.prepare("DELETE FROM visit WHERE id = ?").run(id);
+      })();
+    },
+    /** Stats for one day. "minutesSavedToday" and "waiting" mean nothing summed over all days (BUG-089). */
+    stats(date: string, baselineSec: number): QueueStats {
+      // Counted in SQL: no patients loaded, no audit rows parsed in JavaScript (BUG-101).
+      const rows = db
+        .prepare("SELECT status, duration_seconds FROM visit WHERE visit_date = ?")
+        .all(date) as { status: string; duration_seconds: number | null }[];
+      const done = rows.filter((r) => r.status === "done" && r.duration_seconds != null);
       const avg = done.length
-        ? Math.round(done.reduce((s, r) => s + r.visit.durationSeconds!, 0) / done.length)
+        ? Math.round(done.reduce((s, r) => s + r.duration_seconds!, 0) / done.length)
         : null;
-      const saved = done.reduce((s, r) => s + Math.max(0, baselineSec - r.visit.durationSeconds!), 0) / 60;
-      const ids = rows.map((r) => r.visit.id);
-      let aiFilled = 0;
-      let edits = 0;
-      let wispr = 0;
-      if (ids.length) {
-        const ph = ids.map(() => "?").join(",");
-        const ev = db
-          .prepare(`SELECT type, payload_json FROM audit_event WHERE visit_id IN (${ph})`)
-          .all(...ids) as { type: string; payload_json: string }[];
-        for (const e of ev) {
-          const p = JSON.parse(e.payload_json) as Record<string, unknown>;
-          if (e.type === "ai_fill" || e.type === "rules_fill" || e.type === "scripted_fill")
-            aiFilled += Number(p["items"] ?? 0);
-          if (e.type === "edit" && p["aiFilled"] === true) edits++;
-          if (e.type === "dictation" && p["source"] === "wispr") wispr++;
-        }
-      }
+      const saved = done.reduce((s, r) => s + Math.max(0, baselineSec - r.duration_seconds!), 0) / 60;
+      // Only live-AI fills: rules and demo fills are not AI output (BUG-081 e). A payload that is not
+      // valid JSON counts as nothing, as before.
+      const ev = db
+        .prepare(
+          `SELECT
+             COALESCE(SUM(CASE WHEN a.type = 'ai_fill' THEN CAST(json_extract(a.payload_json, '$.items') AS REAL) END), 0) AS aiFilled,
+             COALESCE(SUM(a.type = 'edit' AND json_type(a.payload_json, '$.aiFilled') = 'true'), 0) AS edits,
+             COALESCE(SUM(a.type = 'dictation' AND json_extract(a.payload_json, '$.source') = 'wispr'), 0) AS wispr
+           FROM audit_event a JOIN visit v ON v.id = a.visit_id
+           WHERE v.visit_date = ? AND a.type IN ('ai_fill', 'edit', 'dictation') AND json_valid(a.payload_json)`,
+        )
+        .get(date) as { aiFilled: number; edits: number; wispr: number };
+      const { aiFilled, edits, wispr } = ev;
       return {
-        waiting: rows.filter((r) => r.visit.status === "waiting").length,
-        inConsultation: rows.filter((r) => r.visit.status === "in_consultation").length,
-        done: rows.filter((r) => r.visit.status === "done").length,
+        waiting: rows.filter((r) => r.status === "waiting").length,
+        inConsultation: rows.filter((r) => r.status === "in_consultation").length,
+        done: rows.filter((r) => r.status === "done").length,
         avgConsultSec: avg,
         minutesSavedToday: Math.round(saved),
         aiEditRate: aiFilled ? Math.min(1, edits / aiFilled) : null,
@@ -277,24 +322,55 @@ export function createRepos(db: Db) {
         "INSERT OR IGNORE INTO note (visit_id, data_json, version, locked, updated_at) VALUES (?,?,1,0,?)",
       ).run(visitId, JSON.stringify(emptyNote()), nowIso());
     },
-    get(visitId: string): { note: ConsultationNote; version: number; locked: boolean } | null {
+    /**
+     * One visit's note. A stored note that no longer fits the schema answers 500 "note_corrupt" for
+     * that visit only; it is logged with the failing paths, never the content (BUG-100).
+     */
+    get(visitId: string): StoredNote | null {
+      const r = notes.read(visitId);
+      if (r === "corrupt")
+        throw new ApiError(
+          500,
+          "note_corrupt",
+          "This visit's note can't be read.",
+          "Other visits are fine. Tell the team the token number of this visit.",
+        );
+      return r;
+    },
+    /** Like get(), but a corrupt note gives null, so one bad row can't break a list (BUG-100). */
+    tryGet(visitId: string): StoredNote | null {
+      const r = notes.read(visitId);
+      return r === "corrupt" ? null : r;
+    },
+    read(visitId: string): StoredNote | null | "corrupt" {
       const r = db.prepare("SELECT * FROM note WHERE visit_id = ?").get(visitId) as
         { data_json: string; version: number; locked: number } | undefined;
       if (!r) return null;
-      return {
-        note: ConsultationNote.parse(JSON.parse(r.data_json)),
-        version: r.version,
-        locked: r.locked === 1,
-      };
+      let data: unknown;
+      try {
+        data = JSON.parse(r.data_json);
+      } catch {
+        data = undefined;
+      }
+      const parsed = ConsultationNote.safeParse(data);
+      if (!parsed.success) {
+        log("error", "note_corrupt", {
+          visitId,
+          issues: parsed.error.issues.slice(0, 5).map((i) => `${i.path.join(".") || "(root)"}: ${i.code}`),
+        });
+        return "corrupt";
+      }
+      return { note: parsed.data, version: r.version, locked: r.locked === 1 };
     },
     put(
       visitId: string,
       note: ConsultationNote,
       version: number,
     ): { ok: true; version: number } | { ok: false; reason: "conflict" | "locked" | "missing" } {
-      const cur = notes.get(visitId);
+      const cur = db.prepare("SELECT locked FROM note WHERE visit_id = ?").get(visitId) as
+        { locked: number } | undefined;
       if (!cur) return { ok: false, reason: "missing" };
-      if (cur.locked) return { ok: false, reason: "locked" };
+      if (cur.locked === 1) return { ok: false, reason: "locked" };
       const res = db
         .prepare(
           "UPDATE note SET data_json = ?, version = version + 1, updated_at = ? WHERE visit_id = ? AND version = ? AND locked = 0",
@@ -308,13 +384,50 @@ export function createRepos(db: Db) {
         "UPDATE note SET data_json = ?, version = version + 1, locked = ?, updated_at = ? WHERE visit_id = ?",
       ).run(JSON.stringify(note), lock ? 1 : 0, nowIso(), visitId);
     },
+    /**
+     * Keeps one language's patient instructions in a confirmed note. The note is read again inside
+     * the write, so languages made at the same time are all kept (BUG-099).
+     */
+    cacheInstructions(visitId: string, language: LangCode, text: string): void {
+      db.transaction(() => {
+        const cur = notes.tryGet(visitId);
+        if (!cur?.locked) return;
+        const patientInstructions = { ...cur.note.patientInstructions, [language]: text };
+        notes.forcePut(visitId, { ...cur.note, patientInstructions }, true);
+      })();
+    },
   };
 
   const segments = {
     add(visitId: string, s: SegmentInput): void {
       db.prepare(
-        "INSERT INTO transcript_segment (id, visit_id, stage, speaker, lang, text, source, confidence, at) VALUES (?,?,?,?,?,?,?,?,?)",
-      ).run(randomUUID(), visitId, s.stage, s.speaker, s.lang, s.text, s.source, s.confidence, s.at);
+        "INSERT INTO transcript_segment (id, visit_id, stage, speaker, lang, text, english, source, confidence, at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+      ).run(
+        randomUUID(),
+        visitId,
+        s.stage,
+        s.speaker,
+        s.lang,
+        s.text,
+        s.english ?? null,
+        s.source,
+        s.confidence,
+        s.at,
+      );
+    },
+    /** The visit's transcript, oldest first, so a reloaded consult page can show it again (BUG-022). */
+    list(visitId: string): SegmentOut[] {
+      return db
+        .prepare(
+          "SELECT speaker, lang, text, english, source, at FROM transcript_segment WHERE visit_id = ? ORDER BY at, rowid",
+        )
+        .all(visitId) as SegmentOut[];
+    },
+    /** A batch of segments, stored whole or not at all (BUG-099). */
+    addMany(visitId: string, list: SegmentInput[]): void {
+      db.transaction(() => {
+        for (const s of list) segments.add(visitId, s);
+      })();
     },
   };
 
@@ -364,6 +477,9 @@ export function createRepos(db: Db) {
         doneAt: r.done_at,
         createdAt: r.created_at,
       }));
+    },
+    exists(id: string): boolean {
+      return db.prepare("SELECT 1 FROM nursing_task WHERE id = ?").get(id) !== undefined;
     },
     done(id: string, by: string): boolean {
       return (

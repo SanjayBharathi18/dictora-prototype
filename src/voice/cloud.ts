@@ -1,4 +1,5 @@
 import { ApiErr } from "../lib/api.ts";
+import { createVoiceGate } from "./level.ts";
 
 /**
  * Cloud speech in the browser: record the microphone, cut it into short WAV
@@ -10,17 +11,47 @@ export type Transcript = { text: string; english: string; lang: string };
 export type SttMode = "conversation" | "dictation";
 
 const TARGET_RATE = 16_000;
+const FRAME = 4096;
 
-export async function transcribe(wav: Blob, lang: string, mode: SttMode): Promise<Transcript> {
+/**
+ * How long one chunk may take. Results are shown in order, so a slow chunk held back all the text
+ * after it, and the stop, for up to 25 s (BUG-062). A conversation chunk is heard and translated,
+ * so it gets longer.
+ */
+export const CHUNK_TIMEOUT_MS: Record<SttMode, number> = { dictation: 10_000, conversation: 15_000 };
+
+function tookTooLong(): ApiErr {
+  return new ApiErr(
+    0,
+    "timeout",
+    "The speech service took too long, so that part was skipped.",
+    "Say it again, or type it.",
+    {},
+  );
+}
+
+const isTimeout = (err: unknown) => err instanceof DOMException && err.name === "TimeoutError";
+
+/** `visitId` ties conversation audio to a consult, so the server can check its consent (BUG-003). */
+export async function transcribe(
+  wav: Blob,
+  lang: string,
+  mode: SttMode,
+  visitId?: string,
+  timeoutMs = CHUNK_TIMEOUT_MS[mode],
+): Promise<Transcript> {
+  const query = new URLSearchParams({ mode, lang });
+  if (visitId) query.set("visitId", visitId);
   let res: Response;
   try {
-    res = await fetch(`/api/speech/transcribe?mode=${mode}&lang=${encodeURIComponent(lang)}`, {
+    res = await fetch(`/api/speech/transcribe?${query}`, {
       method: "POST",
       headers: { "content-type": "audio/wav" },
       body: wav,
-      signal: AbortSignal.timeout(25_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
-  } catch {
+  } catch (err) {
+    if (isTimeout(err)) throw tookTooLong();
     throw new ApiErr(
       0,
       "offline",
@@ -29,7 +60,10 @@ export async function transcribe(wav: Blob, lang: string, mode: SttMode): Promis
       {},
     );
   }
-  const json = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+  const json = (await res.json().catch((err: unknown) => {
+    if (isTimeout(err)) throw tookTooLong(); // the deadline also covers reading the reply
+    return {};
+  })) as Record<string, unknown>;
   if (!res.ok) {
     const e = (json["error"] ?? {}) as Record<string, unknown>;
     throw new ApiErr(
@@ -46,6 +80,8 @@ export async function transcribe(wav: Blob, lang: string, mode: SttMode): Promis
 export type ChunkRecorderOptions = {
   onChunk: (wav: Blob, info: { ms: number }) => void;
   onLevel?: (v: number) => void;
+  /** A frame of speech (not background noise): keeps an auto-stop timer from firing (BUG-040). */
+  onSpeech?: () => void;
   /** Cut a chunk after this much silence following speech. */
   silenceMs?: number;
   /** Never cut a chunk shorter than this. */
@@ -73,8 +109,12 @@ export function createChunkRecorder(opts: ChunkRecorderOptions): ChunkRecorder {
   let samples = 0;
   let voiced = 0;
   let silence = 0;
-  let floor = 0.005;
+  // Speech or background: the floor follows the room, so a noisy hall still has pauses (BUG-040).
+  let gate = createVoiceGate(35);
   let active = false;
+  // stop() can arrive while getUserMedia is still waiting (permission prompt, double click, a timeout).
+  // Then the stream must be closed the moment it arrives, never left recording (BUG-016).
+  let stopped = false;
 
   const ms = (n: number) => (n / rate) * 1000;
 
@@ -96,9 +136,8 @@ export function createChunkRecorder(opts: ChunkRecorderOptions): ChunkRecorder {
     for (const x of data) sum += x * x;
     const rms = Math.sqrt(sum / data.length);
     opts.onLevel?.(Math.min(1, rms * 8));
-    const threshold = Math.max(0.012, floor * 2.5);
-    const speaking = rms > threshold;
-    if (!speaking) floor = floor * 0.97 + rms * 0.03;
+    const speaking = gate.isSpeech(rms);
+    if (speaking) opts.onSpeech?.();
     buffers.push(data);
     samples += data.length;
     if (speaking) {
@@ -117,19 +156,27 @@ export function createChunkRecorder(opts: ChunkRecorderOptions): ChunkRecorder {
 
   return {
     async start() {
-      stream = await navigator.mediaDevices.getUserMedia({
+      if (active || stopped) return;
+      const s = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
       });
+      if (stopped) {
+        s.getTracks().forEach((t) => t.stop());
+        return;
+      }
+      stream = s;
       ctx = new AudioContext();
       rate = ctx.sampleRate;
+      gate = createVoiceGate(Math.round((3 * rate) / FRAME)); // about 3 s of frames
       const src = ctx.createMediaStreamSource(stream);
-      proc = ctx.createScriptProcessor(4096, 1, 1);
+      proc = ctx.createScriptProcessor(FRAME, 1, 1);
       proc.onaudioprocess = onAudio;
       src.connect(proc);
       proc.connect(ctx.destination);
       active = true;
     },
     async stop() {
+      stopped = true;
       if (!active) return;
       active = false;
       if (proc) proc.onaudioprocess = null;
@@ -152,7 +199,17 @@ export function createChunkRecorder(opts: ChunkRecorderOptions): ChunkRecorder {
 export function listenOnceCloud(
   lang: string,
   timeoutMs: number,
-  opts: { mode?: SttMode; onLevel?: (v: number) => void; onStatus?: (s: string) => void } = {},
+  opts: {
+    mode?: SttMode;
+    onLevel?: (v: number) => void;
+    onStatus?: (s: string) => void;
+    /** Abort = cancel: the mic closes and nothing is transcribed. */
+    signal?: AbortSignal;
+    /** The speech service failed (the answer is still null), so the caller can fall back (BUG-033). */
+    onError?: (err: unknown) => void;
+    /** The microphone did not start: not a speech-service failure, so no fallback (BUG-046). */
+    onMicError?: (err: unknown) => void;
+  } = {},
 ): Promise<Transcript | null> {
   return new Promise((resolve) => {
     let done = false;
@@ -169,22 +226,32 @@ export function listenOnceCloud(
       },
     });
     const timer = window.setTimeout(() => void finish(), timeoutMs);
+    const cancel = () => {
+      got = null;
+      void finish();
+    };
     async function finish(): Promise<void> {
       if (done) return;
       done = true;
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", cancel);
       await rec.stop();
-      if (!got) return resolve(null);
+      if (!got || opts.signal?.aborted) return resolve(null);
       opts.onStatus?.("Transcribing…");
       try {
         resolve(await transcribe(got, lang, opts.mode ?? "conversation"));
-      } catch {
+      } catch (err) {
+        opts.onError?.(err);
         resolve(null);
       }
     }
-    rec.start().catch(() => {
+    if (opts.signal?.aborted) return cancel();
+    opts.signal?.addEventListener("abort", cancel, { once: true });
+    rec.start().catch((err: unknown) => {
       done = true;
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", cancel);
+      opts.onMicError?.(err);
       resolve(null);
     });
   });

@@ -64,18 +64,24 @@ What Dictora does with it (this is the "real work"):
 App requirements that make Flow work well:
 
 1. Every dictation target is a real `<textarea>`/`<input>` (Flow needs a text field).
-2. The current tab's Dictation box is **auto-focused** on tab entry and after each
-   dictation, so the doctor never has to click before holding the hotkey.
-3. Handle both `input` and `paste` events; detect bursts (700 ms idle) — Flow pastes in one go.
+2. The current tab's Dictation box is **auto-focused** on tab entry, so the doctor
+   never has to click before holding the hotkey. Filing a dictation does not move the
+   focus, so the box keeps it for the next one. There is no refocus after a dictation:
+   if the doctor clicked elsewhere (the mic button, a cell), they click the box again.
+3. A **burst** is one input event that is a paste, a drop, or two or more words at once
+   (`src/voice/burst.ts`) — Flow pastes in one go. A burst files itself 700 ms after the
+   last one. Typing never files itself: the box shows "Enter to file it" and waits for
+   Enter (Shift+Enter is a new line). One word per event, such as a tablet keyboard's
+   autocomplete, counts as typing.
 4. Never bind `Ctrl+Win`, `Fn` or `Alt+Shift+Z` in the app.
-5. Show a small hint under each Dictation box: "Hold Ctrl+Win to dictate with
-   Wispr Flow · or press F2 for the in-app mic".
-6. Tag text that arrives as a paste burst with `source: "wispr"` (best effort: a paste
-   of ≥ 3 words within 50 ms with no preceding keydown). Show the Wispr Flow chip on
-   it. Used for the "Wispr Flow dictations today" counter on the stats tile.
-7. The **Dictora Flow dictionary pack** (top 150 drug names + common test names)
+5. Show a small hint under each Dictation box: a "Wispr Flow ready" chip and "Hold
+   Ctrl+Win (Mac: Fn) to dictate with Wispr Flow · or F2 for the in-app mic".
+6. Tag text that arrives as a burst with `source: "wispr"`; text filed with Enter after
+   typing is `typed`. The server counts `wispr` dictations (`wisprDictations` in the queue
+   stats); the queue page does not show that count yet.
+7. The **Dictora Flow dictionary pack** (drug names and common test names)
    is published at `/flow-dictionary.txt` so each doctor can paste it into Flow's
-   Dictionary once. Content generated from `shared/formulary.ts`.
+   Dictionary once. Content generated from `shared/clinical/formulary.ts`.
 
 ## 2. Cloud speech service (in-app mic and patient-language voice)
 
@@ -88,13 +94,39 @@ our `/api/speech/*` routes (`server/routes/speech.ts`). The endpoint is
 
 | Route | Body → Response | Notes |
 |---|---|---|
-| `POST /api/speech/transcribe?mode=conversation\|dictation&lang=<BCP-47>` | raw `audio/wav` (≤ 2 MB, ≤ ~30 s) → `{ text, english, lang }` | See modes below |
-| `POST /api/speech/speak` | `{ text, lang }` → `{ audios: base64 WAV[], mime }` | Text-to-speech. Text is split at sentence ends into pieces of ≤ 450 chars; one WAV per piece |
-| `POST /api/speech/translate` | `{ text, from, to }` → `{ text }` | Used for patient instructions (§2.4) |
+| `POST /api/speech/transcribe?mode=conversation\|dictation&lang=<BCP-47>&visitId=` | raw `audio/wav` (1,000 B – 2 MB, ≤ ~30 s) → `{ text, english, lang }` | See modes below. A conversation chunk sent with `visitId` needs the patient's consent (`409 consent_required`) |
+| `POST /api/speech/speak` | `{ text ≤ 3000, lang }` → `{ audios: base64 WAV[], mime }` | Text-to-speech. Text is split at sentence ends into pieces of ≤ 450 chars; one WAV per piece |
+| `POST /api/speech/translate` | `{ text ≤ 3000, from, to }` → `{ text }` | Used for patient instructions (§2.4). Pieces of ≤ 900 chars |
 
-Errors: `503 speech_unavailable` when no key is set (the browser falls back to Web
-Speech); `500 speech_failed` when the service does not answer; `429` above 120
-requests/min per IP.
+The server's calls to the provider (`server/speech.ts`):
+
+- `SPEECH_TIMEOUT_MS` (15 s) covers each call, a retry included. A 5xx is retried once,
+  after 300 ms. A 429, a refused key (401/403), another 4xx, a timeout or an unreadable
+  reply is not retried.
+- Every reply is checked with zod. A changed or broken reply is an error, never a crash
+  or a silent empty text.
+- Logs `speech_call` and `speech_failed` with the label, status and time only, never content.
+- No model or voice is pinned unless set: `SPEECH_STT_MODEL`, `SPEECH_STT_TRANSLATE_MODEL`,
+  `SPEECH_TRANSLATE_MODEL`, `SPEECH_TTS_MODEL` and `SPEECH_TTS_SPEAKER` add `model` (and
+  `speaker` for TTS) to the matching call; empty sends nothing, so the provider's defaults
+  apply ([system.md](system.md) §6, BUG-095). Pin them on the host once checked with a key,
+  so a provider default change can't silently change transcripts or the voice.
+- The rate limiter counts the request once, so a retried 5xx makes two provider calls for
+  one counted request. That stays under twice the limit, and only after a provider 5xx
+  (BUG-119, won't fix). Limits: [system.md](system.md) §7.
+
+Errors the browser gets:
+
+| Status | `code` | When | Browser |
+|---|---|---|---|
+| 503 | `speech_unavailable` | No key set; TTS off (speak); the provider refused the key | Switches to the browser mic at once (§2.5) |
+| 429 | `speech_busy` | The provider is busy. `Retry-After` = the provider's value, else 5 s | Switches at once |
+| 429 | `rate_limited` | Over Dictora's own per-client limit | Switches at once |
+| 502 | `speech_failed` | A 5xx after the retry, another 4xx, timeout, no connection or an unreadable reply. Extra `upstream`, `reason` | Switches after two failures in a row |
+| 400 | `empty_audio` / `audio_too_long` / `invalid_query` | Under 1,000 bytes / over 2 MB / bad `mode` or `lang` | Never switches |
+| 409 | `consent_required` | Conversation audio before consent | Never switches. Stops the mic, says "Consent first…" and opens the Consent tab |
+
+A failure that does not switch shows its message as a toast, at most once every 8 s.
 
 Modes of `/transcribe`:
 
@@ -107,14 +139,26 @@ Modes of `/transcribe`:
 
 - Records the mic with Web Audio (`ScriptProcessor`), measures energy, and **cuts a
   chunk at a natural pause**: default ≥ 1.1 s of silence after speech, chunk ≥ 1.5 s,
-  hard cap 24 s. The consult screen uses 1.0 s for conversation and 1.3 s for dictation.
+  hard cap 24 s. The consult screen uses 1.0 s of silence and a 12 s cap for
+  conversation, 1.3 s and 24 s for dictation.
+- **Noise gate** (`src/voice/level.ts`): the noise floor is the 20th percentile of the
+  last ~3 s of loudness, so it rises with a noisy hall. A frame is speech when its level
+  is above the largest of 0.012, floor × 2.2 and floor + 0.008. A chunk with less than
+  250 ms of speech is dropped, never sent.
 - Each chunk is downsampled to **16 kHz mono 16-bit WAV** and posted to
   `/api/speech/transcribe`. Results are appended **in order**, even if they return out
   of order. Recording never waits for the network.
+- Each chunk has its own time limit (`CHUNK_TIMEOUT_MS`): 10 s in dictation, 15 s in
+  conversation. A chunk that takes longer is skipped (client error code `timeout`) with
+  the toast "The speech service took too long, so that part was skipped. Say it again,
+  or type it." Later chunks wait for it at most that long (BUG-062). A refused
+  connection still counts as offline, not as a timeout.
 - `listenOnceCloud()` handles short answers: consent yes/no, read-back yes/no, a
-  missing dose.
-- Dictation auto-stops after **8 s of silence**; conversation runs until the doctor
-  taps stop. Mic tracks are stopped when recording ends.
+  missing dose. It stops after 900 ms of silence, or at 15 s.
+- Dictation auto-stops after **8 s with no speech** (speech resets the timer);
+  conversation runs until the doctor taps stop. Mic tracks are stopped when recording
+  ends. A stop pressed while the browser is still asking for mic permission closes the
+  mic as soon as it opens.
 - Audio is sent for transcription and **never stored** (not in the browser, not on our server).
 
 ### 2.3 Voice out (`src/voice/speak.ts`)
@@ -125,27 +169,47 @@ Modes of `/transcribe`:
   when one exists (instant).
 - `canSpeak(lang)` is true when the device can speak the language (cloud voice or an
   installed browser voice). If not, the text is shown big on screen.
+- One voice at a time. `speak()` returns `{ spoken, blocked?, stopped? }`:
+  `blocked` = the browser refused to play sound because nobody has clicked the page yet;
+  `stopped` = `stopSpeaking()`, a newer `speak()` or the signal ended it. `stopSpeaking()`
+  (Esc) ends everything at once, also a `speak()` still waiting for its voice or the cloud
+  audio. A cloud voice request gives up after 20 s and the browser voice is used.
 - `TTS=off` turns the cloud voice off. No speech output while a mic is open.
 
 ### 2.4 Patient instructions
 
-Order (`server/ai/instructions.ts`): Gemini rewrite → else the speech service's
-translation of the English template → else the hand-written native template. Every
-machine version must pass the faithfulness check (same drugs, same numbers); see
+Order (`server/ai/instructions.ts`): Gemini rewrite (live mode) → else, when there is a
+speech key and the language is not English, the speech service's translation of the
+English template → else the hand-written native template. Every machine version must
+pass the faithfulness check (`shared/clinical/faithful.ts`: every medicine named with its
+dose, times of day and duration, and no other numbers); a version that fails falls
+through to the next step and logs `instructions_unfaithful`. Rules:
 [ai-pipeline.md](ai-pipeline.md) §7.
 
 ### 2.5 Choosing the mic
 
 `STT_PROVIDER` = `cloud` | `browser`; empty means `cloud` if a speech key exists, else
-`browser`. The header badge shows "Cloud speech" or "Browser mic". With `browser`, or
-when a cloud call fails, the in-app mic uses the Web Speech API (§2.6). Wispr Flow
-desktop dictation works in every text box in both cases.
+`browser`. The header badge shows "Cloud speech" or "Browser mic". With `browser`, the
+in-app mic uses the Web Speech API (§2.6). Wispr Flow desktop dictation works in every
+text box in both cases.
+
+When cloud speech fails during a session (`src/voice/stt-fallback.ts`), the consult page
+moves to the browser mic for the rest of the session:
+
+- at once on a 429 (busy or over the limit) or a 503 (not set up, key refused);
+- after two failures in a row on a 5xx, a timeout or no network;
+- never on another 4xx (for example `consent_required` or `empty_audio`).
+
+The badge changes to "Browser mic" and one toast says "Cloud speech is unavailable right
+now, so Dictora switched to the browser mic. Say the last part again." A mic that is
+open moves over at once and keeps what the box already holds. Without Web Speech the
+toast says "Type, or dictate with Wispr Flow." instead.
 
 ### 2.6 Browser speech APIs (fallback)
 
 | API | Use | Facts |
 |---|---|---|
-| Web Speech API `SpeechRecognition` (`webkitSpeechRecognition`), `src/voice/webspeech.ts` | In-app mic when cloud speech is off or fails | Chrome/Edge only. Needs HTTPS (or localhost). `continuous = true`, `interimResults = true`, `lang` = BCP-47 (`hi-IN`, `kn-IN`, `ta-IN`, `te-IN`, `bn-IN`, `mr-IN`, `en-IN`). Sessions end on their own → restart while listening. Audio goes to the browser vendor's cloud. No English translation of patient speech |
+| Web Speech API `SpeechRecognition` (`webkitSpeechRecognition`), `src/voice/webspeech.ts` | In-app mic when cloud speech is off or fails | Chrome/Edge only. Needs HTTPS (or localhost). `continuous = true`, `interimResults = true`, `lang` = BCP-47 (`hi-IN`, `kn-IN`, `ta-IN`, `te-IN`, `bn-IN`, `mr-IN`, `en-IN`). Sessions end on their own → restart while listening, but only after a clean end or a "no-speech" error, and at most 5 restarts in 10 s. A network error or a missing mic stops the mic once, with one message. Audio goes to the browser vendor's cloud. No English translation of patient speech |
 | `speechSynthesis` | `speak()` fallback; English read-back | Voice availability differs by OS. Pick a voice whose `lang` starts with the language code; else show the text big on screen. Call `speechSynthesis.getVoices()` after the `voiceschanged` event |
 
 ## 3. LLM — Google Gemini
@@ -158,15 +222,28 @@ desktop dictation works in every text box in both cases.
   stage's zod schema (`z.toJSONSchema`), `thinkingConfig.thinkingLevel` from
   `LLM_THINKING` (default `low`).
 - Model: `LLM_MODEL`, default `gemini-3.5-flash-lite`. Automatic fallbacks
-  `LLM_FALLBACK_MODELS` (default `gemini-3.1-flash-lite,gemini-3.8-flash`): the next
-  model is tried on 404/408/429/5xx, timeout, or output that is not valid JSON for the
-  schema. Each model gets ≤ 10 s; the whole call is capped by `LLM_TIMEOUT_MS` (20 s).
+  `LLM_FALLBACK_MODELS` (default `gemini-3.1-flash-lite,gemini-3.8-flash`), tried in order.
+- **Budgets**: the first model gets 4 s (Q&A 6 s, patient instructions 5 s); each
+  fallback gets 3 s. The whole chain stays inside `LLM_TIMEOUT_MS` (20 s) and the route's
+  deadline ([system.md](system.md) §7). When the deadline ends, the chain ends: no
+  further model is tried.
+- **When the next model is tried**: 404, 408, 429, 500, 502, 503, 504; output that is not
+  JSON or does not fit the schema; a timeout; a connection error. A 400 moves on once (a
+  model may reject a request field); a second 400 stops. Any other status (401, 403)
+  stops at once.
+- Logs: `llm_call` (label, model, ms, token counts), `llm_model_failed` (label, model,
+  kind; for a 400 only Google's status and the field names, never the prompt),
+  `llm_failed`.
 - Output is parsed and validated with zod. If no model gives valid output, the stage
-  falls back to the rule-based parser and the section shows "Rules mode".
+  falls back to the rule-based parser, the toast adds "AI unavailable — used quick rules"
+  and the section shows "Rules mode".
 - One request per stage per stop; no streaming.
 - `LLM_MODE`: `live` (Gemini), `rules` (no LLM; rule-based parsers), `scripted`
   (fixture answers for the demo script). Empty: `live` if a Gemini key exists, else `rules`.
-- Header badge: "Live AI" (tooltip "Gemini structures what was said") or "Rules mode".
+  In `scripted` mode a stage with no fixture never calls Gemini: it uses the rules and is
+  labelled "Rules mode", never as AI output.
+- Header badge: "Live AI" (tooltip "Gemini structures what was said"), "Rules mode" or
+  "Scripted".
 - Contracts and prompts: [ai-pipeline.md](ai-pipeline.md), [prompts/runtime/](../prompts/runtime/).
 
 ## 4. Docker
@@ -179,8 +256,8 @@ Contract the container must honour (setup in [guides/docker-setup.md](../guides/
 | Port | `8080` (`PORT` env; Railway injects its own `PORT`) |
 | Data | SQLite at `/data/dictora.db` (`DATA_DIR=/data`), named volume `dictora-data` |
 | Health | `GET /healthz` (liveness), `GET /readyz` (DB open + seed done) |
-| Config | All config by env vars; `.env` read by compose if present; the only committed key is the built-in speech prototype key (§5) |
-| Start with no `.env` | Yes — Rules mode + Cloud speech (built-in speech key); with `USE_BUILTIN_KEYS=off`, rules + browser mic. `GEMINI_API_KEY` in `.env` turns on Live AI |
+| Config | All config by env vars; `.env` read by compose if present. No key is committed (§5) |
+| Start with no `.env` | Yes — Rules mode + Browser mic. `GEMINI_API_KEY` in `.env` turns on Live AI; `SPEECH_API_KEY` turns on Cloud speech |
 | Signals | Node is PID 1; handle `SIGTERM` (finish requests, close DB, exit) |
 | Hosting | `railway.json` (Dockerfile builder, healthcheck `/healthz`) for the live link |
 
@@ -193,10 +270,12 @@ port or compose service name), adapt the files but keep the contract above.
 - **Gemini key: never committed.** Set `GEMINI_API_KEY` in `.env` (copy
   `.env.example`) for local runs, or as a variable on the host (Railway) for the live
   link. Without it the app starts and runs in **Rules mode**.
-- `server/builtin-keys.ts` holds one **shared prototype key for the speech service**,
-  committed on purpose by the project owner so a fresh clone has Indian-language speech
-  with no setup. The owner should rotate it after judging. `SPEECH_API_KEY` in the
-  environment overrides it.
-- `USE_BUILTIN_KEYS=off` ignores the built-in key: with no env keys the app runs in
-  **Rules mode + Browser mic** (hard rule 7 still holds).
+- **Speech key: never committed either.** Set `SPEECH_API_KEY` the same way. Without it the
+  in-app mic uses the browser's Web Speech API (**Browser mic** badge) and the patient voice uses
+  the browser's `speechSynthesis`.
+- Round 2 shipped a shared speech key in `server/builtin-keys.ts`. It was removed in the
+  stabilisation fixes (BUG-001, [ADR-001](../specs/adr/ADR-001-remove-committed-speech-key.md)) and
+  must be revoked at the provider. `USE_BUILTIN_KEYS` is now ignored, with a `config_deprecated`
+  warning at startup.
+- `npm run secrets:check` fails if a key-shaped string (or the revoked key) appears in the repo.
 - Keys are server-only: never in the browser bundle, never in logs.

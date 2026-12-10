@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { Repos } from "./repos.ts";
 import { nowIso, todayIst } from "./repos.ts";
 import { emptyNote, type ConsultationNote } from "../../shared/schemas/note.ts";
-import type { PatientInput } from "../../shared/schemas/api.ts";
+import type { Patient, PatientInput } from "../../shared/schemas/api.ts";
 import { parsePlan } from "../../shared/parse/plan-router.ts";
 import { parseDiagnosis } from "../../shared/parse/diagnosis.ts";
 import { parseFindings } from "../../shared/parse/findings.ts";
@@ -114,8 +114,20 @@ function addDoneVisit(
   note: ConsultationNote,
 ): void {
   const v = repos.visits.create(patientId, token, date);
-  const started = new Date(Date.now() - (duration + 600) * 1000).toISOString();
-  repos.db.prepare("UPDATE visit SET started_at = ? WHERE id = ?").run(started, v.id);
+  // Times on the visit's own day, in order: arrival 5–20 min before the start, then the confirm
+  // (BUG-011: every arrival was the seed time, after the start; past visits started today).
+  const start =
+    date === todayIst()
+      ? Math.max(
+          Date.now() - duration * 1000 - (10 + Math.max(0, 12 - token) * 15) * 60_000,
+          Date.parse(`${date}T00:30:00+05:30`), // a seed just after midnight stays on today
+        )
+      : Date.parse(`${date}T09:30:00+05:30`) + token * 8 * 60_000;
+  const arrived = new Date(start - (5 + ((token * 7) % 16)) * 60_000).toISOString();
+  const started = new Date(start).toISOString();
+  repos.db
+    .prepare("UPDATE visit SET arrived_at = ?, started_at = ? WHERE id = ?")
+    .run(arrived, started, v.id);
   repos.visits.setConsent(v.id, {
     given: true,
     method: "voice",
@@ -136,11 +148,14 @@ export function seedIfEmpty(repos: Repos): boolean {
   return true;
 }
 
+/** Wipes and re-seeds in one transaction, so a failure never leaves a half-empty database (BUG-092). */
 export function resetDemo(repos: Repos): void {
-  repos.db.exec(
-    "DELETE FROM nursing_task; DELETE FROM transcript_segment; DELETE FROM audit_event; DELETE FROM note; DELETE FROM visit; DELETE FROM patient; DELETE FROM idempotency;",
-  );
-  seed(repos);
+  repos.db.transaction(() => {
+    repos.db.exec(
+      "DELETE FROM nursing_task; DELETE FROM transcript_segment; DELETE FROM audit_event; DELETE FROM note; DELETE FROM visit; DELETE FROM patient; DELETE FROM idempotency;",
+    );
+    seed(repos);
+  })();
 }
 
 export function seed(repos: Repos): void {
@@ -219,8 +234,21 @@ export function seed(repos: Repos): void {
   })();
 }
 
-export function clearTourVisit(repos: Repos): void {
+/** Token the scripted tour uses: 14 (as in the story) when free today, else the first free token from 901. */
+export const TOUR_TOKEN = 14;
+
+/**
+ * Prepares a judge tour without touching anyone else's data (BUG-064): no visit is deleted.
+ * Returns the demo patient (so the tour never depends on lookup timing, BUG-015) and a free token.
+ */
+export function prepareTour(repos: Repos): { patient: Patient; tokenNo: number } | null {
+  const patient = repos.patients.lookup({ phone: DEMO_PHONE, abha: null, name: null, age: null })[0];
+  if (!patient) return null;
   const today = todayIst();
-  const v = repos.visits.byToken(today, 14);
-  if (v) repos.visits.deleteVisit(v.id);
+  let tokenNo = TOUR_TOKEN;
+  if (repos.visits.byToken(today, tokenNo)) {
+    tokenNo = 901;
+    while (repos.visits.byToken(today, tokenNo)) tokenNo++;
+  }
+  return { patient, tokenNo };
 }

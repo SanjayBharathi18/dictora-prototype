@@ -1,6 +1,8 @@
 import "../styles/boards.css";
 import { initShell } from "../lib/shell.ts";
-import { api } from "../lib/api.ts";
+import { AI_TIMEOUT_MS, api } from "../lib/api.ts";
+import { boot } from "../lib/boot.ts";
+import { autoRefresh } from "../lib/refresh.ts";
 import { $, h, icon, replace } from "../lib/dom.ts";
 import { fmtTime } from "../lib/format.ts";
 import { toast } from "../lib/toast.ts";
@@ -10,7 +12,7 @@ import { languageName } from "../../shared/i18n/languages.ts";
 import type { Patient, Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
 
-await initShell("pharmacy");
+await boot(() => initShell("pharmacy"));
 type Row = { visit: Visit; patient: Patient; note: ConsultationNote };
 
 async function load(): Promise<void> {
@@ -79,15 +81,18 @@ function card(r: Row): HTMLElement {
           class: "btn",
           type: "button",
           onclick: async () => {
-            const t = await api<{ text: string }>("POST", "/ai/instructions", {
-              visitId: r.visit.id,
-              language: lang,
-            });
+            const t = await api<{ text: string }>(
+              "POST",
+              "/ai/instructions",
+              { visitId: r.visit.id, language: lang },
+              { timeoutMs: AI_TIMEOUT_MS },
+            );
             if (!(await canSpeak(lang)))
               toast(`No ${languageName(lang)} voice here — show the patient the printed sheet.`, {
                 tone: "warn",
               });
-            else await speak(t.text, lang, { rate: 0.9 });
+            else if ((await speak(t.text, lang, { rate: 0.9 })).blocked)
+              toast("The browser blocked sound on this page — click Play again.", { tone: "warn" });
           },
         },
         icon("volume"),
@@ -126,5 +131,5 @@ async function mark(id: string, field: "dispensed" | "teachback"): Promise<void>
   await load();
 }
 
-await load();
-setInterval(() => void load(), 10000);
+await boot(load);
+autoRefresh(load);

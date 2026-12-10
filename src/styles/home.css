@@ -41,7 +41,8 @@ table.data td .chip {
 
 table.data td .chip.done,
 table.data td .chip.waiting,
-table.data td .chip.in_consultation {
+table.data td .chip.in_consultation,
+table.data td .chip.no_show {
   margin-left: 0;
 }
 

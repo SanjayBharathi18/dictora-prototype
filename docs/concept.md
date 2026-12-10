@@ -38,9 +38,9 @@ their own language.
 | Dictation | Text the doctor speaks for a section (via Wispr Flow or the mic) | `Dictation` |
 | Voice command | A short spoken instruction to the app ("Dictora, next") | `VoiceCommand` |
 | Read-back | The app reads each medicine aloud; the doctor says "yes" or corrects | `ReadBack` |
-| AI draft | A value filled by AI and not yet confirmed by the doctor | `provenance: "ai"` |
+| AI draft | A value Dictora filled (live AI, the rules, the scripted demo or intake) that the doctor has not edited. It has a violet marker until the note is confirmed | `provenance` other than `"doctor"` (`ai`, `rules`, `scripted`, `intake`) |
 | Confirm | The doctor's final approval; locks the note | `confirmedAt` |
-| Flag | A warning on a value: missing field, sound-alike drug, low confidence, allergy | `Flag` |
+| Flag | A warning on a value. On an Rx row: missing field, not in our list, sound-alike drug, unusual strength, duplicate, allergy. On a Q&A answer: not translated (Rules mode), low confidence | `Flag` |
 | Take-home link | A QR/short link where the patient can replay instructions | `shareCode` |
 
 ## 2. Personas
@@ -94,8 +94,9 @@ Screens: [screens.md](screens.md).
 2. Dictora searches existing patients by **phone**, then **ABHA**, then
    **name + age ± 2 years**.
 3. **Match found** → shows a "Returning patient" card: last visit date, last
-   diagnosis, last medicines, allergies, chronic conditions. One tap / "Dictora, yes,
-   same patient" links the visit to that profile.
+   diagnosis, last medicines, allergies, chronic conditions. A tap on **Use this
+   profile** links the visit to that profile; a single match on the same phone is chosen
+   by itself. There is no voice command for this ([screens.md](screens.md) §1.1).
 4. **No match** → a new profile with a new MRN.
 5. A visit is created with the token number and status `waiting`.
 
@@ -122,7 +123,7 @@ end to end on the live link and in Docker.
 - Diagnosis tab: one dictation → Findings (vitals + exam) and Diagnosis bullet lists.
 - Plan dictation → **auto-filed** into Rx table, investigations, nursing orders, advice, follow-up.
 - Rx table with amber flags for missing dose/frequency/duration; Indian `1-0-1` notation.
-- Voice commands on every stage: next, back, delete last medicine, read back, confirm.
+- Voice commands on every stage: next, back, delete last (the newest item on the current tab), read back, confirm.
 - Read-back of every medicine + doctor "yes".
 - Prescription tab with read-back; confirm; duration recorded; Send tab (WhatsApp / SMS link, copy).
 - Outputs: A5 prescription (print/PDF), lab requisition slip, nursing task board, pharmacy view.
@@ -134,14 +135,14 @@ end to end on the live link and in Docker.
 
 - **Voice intake kiosk** in the waiting area: the patient answers 5 simple questions
   in their own language on a shared tablet/phone; the doctor sees a pre-filled
-  Q&A and chief complaint when the consultation opens.
-- **Take-home QR link**: patient scans and replays instructions on their phone.
-- **Sound-alike drug flags** from a local formulary + LASA list.
-- **Voice edits**: "change paracetamol duration to 3 days", "make it after food".
+  Q&A and chief complaint when the consultation opens. *Not built.*
+- **Take-home QR link**: patient scans and replays instructions on their phone. *Built.*
+- **Sound-alike drug flags** from a local formulary + LASA list. *Built.*
+- **Voice edits**: "change paracetamol duration to 3 days", "make it after food". *Not built.*
 - Allergy cross-check: if a prescribed drug matches a recorded allergy → red flag
-  (this is a check of the doctor's own input against the record, not a suggestion).
-- Nurse board: nurse says/taps "done" for a task.
-- Stats tile: minutes saved today, % AI fields edited.
+  (this is a check of the doctor's own input against the record, not a suggestion). *Built.*
+- Nurse board: nurse says/taps "done" for a task. *Built as a tap only; no voice.*
+- Stats tile: minutes saved today, % AI fields edited. *Built.*
 
 ### Tier 3 — Nice to have (only if time remains)
 
@@ -164,18 +165,32 @@ end to end on the live link and in Docker.
    formats what was said. Every structured item carries `sourceText` (the words it
    came from). Items without `sourceText` are dropped.
 2. **Never invent.** Unknown → `null` + a flag. No defaults for dose, frequency or duration.
-3. **Visible provenance.** AI-filled value = violet "AI draft" marker. Doctor-edited
-   value = plain. Confirmed note = green "Doctor-verified" stamp.
-4. **Confirm gate.** Confirm is blocked while: any Rx row has an unresolved
-   missing-field flag; any Rx row is not read back; any red flag (allergy match) is unresolved.
-   The doctor can resolve by fixing, or by an explicit override ("as directed",
-   "override allergy") which is logged.
-5. **Consent gate.** No recording before consent is captured.
+3. **Visible provenance.** A value Dictora filled = violet draft marker ("AI draft",
+   "Rules draft", "AI draft (demo)" or "Intake"). Doctor-edited value = plain. A
+   confirmed note shows no draft markers and a green "Doctor-verified · <time>" chip.
+4. **Confirm gate.** Confirm is blocked while:
+   - the note is empty (no diagnosis, medicine, test or advice): "Nothing to confirm
+     yet. Add a diagnosis, a test, advice or a medicine.";
+   - any Rx row has an unresolved missing-field flag;
+   - any Rx row has an unresolved "not in our list" flag (`not_in_formulary`). It is
+     amber but **blocks** (BUG-073);
+   - any Rx row is not read back (a row skipped with "Skip (logged)" passes);
+   - any allergy flag (red) is unresolved.
+
+   The doctor resolves each one by fixing it, or by an explicit override: "As directed",
+   "Keep as said", or an allergy override with a reason of at least 3 characters. Overrides
+   are logged on confirm. The server checks the same list again and refuses with
+   `422 blocked` ([system.md](system.md) §4.1). Sound-alike, unusual strength and duplicate
+   flags are warnings only.
+5. **Consent gate.** The conversation is not captured until the patient consents (a
+   spoken "yes" or the doctor's tap). The doctor's own dictation never needs consent.
+   The server enforces it ([voice-flows.md](voice-flows.md) §4).
 6. **Patient language.** Every patient-facing text (consent, instructions, message) is in
    the patient's language (one clinic-wide setting; the UI stays English); the clinical
    record is in English.
-7. **Speed.** Each AI step must return in < 4 s on the live path; rule-based
-   parsing shows results instantly while the AI result is pending.
+7. **Speed.** Each AI step has a time budget on the live path (structuring 4 s, Q&A
+   6 s, instructions 5 s; [integration.md](integration.md) §3). In live mode the rules
+   show a draft at once while the AI result is pending.
 8. **One primary action per screen.** Voice can do it; a big button can do it.
 9. **Banner everywhere**: "Doctor-verified record. AI-assisted transcription."
 

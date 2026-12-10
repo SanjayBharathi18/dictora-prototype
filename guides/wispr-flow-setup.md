@@ -67,7 +67,7 @@ Capture 2–3 short screen clips of this for the video.
 
 The Wispr Flow API is gated ("exclusive access") and the team has no access, so
 Dictora has no Wispr API mode, key or token route. The in-app mic uses the
-Indian-language cloud speech service instead (keys built in or set by env; see
+Indian-language cloud speech service instead (key set in `.env` or the host's variables; see
 [docs/integration.md](../docs/integration.md) §2). Wispr Flow desktop dictation works in
 every text box regardless.
 

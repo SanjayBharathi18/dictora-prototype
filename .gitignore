@@ -13,3 +13,4 @@ Thumbs.db
 
 # Local tool settings (machine-specific paths)
 .claude/
+specs/_internal/

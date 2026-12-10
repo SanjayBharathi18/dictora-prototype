@@ -1,22 +1,52 @@
 import type { LlmQuickAdd } from "../schemas/llm.ts";
-import { normalizeNumbers } from "./numbers.ts";
+import { LANGUAGES } from "../i18n/languages.ts";
+import { asciiDigits, normalizeNumbers } from "./numbers.ts";
+import { anyScriptWord } from "./words.ts";
+
+/*
+ * Quick add, read by rules: "Token 14, Ramesh Kumar, 45, male, phone 98450 12345" or the same in
+ * Devanagari ("टोकन 15, सुनीता देवी, 42 साल, महिला"). JavaScript's \b only knows ASCII letters, so
+ * words are matched with Unicode lookarounds, and vowel signs (\p{M}) stay in names (BUG-115).
+ */
+
+const word = anyScriptWord;
 
 const LANG_WORDS: [RegExp, string][] = [
-  [/\b(hindi|hinglish|bhojpuri)\b/i, "hi-IN"],
-  [/\bkannada\b/i, "kn-IN"],
-  [/\btamil\b/i, "ta-IN"],
-  [/\btelugu\b/i, "te-IN"],
-  [/\b(bengali|bangla)\b/i, "bn-IN"],
-  [/\bmarathi\b/i, "mr-IN"],
-  [/\benglish\b/i, "en-IN"],
+  ...LANGUAGES.map((l): [RegExp, string] => [word(`${l.name}|${l.native}`), l.code]),
+  [word("hinglish|bhojpuri|हिंदी"), "hi-IN"],
+  [word("bangla"), "bn-IN"],
 ];
 
-const SEX_RE = /\b(male|man|boy|purush|female|woman|girl|lady|mahila|other|m|f)\b/i;
-const STOP_WORDS =
-  /^(token|number|no|name|age|aged|years?|yrs?|old|saal|sex|gender|male|female|man|woman|phone|mobile|speaks|language|hindi|kannada|tamil|telugu|bengali|bangla|marathi|english|hinglish|bhojpuri|is|patient|mr|mrs|ms|shri|smt)$/i;
+const TOKEN_RE = word("(?:token|टोकन)\\s*(?:number|no\\.?|#|नंबर|नम्बर)?\\s*(\\d{1,4})");
+
+const AGE_UNIT = "years?|yrs?|y|saal|sal|साल|वर्ष|बरस";
+/** An age with its unit or its label wins over a bare number (a token said without "token"). */
+const AGE_RES = [
+  word(`(\\d{1,3})\\s*(?:${AGE_UNIT})(?:\\s*old)?`),
+  word("(?:age|aged|umar|umr|उम्र|आयु)\\s*(?:is|:)?\\s*(\\d{1,3})"),
+  word("(\\d{1,3})"),
+];
+
+const SEX_WORDS: [RegExp, "M" | "F" | "O"][] = [
+  [word("female|woman|girl|lady|mahila|aurat|ladki|f|महिला|औरत|लड़की|स्त्री"), "F"],
+  [word("male|man|boy|gent|purush|aadmi|ladka|m|पुरुष|आदमी|लड़का|मर्द"), "M"],
+  [word("other|transgender|अन्य"), "O"],
+];
+
+const STOP_WORDS = new Set(
+  [
+    ..."token number no name age aged years year yrs yr old saal sal umar umr sex gender male female man woman boy girl lady gent mahila purush aurat aadmi ladka ladki other transgender phone mobile speaks language hinglish bhojpuri bangla is patient mr mrs ms shri smt".split(
+      " ",
+    ),
+    ...LANGUAGES.flatMap((l) => [l.name.toLowerCase(), l.native]),
+    ..."टोकन नंबर नम्बर नाम उम्र आयु साल वर्ष बरस पुरुष महिला आदमी औरत लड़का लड़की मर्द स्त्री अन्य फ़ोन फोन मोबाइल भाषा हिंदी है मरीज़ मरीज श्री श्रीमती कुमारी का की के और".split(
+      " ",
+    ),
+  ].map((w) => w.normalize("NFC")),
+);
 
 export function parseQuickAdd(input: string): LlmQuickAdd {
-  const text = normalizeNumbers(input.replace(/[–—]/g, "-"));
+  const text = normalizeNumbers(asciiDigits(input.normalize("NFC")).replace(/[–—]/g, "-"));
   const out: LlmQuickAdd = {
     tokenNo: null,
     name: null,
@@ -28,7 +58,7 @@ export function parseQuickAdd(input: string): LlmQuickAdd {
   };
 
   let rest = text;
-  const tokenM = /\btoken\s*(?:number|no\.?|#)?\s*(\d{1,4})\b/i.exec(rest);
+  const tokenM = TOKEN_RE.exec(rest);
   if (tokenM) {
     out.tokenNo = Number(tokenM[1]);
     rest = rest.replace(tokenM[0], " ");
@@ -43,16 +73,23 @@ export function parseQuickAdd(input: string): LlmQuickAdd {
   const abhaM = /\b(\d{14})\b/.exec(digitsJoined);
   if (abhaM) out.abha = abhaM[1]!;
 
-  const ageM = /\b(\d{1,3})\s*(?:years?|yrs?|y|saal)?(?:\s*old)?\b/i.exec(rest);
-  if (ageM && Number(ageM[1]) <= 120) {
-    out.ageYears = Number(ageM[1]);
-    rest = rest.replace(ageM[0], " ");
+  for (const re of AGE_RES) {
+    const m = re.exec(rest);
+    if (m && Number(m[1]) <= 120) {
+      out.ageYears = Number(m[1]);
+      rest = rest.replace(m[0], " ");
+      break;
+    }
   }
 
-  const sexM = SEX_RE.exec(rest);
-  if (sexM) {
-    const s = sexM[1]!.toLowerCase();
-    out.sex = /^(female|woman|girl|lady|mahila|f)$/.test(s) ? "F" : s === "other" ? "O" : "M";
+  // The first sex word said.
+  let first = Infinity;
+  for (const [re, sex] of SEX_WORDS) {
+    const m = re.exec(rest);
+    if (m && m.index < first) {
+      first = m.index;
+      out.sex = sex;
+    }
   }
 
   for (const [re, code] of LANG_WORDS) {
@@ -64,12 +101,12 @@ export function parseQuickAdd(input: string): LlmQuickAdd {
 
   const nameWords: string[] = [];
   for (const raw of rest.split(/[\s,]+/)) {
-    const w = raw.replace(/[^\p{L}.'-]/gu, "");
+    const w = raw.replace(/[^\p{L}\p{M}.'-]/gu, "");
     if (!w) {
       if (nameWords.length) break;
       continue;
     }
-    if (STOP_WORDS.test(w) || /\d/.test(raw)) {
+    if (STOP_WORDS.has(w.toLowerCase()) || /\d/.test(raw)) {
       if (nameWords.length) break;
       continue;
     }

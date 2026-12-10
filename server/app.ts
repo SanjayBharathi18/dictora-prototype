@@ -1,16 +1,26 @@
 import { Hono } from "hono";
 import { serveStatic } from "@hono/node-server/serve-static";
 import { HTTPException } from "hono/http-exception";
-import { randomUUID } from "node:crypto";
+import { randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
 import { ApiError, type Deps } from "./http.ts";
 import { log } from "./log.ts";
+import { bodyLimits, CSP, sameOriginWrites } from "./hardening.ts";
+import { createLimits } from "./guard.ts";
 import { patientRoutes } from "./routes/patients.ts";
 import { visitRoutes } from "./routes/visits.ts";
 import { speechRoutes } from "./routes/speech.ts";
-import { clearTourVisit, resetDemo } from "./db/seed.ts";
+import { prepareTour, resetDemo } from "./db/seed.ts";
 import { flowDictionary } from "../shared/clinical/formulary.ts";
-import type { AppConfig } from "../shared/schemas/api.ts";
+import type { AppConfig, TourStart } from "../shared/schemas/api.ts";
+
+/** Constant-time check of the demo admin code. No code configured = nobody is admin. */
+function isDemoAdmin(sent: string | undefined, code: string): boolean {
+  if (!code || !sent) return false;
+  const a = Buffer.from(sent);
+  const b = Buffer.from(code);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean }) {
   const app = new Hono();
@@ -23,11 +33,15 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
     c.header("x-content-type-options", "nosniff");
     c.header("referrer-policy", "same-origin");
     c.header("permissions-policy", "microphone=(self)");
+    c.header("content-security-policy", CSP);
+    c.header("x-frame-options", "DENY");
+    if (d.cfg.hosted) c.header("strict-transport-security", "max-age=15552000");
     if (c.req.path.startsWith("/api/")) {
       log("info", "request", {
         reqId,
         method: c.req.method,
-        path: c.req.path,
+        // A share code opens a patient's instructions: never log it (BUG-007).
+        path: c.req.path.replace(/^\/api\/share\/[^/]+/, "/api/share/***"),
         status: c.res.status,
         ms: Math.round(performance.now() - started),
         llmMode: d.cfg.llmMode,
@@ -40,6 +54,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
       return c.json(
         { error: { code: err.code, message: err.message, hint: err.hint, ...err.extra } },
         err.status,
+        err.headers,
       );
     }
     if (err instanceof HTTPException) {
@@ -62,6 +77,16 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   app.get("/readyz", (c) => (opts.ready() ? c.json({ ok: true }) : c.json({ ok: false }, 503)));
   app.get("/flow-dictionary.txt", (c) => c.text(flowDictionary()));
 
+  const publicHost = (() => {
+    try {
+      return new URL(d.cfg.publicUrl).host;
+    } catch {
+      return null;
+    }
+  })();
+  app.use("/api/*", sameOriginWrites({ hosted: d.cfg.hosted, publicHost }));
+  app.use("/api/*", bodyLimits());
+
   const api = new Hono();
   api.get("/config", (c) => {
     const body: AppConfig = {
@@ -70,6 +95,8 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
       tts: d.cfg.tts,
       defaultPatientLanguage: d.cfg.DEFAULT_PATIENT_LANGUAGE,
       demo: d.cfg.DEMO_MODE,
+      hosted: d.cfg.hosted,
+      publicUrl: d.cfg.hosted ? d.cfg.publicUrl : null,
       clinic: {
         name: d.cfg.CLINIC_NAME,
         address: d.cfg.CLINIC_ADDRESS,
@@ -87,17 +114,36 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   });
   api.post("/demo/reset", (c) => {
     if (!d.cfg.DEMO_MODE) throw new ApiError(404, "not_found", "Demo mode is off.", "Set DEMO_MODE=on.");
+    // On a shared public link one visitor must not wipe everyone else's session (BUG-064).
+    if (d.cfg.hosted && !isDemoAdmin(c.req.header("x-demo-admin"), d.cfg.DEMO_ADMIN_CODE)) {
+      throw new ApiError(
+        403,
+        "admin_only",
+        "Only the demo team can reset this shared demo.",
+        "Ask the team, or run Dictora locally to reset freely.",
+      );
+    }
     resetDemo(d.repos);
     return c.json({ ok: true });
   });
   api.post("/demo/tour", (c) => {
     if (!d.cfg.DEMO_MODE) throw new ApiError(404, "not_found", "Demo mode is off.", "Set DEMO_MODE=on.");
-    clearTourVisit(d.repos);
-    return c.json({ ok: true });
+    const tour = prepareTour(d.repos);
+    if (!tour) {
+      throw new ApiError(
+        409,
+        "demo_patient_missing",
+        "The demo patient is missing.",
+        "Reset the demo data, then start the tour again.",
+      );
+    }
+    const body: TourStart = tour;
+    return c.json(body);
   });
-  api.route("/", speechRoutes(d));
-  api.route("/", patientRoutes(d));
-  api.route("/", visitRoutes(d));
+  const limits = createLimits(d.cfg);
+  api.route("/", speechRoutes(d, limits));
+  api.route("/", patientRoutes(d, limits));
+  api.route("/", visitRoutes(d, limits));
   api.all("*", () => {
     throw new ApiError(404, "not_found", "No such API route.", "Check the URL.");
   });

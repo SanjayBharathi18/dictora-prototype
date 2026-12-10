@@ -1,5 +1,5 @@
 import type { ConsultationNote } from "../schemas/note.ts";
-import { durationLabel, frequencyLabel, rxDisplayName, timingLabel } from "./readback.ts";
+import { amountText, durationLabel, frequencyLabel, rxDisplayName, timingLabel } from "./readback.ts";
 
 /**
  * The text sent to the patient's phone after the doctor confirms: the patient-language
@@ -38,11 +38,22 @@ export function shareMessage(args: {
   if (fu)
     lines.push(
       "",
-      `Follow-up: ${fu.afterValue != null ? `after ${fu.afterValue} ${fu.afterUnit}` : "as advised"}${fu.condition ? ` (${fu.condition})` : ""}`,
+      `Follow-up: ${fu.afterValue != null ? `after ${amountText(fu.afterValue, fu.afterUnit)}` : "as advised"}${fu.condition ? ` (${fu.condition})` : ""}`,
     );
   if (args.shareUrl) lines.push("", `Listen again: ${args.shareUrl}`);
   lines.push("", "Doctor-verified record. AI-assisted transcription.");
   return lines.join("\n");
+}
+
+/**
+ * The link that opens WhatsApp or the SMS app with the message filled in. iOS reads an SMS body
+ * after "&", Android after "?" (BUG-054).
+ */
+export function sendLink(channel: "whatsapp" | "sms", phone: string, message: string, ios = false): string {
+  const text = encodeURIComponent(message);
+  return channel === "whatsapp"
+    ? `https://wa.me/91${phone}?text=${text}`
+    : `sms:+91${phone}${ios ? "&" : "?"}body=${text}`;
 }
 
 /** Accepts "98450 12345", "+91 98450-12345", "098450 12345" → "9845012345", else null. */

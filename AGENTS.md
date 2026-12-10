@@ -9,10 +9,18 @@ owns: hard rules, stack, context map, definition of done
 
 Dictora is a **voice-first OPD scribe** for Indian hospitals, built for the
 Scaler × Wispr Flow hackathon "India Runs on Voice" (Healthcare track).
-The deliverable is a **working prototype of the voice flow**, not a finished product.
+Round 2 shipped a **working prototype of the voice flow**. We are now a finalist; the finale
+(13 Dec 2026) asks us to "turn it into a finished product". Finale scope is in
+[specs/product/finale-prd.md](specs/product/finale-prd.md).
 Judges must be able to open a live link and see the whole flow in about 3 minutes.
 
 Read this file first. Then read only the files that the task needs.
+
+**This is a brownfield, spec-driven repo ([ADR-005](specs/adr/ADR-005-spec-driven-brownfield-workflow.md)).**
+`docs/` describes what is true **now**. Every new feature, bug fix or enhancement starts as a
+change folder in `specs/changes/` (requirements → design → tasks) and must obey
+[specs/constitution.md](specs/constitution.md). When a change ships, fold its facts into `docs/`.
+Start at [specs/README.md](specs/README.md).
 
 ## Context map
 
@@ -39,6 +47,16 @@ file that **owns** the fact wins, and you fix the other file.
 | Set up Wispr Flow (humans) | [guides/wispr-flow-setup.md](guides/wispr-flow-setup.md) |
 | Set up Docker, run locally, deploy the live link (humans) | [guides/docker-setup.md](guides/docker-setup.md) |
 | Prerequisites and accounts checklist (humans) | [guides/setup-checklist.md](guides/setup-checklist.md) |
+| **Spec workflow**: how changes, bugs and enhancements flow; IDs; status board | [specs/README.md](specs/README.md) |
+| Non-negotiable principles every change must satisfy (C1–C14) and the PR gate | [specs/constitution.md](specs/constitution.md) |
+| Finale strategy, scope (MoSCoW), roles and day plan | [specs/product/](specs/product/) |
+| As-is state of the code, gaps, known bugs, risks | [specs/discovery/](specs/discovery/) |
+| Where code lives; which file to open for a given change; where new modules go | [specs/discovery/codebase-map.md](specs/discovery/codebase-map.md) |
+| What to build first when time is short (minimum winning set, cut order) | [specs/discovery/gap-analysis.md](specs/discovery/gap-analysis.md) §4 |
+| A change you are building: its requirements, design and tasks | `specs/changes/CH-nn-*/` |
+| Architecture decisions (why, alternatives, status) | [specs/adr/](specs/adr/) |
+| Test levels, voice test matrix, clean-clone gate, demo runbook | [specs/quality/](specs/quality/) |
+| Templates for a new change, bug report, enhancement or ADR | [specs/templates/](specs/templates/) |
 
 ## Hard rules (never break)
 
@@ -57,17 +75,17 @@ file that **owns** the fact wins, and you fix the other file.
    captured (spoken "yes" in the patient's language, or a tap by the doctor).
 6. **Wispr Flow does real work** (see [docs/integration.md](docs/integration.md)). Every
    dictation field accepts Wispr Flow text. Do not hide or remove that path.
-7. **The app must run with zero API keys.** With no keys (`USE_BUILTIN_KEYS=off`, or
+7. **The app must run with zero API keys.** With no keys (no `.env`, or
    keys that fail) it uses the scripted demo, the rule-based parsers and the browser
    mic, and shows the "Demo data" / "Rules mode" / "Browser mic" badges.
    Never show scripted or rule output as live AI output.
 8. **Docker first.** `docker compose up --build` must start the full app on
    `http://localhost:8080` after every merged change.
-9. **No secrets in logs or the browser.** Keys are used on the server only. Exception by
-   owner decision: a shared prototype key for the speech service lives in
-   `server/builtin-keys.ts` so a fresh clone has Indian-language speech; an environment
-   variable overrides it. The Gemini key is never committed: it comes from `.env` or the
-   host's variables. Never add other secrets to git, and never import that file from `src/`.
+9. **No secrets in git, logs or the browser.** Keys are used on the server only and come from
+   `.env` or the host's variables. No key lives in git: `npm run secrets:check` must pass. The
+   Round 2 shared speech key (`server/builtin-keys.ts`) was removed (BUG-001,
+   [ADR-001](specs/adr/ADR-001-remove-committed-speech-key.md)); it is still in old history, so the
+   owner must revoke it at the provider.
 10. **Credit and disclose.** Keep third-party licence notices. The README has a
     "How we used AI" section.
 
@@ -117,9 +135,15 @@ The look is defined in [docs/design.md](docs/design.md).
 
 ## Workflow
 
-1. Build in the order of [docs/plan.md](docs/plan.md). Finish a tier end to end
-   before starting the next. Do not build what the plan does not list.
-2. Small commits, Conventional Commit messages (`feat:`, `fix:`, `docs:`).
-3. Shell on the team's machines is Windows PowerShell; scripts in `package.json`
+1. Build in the order of the status board in [specs/README.md](specs/README.md) (Must before
+   Should before Could). Do not build what no change folder lists. [docs/plan.md](docs/plan.md)
+   records the Round 2 build (M0–M6).
+2. Work one task at a time from a change's `tasks.md`. Write the failing test first for bugs.
+   Tick the task and note the commit when done.
+3. Small commits, Conventional Commit messages with the spec ID:
+   `feat(CH-02.T5): …`, `fix(BUG-004): …`, `docs(CH-01): …`.
+4. Found a bug? Add it to [specs/discovery/bug-backlog.md](specs/discovery/bug-backlog.md) using
+   [the template](specs/templates/bug-report.md) before you fix it.
+5. Shell on the team's machines is Windows PowerShell; scripts in `package.json`
    must be cross-platform (no bash-only syntax).
-4. Give a reason in the commit message for each new dependency. Prefer the platform.
+6. Give a reason in the commit message for each new dependency. Prefer the platform.

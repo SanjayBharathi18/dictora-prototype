@@ -14,11 +14,13 @@
     "build": "vite build",
     "start": "node --use-system-ca --env-file-if-exists=.env server/main.ts",
     "serve": "npm run build && npm start",
-    "check": "tsc -p tsconfig.json && tsc -p src/tsconfig.json",
-    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\"",
+    "check": "tsc -p tsconfig.json && tsc -p src/tsconfig.json && tsc -p src/tsconfig.test.json",
+    "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"scripts/**/*.test.ts\" \"src/**/*.test.ts\"",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "seed": "node --env-file-if-exists=.env server/db/seed-cli.ts"
+    "seed": "node --env-file-if-exists=.env server/db/seed-cli.ts",
+    "secrets:check": "node scripts/secrets-check.ts",
+    "probe": "node scripts/juror-probe.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",

@@ -637,6 +637,7 @@ ol.plain {
   }
   .mic-dock {
     padding: var(--s-3);
+    max-width: 260px; /* long status lines wrap instead of widening the dock (BUG-057) */
   }
   .mic {
     width: 88px;
@@ -644,6 +645,13 @@ ol.plain {
   }
   .panel {
     padding-bottom: 180px;
+  }
+  /* The judge tour's coach card sits bottom-left: room to scroll rows above it (BUG-057). */
+  body:has(.coach) .panel {
+    padding-bottom: 360px;
+  }
+  body:has(.coach) [data-rx] {
+    scroll-margin-bottom: 350px; /* the row and its flag line clear the card */
   }
 }
 
@@ -862,5 +870,18 @@ ol.plain {
 @media (max-width: 900px) {
   .dx-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Touch screens: table cells and text buttons are at least 48 px to tap (BUG-060). */
+@media (pointer: coarse) {
+  .cell-btn,
+  .linklike {
+    min-height: 48px;
+    min-width: 48px;
+  }
+  .icon-btn.tiny {
+    width: 48px;
+    height: 48px;
   }
 }

@@ -69,6 +69,8 @@ You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22.18 or late
 
    The app also starts without this step. It then runs in a simpler rule-based mode and shows a **Rules mode** badge.
 
+   **Add a key for Indian-language speech (optional).** Put a speech-service key after `SPEECH_API_KEY=` in `.env` for the in-app mic, translation and the patient's voice in their language. Without it, the app uses the browser's microphone and voice and shows a **Browser mic** badge. No key is stored in this repo.
+
 3. Start the app:
 
    ```sh
@@ -86,7 +88,7 @@ You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22.18 or late
 
 ## More
 
-- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output, and anything that was not said is dropped. In the build, the team used AI coding agents with the specs in [`AGENTS.md`](AGENTS.md) and [`docs/`](docs/). A team member can explain every part.
+- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output: an item that was not said is dropped, and a prescription number or vital that was not said is removed and flagged for the doctor. In the build, the team used AI coding agents with the specs in [`AGENTS.md`](AGENTS.md) and [`docs/`](docs/). A team member can explain every part.
 - **Wispr Flow.** Every dictation box also takes text from Wispr Flow, so the doctor can dictate with it instead of the in-app microphone. See [`docs/integration.md`](docs/integration.md).
 - **Docs.** The design, the voice flows and the setup guides are in [`docs/`](docs/) and [`guides/`](guides/).
 - **Licence.** MIT. Third-party: Lucide icons (ISC), Inter and Noto fonts (OFL).

@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { Config } from "./config.ts";
 import { log } from "./log.ts";
 
@@ -17,52 +18,130 @@ export type Transcript = {
 
 export type Speech = {
   transcribe(audio: Blob, mode: "conversation" | "dictation", hint: string): Promise<Transcript>;
-  translate(text: string, from: string, to: string): Promise<string>;
+  /** `signal` lets the caller end every chunk's call early (the instructions route's deadline). */
+  translate(text: string, from: string, to: string, signal?: AbortSignal): Promise<string>;
   speak(text: string, lang: string): Promise<string[]>;
 };
 
+/**
+ * Why a call failed; the route maps it to what the browser hears (BUG-097):
+ *   busy (429) → 429 speech_busy · auth (401/403) → 503 speech_unavailable ·
+ *   upstream (5xx, other 4xx), timeout, connection, bad_response → 502 speech_failed
+ */
+export type SpeechFailure = "busy" | "auth" | "upstream" | "timeout" | "connection" | "bad_response";
+
 export class SpeechError extends Error {
-  readonly status: number;
-  constructor(message: string, status: number) {
+  /** The provider's HTTP status; null when no answer came (timeout, connection). */
+  readonly status: number | null;
+  readonly kind: SpeechFailure;
+  /** For "busy": how long the provider asked us to wait (its Retry-After), in seconds. */
+  readonly retryAfterSec: number | null;
+  constructor(
+    message: string,
+    status: number | null,
+    kind: SpeechFailure = failureOf(status),
+    retryAfterSec: number | null = null,
+  ) {
     super(message);
     this.status = status;
+    this.kind = kind;
+    this.retryAfterSec = retryAfterSec;
   }
 }
 
-type SttJson = { transcript?: string; language_code?: string | null };
+function failureOf(status: number | null): SpeechFailure {
+  if (status === 429) return "busy";
+  if (status === 401 || status === 403) return "auth";
+  return status == null ? "connection" : "upstream";
+}
 
-export function createSpeech(cfg: Config): Speech | null {
+/** Seconds from a Retry-After header (seconds or an HTTP date), kept within 1–120 s. */
+function retryAfterSec(header: string | null): number | null {
+  if (!header) return null;
+  const v = header.trim();
+  const sec = /^\d+$/.test(v) ? Number(v) : Math.ceil((Date.parse(v) - Date.now()) / 1000);
+  return Number.isFinite(sec) ? Math.min(120, Math.max(1, sec)) : null;
+}
+
+/* The provider's replies, validated: a changed or broken reply is an error, not a crash or a silent "". */
+const SttReply = z.object({ transcript: z.string(), language_code: z.string().nullish() });
+const TranslateReply = z.object({ translated_text: z.string() });
+const TtsReply = z.object({ audios: z.array(z.string()) });
+
+export function createSpeech(
+  cfg: Config,
+  deps: { fetch?: typeof fetch; retryDelayMs?: number } = {},
+): Speech | null {
   if (!cfg.SPEECH_API_KEY) return null;
   const base = cfg.SPEECH_API_BASE.replace(/\/+$/, "");
   const auth = { "api-subscription-key": cfg.SPEECH_API_KEY };
+  const fetchFn: typeof fetch = deps.fetch ?? ((input, init) => fetch(input, init));
+  const retryDelayMs = deps.retryDelayMs ?? 300;
 
-  async function call<T>(path: string, init: RequestInit, label: string): Promise<T> {
+  /**
+   * One provider call. SPEECH_TIMEOUT_MS covers both attempts: a 5xx is retried once; a 429,
+   * 401/403, other 4xx, a timeout or an unreadable reply is not (BUG-097). Logs codes, never content.
+   */
+  async function call<S extends z.ZodType>(
+    path: string,
+    init: RequestInit,
+    label: string,
+    schema: S,
+    signal?: AbortSignal,
+  ): Promise<z.infer<S>> {
     const started = performance.now();
-    let res: Response;
-    try {
-      res = await fetch(`${base}/${path}`, {
-        ...init,
-        headers: { ...auth, ...(init.headers as Record<string, string>) },
-        signal: AbortSignal.timeout(cfg.SPEECH_TIMEOUT_MS),
-      });
-    } catch (err) {
+    const deadline = AbortSignal.any(
+      [AbortSignal.timeout(cfg.SPEECH_TIMEOUT_MS), signal].filter((s): s is AbortSignal => Boolean(s)),
+    );
+    const ms = () => Math.round(performance.now() - started);
+    const noAnswer = (err: unknown): SpeechError => {
+      if (deadline.aborted) {
+        log("warn", "speech_failed", { label, kind: "timeout", ms: ms() });
+        return new SpeechError("speech service timed out", null, "timeout");
+      }
       const cause =
         err instanceof Error ? String((err as { cause?: unknown }).cause ?? err.message) : String(err);
-      log("warn", "speech_failed", {
-        label,
-        kind: "connection",
-        cause: cause.slice(0, 160),
-        ms: Math.round(performance.now() - started),
-      });
-      throw new SpeechError(err instanceof Error ? err.message : "connection failed", 502);
+      log("warn", "speech_failed", { label, kind: "connection", cause: cause.slice(0, 160), ms: ms() });
+      return new SpeechError("speech service unreachable", null, "connection");
+    };
+    for (let attempt = 1; ; attempt++) {
+      let res: Response;
+      try {
+        res = await fetchFn(`${base}/${path}`, {
+          ...init,
+          headers: { ...auth, ...(init.headers as Record<string, string>) },
+          signal: deadline,
+        });
+      } catch (err) {
+        throw noAnswer(err);
+      }
+      if (res.ok) {
+        let json: unknown;
+        try {
+          json = await res.json();
+        } catch (err) {
+          if (deadline.aborted) throw noAnswer(err);
+          json = undefined; // not JSON (a proxy's HTML page): handled as a bad reply below
+        }
+        const parsed = schema.safeParse(json);
+        if (!parsed.success) {
+          log("warn", "speech_failed", { label, kind: "bad_response", ms: ms() });
+          throw new SpeechError("speech service sent an unreadable reply", res.status, "bad_response");
+        }
+        log("info", "speech_call", { label, ms: ms(), ...(attempt > 1 ? { attempt } : {}) });
+        return parsed.data;
+      }
+      log("warn", "speech_failed", { label, kind: `api_${res.status}`, attempt, ms: ms() });
+      // Free the connection; not awaited, as a cancel may wait on a stream it doesn't own.
+      void res.body?.cancel().catch(() => undefined);
+      if (res.status >= 500 && attempt === 1) {
+        await new Promise((r) => setTimeout(r, retryDelayMs));
+        if (deadline.aborted) throw noAnswer(deadline.reason);
+        continue;
+      }
+      const wait = res.status === 429 ? retryAfterSec(res.headers.get("retry-after")) : null;
+      throw new SpeechError(`speech service ${res.status}`, res.status, failureOf(res.status), wait);
     }
-    const ms = Math.round(performance.now() - started);
-    if (!res.ok) {
-      log("warn", "speech_failed", { label, kind: `api_${res.status}`, ms });
-      throw new SpeechError(`speech service ${res.status}`, res.status);
-    }
-    log("info", "speech_call", { label, ms });
-    return (await res.json()) as T;
   }
 
   const form = (audio: Blob, fields: Record<string, string>) => {
@@ -71,51 +150,70 @@ export function createSpeech(cfg: Config): Speech | null {
     for (const [k, v] of Object.entries(fields)) fd.append(k, v);
     return fd;
   };
+  /** The pinned model or voice fields, when set (BUG-095); empty ones are left out. */
+  const pins = (fields: Record<string, string>): Record<string, string> =>
+    Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
+  const sttTranslatePins = pins({ model: cfg.SPEECH_STT_TRANSLATE_MODEL });
 
   return {
     async transcribe(audio, mode, hint) {
       if (mode === "dictation") {
         // The doctor dictates for the English record: always return English.
-        const r = await call<SttJson>(
+        const r = await call(
           "speech-to-text-translate",
-          { method: "POST", body: form(audio, {}) },
+          { method: "POST", body: form(audio, sttTranslatePins) },
           "stt_en",
+          SttReply,
         );
-        const text = (r.transcript ?? "").trim();
+        const text = r.transcript.trim();
         return { text, english: text, lang: r.language_code ?? "en-IN" };
       }
       // Conversation: keep the original words AND an English line. Auto-detect, so a
       // doctor switching between English and the patient's language is heard correctly.
       const [orig, eng] = await Promise.all([
-        call<SttJson>(
+        call(
           "speech-to-text",
-          { method: "POST", body: form(audio, { language_code: "unknown" }) },
+          {
+            method: "POST",
+            body: form(audio, { language_code: "unknown", ...pins({ model: cfg.SPEECH_STT_MODEL }) }),
+          },
           "stt",
+          SttReply,
         ),
-        call<SttJson>("speech-to-text-translate", { method: "POST", body: form(audio, {}) }, "stt_en").catch(
-          () => null,
-        ),
+        call(
+          "speech-to-text-translate",
+          { method: "POST", body: form(audio, sttTranslatePins) },
+          "stt_en",
+          SttReply,
+        ).catch(() => null),
       ]);
-      const text = (orig.transcript ?? "").trim();
+      const text = orig.transcript.trim();
       const lang = orig.language_code ?? hint;
       const english = lang.startsWith("en") ? text : (eng?.transcript ?? "").trim();
       return { text, english, lang };
     },
 
-    async translate(text, from, to) {
+    async translate(text, from, to, signal) {
       if (from === to || !text.trim()) return text;
       const out: string[] = [];
       for (const part of chunk(text, 900)) {
-        const r = await call<{ translated_text?: string }>(
+        const r = await call(
           "translate",
           {
             method: "POST",
             headers: { "content-type": "application/json" },
-            body: JSON.stringify({ input: part, source_language_code: from, target_language_code: to }),
+            body: JSON.stringify({
+              input: part,
+              source_language_code: from,
+              target_language_code: to,
+              ...pins({ model: cfg.SPEECH_TRANSLATE_MODEL }),
+            }),
           },
           "translate",
+          TranslateReply,
+          signal,
         );
-        out.push(r.translated_text ?? "");
+        out.push(r.translated_text);
       }
       return out.join(" ").trim();
     },
@@ -124,15 +222,21 @@ export function createSpeech(cfg: Config): Speech | null {
       const parts = chunk(text, 450);
       const audios = await Promise.all(
         parts.map((part) =>
-          call<{ audios?: string[] }>(
+          call(
             "text-to-speech",
             {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ text: part, target_language_code: lang }),
+              // The provider's text-to-speech field is `language_code` (BUG-065).
+              body: JSON.stringify({
+                text: part,
+                language_code: lang,
+                ...pins({ model: cfg.SPEECH_TTS_MODEL, speaker: cfg.SPEECH_TTS_SPEAKER }),
+              }),
             },
             "tts",
-          ).then((r) => r.audios?.[0] ?? ""),
+            TtsReply,
+          ).then((r) => r.audios[0] ?? ""),
         ),
       );
       return audios.filter(Boolean);

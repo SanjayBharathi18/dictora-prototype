@@ -15,19 +15,33 @@ Doctor: **Dr Ananya Rao**, MBBS, MD (General Medicine), Reg. KMC 12345 (fictiona
 | Token | Name | Age/Sex | Language | Phone | History | Today |
 |---|---|---|---|---|---|---|
 | 11 | Priya Sharma | 29 F | Hinglish (hi-IN) | 9000000011 | — | **Done** (2 min 12 s), Dx viral fever |
-| 12 | Mohammed Irfan | 52 M | Hindi | 9000000012 | T2DM, HTN; last visit 2 Nov: Metformin 500 BD, Telmisartan 40 OD | **Done** (3 min 05 s) |
+| 12 | Mohammed Irfan | 52 M | Hindi | 9000000012 | T2DM, HTN; last visit 28 days ago (token 9): Metformin 500 BD, Telmisartan 40 OD | **Done** (3 min 05 s) |
 | 13 | Suresh Gowda | 38 M | Kannada | 9000000013 | — | Waiting |
-| 14 | **Ramesh Kumar** | 45 M | Hindi/Bhojpuri | 9845012345 | Allergy: penicillin; last visit 12 Oct: URTI, Paracetamol + Cetirizine | Waiting (**judge tour patient**, revisit) |
-| 15 | Lakshmi | 62 F | Tamil | 9000000015 | Hypothyroid (Thyronorm 50 mcg) | Waiting |
+| 14 | **Ramesh Kumar** | 45 M | Hindi/Bhojpuri | 9845012345 | Allergy: penicillin; last visit 49 days ago (token 22): URTI, Paracetamol + Cetirizine | Not in the queue: the tour's quick add brings him in on token 14, or the first free token from 901 (**judge tour patient**, revisit) |
+| 15 | Lakshmi | 62 F | Tamil | 9000000015 | Hypothyroidism (chronic condition; no medicine is stored) | Waiting |
 | 16 | Anjali Das | 24 F | Bengali | 9000000016 | — | Waiting |
 
 All names and numbers are fictional. Show "Demo data" badge while `DEMO_MODE=on`.
 
+Past visits are dated relative to the seed day (49 and 28 days back), so the "last visit"
+dates move with the calendar. Every seeded visit has real times on its own day (BUG-011):
+a past visit starts at 09:30 IST + token × 8 min; today's done visits end shortly before
+the seed time (never before 00:30 IST); each patient arrives 5–20 min before the start,
+and the confirm time is the start plus the consult time shown above.
+
 ## 2. Scripted consultation (`shared/demo/script.ts`)
 
-Each line: `{ at: seconds, stage, speaker, lang, text }`. The scripted voice source
-streams words at ~3 words/s as interim text, then emits a final segment. The
-scripted LLM runner returns the matching fixture from `fixtures/scripted-llm/`.
+`DEMO` holds the tour's texts: `quickAdd`, `consentAnswer`, `talk` (lines of
+`{ speaker, lang, text }`), `examine`, `diagnose`, `plan`, `fix`, `allergyTry` and
+`qaOutput`. The scripted voice (`src/voice/scripted.ts`) shows the words one by one as
+interim text: the conversation at 5.5 words/s, the consent answer at 3 words/s and the
+read-back answers at 2 words/s. Each conversation line then becomes a final segment.
+The doctor's dictations are typed into the boxes letter by letter (source `scripted`).
+
+There is no `fixtures/` folder. The only scripted AI answer is `DEMO.qaOutput`, used
+for the Q&A stage when the text is exactly the rendered `DEMO.talk`
+(`server/ai/stage-runner.ts`). Every other scripted dictation goes to the live AI when
+there is a key, else to the rules ("Rules draft"; [integration.md](integration.md) §3).
 
 The judge tour always runs in **Hindi** (whatever the header's "Patients speak" setting).
 
@@ -47,7 +61,7 @@ The judge tour always runs in **Hindi** (whatever the header's "Patients speak" 
 → Expected: the conversation as Doctor / Patient turns in English (original words
 below each), chief complaint, and a Clinical Q&A summary: fever 4 days worse at night · dry cough, severe sore throat, painful
 swallowing · took Dolo (paracetamol) 2 days with some relief · penicillin allergy (rash).
-Chip: "Allergy mentioned: penicillin (already on file)".
+Chip: "Allergy mentioned: penicillin (on file)".
 
 **Diagnosis tab (Dr, one dictation; Wispr Flow or mic in the live version)**
 - "BP 140 by 90, pulse 88, temp 100.2, SpO2 97, throat congested, tonsils enlarged, no exudate, chest clear. Acute pharyngitis. Rule out strep throat."
@@ -67,7 +81,7 @@ Chip: "Allergy mentioned: penicillin (already on file)".
 
 **Prescription tab — fix by voice**
 - Dr: "Cetirizine 10 one tablet at night for 5 days." → row updated, flags cleared.
-- (Tier 2 alternative: "Dictora change cetirizine duration to 5 days".)
+- (Voice edits such as "Dictora change cetirizine duration to 5 days" are Tier 2 and not built.)
 
 **Read-back**
 - App: "Medicine 1. PARACETAMOL 650 milligram. One tablet. Twice daily, morning and night. After food. For 5 days. Is that correct?" Dr: "Yes."
@@ -92,19 +106,27 @@ Chip: "Allergy mentioned: penicillin (already on file)".
 
 ## 3. Judge tour (target 3:00, max 3:30)
 
+How the tour behaves:
+
+- It always uses the seeded Ramesh Kumar (with the penicillin allergy), taken from `POST /api/demo/tour`, and token 14, or the next free token from 901 when 14 is already used today. It never deletes a visit, so several judges can run it on the shared link.
+- Each beat waits for its result before the next one. If a beat does not produce what the script needs (a request fails, the allergy flag is missing, confirm is blocked), the tour stops at that step, says why, and never shows "complete".
+- Exit, Close, a reload or going back to the queue ends the tour. It never restarts by itself.
+
+Coach-mark texts are in `src/home/main.ts` (steps 1–2) and `src/consult/main.ts` (steps 3–9).
+
 | # | Time | Screen | What the judge sees | Coach-mark text |
 |---|---|---|---|---|
-| 1 | 0:00 | Queue | Stats tiles, 6 patients | "A busy OPD. 12 waiting. Each minute saved = more patients seen." |
-| 2 | 0:15 | Add patient | Quick-add fills by voice; returning patient found | "Doctor says 'Token 14, Ramesh Kumar, 45, male…'. Dictora finds his old record." |
-| 3 | 0:35 | Q&A — consent | Hindi consent spoken; "हाँ जी" heard | "Consent first — in the patient's own language (picked once in the header)." |
-| 4 | 0:50 | Q&A — conversation | Hindi transcript streams; conversation written up in English, turn by turn | "Doctor and patient just talk. Speech is transcribed and translated; Dictora writes the conversation in English." |
-| 5 | 1:25 | Diagnosis | One dictation → Findings bullets (vitals + exam) and Diagnosis bullets | "Findings and diagnosis in one go. Dictora never suggests a diagnosis." |
-| 6 | 1:40 | Plan | Tests, nursing order, advice, follow-up auto-filed; medicines go to Prescription | "One breath, auto-filed. Medicines go to the Prescription tab." |
-| 7 | 1:55 | Prescription | Cetirizine amber; amoxicillin → red allergy flag; "Dictora delete last"; Cetirizine fixed by voice | "Missing details are flagged. Allergy clashes are caught against the patient record." |
-| 8 | 2:25 | Prescription | Read-back of each medicine + "yes"; Confirm | "Every medicine is read back. Nothing is final until the doctor confirms." |
-| 9 | 2:45 | Send | WhatsApp message in Hindi; instructions spoken; print / nurse board / pharmacy / QR | "The prescription goes to the patient's phone in Hindi, and is spoken to him now." |
+| 1 | 0:00 | Queue | Stats tiles, 6 patients | "A busy OPD: patients waiting with tokens. Every minute saved per patient means more patients seen before the OPD closes." |
+| 2 | 0:15 | Add patient | Quick-add fills by voice; returning patient found | "Ramesh arrives. The doctor adds him by voice — Dictora fills the form and finds his old record by phone number." |
+| 3 | 0:35 | Q&A — consent | Hindi consent spoken; "हाँ जी" heard | "Consent first — Dictora asks the patient in their own language (picked once in the header) and listens for “yes”." |
+| 4 | 0:50 | Q&A — conversation | Hindi transcript streams; conversation written up in English, turn by turn | "Q&A: doctor and patient just talk — here in Hindi. Speech is transcribed and translated live; on stop Dictora writes the conversation up in English, turn by turn." |
+| 5 | 1:25 | Diagnosis | One dictation → Findings bullets (vitals + exam) and Diagnosis bullets | "Diagnosis: the doctor speaks findings and the diagnosis in one go. They become bullet points. Dictora never suggests a diagnosis." |
+| 6 | 1:40 | Plan | Tests, nursing order, advice, follow-up auto-filed; medicines go to Prescription | "Plan: one breath → tests, an injection for the nurse, advice and follow-up, each filed automatically. Medicines said in the same breath go to the Prescription tab." |
+| 7 | 1:55 | Prescription | Cetirizine amber; amoxicillin → red allergy flag; "Dictora delete last"; Cetirizine fixed by voice | "Prescription: Cetirizine is flagged amber — dose and duration were not said. Safety check: if the doctor adds amoxicillin, Dictora flags a red allergy clash (Ramesh is allergic to penicillin)." |
+| 8 | 2:25 | Prescription | Read-back of each medicine + "yes"; Confirm | "Every medicine is read back aloud for the doctor's “yes”. Nothing is final until the doctor confirms." |
+| 9 | 2:45 | Send | WhatsApp message in Hindi; instructions spoken; print / nurse board / pharmacy / QR | "Send: the prescription goes to Ramesh's phone on WhatsApp — in Hindi, with the schedule in English and a link to hear it again. The instructions are also spoken to him now." |
 
-End card: "Try it live with your mic" · "View the nurse board" · "View pharmacy" · "Reset demo".
+End card: "Try it live" · "A5 Rx" · "Nurse board" · "Pharmacy".
 
 ## 4. Video script (2:30–3:00, public link)
 

@@ -55,7 +55,8 @@ type phone 9845012345 → Ramesh found as returning patient.
 - Consent stage (TTS + answer mode + tap fallback).
 
 **Accept**: Chrome: consent spoken in Hindi, "haan" accepted; "Dictora next" moves stage;
-Wispr Flow text "Dictora next" also works; Firefox shows the fallback banner.
+Wispr Flow text "Dictora next" also works; a browser with no Web Speech and no cloud
+speech shows "Live mic needs Chrome or Edge" in the mic dock.
 
 ## M3 — Consultation stages + AI pipeline (target: 5–6 h)
 
@@ -63,7 +64,7 @@ Wispr Flow text "Dictora next" also works; Firefox shows the fallback banner.
 - Diagnosis (findings + diagnosis in one box) / Plan / Prescription: Dictation boxes → rules draft → `/api/ai/structure` → merge.
 - Server: stage runner (live/rules/scripted), prompts loader, zod outputs, grounding guard, enrichment
   (formulary, LASA, missing fields, frequency↔pattern, allergy), `StagePatch`.
-- Plan router + filed-to chips; Rx table with flags; delete last + undo; autosave with version.
+- Plan router + "Filed under" toast (no filed-to chips); Rx table with flags; delete last + undo; autosave with version.
 - All parser unit tests from [voice-flows.md](voice-flows.md) §12 and [ai-pipeline.md](ai-pipeline.md) §6.
 
 **Accept**: the scripted consultation produces exactly the expected items; with a real
@@ -115,4 +116,4 @@ take-home page polish → incremental Q&A while talking → server-side SMS / Wh
 - [ ] Wispr Flow dictation tested in every Dictation box on Windows and Mac.
 - [ ] TTS voices checked for hi, kn, ta, te, bn, mr on the demo machine; fallbacks OK.
 - [ ] README complete; video and deck links added; licence file (MIT) present.
-- [ ] No secrets in git history other than the shared speech prototype key in `server/builtin-keys.ts` (committed on purpose; rotate it after judging). The Gemini key is only in `.env` / host variables.
+- [ ] No secrets in the repo: `npm run secrets:check` passes. The Round 2 speech key (`server/builtin-keys.ts`) was removed (BUG-001) and must be revoked at the provider; it stays in old history (ADR-001). All keys live only in `.env` / host variables.

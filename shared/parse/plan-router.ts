@@ -1,8 +1,9 @@
-import type { LlmPlan } from "../schemas/llm.ts";
+import type { LlmPlan, LlmRx } from "../schemas/llm.ts";
 import { TEST_CATALOG } from "../clinical/formulary.ts";
 import { findDrugs } from "../clinical/match.ts";
+import { carriesOn } from "./carries-on.ts";
 import { capitalize, cleanSpaces, normalizeNumbers } from "./numbers.ts";
-import { FORM_WORD_RE, parseRxLine } from "./rx-line.ts";
+import { FORM_WORD_RE, parseRxLine, unlistedDrug } from "./rx-line.ts";
 
 export type ClauseKind = "rx" | "investigation" | "nursing" | "advice" | "follow_up" | "referral";
 
@@ -16,7 +17,10 @@ const PREFIXES: [RegExp, ClauseKind][] = [
 ];
 
 const NURSING_RE =
-  /\b(give|administer|start)\b.*\b(inj|injection|nebuli[sz]|drip|fluids?)\b|\binj(ection)?\b.*\b(im|iv|sc|stat)\b|nebuli[sz]|\bdressing\b|\biv fluids?\b|\b(ns|rl|dns)\b.*\bdrip\b|\brecheck\b|\bcheck (bp|sugar|temp|temperature|spo2|grbs)\b|\becg now\b|\bcollect (sample|blood)\b|\boxygen\b/i;
+  /\b(give|administer|start)\b.*\b(inj|injection|nebuli[sz]|drip|fluids?)\b|\binj(ection)?\b.*\b(im|iv|sc|stat)\b|nebuli[sz]|\bdressing\b|\biv fluids?\b|\b(ns|rl|dns)\b.*\bdrip\b|\brecheck\b|\bcheck (bp|sugar|temp|temperature|spo2|grbs)\b|\becg now\b|\bcollect (sample|blood)\b|\b(oxygen|o2)\b/i;
+// BUG-105: "Stop Pan 40" or "Pan 40 band karo" stops a medicine: advice, never a new prescription.
+const STOP_RE =
+  /^\s*(stop|discontinue|hold|withdraw|band karo|band kar do|bandh karo)\b|\b(band|bandh|stop)\s*(karo|kar ?do|kar dijiye|kardo|kar dena)?\s*[.!]?\s*$/i;
 const FOLLOW_RE = /\b(review|follow[- ]?up|come back|revisit|dikhana|dikhaiye|see (me|him|her) after)\b/i;
 const REFER_RE = /\b(refer(red)?|consult(ation)? (with|to)|send to)\b/i;
 const INVEST_VERB_RE = /\b(get|do|send|advise|advised|test|tests|investigat\w*|check|order)\b/i;
@@ -47,22 +51,59 @@ export function splitClauses(text: string): string[] {
     const tail = r.slice(last).trim();
     if (tail) out.push(tail);
   }
-  return out;
+  return out.flatMap(splitUnlisted).flatMap(splitMixed);
 }
 
-export function classifyClause(clause: string): { kind: ClauseKind; body: string } {
+// BUG-114: "Dolo 650 SOS and get CBC" or "Get CBC and review after 5 days" is two items of different
+// kinds. Filed as one clause, one kind won and the other item was silently lost. Split at "and",
+// "aur" or a comma when the two sides are items of different kinds. Words that carry on an item
+// ("… and earlier if fever", "… and at night") stay with it, a side that is advice only because
+// nothing else matched must be a real phrase, and a nursing order keeps its trailing words.
+function splitMixed(piece: string): string[] {
+  for (const j of piece.matchAll(/\s*(?:,|\band\b|\baur\b)\s*/gi)) {
+    if (!j.index) continue;
+    const left = piece.slice(0, j.index).trim();
+    const right = piece.slice(j.index + j[0].length).trim();
+    if (!/[a-z]{3,}/i.test(left) || !/[a-z]{3,}/i.test(right) || carriesOn(right)) continue;
+    const a = classifyClause(left);
+    const b = classifyClause(right);
+    if (a.kind === b.kind) continue;
+    if (b.fallback && (a.kind === "nursing" || right.split(/\s+/).length < 2)) continue;
+    return [left, ...splitMixed(right)];
+  }
+  return [piece];
+}
+
+// BUG-006: "… and Vitamin D 60000 weekly" is a second medicine even though the formulary does not
+// know it; left in one clause, its duration would also overwrite the first medicine's.
+function splitUnlisted(piece: string): string[] {
+  if (NURSING_RE.test(piece)) return [piece];
+  const join = [...piece.matchAll(/\s*(?:,|\band\b|\baur\b)\s*/gi)].find((j) => {
+    const rest = normalizeNumbers(piece.slice(j.index + j[0].length));
+    const drug = unlistedDrug(rest);
+    return j.index > 0 && drug?.start === 0 && !findDrugs(rest.slice(0, drug.end)).length;
+  });
+  if (!join) return [piece];
+  return [piece.slice(0, join.index), ...splitUnlisted(piece.slice(join.index + join[0].length))];
+}
+
+/** `fallback`: advice only because nothing else matched. */
+export function classifyClause(clause: string): { kind: ClauseKind; body: string; fallback?: true } {
   for (const [re, kind] of PREFIXES) {
     if (re.test(clause)) return { kind, body: clause.replace(re, "") };
   }
   if (REFER_RE.test(clause)) return { kind: "referral", body: clause };
   if (FOLLOW_RE.test(clause)) return { kind: "follow_up", body: clause };
   if (NURSING_RE.test(clause)) return { kind: "nursing", body: clause };
-  const hasDrug = findDrugs(clause).length > 0 || FORM_WORD_RE.test(clause);
+  if (STOP_RE.test(clause)) return { kind: "advice", body: clause };
+  // BUG-006: a form word alone ("stop all tablets", "ice cream") is not a medicine; a drug name is,
+  // even one the formulary does not know.
+  const hasDrug = findDrugs(clause).length > 0 || unlistedDrug(normalizeNumbers(clause)) !== null;
   const tests = matchTests(clause);
   if (tests.length && (!hasDrug || INVEST_VERB_RE.test(clause)))
     return { kind: "investigation", body: clause };
   if (hasDrug) return { kind: "rx", body: clause };
-  return { kind: "advice", body: clause };
+  return { kind: "advice", body: clause, fallback: true };
 }
 
 export function matchTests(
@@ -92,9 +133,9 @@ export function parsePlan(text: string): LlmPlan {
     const { kind, body } = classifyClause(clause);
     switch (kind) {
       case "rx": {
-        const rx = parseRxLine(body);
-        if (rx) plan.rx.push({ ...rx, sourceText: cleanSpaces(clause) });
-        else plan.advice.push({ sourceText: clause, text: capitalize(body) });
+        // BUG-006: an Rx clause always yields a row, never advice, so it is read back and flagged.
+        const rx = parseRxLine(body) ?? minimalRx(body);
+        plan.rx.push({ ...rx, sourceText: cleanSpaces(clause) });
         break;
       }
       case "investigation": {
@@ -126,11 +167,19 @@ export function parsePlan(text: string): LlmPlan {
           plan.nursing.push(parseNursing(part));
         }
         break;
-      case "advice":
-        for (const part of body.split(/,\s*|\s+and\s+(?=[a-z]+\s)/i).filter((p) => /[a-z]{3,}/i.test(p))) {
+      case "advice": {
+        // A form word with no drug name ("avoid cold drinks and ice cream") stays one item, as it
+        // did before BUG-006 made it advice, so no part loses its "avoid".
+        // BUG-110: "Avoid oily food and cold drinks" stays one item, so "cold drinks" keeps its "avoid".
+        const whole =
+          FORM_WORD_RE.test(body) ||
+          /^\s*(avoid|no|don'?t|do not|never|stop|limit|reduce|less|kam|mat|parhez)\b/i.test(body);
+        const parts = whole ? [body] : body.split(/,\s*|\s+and\s+(?=[a-z]+\s)/i);
+        for (const part of parts.filter((p) => /[a-z]{3,}/i.test(p))) {
           plan.advice.push({ sourceText: part.trim(), text: capitalize(part) });
         }
         break;
+      }
       case "follow_up": {
         const n = normalizeNumbers(body);
         const m = /\b(?:after|in)\s*(\d+)\s*(days?|weeks?|months?|din)\b/i.exec(n);
@@ -158,6 +207,29 @@ export function parsePlan(text: string): LlmPlan {
     }
   }
   return plan;
+}
+
+// BUG-006: a row with only the spoken name (the first 1–3 words before the first number, or the
+// whole clause) and nothing guessed; enrich adds the missing-field and not-in-formulary flags.
+function minimalRx(body: string): LlmRx {
+  const words = cleanSpaces(normalizeNumbers(body)).split(" ");
+  const firstNumber = words.findIndex((w) => /^\d/.test(w));
+  return {
+    sourceText: cleanSpaces(body),
+    drugSpoken: firstNumber > 0 ? words.slice(0, Math.min(firstNumber, 3)).join(" ") : words.join(" "),
+    generic: null,
+    brand: null,
+    form: null,
+    strength: null,
+    dose: null,
+    frequency: null,
+    pattern: null,
+    timing: null,
+    route: null,
+    durationValue: null,
+    durationUnit: null,
+    instructions: null,
+  };
 }
 
 function parseNursing(text: string): LlmPlan["nursing"][number] {

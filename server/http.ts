@@ -19,17 +19,21 @@ export class ApiError extends HTTPException {
   readonly code: string;
   readonly hint: string;
   readonly extra: Record<string, unknown>;
+  /** Response headers sent with the error, e.g. Retry-After on a 429 (BUG-097). */
+  readonly headers: Record<string, string>;
   constructor(
-    status: 400 | 404 | 409 | 422 | 429 | 500 | 503,
+    status: 400 | 403 | 404 | 409 | 413 | 415 | 422 | 423 | 429 | 500 | 502 | 503,
     code: string,
     message: string,
     hint: string,
     extra: Record<string, unknown> = {},
+    headers: Record<string, string> = {},
   ) {
     super(status, { message });
     this.code = code;
     this.hint = hint;
     this.extra = extra;
+    this.headers = headers;
   }
 }
 
@@ -53,17 +57,40 @@ export async function body<S extends z.ZodType>(c: Context, schema: S): Promise<
   return r.data;
 }
 
+/**
+ * A signal for a route's outbound calls: aborts when the client goes away or after `ms`, whichever
+ * comes first, so a slow provider can't hold the request past the client's own timeout (BUG-098).
+ */
+export function deadline(c: Context, ms: number): AbortSignal {
+  return AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(ms)]);
+}
+
 export function notFound(what: string): ApiError {
   return new ApiError(404, "not_found", `${what} not found.`, "Go back to the queue and open it again.");
 }
 
-export function createRateLimiter(limit: number, windowMs: number) {
+/**
+ * A sliding-window limiter. `units` lets one request count as several upstream calls. Keys that went
+ * quiet are swept once per window, so the map can't grow without bound (BUG-083).
+ */
+export function createRateLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
   const hits = new Map<string, number[]>();
-  return (key: string): boolean => {
-    const now = Date.now();
-    const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
-    list.push(now);
-    hits.set(key, list);
-    return list.length <= limit;
+  let swept = now();
+  const allow = (key: string, units = 1): boolean => {
+    const t = now();
+    if (t - swept >= windowMs) {
+      for (const [k, list] of hits) if (t - (list.at(-1) ?? 0) >= windowMs) hits.delete(k);
+      swept = t;
+    }
+    const list = (hits.get(key) ?? []).filter((x) => t - x < windowMs);
+    const ok = list.length + units <= limit;
+    if (ok) for (let i = 0; i < units; i++) list.push(t);
+    if (list.length) hits.set(key, list);
+    else hits.delete(key);
+    return ok;
   };
+  return Object.assign(allow, {
+    /** Keys held right now (for tests). */
+    size: () => hits.size,
+  });
 }

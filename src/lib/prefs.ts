@@ -9,6 +9,12 @@ export function getPref(key: string, fallback: string): string {
   }
 }
 
+/** A whole number kept under `key`, or null when there is none or it is not one. */
+export function getCount(key: string): number | null {
+  const v = getPref(key, "");
+  return /^\d{1,6}$/.test(v) ? Number(v) : null;
+}
+
 export function setPref(key: string, value: string): void {
   try {
     localStorage.setItem(`dictora:${key}`, value);

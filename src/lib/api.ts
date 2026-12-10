@@ -12,21 +12,42 @@ export class ApiErr extends Error {
   }
 }
 
+/** AI calls wait for the model (up to 20 s on the server), so they get longer than the default. */
+export const AI_TIMEOUT_MS = 30_000;
+
+/**
+ * Every request has a timeout (default 15 s) and every reply is parsed safely: a hung request, a
+ * venue Wi-Fi login page or a proxy's HTML error becomes an ApiErr with a clear message, never a
+ * crash (BUG-036).
+ */
 export async function api<T>(
   method: "GET" | "POST" | "PUT" | "PATCH",
   path: string,
   body?: unknown,
-  opts: { headers?: Record<string, string>; signal?: AbortSignal } = {},
+  opts: { headers?: Record<string, string>; signal?: AbortSignal; timeoutMs?: number } = {},
 ): Promise<T> {
+  const timeout = AbortSignal.timeout(opts.timeoutMs ?? 15_000);
+  const signal = opts.signal ? anySignal([opts.signal, timeout]) : timeout;
   let res: Response;
+  let text: string;
   try {
     res = await fetch(`/api${path}`, {
       method,
       headers: { "content-type": "application/json", ...opts.headers },
       body: body === undefined ? undefined : JSON.stringify(body),
-      signal: opts.signal,
+      signal,
     });
+    text = await res.text();
   } catch {
+    if (opts.signal?.aborted) throw new ApiErr(0, "aborted", "Cancelled.", "", {});
+    if (timeout.aborted)
+      throw new ApiErr(
+        0,
+        "timeout",
+        "The server took too long to answer.",
+        "Try again — your draft is kept on this screen.",
+        {},
+      );
     throw new ApiErr(
       0,
       "offline",
@@ -35,8 +56,20 @@ export async function api<T>(
       {},
     );
   }
-  const text = await res.text();
-  const json = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+  let json: Record<string, unknown> = {};
+  if (text) {
+    try {
+      json = JSON.parse(text) as Record<string, unknown>;
+    } catch {
+      throw new ApiErr(
+        res.status,
+        "bad_response",
+        "The server sent an unexpected reply.",
+        "On venue Wi-Fi, open any web page to finish the Wi-Fi login, then try again. If it repeats, reload.",
+        { status: res.status },
+      );
+    }
+  }
   if (!res.ok) {
     const e = (json["error"] ?? {}) as Record<string, unknown>;
     throw new ApiErr(
@@ -48,4 +81,17 @@ export async function api<T>(
     );
   }
   return json as T;
+}
+
+function anySignal(signals: AbortSignal[]): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any(signals);
+  const c = new AbortController();
+  for (const s of signals) {
+    if (s.aborted) {
+      c.abort(s.reason);
+      break;
+    }
+    s.addEventListener("abort", () => c.abort(s.reason), { once: true });
+  }
+  return c.signal;
 }

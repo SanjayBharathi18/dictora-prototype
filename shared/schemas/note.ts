@@ -20,10 +20,18 @@ export const Flag = z.object({
   message: z.string(),
   severity: z.enum(["amber", "red"]),
   options: z.array(z.string()).default([]),
+  /** What exactly was flagged (kind, field, drug, allergen); overrides are matched on it (BUG-070). */
+  key: z.string().optional(),
 });
 export type Flag = z.infer<typeof Flag>;
 
-export const Override = z.object({ kind: FlagKind, field: z.string().nullable(), reason: z.string() });
+export const Override = z.object({
+  kind: FlagKind,
+  field: z.string().nullable(),
+  reason: z.string(),
+  /** The flag key this override was given for. `null` (old notes) never silences an allergy flag. */
+  value: z.string().nullable().default(null),
+});
 export type Override = z.infer<typeof Override>;
 
 const base = {

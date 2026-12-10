@@ -12,28 +12,49 @@ owns: stage contracts, LLM output schemas, enrichment rules, missing-field rules
 ```
 text (cloud STT / Wispr Flow / Web Speech / typed / scripted)
   │
-  ├─► rules parser (shared/parse/*)  ── instant draft, provenance "rules"
+  ├─► live mode only: rules parser in the browser (shared/parse/*) ── instant draft,
+  │     provenance "rules"; the server's result replaces exactly these drafts
   │
-  └─► stage runner (server/ai/stage-runner.ts)
-        mode = live     → Gemini, system prompt = prompts/runtime/_common.md + <stage>.md
-        mode = scripted → fixtures/scripted-llm/<stage>-<n>.json
-        mode = rules    → same as rules parser
+  └─► POST /api/ai/structure → stage runner (server/ai/stage-runner.ts)
+        scripted flag or LLM_MODE=scripted → demo fixture (Q&A only, when the text is the
+                          demo conversation from shared/demo/script.ts)
+        mode = live     → Gemini, system prompt = prompts/runtime/_common.md + <stage>.md;
+                          user text through promptText() (server/ai/prompt-input.ts)
+        otherwise       → rules parser (also when there is no fixture or Gemini fails)
         │
-        ▼ zod-validate LLM output (Llm<Stage>Output)
-        ▼ guard: drop items whose sourceText is not found (fuzzy ≥ 0.6) in the input text
-        ▼ enrich (server/ai/enrich.ts): formulary match, LASA, allergy, missing fields,
-        │         frequency ↔ 1-0-1 pattern, unit normalisation, duplicate check
-        ▼ add ids + provenance → StagePatch
+        ▼ zod-validate LLM output (Llm<Stage>)
+        ▼ guard, every mode (shared/clinical/verify.ts): drop items whose sourceText was not
+        │         said; null Rx numbers and vitals that were not said
+        ▼ normalise + enrich (shared/clinical/enrich.ts): formulary match, LASA, allergy,
+        │         missing fields, frequency ↔ 1-0-1 pattern, unit normalisation, duplicate check
+        ▼ add ids + provenance → StagePatch → { patch, mode, warnings, latencyMs }
 ```
 
-The **guard** is the "never invent" enforcement: an item the model produced that
-is not grounded in what was said is removed and logged as `warnings: ["dropped ungrounded item"]`.
+The browser works out the flags again when it applies a patch, and the server again on
+confirm. `mode` is `live` only when Gemini answered and `scripted` only when a fixture
+answered; anything else came from the rules and says "Rules mode".
+
+The **guard** is the "never invent" enforcement. An item is kept only if its `sourceText`
+was said as one stretch: the whole quote is in the input, or it shares a run of at least
+3 words with it (the whole quote, if shorter), **and** at least 80% of its words are in the
+input. Words are compared after Unicode normalising, with Indic vowel signs kept, digits of
+any script and number words read as numbers, and speaker tags and `[English: …]` lines
+ignored. Rx values (strength's leading number, dose, duration) and vitals that were not
+said are set to null. Each change becomes a warning in the toast: "Dropped N item(s) not
+found in what was said", "<drug>: couldn't find <field> <value> in what was said — check",
+"Vitals: couldn't find <label> in what was said — check". The server logs
+`grounding_changed` with counts and field names only.
+
+**promptText.** Text from the user or the note goes into the prompt through `promptText()`:
+a `<` that could open or close a tag (also the full-width `＜` and small `﹤`) becomes `‹`, so
+dictated words can never change the prompt's tags. Scripted matching and grounding use
+the raw text.
 
 ## 2. Stages
 
 | Stage | Input | Prompt file | Output (LLM) | Latency target |
 |---|---|---|---|---|
-| `quick_add` | "Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi" | `quick-add.md` | `{tokenNo, name, ageYears, sex, phone, abha, language}` | rules only by default (< 50 ms); LLM if rules miss name |
+| `quick_add` (`POST /api/ai/quick-add`, not a `/ai/structure` stage) | "Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi" | `quick-add.md` | `{tokenNo, name, ageYears, sex, phone, abha, language}` | **Rules first**, always. The LLM runs only in live mode and only when the rules found no name. Its answer may only fill fields the rules left empty, and only with what was said (`server/ai/quick-add.ts`: the name's words, the token and age numbers, a sex word, 10 or 14 digits, a language name or alias); other fields are dropped and logged as `quick_add_ungrounded` (field names only). `mode` is `live` only if an LLM field was used |
 | `qa` | transcript segments (speaker if known, lang), each followed by an `[English: …]` line from the speech service + patient language | `qa.md` | `{chiefComplaint, items:[{question, answer, originalText, originalLang, speakerInferred, sourceText, lowConfidenceTerms[]}], turns:[{speaker, english, original, originalLang, sourceText}], mentioned:{allergies[], currentMeds[], chronic[]}}` | < 6 s for 2 min of talk |
 | `findings` | Diagnosis-tab dictation | `findings.md` | `{vitals:{…}, exam:[{system, finding, sourceText}], notes}` | < 3 s |
 | `diagnosis` | Diagnosis-tab dictation (same text) | `diagnosis.md` | `{items:[{text, kind, sourceText}]}` | < 3 s |
@@ -41,6 +62,13 @@ is not grounded in what was said is removed and logged as `warnings: ["dropped u
 | `instructions` | **confirmed structured Rx + advice + follow-up** (never the transcript) + language | `instructions.md` | `{text}` in patient language | < 5 s, cached |
 | `edit` (Tier 2) | current note JSON + instruction | `edit.md` | `{ops:[JSON Patch], summary}` | < 4 s |
 | `intake` (Tier 2) | 5 kiosk answers | `intake.md` | same as `qa` | < 5 s |
+
+`edit` and `intake` are not built: their prompt files exist, but no route uses them.
+
+**Budgets** (`server/ai/llm.ts`): the first model gets 4 s (Q&A 6 s, instructions 5 s) and
+each fallback 3 s, all inside `LLM_TIMEOUT_MS` and the route's deadline
+([integration.md](integration.md) §3, [system.md](system.md) §7). The latency targets above
+are goals, not limits.
 
 **QA turns.** `turns` is the conversation rewritten as Doctor / Patient turns in English,
 each with the original words. Speech-to-text has no speaker labels, so the LLM infers the
@@ -61,7 +89,7 @@ LLM call (server only, `server/ai/llm.ts`; provider facts in [integration.md](in
 // POST https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent
 {
   systemInstruction: { parts: [{ text: prompts.common + "\n\n" + prompts[stage] }] },
-  contents: [{ role: "user", parts: [{ text: renderStageInput(stage, input) }] }],
+  contents: [{ role: "user", parts: [{ text: renderInput(stage, text, patient, note) }] }],
   generationConfig: {
     temperature: 0,
     responseMimeType: "application/json",
@@ -69,13 +97,18 @@ LLM call (server only, `server/ai/llm.ts`; provider facts in [integration.md](in
     thinkingConfig: { thinkingLevel: cfg.LLM_THINKING },   // default "low"
   },
 }
-// try LLM_MODEL, then each of LLM_FALLBACK_MODELS (≤ 10 s each, ≤ LLM_TIMEOUT_MS total)
-// output → zod safeParse; no valid output from any model → rulesRunner(stage, input)
+// try LLM_MODEL, then each of LLM_FALLBACK_MODELS (budgets above, ≤ LLM_TIMEOUT_MS total)
+// output → zod safeParse; no valid output from any model → rulesFor(stage, text)
 ```
 
-Put stable text first (system prompt) so prompt caching can apply. `renderStageInput`
-wraps the transcript in `<transcript>` tags and states: patient language, stage,
-already-recorded items (to avoid duplicates), and the formulary names present in the text.
+Put stable text first (system prompt) so prompt caching can apply. `renderInput` puts every
+piece of user or note text through `promptText()` and sends:
+
+| Stage | Tags |
+|---|---|
+| `qa` | `<patient_language>`, `<existing_qa>` (questions already recorded), `<transcript>` |
+| `plan` | `<formulary_hits>` (spoken name, generic, forms, usual strengths of each drug found in the text), `<existing_rx>` (generic + strength), `<dictation>` |
+| `findings`, `diagnosis` | `<dictation>` only |
 
 ## 3. LLM output schemas (`shared/schemas/llm.ts`)
 
@@ -102,33 +135,43 @@ export const LlmPlan = z.object({
 
 (Other stage schemas mirror [system.md](system.md) §3.1 without `id`, `provenance`, `flags`.)
 
-## 4. Enrichment rules (pure code, `server/ai/enrich.ts`)
+## 4. Enrichment rules (pure code, `shared/clinical/enrich.ts`, `allergy.ts`, `match.ts`)
 
 | Rule | Logic | Flag |
 |---|---|---|
-| Formulary match | Normalise `drugSpoken` (lower, strip "tab/cap/syp/inj", digits) → exact match on generic or brand → else Jaro-Winkler ≥ 0.88 → else none | none → amber `not_in_formulary` "Check drug name" |
+| Formulary match | Normalise `drugSpoken` (lower, strip "tab/cap/syp/inj", digits) → exact match on generic or brand → else Jaro-Winkler ≥ 0.88 → else none | none → amber `not_in_formulary` "Not in our list — confirm the name or keep as said". **Blocks confirm** (BUG-073) until the name is changed to a listed drug ("Did you say X?" chip, shown when the best guess scores ≥ 0.8, or an edit) or kept with "Keep as said" (an override) |
 | Brand → generic | If matched a brand, set `generic` from formulary; keep `brand` | — |
-| Sound-alike (LASA) | If matched drug is in a LASA pair, or the second-best formulary match scores within 0.05 of the best | amber `sound_alike` "Sounds like X — confirm" with both names as buttons |
-| Strength unit | Bare number after drug → add formulary default unit (`650` → `650 mg`). If number not in the formulary's strengths list → amber `low_confidence` "Unusual strength" | |
+| Sound-alike (LASA) | If the matched drug is in a LASA pair (§9) | amber `sound_alike` "Sounds like X — confirm" with buttons "Yes, <drug>" and "Change to X" |
+| Strength unit | Bare number after drug → add formulary default unit (`650` → `650 mg`). If number not in the formulary's strengths list → amber `low_confidence` "Unusual strength — check" | |
 | Teen/ty numbers | Strength or dose that is 13–19 or 30/40/50/60/70/80/90 and came from speech | read-back spells digits ("one five — fifteen") |
 | Frequency ↔ pattern | Fill whichever is missing: OD↔1-0-0, BD↔1-0-1, TDS↔1-1-1, QID↔1-1-1-1, HS↔0-0-1. Pattern "0-1-0" → frequency `OTHER` "afternoon" | |
-| Missing fields | See §5 | amber `missing_field` with message "Dose not mentioned" / "Frequency not mentioned" / "Duration not mentioned" |
-| Allergy | Generic or drug class (from formulary `class`) matches a patient allergy (e.g. allergy "penicillin" vs amoxicillin class `penicillin`) | **red** `allergy` "Patient allergic to penicillin" — blocks confirm until fixed or overridden |
-| Duplicate | Same generic already in Rx | amber `duplicate` |
+| Missing fields | See §5 | amber `missing_field` with message "Dose not mentioned" / "Frequency not mentioned" / "Duration not mentioned", buttons "Add" and "As directed" |
+| Allergy | Every row, in the list or not, against the recorded allergies **and** the ones mentioned in today's conversation (negations such as "none", "koi nahi" and words under 3 letters are ignored). A hit is the same name, a class match (penicillin, cephalosporin, sulfonamide, fluoroquinolone, NSAID, or the formulary class as a whole word), or a similar name (Jaro-Winkler ≥ 0.9) | **red** `allergy` "Patient allergic to penicillin (Amoxicillin is a penicillin)" or "Allergy to … mentioned today (…)" — blocks confirm until removed or overridden with a reason of ≥ 3 characters |
+| Duplicate | Same formulary drug already in Rx. Rare: a dictated medicine that is already in the Rx updates that row instead of adding one (`applyPatch`: the fields said replace the old ones, the row needs a new read-back, toast "Updated the existing medicine row"). That is how a fix by voice works | amber `duplicate` "Same medicine appears twice" |
 | Route default | Form tablet/capsule/syrup → `oral` if null (this is formatting, not prescribing) | — |
+
+**Overrides.** "As directed", "Keep as said" or an allergy override adds an `Override` to the
+row with the flag's `key` (kind, field, drug, allergen). It silences only that exact flag;
+the key names the drug, so an override never carries over to another drug (changing the
+drug with a flag chip also clears the row's overrides). An old override with no key still
+silences an amber flag, never an allergy.
+
+**Which flags block confirm** (`shared/clinical/gates.ts`): `missing_field`, `allergy` and
+`not_in_formulary` on a row, a row not read back yet, and an empty note. `sound_alike`,
+`duplicate`, `low_confidence` and `untranslated` are warnings only. Gate list:
+[concept.md](concept.md) §5.
 
 ## 5. Missing-field rules
 
 | Rx kind | dose | frequency | duration |
 |---|---|---|---|
-| Regular oral (OD, BD, TDS, QID, HS, Qnh) | required | required | required |
-| `SOS` | required | required (= SOS) | not required (show "max per day" if said) |
+| Regular (OD, BD, TDS, QID, HS, Qnh, weekly; any form not listed below) | required | required | required |
+| `SOS` | required | required (= SOS) | not required |
 | `STAT` / single dose | required | required (= STAT) | not required |
-| Topical (cream, ointment, gel, drops) | not required ("apply thin layer" ok) | required | required |
+| Topical (cream, ointment, gel, drops, gargle) | not required ("apply thin layer" ok) | required | required |
 | Inhaler | required (puffs) | required | required |
 
-Investigations, nursing orders, advice: never flagged for missing fields; nursing
-injections without dose → amber "Dose not mentioned".
+Investigations, nursing orders, advice: never flagged for missing fields.
 
 ## 6. Rules parser grammar (`shared/parse/*`) — the non-AI fallback
 
@@ -137,6 +180,8 @@ These must work alone (Rules mode) well enough for the demo script and common di
 **Number words** → digits: English (one…twenty, thirty…ninety, hundred, "one forty" = 140,
 "hundred and two point four" = 102.4, "half" = 0.5) and Hindi (ek, do, teen, char, paanch,
 chhe, saat, aath, nau, das, pandrah, bees, tees, pachaas, sau, aadha = 0.5, dedh = 1.5, dhai = 2.5).
+Punctuation ends a number: "point two, one forty by ninety" keeps the BP. Digits of any
+script are read as 0–9 ("१२", "೧೨" → 12).
 
 **Vitals** (case-insensitive):
 
@@ -162,31 +207,90 @@ heart/S1 S2/murmur → CVS; abdomen/tenderness/liver/spleen → Abdomen; etc.).
 
 | Part | Recognised |
 |---|---|
-| form | tab, tablet, cap, capsule, syp, syrup, susp, inj, injection, drops, oint, ointment, cream, gel, inhaler, sachet |
-| strength | `\d+(\.\d+)?\s*(mg\|mcg\|g\|ml\|iu\|units\|%)?` right after the drug |
-| dose | one/1/half/½/two tablet(s)/tab/cap; `\d+ ?ml`; `\d+ puffs?`; `\d+ drops?` |
+| form | tab, tablet, goli, cap, capsule, syp, syrup, susp, inj, injection, drops, oint, ointment, cream, gel, inhaler, puffs, rotacap, sachet, gargle, mouthwash |
+| strength | `\d+(\.\d+)?\s*(mg\|mcg\|g\|ml\|iu\|units\|%)?` right after the drug. A number followed by a dose, time or count word ("10 din", "1 goli") is not a strength |
+| dose | one/1/half/½/two tablet(s)/tab/cap/goli; `\d+ ?ml`; `\d+ puffs?`; `\d+ drops?`; sachet; teaspoon/tsp. "1 and a half" = 1½; Hindi dedh = 1½, dhai = 2½, aadha/aadhi = ½ |
 | frequency | see table below |
-| timing | after food/meals, A/F, PC → after_food; before food, B/F, AC → before_food; empty stomach, khali pet → empty_stomach; with food → with_food; at bedtime/night → bedtime |
-| duration | `for (\d+\|words) (day\|days\|week\|weeks\|month\|months)`; `x \d+ d`; Hindi `\d+ din` |
+| timing | after food/meals/eating, after breakfast/lunch/dinner/supper, A/F, PC, khane/khana/nashte/lunch/dinner ke baad → after_food; before food/meals, before lunch/dinner/supper, B/F, AC, khane/khana/lunch/dinner se pehle → before_food; empty stomach, khali pet, before breakfast, nashte se pehle → empty_stomach; with food/meals → with_food; at night, bedtime, HS, sone se pehle → bedtime |
+| duration | `for (\d+\|words) (day\|days\|week\|weeks\|month\|months)`; `x \d+ d`; Hindi `\d+ din`, `hafte`, `mahine`. "N din mein", "a day" and "per day" say how often, not how long; "… baad" / "later" is not a duration |
+| interval | every N days, har N din, N din mein ek baar, alternate days, din chhod ke → no daily frequency is set |
 
 | Spoken | frequency | pattern |
 |---|---|---|
-| once daily, once a day, OD, daily, every morning, ek baar | OD | 1-0-0 |
-| twice daily, two times, BD, BID, morning and night, din mein do baar, "one zero one" | BD | 1-0-1 |
-| thrice daily, three times, TDS, TID, teen baar, "one one one" | TDS | 1-1-1 |
-| four times, QID | QID | 1-1-1-1 |
-| at night, bedtime, HS, raat ko, "zero zero one" | HS | 0-0-1 |
-| when needed, if required, SOS, PRN, if fever, if pain, zaroorat ho to | SOS | — |
-| stat, immediately, now, abhi | STAT | — |
+| once daily, once a day, OD, daily, once, every morning, in the morning, ek baar | OD | 1-0-0 |
+| roz, rozana, har din, din mein ek | OD | — (says how often, not when) |
+| twice, two times, BD, BID, do baar, morning and night/evening, "one zero one" | BD | 1-0-1 |
+| thrice, three times, TDS, TID, teen baar, "one one one" | TDS | 1-1-1 |
+| four times, chaar baar, QID | QID | 1-1-1-1 |
+| at night, night, bedtime, HS, raat, sone se pehle; once a day at night | HS | 0-0-1 |
+| when needed, as needed, if needed, if required, SOS, PRN, if fever, if pain, zaroorat | SOS | — |
+| stat, immediately, right now, abhi (not "abhi se") | STAT | — |
 | every 6 hours / 8 hours / 4 hours | Q6H / Q8H / Q4H | — |
+| weekly, once a week, hafte mein ek baar | WEEKLY | — |
 
-**Plan router** clause split: split on sentence ends and on " then ", "; ", and before a
-form word or a known drug name. Classify each clause with the signals in
-[voice-flows.md](voice-flows.md) §6.
+**Times of day and meals.** Morning = subah, morning, breakfast, nashta; noon = dopahar,
+afternoon, lunch; evening/night = shaam, raat, sone se pehle, evening, night, bedtime,
+dinner, supper. All three said, in any order → TDS 1-1-1. Two said → BD with their pattern
+(morning + night 1-0-1, morning + noon 1-1-0, noon + night 0-1-1), so "subah aur raat" and
+"after breakfast and dinner" are never once a day. One said → that dose only: subah or
+breakfast OD 1-0-0, dopahar or lunch OD 0-1-0, shaam, dinner or supper OD 0-0-1, raat or
+sone se pehle HS 0-0-1.
 
-**Quick add**: `token (number)? (\d+)`, name = words until the first number or sex word,
-age `(\d{1,3})\s*(years?|yrs?|saal)?`, sex `male|man|m|purush|female|woman|f|mahila|other`,
-phone = 10 digits (spoken digits joined), language word → BCP-47.
+**Plan router** clause split (`shared/parse/plan-router.ts`): split on sentence ends and on
+" then ", "; ", and before a form word or a known drug name. Then:
+
+- A clause with two items of different kinds joined by "and", "aur" or a comma is split
+  in two ("Dolo 650 SOS and get CBC", "Get CBC and review after 5 days"). Words that carry
+  on an item stay with it ("… and earlier if fever", "… and at night";
+  `shared/parse/carries-on.ts`).
+- A medicine the formulary does not know, after "and" / "aur" / a comma, starts its own
+  clause ("… and Vitamin D 60000 weekly").
+- "Stop Pan 40" or "Pan 40 band karo" stops a medicine: advice, never a new prescription.
+- A form word alone ("stop all tablets", "ice cream") is not a medicine.
+- A clause read as a medicine always gives an Rx row, even when the parser can read only
+  the name. The row keeps the spoken name and nothing guessed; enrich then adds the
+  missing-field and not-in-formulary flags, so it is read back and checked.
+- Advice that starts with avoid / no / don't / stop / limit / reduce / kam / mat / parhez
+  stays one item ("Avoid oily food and cold drinks").
+
+Classify each clause with the signals in [voice-flows.md](voice-flows.md) §6.
+
+**Q&A in Rules mode** (`shared/parse/qa-rules.ts`, no LLM; BUG-009, BUG-010, BUG-121):
+
+- Input lines are `speaker (lang): text`; an `[English: …]` line gives the line above its
+  English. Lines that start with the wake word are dropped. The English is used when the
+  speech service gave it, else the words as said.
+- A line is a question when the doctor said it, or when the speaker is unknown and the
+  line (or its English) asks: it ends with "?", starts with a question word (since, how,
+  what, when, any, do you, have you… and romanised Kannada, Tamil, Telugu, Bengali and
+  Marathi openers; a filler such as "ok", "achha" or "haan" may come first), or holds an
+  Indian-language question word anywhere (kab, kya, kitne, kaun, क्या, कब, ಏನು, என்ன,
+  ఎప్పుడు, কখন, काय…). "koi nahi" (none) is an answer, not a question.
+- A question opens an item and the patient lines after it are its answer. With no question
+  asked, each patient line is its own item ("(patient said)").
+- Clauses split on punctuation (including "।") and on and / but / aur / lekin / magar
+  (और / लेकिन / मगर). A clause with a negation (no, not, never, none, nahi, नहीं…) is
+  left out of what follows.
+- Chief complaint: the first patient clause that names a symptom (English, Hinglish or
+  Hindi words), tidied ("I have had fever for three days" → "Fever for three days").
+- Mentioned: current medicines = formulary names in the patient's clauses; chronic
+  conditions = diabetes, hypertension, thyroid disorder, asthma by keyword; allergies =
+  "<word> (se) allergy / allergic" or "allergic to <word>", per clause, where the word has
+  3+ letters and is not a filler (koi, kuch, any, mujhe…). So "koi allergy nahi hai" is
+  not an allergy.
+- An answer that stayed in a non-English language (no English from the speech service)
+  gets the amber flag "Not translated (Rules mode)". English answers never get it.
+
+**Quick add** (`shared/parse/quick-add.ts`; English or Devanagari, e.g. "टोकन 15, सुनीता
+देवी, 42 साल, महिला"): token `(token|टोकन) (number|no|#|नंबर)? \d{1,4}`; name = the first
+run of up to 4 words that are not numbers or label words; age = a number with its unit (years, yrs, saal, साल, वर्ष,
+बरस) or label (age, umar, उम्र, आयु) wins over a bare number; sex = male, man, boy, purush,
+aadmi, ladka, m, पुरुष, आदमी, लड़का, मर्द → M; female, woman, girl, lady, mahila, aurat,
+ladki, f, महिला, औरत, लड़की, स्त्री → F; other, transgender, अन्य → O; phone = 10 digits
+(spoken digits joined); ABHA = 14 digits; language = its English or native name, or
+hinglish / bhojpuri / हिंदी (Hindi) and bangla (Bengali) → BCP-47. Digits in any script
+count. Words match with Unicode-aware word edges, so Hindi vowel signs stay in names
+("सुनीता देवी", not "सनत दव"; BUG-115).
 
 Required unit tests (input → expected) — the table in [voice-flows.md](voice-flows.md) §12
 plus:
@@ -199,33 +303,65 @@ plus:
 | "Montair LC one tablet at night for 10 days" | MONTELUKAST + LEVOCETIRIZINE (brand Montair LC), 1 tablet, HS 0-0-1, 10 days |
 | "Pantop 40 khali pet ek baar saat din" | PANTOPRAZOLE 40 mg, OD, empty_stomach, 7 days, dose null → flag |
 | "Inhaler Asthalin 2 puffs SOS" | SALBUTAMOL inhaler, 2 puffs, SOS |
-| "Betadine gargles three times a day" | advice? **No** → rx (topical/gargle), TDS, duration missing → flag |
+| "Betadine gargles three times a day" | advice? **No** → rx (form gargle), TDS, duration missing → flag |
 | "temp hundred and one point four" | 101.4 °F |
 
 ## 7. Patient instructions (patient language)
 
-Layers, so the spoken text is always faithful to the prescription (`server/ai/instructions.ts`):
+Layers, so the spoken text is always faithful to the prescription (`server/ai/instructions.ts`).
+Instructions are made from the **confirmed** note only: before confirm the routes answer
+`409 not_confirmed`. Once made, each language's text is cached in the note.
 
-1. **Template layer (pure code, always available)** — `shared/i18n/instructions-templates.ts`
-   builds one line per medicine from structured fields using the word table in §8:
-   `"PARACETAMOL 650 — 1 गोली — सुबह और रात — खाने के बाद — 5 दिन"`.
-2. **LLM layer (Gemini, nicer language)** — `instructions` stage turns the *confirmed
-   structured Rx + advice + follow-up* into short, warm, plain sentences in the patient's
-   language. Rules: drug names stay in Latin CAPITALS, all numbers as digits, no new
-   advice, no medical explanations.
-3. **Faithfulness check (pure code)** — every drug name, every dose number and every
-   duration number in the Rx must appear in the LLM text; the text must contain no other
-   digits except those. If the check fails, try the next layer. Log the failure.
+### 7.1 Template layer (pure code, always available)
 
-Order: Gemini rewrite → else the speech service's **translation of the English
-template** (must also pass the faithfulness check) → else the hand-written native template.
+`shared/i18n/instructions.ts` builds one line per medicine from structured fields using
+the word table in §8: `"PARACETAMOL 650 — 1 गोली, सुबह और रात, खाने के बाद, 5 दिन तक।"`.
+It starts with a greeting, adds the advice (from a small phrasebook, else as written) and
+the follow-up, and ends with the doctor's name.
+A medicine's line ends with "।" in Hindi and Bengali, "." in the other languages (BUG-120).
+English unit words are singular for 1: "for 1 day", "Come back after 1 week" (BUG-116). The
+other languages' singular forms still need a native speaker's check.
 
-Speak with `speak(text, lang, { rate: 0.9 })` (cloud voice for the patient's language, browser voice as fallback). Show the text in large type (24 px+) with a
-"Play again" button. The take-home page shows the same text + Play.
+### 7.2 LLM layer (Gemini, nicer language)
+
+The `instructions` stage turns the *confirmed structured Rx + advice + follow-up* into
+short, warm, plain sentences in the patient's language. The input is the patient's first
+name, the doctor's name and the plan as JSON, each through `promptText()`. A follow-up or
+duration with no value is left out ("5 days", "5" when the unit is missing, never "null
+null"). Rules: drug names stay in Latin CAPITALS, all numbers as digits, no new advice, no
+medical explanations.
+
+### 7.3 Faithfulness check (pure code, `shared/clinical/faithful.ts`)
+
+Every machine-written text (the LLM's, or the speech service's translation) must pass:
+
+- Every confirmed medicine is named. The text is cut into lines (into sentences when it is
+  one line), and a piece starts where a medicine is named.
+- On that medicine's own piece: its dose numbers, its duration, and its times of day from
+  the 3-part pattern (bedtime counts as night; SOS and STAT need none). No time of day the
+  pattern does not have.
+- Numbers: a medicine's piece may hold only that medicine's numbers (the times-per-day
+  count included). Other lines may hold any number in the plan (follow-up and advice
+  included), and no other.
+- Digits of any script and number words count as numbers, as in the grounding guard.
+
+A text that fails is not used: the next layer is tried and `instructions_unfaithful` is
+logged with the number of problems.
+
+### 7.4 Order
+
+Gemini rewrite (live mode) → else, when there is a speech key and the language is not
+English, the speech service's **translation of the English template** (must also pass the
+faithfulness check) → else the hand-written native template. The route returns which one
+it used (`mode`: `live`, `translated`, `template`, or `cached`).
+
+Speak with `speak(text, lang, { rate: 0.9 })` (cloud voice for the patient's language, browser voice as fallback; the take-home page uses 0.85). Show the text in large type (24 px+) with a
+play button. The take-home page shows the same text + Play. When the browser blocks the
+sound, the page says so and asks for a tap on Play again.
 
 ## 8. i18n data (needs native-speaker review before the demo)
 
-### 8.1 Consent text (`shared/i18n/consent.ts`)
+### 8.1 Consent text (`shared/i18n/languages.ts`, `CONSENT_TEXT`)
 
 | Lang | Text |
 |---|---|
@@ -237,19 +373,35 @@ Speak with `speak(text, lang, { rate: 0.9 })` (cloud voice for the patient's lan
 | mr-IN | नमस्कार. तुमचे बोलणे लिहिण्यासाठी डॉक्टर Dictora वापरतील. आवाज जतन केला जाणार नाही, फक्त लिहिलेली नोंद राहील. तुम्ही सहमत आहात का? हो किंवा नाही सांगा. |
 | en-IN | Hello. The doctor will use Dictora to write down your conversation. Your voice is not saved, only the written record. Do you agree? Please say yes or no. |
 
-### 8.2 Yes / no words (`shared/i18n/yes-no.ts`; match in native script and Latin)
+### 8.2 Yes / no words (`shared/parse/commands.ts`, `parseYesNo`; native script and Latin)
+
+All words are checked whatever the patient's language.
 
 | Lang | Yes | No |
 |---|---|---|
-| hi | हाँ, हां, haan, ha, ji, ji haan, theek hai, sahi hai, ok | नहीं, nahi, na, galat |
-| kn | ಹೌದು, houdu, howdu, ಸರಿ, sari, aagli | ಇಲ್ಲ, illa, beda |
-| ta | ஆமா, ஆமாம், aama, aamam, சரி, sari | இல்லை, illai, venam, vendaam |
-| te | అవును, avunu, సరే, sare | కాదు, kaadu, ledu, vaddu |
-| bn | হ্যাঁ, hyan, haan, ঠিক আছে, thik ache | না, na |
-| mr | हो, ho, hoy, होय, बरोबर, barobar, chalel | नाही, nahi, nako |
-| en | yes, yeah, ok, okay, correct, right, agree, confirmed | no, nope, wrong, change |
+| hi | हाँ, हां, haan, han, ha, haa, sahi, theek hai, thik hai, sahi hai, ठीक है, सही है | नहीं, नही, ना, गलत, nahi, nahin, na, galat |
+| kn | ಹೌದು, houdu, howdu, ಸರಿ, sari | ಇಲ್ಲ, illa |
+| ta | ஆமா, ஆமாம், aama, aamam, சரி | இல்லை, illai |
+| te | అవును, avunu, సరే, sare | కాదు, kaadu, లేదు, ledu |
+| bn | হ্যাঁ, hyan | না |
+| mr | हो, होय, ho, hoy, बरोबर, barobar | नाही, nako |
+| en | yes, yeah, yep, ok, okay, correct, right, agree, confirmed | no, nope, wrong, change |
 
-### 8.3 Instruction words (`shared/i18n/instructions-templates.ts`)
+How an answer is read (`parseYesNo`):
+
+- The whole answer counts, not its first word. Punctuation, including "।", is ignored.
+- A no anywhere wins over politeness: "ji nahi" and "जी नहीं" are **no**.
+- "theek nahi", "sahi nahi", "ok no": a no right after theek / thik / sahi / ठीक / सही /
+  ok / okay / correct / right makes the whole answer a no.
+- "na" is a no only as the whole answer or its first word; elsewhere it is a tag ("haan na"
+  is a yes).
+- Politeness words (ji, jee, जी, please, sir, madam, doctor) never decide an answer. An
+  answer made only of them, such as "ji" on its own, is a polite **yes**.
+- Both a yes and a no ("haan… nahi"), or neither → unclear: nothing is decided. What the
+  screen does then: [voice-flows.md](voice-flows.md) §7 (read-back) and §8 (consent).
+- "repeat", "say again", "phir se", "dobara" → repeat the question.
+
+### 8.3 Instruction words (`shared/i18n/instructions.ts`)
 
 | Key | hi | kn | ta | te | bn | mr |
 |---|---|---|---|---|---|---|
@@ -264,10 +416,10 @@ Speak with `speak(text, lang, { rate: 0.9 })` (cloud voice for the patient's lan
 | tablet | गोली | ಮಾತ್ರೆ | மாத்திரை | మాత్ర | ট্যাবলেট | गोळी |
 | come_back_after | फिर से दिखाने आएँ | ಮತ್ತೆ ತೋರಿಸಲು ಬನ್ನಿ | மீண்டும் காட்ட வாருங்கள் | మళ్ళీ చూపించుకోవడానికి రండి | আবার দেখাতে আসুন | पुन्हा दाखवायला या |
 
-## 9. Formulary and LASA seed (`shared/formulary.ts`, `shared/lasa.ts`)
+## 9. Formulary and LASA seed (`shared/clinical/formulary.ts`)
 
-Shape: `{ id, generic, brands[], class, forms[], strengths[], defaultUnit }`. Seed at
-least these (expand to ~150 common Indian OPD drugs before the demo):
+Shape: `{ id, generic, brands[], class, forms[], strengths[], defaultUnit }`. The list has
+78 drugs today (goal: ~150 common Indian OPD drugs). It includes at least these:
 
 | Generic | Common Indian brands | Class | Strengths |
 |---|---|---|---|
@@ -323,10 +475,10 @@ least these (expand to ~150 common Indian OPD drugs before the demo):
 | Hydralazine | Nepresol | antihypertensive | 25 mg |
 | Tramadol | Ultracet (combo), Contramal | opioid analgesic | 50 mg |
 
-LASA pairs (flag both directions): Clonazepam–Clonidine, Hydroxyzine–Hydralazine,
-Metformin–Metronidazole, Prednisolone–Prednisone, Glimepiride–Glipizide,
-Amlodipine–Amiloride, Tramadol–Trazodone, Losartan–Lorazepam, Atarax–Ativan,
-Lasix–Losec, Zantac–Zyrtec, Celebrex–Celexa, Daonil–Diamox, Amaryl–Reminyl.
+LASA pairs (`LASA_PAIRS`, flagged both directions), 8 generic pairs: Clonazepam–Clonidine,
+Hydroxyzine–Hydralazine, Metformin–Metronidazole, Prednisolone–Prednisone,
+Glimepiride–Glipizide, Amlodipine–Amiloride, Tramadol–Trazodone, Losartan–Lorazepam.
+Brand pairs (such as Atarax–Ativan or Lasix–Losec) are not in the list.
 
 Expose `/flow-dictionary.txt` (one name per line: all generics + brands + test names)
 for the Wispr Flow dictionary.

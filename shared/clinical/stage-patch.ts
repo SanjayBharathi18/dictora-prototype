@@ -24,7 +24,14 @@ export type StagePatch =
       qa: QaItem[];
       mentioned: LlmQa["mentioned"];
     }
-  | { stage: "findings"; vitals: Partial<Vitals>; exam: ExamFinding[]; notes: string | null }
+  | {
+      stage: "findings";
+      vitals: Partial<Vitals>;
+      /** Who filled the vitals, so rules or demo vitals are never tagged "AI draft" (BUG-072). */
+      vitalsProvenance: Provenance;
+      exam: ExamFinding[];
+      notes: string | null;
+    }
   | { stage: "diagnosis"; diagnosis: DiagnosisItem[] }
   | {
       stage: "plan";
@@ -44,6 +51,26 @@ export type StageResponse = {
 };
 
 export type IdFn = () => string;
+
+const WHOLE_VITALS = new Set<string>(["bpSystolic", "bpDiastolic", "pulse", "spo2", "respRate"]);
+
+/**
+ * The note stores BP, pulse, SpO2 and respiratory rate as whole numbers, but an LLM can return
+ * `spo2: 97.5`. One decimal there made every later autosave fail (BUG-079), so round here.
+ * Temperature keeps one decimal.
+ */
+export function cleanVitals(raw: LlmFindings["vitals"]): Partial<Vitals> {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (v == null) continue;
+    if (typeof v !== "number") out[k] = v;
+    else if (!Number.isFinite(v)) continue;
+    else if (WHOLE_VITALS.has(k)) out[k] = Math.round(v);
+    else if (k === "tempValue") out[k] = Math.round(v * 10) / 10;
+    else out[k] = v;
+  }
+  return out as Partial<Vitals>;
+}
 
 export function toPatch(
   stage: StageName,
@@ -80,7 +107,8 @@ export function toPatch(
           originalLang: i.originalLang,
           speakerInferred: i.speakerInferred,
           flags: [
-            ...(provenance === "rules"
+            // Rules mode translates nothing: flag only answers the speech service gave no English for.
+            ...(provenance === "rules" && i.answer === i.originalText && !i.originalLang.startsWith("en")
               ? [
                   {
                     kind: "untranslated" as const,
@@ -105,12 +133,10 @@ export function toPatch(
     }
     case "findings": {
       const r = raw as LlmFindings;
-      const vitals: Partial<Vitals> = {};
-      for (const [k, v] of Object.entries(r.vitals))
-        if (v != null) (vitals as Record<string, unknown>)[k] = v;
       return {
         stage,
-        vitals,
+        vitals: cleanVitals(r.vitals),
+        vitalsProvenance: provenance,
         exam: r.exam.map((e) => ({ ...base(e.sourceText), system: e.system, finding: e.finding })),
         notes: r.notes,
       };
@@ -131,7 +157,8 @@ export function toPatch(
         overrides: [],
       }));
       const all = [...existing.plan.rx, ...rx];
-      for (const item of rx) item.flags = computeRxFlags(item, patient, all);
+      const ctx = { ...patient, mentionedAllergies: existing.mentioned.allergies };
+      for (const item of rx) item.flags = computeRxFlags(item, ctx, all);
       return {
         stage,
         rx,
@@ -205,7 +232,7 @@ export function applyPatch(note: ConsultationNote, patch: StagePatch, patient: P
     case "findings":
       n.findings.vitals = { ...n.findings.vitals, ...patch.vitals };
       if (Object.keys(patch.vitals).length) {
-        n.findings.vitalsProvenance = patch.exam[0]?.provenance ?? "ai";
+        n.findings.vitalsProvenance = patch.vitalsProvenance;
         added.push({ section: "vitals", id: "vitals", label: "Vitals" });
       }
       n.findings.exam.push(...patch.exam);
@@ -254,6 +281,7 @@ export function applyPatch(note: ConsultationNote, patch: StagePatch, patient: P
 }
 
 export function refreshFlags(note: ConsultationNote, patient: PatientContext): ConsultationNote {
-  for (const rx of note.plan.rx) rx.flags = computeRxFlags(rx, patient, note.plan.rx);
+  const ctx = { ...patient, mentionedAllergies: note.mentioned.allergies };
+  for (const rx of note.plan.rx) rx.flags = computeRxFlags(rx, ctx, note.plan.rx);
   return note;
 }

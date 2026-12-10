@@ -1,4 +1,6 @@
 import { h, icon } from "../lib/dom.ts";
+import { isDictationBurst } from "./burst.ts";
+import { createLiveText } from "./live-text.ts";
 
 export type DictationSource = "wispr" | "typed" | "webspeech" | "scripted" | "cloud";
 
@@ -6,8 +8,14 @@ export type DictationBox = {
   el: HTMLElement;
   textarea: HTMLTextAreaElement;
   focus(): void;
-  setLive(text: string): void;
-  submitNow(source: DictationSource): void;
+  /** The mic starts: text already in the box (typed, not yet filed) stays in front (BUG-025). */
+  startLive(): void;
+  /** Words the mic is still hearing; replaced by the next call. */
+  setInterim(text: string): void;
+  /** Words the mic has settled on; added after the earlier ones. */
+  addFinal(text: string): void;
+  submitNow(source: DictationSource): Promise<void>;
+  /** Types the text, submits it, and resolves once the submit handler has finished (BUG-014). */
   type(text: string, source: DictationSource, msPerChar?: number): Promise<void>;
 };
 
@@ -15,7 +23,7 @@ export function createDictationBox(opts: {
   id: string;
   label: string;
   placeholder: string;
-  onSubmit: (text: string, source: DictationSource) => void;
+  onSubmit: (text: string, source: DictationSource) => void | Promise<void>;
 }): DictationBox {
   const textarea = h("textarea", {
     id: opts.id,
@@ -54,29 +62,27 @@ export function createDictationBox(opts: {
 
   let burstTimer: number | undefined;
   let lastWasTyping = false;
-  let processedUpTo = "";
+  const live = createLiveText();
 
-  const submit = (source: DictationSource) => {
+  const submit = async (source: DictationSource): Promise<void> => {
     clearTimeout(burstTimer);
     const text = textarea.value.trim();
+    live.reset();
     if (!text) return;
     textarea.value = "";
-    processedUpTo = "";
     typedHint.hidden = true;
-    opts.onSubmit(text, source);
+    await opts.onSubmit(text, source);
   };
 
   textarea.addEventListener("input", (e) => {
+    // Typing or pasting while the mic is live: keep the box as the doctor left it.
+    live.keep(textarea.value);
     const ie = e as InputEvent;
-    const bulk =
-      ie.inputType === "insertFromPaste" ||
-      ie.inputType === "insertFromDrop" ||
-      ie.inputType === "insertReplacementText" ||
-      (ie.inputType === "insertText" && (ie.data?.length ?? 0) > 3);
+    const bulk = isDictationBurst(ie.inputType, ie.data ?? ie.dataTransfer?.getData("text/plain"));
     if (bulk) {
       lastWasTyping = false;
       clearTimeout(burstTimer);
-      burstTimer = window.setTimeout(() => submit("wispr"), 700);
+      burstTimer = window.setTimeout(() => void submit("wispr"), 700);
     } else {
       lastWasTyping = true;
       clearTimeout(burstTimer);
@@ -87,7 +93,7 @@ export function createDictationBox(opts: {
   textarea.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
       e.preventDefault();
-      submit(lastWasTyping ? "typed" : "wispr");
+      void submit(lastWasTyping ? "typed" : "wispr");
     }
   });
 
@@ -95,19 +101,24 @@ export function createDictationBox(opts: {
     el,
     textarea,
     focus: () => textarea.focus({ preventScroll: true }),
-    setLive(text) {
-      textarea.value = processedUpTo ? `${processedUpTo} ${text}`.trim() : text;
+    startLive: () => live.keep(textarea.value),
+    setInterim(text) {
+      textarea.value = live.interim(text);
+    },
+    addFinal(text) {
+      textarea.value = live.final(text);
     },
     submitNow: submit,
     async type(text, source, msPerChar = 18) {
       textarea.focus({ preventScroll: true });
       textarea.value = "";
+      live.reset();
       for (const ch of text) {
         textarea.value += ch;
         await new Promise((r) => setTimeout(r, msPerChar));
       }
       await new Promise((r) => setTimeout(r, 300));
-      submit(source);
+      await submit(source);
     },
   };
 }

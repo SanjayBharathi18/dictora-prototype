@@ -78,10 +78,8 @@ export function readBackText(rx: RxItem, index: number): string {
     parts.push(rx.route === "IM" ? "Intramuscular" : rx.route === "IV" ? "Intravenous" : "Subcutaneous");
   }
   if (rx.timing && TIMING_SPOKEN[rx.timing]) parts.push(TIMING_SPOKEN[rx.timing]!);
-  if (rx.durationValue != null && rx.durationUnit) {
-    const unit = rx.durationValue === 1 ? rx.durationUnit.replace(/s$/, "") : rx.durationUnit;
-    parts.push(`For ${rx.durationValue} ${unit}`);
-  }
+  if (rx.durationValue != null && rx.durationUnit)
+    parts.push(`For ${amountText(rx.durationValue, rx.durationUnit)}`);
   if (rx.instructions) parts.push(capitalizeFirst(rx.instructions));
   return parts.join(". ") + ". Is that correct?";
 }
@@ -117,8 +115,13 @@ export function timingLabel(t: RxItem["timing"]): string {
 export function durationLabel(rx: Pick<RxItem, "durationValue" | "durationUnit" | "frequency">): string {
   if (rx.durationValue == null || !rx.durationUnit)
     return rx.frequency === "SOS" ? "When needed" : rx.frequency === "STAT" ? "Once" : "—";
-  const unit = rx.durationValue === 1 ? rx.durationUnit.replace(/s$/, "") : rx.durationUnit;
-  return `${rx.durationValue} ${unit}`;
+  return amountText(rx.durationValue, rx.durationUnit);
+}
+
+/** "1 day", "5 days", or "5" with no unit. Units are stored plural (BUG-116). */
+export function amountText(value: number, unit: string | null): string {
+  if (!unit) return String(value);
+  return `${value} ${value === 1 ? unit.replace(/s$/, "") : unit}`;
 }
 
 export function formAbbrev(form: RxItem["form"]): string {

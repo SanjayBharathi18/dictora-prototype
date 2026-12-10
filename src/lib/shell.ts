@@ -4,14 +4,32 @@ import "../styles/base.css";
 import "../styles/components.css";
 import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
 import { LANGUAGES } from "../../shared/i18n/languages.ts";
-import { api } from "./api.ts";
+import { api, ApiErr } from "./api.ts";
+import { toast } from "./toast.ts";
 import { h, icon, replace } from "./dom.ts";
 import { getPatientLang, getPref, setPatientLang, setPref } from "./prefs.ts";
 import { configureVoice } from "../voice/speak.ts";
 
 export type PageName = "queue" | "consult" | "pharmacy" | "nursing" | "print" | "patient";
 
+// A failure with no handler of its own (a board button, the allergy add, a lookup) still tells
+// the user, instead of failing silently. A cancel on purpose stays quiet, and the same message is
+// not repeated within 4 s (BUG-049).
+let lastFailure = { text: "", at: 0 };
+function reportUnhandled(e: PromiseRejectionEvent): void {
+  const err: unknown = e.reason;
+  if (err instanceof DOMException && err.name === "AbortError") return;
+  if (err instanceof ApiErr && err.code === "aborted") return;
+  e.preventDefault();
+  console.error(err);
+  const text = err instanceof ApiErr ? `${err.message} ${err.hint}` : "Something went wrong. Try again.";
+  if (text === lastFailure.text && Date.now() - lastFailure.at < 4000) return;
+  lastFailure = { text, at: Date.now() };
+  toast(text, { tone: "danger" });
+}
+
 export async function initShell(page: PageName, opts: { banner?: boolean } = {}): Promise<AppConfig> {
+  window.addEventListener("unhandledrejection", reportUnhandled);
   if (getPref("largeText", "off") === "on") document.documentElement.classList.add("large-text");
   const cfg = await api<AppConfig>("GET", "/config");
   configureVoice({ cloudTts: cfg.tts });
@@ -34,7 +52,21 @@ export async function initShell(page: PageName, opts: { banner?: boolean } = {})
   return cfg;
 }
 
-export function modeBadges(cfg: AppConfig): HTMLElement {
+/**
+ * Cloud speech is out for this session (usage limit, outage): use the browser mic from now on and
+ * say so in the header badge (BUG-033).
+ */
+export function useBrowserMic(cfg: AppConfig): void {
+  cfg.sttProvider = "browser";
+  document
+    .querySelector("#app-header .badges")
+    ?.replaceWith(modeBadges(cfg, "Cloud speech is unavailable right now: the browser's speech recognition"));
+}
+
+export function modeBadges(
+  cfg: AppConfig,
+  browserMicTitle = "No speech key: the browser's speech recognition",
+): HTMLElement {
   const b = h("div", { class: "badges" });
   if (cfg.demo) b.append(h("span", { class: "badge", title: "Fictional patients and data" }, "Demo data"));
   if (cfg.llmMode === "live")
@@ -55,11 +87,7 @@ export function modeBadges(cfg: AppConfig): HTMLElement {
           { class: "badge live", title: "Indian-language speech-to-text and translation to English" },
           "Cloud speech",
         )
-      : h(
-          "span",
-          { class: "badge rules", title: "No speech key: the browser's speech recognition" },
-          "Browser mic",
-        ),
+      : h("span", { class: "badge rules", title: browserMicTitle }, "Browser mic"),
   );
   return b;
 }

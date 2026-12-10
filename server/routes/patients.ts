@@ -8,11 +8,14 @@ import {
 } from "../../shared/schemas/api.ts";
 import { LlmQuickAdd } from "../../shared/schemas/llm.ts";
 import { parseQuickAdd } from "../../shared/parse/quick-add.ts";
-import { body, notFound, type Deps } from "../http.ts";
+import { body, deadline, notFound, type Deps } from "../http.ts";
+import type { Limits } from "../guard.ts";
 import { todayIst } from "../db/repos.ts";
-import { rxDisplayName } from "../../shared/clinical/readback.ts";
+import { amountText, rxDisplayName } from "../../shared/clinical/readback.ts";
+import { groundQuickAdd, quickAddPrompt } from "../ai/quick-add.ts";
+import { log } from "../log.ts";
 
-export function patientRoutes(d: Deps) {
+export function patientRoutes(d: Deps, limits: Limits) {
   const r = new Hono();
 
   r.post("/patients/lookup", async (c) => {
@@ -40,24 +43,25 @@ export function patientRoutes(d: Deps) {
   });
 
   r.post("/ai/quick-add", async (c) => {
+    limits.ai(c);
     const { text } = await body(c, QuickAddInput);
     const rules = parseQuickAdd(text);
-    let fields = rules;
-    let mode: "rules" | "live" = "rules";
-    if (d.cfg.llmMode === "live" && d.llm && !rules.name) {
-      try {
-        fields = await d.llm({
-          system: d.prompts["quick-add"],
-          user: `<utterance>${text}</utterance>`,
-          schema: LlmQuickAdd,
-          label: "quick_add",
-        });
-        mode = "live";
-      } catch {
-        fields = rules;
-      }
+    if (d.cfg.llmMode !== "live" || !d.llm || rules.name) return c.json({ fields: rules, mode: "rules" });
+    try {
+      const ai = await d.llm({
+        system: d.prompts["quick-add"],
+        user: quickAddPrompt(text),
+        schema: LlmQuickAdd,
+        label: "quick_add",
+        signal: deadline(c, d.cfg.LLM_TIMEOUT_MS + 2000),
+      });
+      // The rules' fields stay; the LLM only fills empty ones with what was said (BUG-081 f).
+      const g = groundQuickAdd(text, rules, ai);
+      if (g.dropped.length) log("warn", "quick_add_ungrounded", { fields: g.dropped }); // names only
+      return c.json({ fields: g.fields, mode: g.used.length ? "live" : "rules" });
+    } catch {
+      return c.json({ fields: rules, mode: "rules" });
     }
-    return c.json({ fields, mode });
   });
 
   return r;
@@ -78,7 +82,7 @@ export function summary(d: Deps, patientId: string): PatientSummary | null {
               rxDisplayName(x),
               x.strength,
               x.pattern,
-              x.durationValue != null ? `${x.durationValue} ${x.durationUnit}` : null,
+              x.durationValue != null ? amountText(x.durationValue, x.durationUnit) : null,
             ]
               .filter(Boolean)
               .join(" "),

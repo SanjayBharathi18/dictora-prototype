@@ -38,6 +38,11 @@
   padding: 10mm;
 }
 
+/* "All": one sheet per page (BUG-053). */
+.sheet + .sheet {
+  margin-top: var(--s-5);
+}
+
 .doc-head {
   display: flex;
   justify-content: space-between;
@@ -69,6 +74,15 @@
 .token-print {
   font-weight: 800;
   font-size: 12pt;
+}
+
+.verified-stamp {
+  font-weight: 700;
+}
+
+.draft-stamp {
+  font-weight: 800;
+  text-transform: uppercase;
 }
 
 .pt-line {
@@ -209,5 +223,9 @@
   .sheet {
     box-shadow: none;
     margin: 0;
+  }
+  .sheet + .sheet {
+    margin-top: 0;
+    break-before: page;
   }
 }

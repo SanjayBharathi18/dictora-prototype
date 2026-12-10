@@ -1,8 +1,10 @@
 import { h, icon, replace } from "../lib/dom.ts";
 import { fmtDate, fmtDurationLong, fmtTime, sexLabel } from "../lib/format.ts";
+import { linkIsLocal } from "../lib/share-link.ts";
 import { STAGES, type Stage, type State } from "./store.ts";
 import type { Flag, RxItem } from "../../shared/schemas/note.ts";
 import {
+  amountText,
   durationLabel,
   formAbbrev,
   frequencyLabel,
@@ -30,6 +32,7 @@ export type Handlers = {
   skipReadBack(): void;
   confirm(): void;
   play(lang: string): void;
+  retryInstructions(lang: string): void;
   print(doc: string): void;
   nextPatient(): void;
   lastVisit(): void;
@@ -52,6 +55,11 @@ const provTag = (p: string) =>
               : "AI draft",
       );
 
+/** A confirmed note is the doctor's signed record: no "draft" markers on it (BUG-055). */
+const draftClass = (s: State, p: string | null | undefined) =>
+  p && p !== "doctor" && !s.locked ? "ai-draft" : "";
+const tag = (s: State, p: string) => (s.locked ? null : provTag(p));
+
 export function renderRail(el: HTMLElement, s: State, hd: Handlers): void {
   const p = s.patient;
   const lv = s.lastVisit;
@@ -64,8 +72,17 @@ export function renderRail(el: HTMLElement, s: State, hd: Handlers): void {
         "div",
         { class: "row between" },
         h("span", { class: "token big" }, `#${s.visit.tokenNo}`),
-        s.visit.status === "done" ? h("span", { class: "chip done" }, icon("check"), "Done") : null,
+        s.locked && s.visit.confirmedAt
+          ? h(
+              "span",
+              { class: "chip verified", title: "Confirmed by the doctor" },
+              icon("checkCircle"),
+              `Doctor-verified · ${fmtTime(s.visit.confirmedAt)}`,
+            )
+          : null,
       ),
+      // Autosave failed: say so until a save succeeds (BUG-023).
+      s.ui.unsaved ? h("p", { class: "chip warn unsaved", role: "status" }, s.ui.unsaved) : null,
       h("h1", { class: "patient-name" }, p.name),
       h(
         "p",
@@ -150,6 +167,38 @@ export function renderTabs(el: HTMLElement, s: State, hd: Handlers): void {
     done: s.locked,
   };
   const current = (id: Stage) => s.stage === id || (id === "talk" && s.stage === "consent");
+  // Arrow keys move between the stage buttons; only the current one is a Tab stop (BUG-058).
+  if (!el.hasAttribute("data-arrows")) {
+    el.setAttribute("data-arrows", "");
+    el.addEventListener("keydown", (e) => {
+      const ke = e as KeyboardEvent;
+      if (
+        ke.altKey ||
+        ke.ctrlKey ||
+        ke.metaKey ||
+        !["ArrowRight", "ArrowLeft", "Home", "End"].includes(ke.key)
+      )
+        return;
+      const tabs = [...el.querySelectorAll<HTMLButtonElement>("button.tab:not([disabled])")];
+      const i = tabs.indexOf(document.activeElement as HTMLButtonElement);
+      if (i < 0) return;
+      ke.preventDefault();
+      const last = tabs.length - 1;
+      const j =
+        ke.key === "Home"
+          ? 0
+          : ke.key === "End"
+            ? last
+            : ke.key === "ArrowRight"
+              ? i === last
+                ? 0
+                : i + 1
+              : i === 0
+                ? last
+                : i - 1;
+      tabs[j]!.focus();
+    });
+  }
   replace(
     el,
     h(
@@ -165,6 +214,7 @@ export function renderTabs(el: HTMLElement, s: State, hd: Handlers): void {
               type: "button",
               class: "tab",
               "aria-current": current(st.id) ? "step" : null,
+              tabindex: current(st.id) ? null : "-1",
               disabled: s.locked && st.id !== "review" ? true : null,
               onclick: () => hd.goto(st.id),
             },
@@ -182,6 +232,7 @@ export function renderTabs(el: HTMLElement, s: State, hd: Handlers): void {
             type: "button",
             class: "tab",
             "aria-current": s.stage === "done" ? "step" : null,
+            tabindex: s.stage === "done" ? null : "-1",
             disabled: s.locked ? null : true,
             title: s.locked ? null : "Confirm the prescription first",
             onclick: () => hd.goto("done"),
@@ -220,9 +271,18 @@ export function renderConsent(el: HTMLElement, s: State, hd: Handlers): void {
         { class: "row" },
         h(
           "button",
-          { class: "btn primary lg", type: "button", onclick: () => hd.askConsent() },
+          {
+            class: "btn primary lg",
+            type: "button",
+            disabled: s.ui.busy === "consent",
+            onclick: () => hd.askConsent(),
+          },
           icon("volume"),
-          c ? "Ask again" : "Play & listen for answer",
+          s.ui.busy === "consent"
+            ? "Asking… (mic button cancels)"
+            : c
+              ? "Ask again"
+              : "Play & listen for answer",
         ),
         h(
           "button",
@@ -304,7 +364,7 @@ export function renderTalk(
           h(
             "li",
             {
-              class: `turn ${t.speaker} ${t.provenance !== "doctor" ? "ai-draft" : ""} ${s.ui.highlight.has(t.id) ? "new-item" : ""}`,
+              class: `turn ${t.speaker} ${draftClass(s, t.provenance)} ${s.ui.highlight.has(t.id) ? "new-item" : ""}`,
             },
             h("span", { class: "turn-who" }, t.speaker === "doctor" ? "Doctor" : "Patient"),
             h("p", { class: "turn-en" }, t.english),
@@ -325,7 +385,7 @@ export function renderTalk(
       h(
         "li",
         {
-          class: `qa-item ${q.provenance !== "doctor" ? "ai-draft" : ""} ${s.ui.highlight.has(q.id) ? "new-item" : ""}`,
+          class: `qa-item ${draftClass(s, q.provenance)} ${s.ui.highlight.has(q.id) ? "new-item" : ""}`,
         },
         h(
           "div",
@@ -334,8 +394,8 @@ export function renderTalk(
           h(
             "span",
             { class: "row" },
-            provTag(q.provenance),
-            delBtn(() => hd.deleteItem("qa", q.id)),
+            tag(s, q.provenance),
+            delBtn(`question: ${q.question}`, () => hd.deleteItem("qa", q.id)),
           ),
         ),
         h("p", { class: "a" }, h("b", {}, "A "), q.answer),
@@ -416,7 +476,7 @@ export function renderExam(s: State, hd: Handlers, els: { vitals: HTMLElement; l
           vit.length
             ? h(
                 "li",
-                { class: prov && prov !== "doctor" ? "ai-draft" : "" },
+                { class: draftClass(s, prov) },
                 h("b", {}, "Vitals: "),
                 h(
                   "span",
@@ -426,20 +486,20 @@ export function renderExam(s: State, hd: Handlers, els: { vitals: HTMLElement; l
                     .join(" · "),
                 ),
                 " ",
-                prov ? provTag(prov) : null,
+                prov ? tag(s, prov) : null,
               )
             : null,
           items.map((e) =>
             h(
               "li",
               {
-                class: `${e.provenance !== "doctor" ? "ai-draft" : ""} ${s.ui.highlight.has(e.id) ? "new-item" : ""}`,
+                class: `${draftClass(s, e.provenance)} ${s.ui.highlight.has(e.id) ? "new-item" : ""}`,
               },
               e.system !== "Other" && e.system !== "General" ? h("b", {}, `${e.system}: `) : null,
               e.finding,
               " ",
-              provTag(e.provenance),
-              s.locked ? null : delBtn(() => hd.deleteItem("exam", e.id)),
+              tag(s, e.provenance),
+              s.locked ? null : delBtn(`finding: ${e.finding}`, () => hd.deleteItem("exam", e.id)),
             ),
           ),
           s.note.findings.notes ? h("li", {}, h("b", {}, "Notes: "), s.note.findings.notes) : null,
@@ -463,7 +523,7 @@ export function renderDx(el: HTMLElement, s: State, hd: Handlers): void {
             h(
               "li",
               {
-                class: `dx ${d.provenance !== "doctor" ? "ai-draft" : ""} ${s.ui.highlight.has(d.id) ? "new-item" : ""}`,
+                class: `dx ${draftClass(s, d.provenance)} ${s.ui.highlight.has(d.id) ? "new-item" : ""}`,
               },
               s.ui.editing?.id === d.id
                 ? editInput(d.text, (v) => hd.editText("diagnosis", d.id, v))
@@ -487,8 +547,8 @@ export function renderDx(el: HTMLElement, s: State, hd: Handlers): void {
                     d.kind === "rule_out" ? "Rule out" : d.kind === "differential" ? "Differential" : "Final",
                   )
                 : null,
-              provTag(d.provenance),
-              s.locked ? null : delBtn(() => hd.deleteItem("diagnosis", d.id)),
+              tag(s, d.provenance),
+              s.locked ? null : delBtn(`diagnosis: ${d.text}`, () => hd.deleteItem("diagnosis", d.id)),
             ),
           ),
         )
@@ -500,34 +560,39 @@ export function renderDx(el: HTMLElement, s: State, hd: Handlers): void {
   );
 }
 
-function delBtn(fn: () => void): HTMLElement {
+/** "what" names the item, so a screen reader hears "Remove Paracetamol", not ten "Remove"s (BUG-059). */
+function delBtn(what: string, fn: () => void): HTMLElement {
+  const name = `Remove ${what.length > 60 ? `${what.slice(0, 57)}…` : what}`;
   return h(
     "button",
-    { class: "icon-btn tiny", type: "button", "aria-label": "Remove", title: "Remove", onclick: fn },
+    { class: "icon-btn tiny", type: "button", "aria-label": name, title: name, onclick: fn },
     icon("x"),
   );
 }
 
-function editInput(value: string, commit: (v: string) => void): HTMLElement {
+/** `commit` also gets the control focus moved to, if the edit ended by clicking one. */
+function editInput(value: string, commit: (v: string, next: HTMLElement | null) => void): HTMLElement {
   const input = h("input", {
     class: "text cell-input",
     value,
     "aria-label": "Edit value — type or dictate with Wispr Flow",
   }) as HTMLInputElement;
   let done = false;
-  const finish = () => {
+  const finish = (next: HTMLElement | null = null) => {
     if (done) return;
     done = true;
-    commit(input.value);
+    commit(input.value, next);
   };
   input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") finish();
     if (e.key === "Escape") {
       done = true;
-      commit(value);
+      commit(value, null);
     }
   });
-  input.addEventListener("blur", finish);
+  input.addEventListener("blur", (e) =>
+    finish(e.relatedTarget instanceof HTMLElement ? e.relatedTarget : null),
+  );
   queueMicrotask(() => {
     input.focus();
     input.select();
@@ -594,7 +659,12 @@ function flagChip(rx: RxItem, f: Flag, hd: Handlers): HTMLElement {
     chip.append(
       h(
         "button",
-        { class: "btn sm danger", type: "button", onclick: () => hd.deleteItem("rx", rx.id) },
+        {
+          class: "btn sm danger",
+          type: "button",
+          "aria-label": `Remove ${rxDisplayName(rx)}`,
+          onclick: () => hd.deleteItem("rx", rx.id),
+        },
         "Remove",
       ),
     );
@@ -632,6 +702,14 @@ function flagChip(rx: RxItem, f: Flag, hd: Handlers): HTMLElement {
   return chip;
 }
 
+const CELL_NAMES: Record<string, string> = {
+  strength: "Strength",
+  dose: "Dose",
+  pattern: "When",
+  timing: "Food",
+  duration: "Duration",
+};
+
 function rxCell(
   s: State,
   rx: RxItem,
@@ -644,7 +722,13 @@ function rxCell(
     return h(
       "td",
       { class: "editing" },
-      editInput(current, (v) => hd.editRx(rx.id, field, v)),
+      editInput(current, (v, next) => {
+        hd.editRx(rx.id, field, v);
+        // Saving re-draws the table, which swallows a click on another cell: open that cell here
+        // (BUG-122).
+        const [id, nextField] = next?.dataset["cell"]?.split("|") ?? [];
+        if (id && nextField) hd.startEdit(id, nextField);
+      }),
     );
   }
   const missing = rx.flags.some(
@@ -663,7 +747,10 @@ function rxCell(
           {
             class: "cell-btn",
             type: "button",
+            "data-cell": `${rx.id}|${field}`,
             title: "Click to edit (type or dictate)",
+            // An empty cell shows "—": the name says what it is and that it is empty (BUG-059).
+            "aria-label": `${CELL_NAMES[field] ?? field} for ${rxDisplayName(rx)}: ${display === "—" ? "empty" : display}. Edit`,
             onclick: () => hd.startEdit(rx.id, field),
           },
           display,
@@ -705,7 +792,7 @@ export function rxTable(s: State, hd: Handlers, opts: { compact?: boolean } = {}
           const tr = h(
             "tr",
             {
-              class: `${red ? "flag-red" : amber ? "flag-amber" : ""} ${rx.provenance !== "doctor" ? "ai-draft" : ""} ${s.ui.readingId === rx.id ? "reading" : ""} ${s.ui.highlight.has(rx.id) ? "new-item" : ""}`,
+              class: `${red ? "flag-red" : amber ? "flag-amber" : ""} ${draftClass(s, rx.provenance)} ${s.ui.readingId === rx.id ? "reading" : ""} ${s.ui.highlight.has(rx.id) ? "new-item" : ""}`,
               "data-rx": rx.id,
             },
             h("td", { class: "num" }, i + 1),
@@ -717,7 +804,7 @@ export function rxTable(s: State, hd: Handlers, opts: { compact?: boolean } = {}
               h("strong", {}, rxDisplayName(rx)),
               rx.brand ? h("span", { class: "brand" }, ` (${rx.brand})`) : null,
               rx.instructions ? h("div", { class: "faint small" }, rx.instructions) : null,
-              opts.compact ? null : provTag(rx.provenance),
+              opts.compact ? null : tag(s, rx.provenance),
             ),
             rxCell(s, rx, "strength", rx.strength ?? "—", hd, rx.strength ?? ""),
             rxCell(s, rx, "dose", rx.dose ?? "—", hd, rx.dose ?? ""),
@@ -736,7 +823,7 @@ export function rxTable(s: State, hd: Handlers, opts: { compact?: boolean } = {}
               "duration",
               durationLabel(rx),
               hd,
-              rx.durationValue != null ? `${rx.durationValue} ${rx.durationUnit}` : "",
+              rx.durationValue != null ? amountText(rx.durationValue, rx.durationUnit) : "",
             ),
             h(
               "td",
@@ -747,7 +834,7 @@ export function rxTable(s: State, hd: Handlers, opts: { compact?: boolean } = {}
                   ? h("span", { class: "chip warn" }, "Skipped")
                   : h("span", { class: "chip" }, "Pending"),
             ),
-            h("td", {}, s.locked ? null : delBtn(() => hd.deleteItem("rx", rx.id))),
+            h("td", {}, s.locked ? null : delBtn(rxDisplayName(rx), () => hd.deleteItem("rx", rx.id))),
           );
           const flagsRow =
             rx.flags.length && !s.locked
@@ -795,12 +882,12 @@ export function renderPlan(el: HTMLElement, s: State, hd: Handlers): void {
               h(
                 "li",
                 {
-                  class: `${x.provenance !== "doctor" ? "ai-draft" : ""} ${s.ui.highlight.has(x.id) ? "new-item" : ""}`,
+                  class: `${draftClass(s, x.provenance)} ${s.ui.highlight.has(x.id) ? "new-item" : ""}`,
                 },
                 label(x),
                 " ",
-                provTag(x.provenance),
-                s.locked ? null : delBtn(() => hd.deleteItem(section, x.id)),
+                tag(s, x.provenance),
+                s.locked ? null : delBtn(label(x), () => hd.deleteItem(section, x.id)),
               ),
             ),
           )
@@ -859,13 +946,13 @@ export function renderPlan(el: HTMLElement, s: State, hd: Handlers): void {
               { class: "bullets" },
               h(
                 "li",
-                { class: p.followUp.provenance !== "doctor" ? "ai-draft" : "" },
+                { class: draftClass(s, p.followUp.provenance) },
                 p.followUp.afterValue != null
-                  ? `Review after ${p.followUp.afterValue} ${p.followUp.afterUnit}`
+                  ? `Review after ${amountText(p.followUp.afterValue, p.followUp.afterUnit)}`
                   : "Review",
                 p.followUp.condition ? ` · ${p.followUp.condition}` : "",
                 " ",
-                s.locked ? null : delBtn(() => hd.deleteItem("followUp", p.followUp!.id)),
+                s.locked ? null : delBtn("follow-up", () => hd.deleteItem("followUp", p.followUp!.id)),
               ),
             )
           : h("p", { class: "faint small" }, "Say e.g. “Review after 5 days”."),
@@ -875,7 +962,7 @@ export function renderPlan(el: HTMLElement, s: State, hd: Handlers): void {
               {},
               `Refer to ${p.referral.to}${p.referral.reason ? ` — ${p.referral.reason}` : ""}`,
               " ",
-              s.locked ? null : delBtn(() => hd.deleteItem("referral", p.referral!.id)),
+              s.locked ? null : delBtn("referral", () => hd.deleteItem("referral", p.referral!.id)),
             )
           : null,
       ),
@@ -1061,7 +1148,7 @@ export function renderReview(el: HTMLElement, confirmEl: HTMLElement, s: State, 
             icon("calendar"),
             " ",
             n.plan.followUp.afterValue != null
-              ? `Review after ${n.plan.followUp.afterValue} ${n.plan.followUp.afterUnit}`
+              ? `Review after ${amountText(n.plan.followUp.afterValue, n.plan.followUp.afterUnit)}`
               : "Review",
             n.plan.followUp.condition ? ` · ${n.plan.followUp.condition}` : "",
           )
@@ -1109,9 +1196,11 @@ export function renderReview(el: HTMLElement, confirmEl: HTMLElement, s: State, 
                     onclick: () =>
                       b.kind === "readback_pending"
                         ? hd.readBack()
-                        : document
-                            .querySelector(`[data-rx="${b.itemId}"]`)
-                            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+                        : b.kind === "empty_note"
+                          ? hd.goto("diagnose")
+                          : document
+                              .querySelector(`[data-rx="${b.itemId}"]`)
+                              ?.scrollIntoView({ block: "center", behavior: "smooth" }),
                   },
                   icon(b.kind === "allergy" ? "octagon" : "alert"),
                   " ",
@@ -1131,21 +1220,35 @@ export function renderReview(el: HTMLElement, confirmEl: HTMLElement, s: State, 
   );
 }
 
+// The Send step is rebuilt on every store update (the message loading, a send). The phone input
+// lives across those renders, so what the doctor is typing is not reset and keeps focus (BUG-027).
+let phoneInput: { visitId: string; el: HTMLInputElement } | null = null;
+function sendPhoneInput(s: State): HTMLInputElement {
+  if (phoneInput?.visitId !== s.visit.id)
+    phoneInput = {
+      visitId: s.visit.id,
+      el: h("input", {
+        id: "send-phone",
+        class: "text phone-input",
+        type: "tel",
+        inputmode: "numeric",
+        autocomplete: "off",
+        maxlength: 14,
+        placeholder: "10-digit mobile",
+        value: s.patient.phone ?? "",
+        "aria-describedby": "send-hint",
+      }),
+    };
+  return phoneInput.el;
+}
+
 export function renderDone(el: HTMLElement, s: State, hd: Handlers, qrDataUrl: string | null): void {
   const lang = s.patient.preferredLanguage;
   const hasNursing = s.note.plan.nursing.length > 0;
   const hasTests = s.note.plan.investigations.length > 0;
-  const phone = h("input", {
-    id: "send-phone",
-    class: "text phone-input",
-    type: "tel",
-    inputmode: "numeric",
-    autocomplete: "off",
-    maxlength: 14,
-    placeholder: "10-digit mobile",
-    value: s.patient.phone ?? "",
-    "aria-describedby": "send-hint",
-  });
+  const phone = sendPhoneInput(s);
+  const typing = document.activeElement === phone;
+  const caret = [phone.selectionStart, phone.selectionEnd] as const;
   const send = (channel: "whatsapp" | "sms" | "copy") => hd.send(channel, phone.value);
   replace(
     el,
@@ -1227,11 +1330,18 @@ export function renderDone(el: HTMLElement, s: State, hd: Handlers, qrDataUrl: s
           "Play for patient",
         ),
       ),
-      h(
-        "p",
-        { class: "instructions-text", lang: lang.slice(0, 2) },
-        s.ui.instructions?.text ?? "Preparing instructions…",
-      ),
+      !s.ui.instructions && s.ui.instructionsError
+        ? h(
+            "p",
+            { class: "instructions-text", role: "alert" },
+            `${s.ui.instructionsError} `,
+            h("button", { class: "btn", type: "button", onclick: () => hd.retryInstructions(lang) }, "Retry"),
+          )
+        : h(
+            "p",
+            { class: "instructions-text", lang: lang.slice(0, 2) },
+            s.ui.instructions?.text ?? "Preparing instructions…",
+          ),
       h(
         "div",
         { class: "row take-home" },
@@ -1250,6 +1360,13 @@ export function renderDone(el: HTMLElement, s: State, hd: Handlers, qrDataUrl: s
           s.ui.shareUrl
             ? h("a", { href: s.ui.shareUrl, target: "_blank", rel: "noopener" }, s.ui.shareUrl)
             : null,
+          s.ui.shareUrl && linkIsLocal(s.ui.shareUrl)
+            ? h(
+                "p",
+                { class: "chip warn" },
+                "This QR only works on this computer. Open Dictora by its network address (or set PUBLIC_URL) so a phone can scan it.",
+              )
+            : null,
         ),
       ),
     ),
@@ -1264,4 +1381,8 @@ export function renderDone(el: HTMLElement, s: State, hd: Handlers, qrDataUrl: s
       ),
     ),
   );
+  if (typing) {
+    phone.focus({ preventScroll: true });
+    phone.setSelectionRange(caret[0], caret[1]);
+  }
 }

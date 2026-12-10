@@ -36,6 +36,8 @@ export function createRecognizer(lang: string, continuous: boolean, ev: Recogniz
   const C = ctor();
   let rec: SR | null = null;
   let active = false;
+  let lastError: string | null = null;
+  let restarts: number[] = [];
 
   const startOne = () => {
     if (!C) return;
@@ -57,6 +59,7 @@ export function createRecognizer(lang: string, continuous: boolean, ev: Recogniz
       ev.onInterim?.(interim.trim());
     };
     rec.onerror = (e) => {
+      lastError = e.error;
       const code =
         e.error === "not-allowed" || e.error === "service-not-allowed"
           ? "not-allowed"
@@ -69,7 +72,15 @@ export function createRecognizer(lang: string, continuous: boolean, ev: Recogniz
       if (code !== "no-speech") ev.onError?.(code, e.error);
     };
     rec.onend = () => {
-      if (active && continuous) {
+      // Keep listening after a silence ("no-speech") or a normal end. Any other error (network, no
+      // microphone) fails again at once: stop instead of restarting in a tight loop with a toast
+      // each time. Five restarts in 10 s also stops (BUG-047).
+      const now = Date.now();
+      restarts = restarts.filter((t) => now - t < 10_000);
+      const again = lastError === null || lastError === "no-speech";
+      lastError = null;
+      if (active && continuous && again && restarts.length < 5) {
+        restarts.push(now);
         try {
           startOne();
         } catch {
@@ -119,6 +130,9 @@ export function listenOnce(
   lang: string,
   timeoutMs: number,
   onInterim?: (t: string) => void,
+  signal?: AbortSignal,
+  /** The microphone was refused (BUG-046). */
+  onMicError?: (code: "not-allowed") => void,
 ): Promise<string | null> {
   return new Promise((resolve) => {
     let settled = false;
@@ -127,19 +141,27 @@ export function listenOnce(
       if (settled) return;
       settled = true;
       clearTimeout(timer);
+      signal?.removeEventListener("abort", cancel);
       r.abort();
       resolve(v);
     };
+    // Cancelled: nothing heard counts, not even an interim result.
+    const cancel = () => finish(null);
     const r = createRecognizer(lang, false, {
       onInterim: (t) => {
         latest = t;
         onInterim?.(t);
       },
       onFinal: (t) => finish(t),
-      onError: () => finish(latest || null),
+      onError: (code) => {
+        if (code === "not-allowed") onMicError?.(code);
+        finish(latest || null);
+      },
       onEnd: () => finish(latest || null),
     });
     const timer = setTimeout(() => finish(latest || null), timeoutMs);
+    if (signal?.aborted) return finish(null);
+    signal?.addEventListener("abort", cancel, { once: true });
     r.start();
   });
 }

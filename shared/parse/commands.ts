@@ -24,10 +24,36 @@ export type CommandContext = "conversation" | "dictation" | "answer";
 const WAKE_RE =
   /^\s*(?:hey\s+|ok\s+|okay\s+)?(?:dictora|dictara|diktora|dictaura|dictator|dick\s?tora|डिक्टोरा)[\s,.:!-]*/i;
 
-const YES_RE =
-  /^(yes|yeah|yep|ok|okay|correct|right|agree|confirmed|haan|han|ha|haa|ji|ji haan|theek hai|thik hai|sahi hai|sahi|हाँ|हां|जी|ठीक है|सही है|houdu|howdu|ಹೌದು|sari|ಸರಿ|aama|aamam|ஆமா|ஆமாம்|சரி|avunu|అవును|sare|సరే|hyan|হ্যাঁ|ho|hoy|हो|होय|barobar|बरोबर)$/i;
-const NO_RE =
-  /^(no|nope|wrong|change|nahi|nahin|na|galat|नहीं|नही|ना|गलत|illa|ಇಲ್ಲ|illai|இல்லை|kaadu|కాదు|ledu|না|nako|नाही)$/i;
+const REPEAT_RE = /^(repeat|say again|phir se|dobara)$/;
+/** Politeness words. They never decide an answer, except "ji" on its own, which is a polite yes. */
+const PARTICLES = new Set(["ji", "jee", "जी", "please", "sir", "madam", "doctor"]);
+const NO_WORDS = new Set([
+  ...["no", "nope", "wrong", "change", "nahi", "nahin", "na", "galat", "nako"],
+  ...["नहीं", "नही", "ना", "गलत", "नाही"],
+  ...["illa", "ಇಲ್ಲ", "illai", "இல்லை", "kaadu", "కాదు", "ledu", "లేదు", "না"],
+]);
+const YES_PHRASES: string[][] = [
+  ...[
+    ...["yes", "yeah", "yep", "ok", "okay", "correct", "right", "agree", "confirmed"],
+    ...["haan", "han", "ha", "haa", "sahi", "हाँ", "हां", "हो", "होय", "barobar", "बरोबर", "ho", "hoy"],
+    ...["houdu", "howdu", "ಹೌದು", "sari", "ಸರಿ", "aama", "aamam", "ஆமா", "ஆமாம்", "சரி"],
+    ...["avunu", "అవును", "sare", "సరే", "hyan", "হ্যাঁ"],
+  ].map((w) => [w]),
+  ["theek", "hai"],
+  ["thik", "hai"],
+  ["sahi", "hai"],
+  ["ठीक", "है"],
+  ["सही", "है"],
+];
+/** "theek nahi", "sahi nahi": the negation belongs to the word before it, so this is a no. */
+const NEGATABLE = new Set(["theek", "thik", "sahi", "ठीक", "सही", "ok", "okay", "correct", "right"]);
+
+function containsPhrase(words: string[], phrase: string[]): boolean {
+  for (let i = 0; i + phrase.length <= words.length; i++) {
+    if (phrase.every((p, j) => words[i + j] === p)) return true;
+  }
+  return false;
+}
 
 const TABLE: [RegExp, CommandIntent][] = [
   [/^(next|next step|continue|aage|agla|आगे)$/i, { intent: "next" }],
@@ -67,14 +93,23 @@ export function normalizeUtterance(text: string): string {
     .trim();
 }
 
+/**
+ * Yes / no for consent and read-back. The whole answer counts, not its first word, and a no
+ * anywhere wins over a polite "ji": "ji nahi" is a no (BUG-029). A mix of both is asked again.
+ */
 export function parseYesNo(text: string): "yes" | "no" | "repeat" | null {
   const t = normalizeUtterance(text);
   if (!t) return null;
-  if (/^(repeat|say again|phir se|dobara)$/.test(t)) return "repeat";
-  const words = t.split(" ");
-  const first2 = words.slice(0, 2).join(" ");
-  if (YES_RE.test(t) || YES_RE.test(first2) || YES_RE.test(words[0]!)) return "yes";
-  if (NO_RE.test(t) || NO_RE.test(words[0]!)) return "no";
+  if (REPEAT_RE.test(t)) return "repeat";
+  // "na" is a no only as the whole answer or its first word; elsewhere it is a tag ("haan na").
+  const words = t.split(" ").filter((w, i, all) => !(NEGATABLE.has(w) && NO_WORDS.has(all[i + 1] ?? "")));
+  const hasNo = words.some((w, i) => NO_WORDS.has(w) && (w !== "na" || i === 0));
+  const content = words.filter((w) => !PARTICLES.has(w));
+  const hasYes = YES_PHRASES.some((p) => containsPhrase(content, p));
+  if (hasNo && hasYes) return null;
+  if (hasNo) return "no";
+  if (hasYes) return "yes";
+  if (content.length === 0) return "yes";
   return null;
 }
 

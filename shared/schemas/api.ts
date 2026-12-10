@@ -124,11 +124,18 @@ export const SegmentInput = z.object({
   speaker: z.enum(["doctor", "patient", "unknown"]),
   lang: z.string(),
   text: z.string().min(1).max(4000),
+  /** The speech service's English for words said in another language (BUG-022). */
+  english: z.string().max(4000).nullish(),
   source: z.enum(["webspeech", "wispr", "typed", "scripted", "cloud"]),
   confidence: z.number().nullable(),
   at: z.string(),
 });
 export type SegmentInput = z.infer<typeof SegmentInput>;
+
+/** A stored transcript line, as `GET /visits/:id/segments` returns it (oldest first). */
+export type SegmentOut = Pick<SegmentInput, "speaker" | "lang" | "text" | "source" | "at"> & {
+  english: string | null;
+};
 
 export const NotePut = z.object({ note: ConsultationNote, version: z.number().int() });
 
@@ -149,7 +156,20 @@ export const QuickAddInput = z.object({
 export const InstructionsInput = z.object({ visitId: z.string(), language: LangCode });
 
 export const ConfirmInput = z.object({
-  overrides: z.array(z.object({ itemId: z.string(), override: Override })).default([]),
+  overrides: z
+    .array(
+      z.object({ itemId: z.string(), override: Override }).refine(
+        // An allergy warning is only overridden with a real reason (BUG-070).
+        (o) => o.override.kind !== "allergy" || o.override.reason.trim().length >= 3,
+        {
+          message: "An allergy override needs a reason of at least 3 characters.",
+          path: ["override", "reason"],
+        },
+      ),
+    )
+    .default([]),
+  /** The note version the doctor last saw; when given and stale, confirm answers 409 (BUG-091). */
+  version: z.number().int().optional(),
 });
 
 export const AuditInput = z.object({
@@ -175,10 +195,17 @@ export const AppConfig = z.object({
   tts: z.boolean(),
   defaultPatientLanguage: LangCode,
   demo: z.boolean(),
+  /** Public deployment shared by many people: demo reset needs the admin code (BUG-064). */
+  hosted: z.boolean(),
+  /** PUBLIC_URL or https://RAILWAY_PUBLIC_DOMAIN; null when not hosted (BUG-042). */
+  publicUrl: z.string().nullable(),
   clinic: z.object({ name: z.string(), address: z.string(), phone: z.string(), department: z.string() }),
   doctor: z.object({ name: z.string(), qualification: z.string(), regNo: z.string(), specialty: z.string() }),
 });
 export type AppConfig = z.infer<typeof AppConfig>;
+
+/** What `POST /api/demo/tour` returns: the demo patient and a free token for today. */
+export type TourStart = { patient: Patient; tokenNo: number };
 
 export type StageMode = "live" | "rules" | "scripted";
 export type ProvenanceT = z.infer<typeof Provenance>;

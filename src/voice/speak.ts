@@ -51,6 +51,16 @@ export function isSpeaking(): boolean {
   return speakingNow;
 }
 
+export type SpeakResult = {
+  /** Some of it was heard (or the device gave no sign either way). */
+  spoken: boolean;
+  /** The browser refused to play sound: nobody has clicked this page yet (BUG-037). */
+  blocked?: boolean;
+  /** stopSpeaking(), a newer speak() or the signal ended it before any sound. */
+  stopped?: boolean;
+};
+
+/** Ends all voice output now, including a speak() still waiting for its voice or audio (BUG-031). */
 export function stopSpeaking(): void {
   stopToken++;
   if (ttsAvailable()) speechSynthesis.cancel();
@@ -70,49 +80,74 @@ export async function speak(
   text: string,
   lang: string,
   opts: { rate?: number; signal?: AbortSignal } = {},
-): Promise<{ spoken: boolean }> {
+): Promise<SpeakResult> {
+  // One voice at a time. Each call holds a token: stopSpeaking() or a newer speak() ends it
+  // between sentences, and while it still waits for a voice or the cloud audio (BUG-031).
+  stopSpeaking();
+  const token = stopToken;
+  const stopped = () => token !== stopToken || Boolean(opts.signal?.aborted);
   // English read-back stays on the instant local voice when one exists.
   const local = await voiceFor(lang);
+  if (stopped()) return { spoken: false, stopped: true };
   if (cloudTts && !(lang.startsWith("en") && local)) {
-    if (await speakCloud(text, lang, opts)) return { spoken: true };
+    const r = await speakCloud(text, lang, opts, token, stopped);
+    if (r) return r;
+    if (stopped()) return { spoken: false, stopped: true };
   }
   if (!ttsAvailable() || !local) return { spoken: false };
-  speechSynthesis.cancel();
   speakingNow = true;
+  let heard = false;
+  let blocked = false;
   try {
     for (const part of chunks(text)) {
-      if (opts.signal?.aborted) break;
+      if (stopped() || blocked) break;
       await new Promise<void>((resolve) => {
         const u = new SpeechSynthesisUtterance(part);
         u.voice = local;
         u.lang = local.lang;
         u.rate = opts.rate ?? 0.95;
-        const timer = setTimeout(resolve, Math.max(4000, part.length * 140));
-        const finish = () => {
-          clearTimeout(timer);
-          resolve();
-        };
-        u.onend = finish;
-        u.onerror = finish;
-        opts.signal?.addEventListener("abort", () => {
+        const onAbort = () => {
           speechSynthesis.cancel();
           finish();
-        });
+        };
+        const finish = () => {
+          clearTimeout(timer);
+          opts.signal?.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        const timer = setTimeout(finish, Math.max(4000, part.length * 140));
+        u.onstart = () => (heard = true);
+        u.onend = finish;
+        u.onerror = (e) => {
+          if (e.error === "not-allowed") blocked = true;
+          finish();
+        };
+        opts.signal?.addEventListener("abort", onAbort, { once: true });
         speechSynthesis.speak(u);
       });
     }
   } finally {
-    speakingNow = false;
+    if (token === stopToken) speakingNow = false;
   }
-  return { spoken: true };
+  return result(heard, blocked, stopped()) ?? { spoken: true };
 }
 
+/** What a play loop that heard nothing should report; null when something was heard. */
+function result(heard: boolean, blocked: boolean, stopped: boolean): SpeakResult | null {
+  if (heard) return null;
+  if (blocked) return { spoken: false, blocked: true };
+  if (stopped) return { spoken: false, stopped: true };
+  return null;
+}
+
+/** Plays the cloud voice. Null when there is no audio to play: the caller tries the browser voice. */
 async function speakCloud(
   text: string,
   lang: string,
   opts: { rate?: number; signal?: AbortSignal },
-): Promise<boolean> {
-  const token = ++stopToken;
+  token: number,
+  stopped: () => boolean,
+): Promise<SpeakResult | null> {
   let audios: string[];
   try {
     const res = await fetch("/api/speech/speak", {
@@ -121,30 +156,48 @@ async function speakCloud(
       body: JSON.stringify({ text: text.slice(0, 3000), lang }),
       signal: AbortSignal.timeout(20_000),
     });
-    if (!res.ok) return false;
+    if (!res.ok) return null;
     audios = ((await res.json()) as { audios: string[] }).audios;
   } catch {
-    return false;
+    return null;
   }
-  if (!audios.length) return false;
+  if (!audios.length) return null;
+  if (stopped()) return { spoken: false, stopped: true };
   speakingNow = true;
+  let heard = false;
+  let blocked = false;
   try {
     for (const b64 of audios) {
-      if (token !== stopToken || opts.signal?.aborted) break;
+      if (stopped() || blocked) break;
       await new Promise<void>((resolve) => {
         const a = new Audio(`data:audio/wav;base64,${b64}`);
         current = a;
         a.playbackRate = Math.min(1.1, Math.max(0.8, (opts.rate ?? 1) + 0.05));
-        a.onended = () => resolve();
-        a.onerror = () => resolve();
-        a.onpause = () => resolve();
-        opts.signal?.addEventListener("abort", () => a.pause());
-        a.play().catch(() => resolve());
+        const onAbort = () => a.pause();
+        const done = () => {
+          opts.signal?.removeEventListener("abort", onAbort);
+          resolve();
+        };
+        a.onended = done;
+        a.onerror = done;
+        a.onpause = done;
+        opts.signal?.addEventListener("abort", onAbort, { once: true });
+        a.play().then(
+          () => (heard = true),
+          (err: unknown) => {
+            // Autoplay rules: no click on this page yet. Nothing was heard (BUG-037).
+            if (err instanceof DOMException && err.name === "NotAllowedError") blocked = true;
+            done();
+          },
+        );
       });
     }
   } finally {
-    current = null;
-    speakingNow = false;
+    if (token === stopToken) {
+      current = null;
+      speakingNow = false;
+    }
   }
-  return true;
+  // Audio the browser could not play at all: let the browser voice try.
+  return result(heard, blocked, stopped()) ?? (heard ? { spoken: true } : null);
 }

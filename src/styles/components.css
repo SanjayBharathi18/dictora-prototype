@@ -291,6 +291,14 @@
   padding: var(--s-5);
 }
 
+/* Start-up failed: say why, offer Retry (BUG-036). */
+.boot-error {
+  max-width: 560px;
+  margin: var(--s-7) auto;
+  display: grid;
+  gap: var(--s-3);
+}
+
 .card > h2,
 .card > header h2 {
   margin-bottom: var(--s-3);
@@ -425,6 +433,12 @@ button.chip {
   background: var(--c-surface-2);
 }
 
+.chip.no_show {
+  background: transparent;
+  color: var(--c-ink-3);
+  border-color: var(--c-line);
+}
+
 .chip.in_consultation {
   background: var(--c-primary-tint);
   color: var(--c-primary);
@@ -527,6 +541,10 @@ dialog::backdrop {
   background: rgb(15 30 42 / 0.45);
 }
 
+dialog.ask-dialog {
+  width: min(480px, calc(100vw - 32px));
+}
+
 dialog > form,
 dialog > .dialog-body {
   padding: var(--s-5);
@@ -568,12 +586,15 @@ dialog > .dialog-body {
   color: var(--c-ink-3);
 }
 
+/* Hidden, not removed: the box keeps its height when it loses focus, so a click that blurs it
+   (a flag's Remove or Override) still lands on its button (BUG-122). */
 .dictation .ready {
-  display: none;
+  visibility: hidden;
+  order: 1; /* after the hint text, so its reserved space is at the end of the line */
 }
 
 .dictation:focus-within .ready {
-  display: inline-flex;
+  visibility: visible;
 }
 
 kbd {
@@ -689,6 +710,11 @@ kbd {
     opacity: 0.5;
     inset: -16px;
   }
+  /* Transcribing: a still ring instead of a spinning arc (BUG-061). */
+  .mic[data-state="processing"]::before {
+    animation: none;
+    border-color: var(--c-primary);
+  }
 }
 
 .mic-label {
@@ -737,6 +763,11 @@ kbd {
   gap: var(--s-2);
   z-index: 60;
   width: min(560px, calc(100vw - 32px));
+}
+
+/* While the judge tour runs, toasts sit at the top: at the bottom they covered the coach card (BUG-057). */
+body:has(.coach) .toasts {
+  inset: var(--s-3) auto auto 50%;
 }
 
 .toast {
@@ -811,6 +842,17 @@ kbd {
   color: #9fd8d6;
 }
 
+/* A smaller card on a laptop or tablet screen, so it hides less of the page (BUG-057). */
+@media (max-width: 1180px), (max-height: 820px) {
+  .coach {
+    width: min(360px, calc(100vw - 32px));
+    padding: var(--s-3);
+  }
+  .coach p {
+    font-size: var(--t-sm);
+  }
+}
+
 .coach p {
   font-size: var(--t-md);
 }
@@ -842,4 +884,30 @@ kbd {
   padding: var(--s-6);
   text-align: center;
   color: var(--c-ink-2);
+}
+
+/* Touch screens (a tablet at the desk): every control is at least 48 px, as docs/design.md asks
+   (BUG-060). A mouse keeps the compact sizes. */
+@media (pointer: coarse) {
+  .btn,
+  .btn.sm,
+  .seg button,
+  .field input,
+  .field select,
+  input.text,
+  select.text,
+  .toast .btn,
+  .coach .btn,
+  button.chip {
+    min-height: 48px;
+  }
+  .icon-btn,
+  .icon-btn.tiny {
+    width: 48px;
+    height: 48px;
+  }
+  .lang-select {
+    min-height: 48px;
+    padding: 0 var(--s-3);
+  }
 }

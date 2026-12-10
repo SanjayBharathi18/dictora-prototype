@@ -38,6 +38,10 @@ const MIGRATIONS: string[] = [
   CREATE INDEX audit_visit ON audit_event(visit_id);
   CREATE TABLE idempotency (key TEXT PRIMARY KEY, response_json TEXT NOT NULL, at TEXT NOT NULL);
   `,
+  // 2: a segment keeps its English meaning, so a reloaded transcript shows both lines (BUG-022).
+  `ALTER TABLE transcript_segment ADD COLUMN english TEXT;`,
+  // 3: a visit's transcript is read by visit, in time order (BUG-101).
+  `CREATE INDEX IF NOT EXISTS segment_visit ON transcript_segment(visit_id, at);`,
 ];
 
 export function openDb(dataDir: string, file = "dictora.db"): Db {

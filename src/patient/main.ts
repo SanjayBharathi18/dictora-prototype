@@ -3,7 +3,7 @@ import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/components.css";
 import "../styles/boards.css";
-import { api, ApiErr } from "../lib/api.ts";
+import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
 import { $, h, icon, param, replace } from "../lib/dom.ts";
 import { fmtDate } from "../lib/format.ts";
 import { canSpeak, configureVoice, speak, stopSpeaking } from "../voice/speak.ts";
@@ -15,9 +15,9 @@ type Share = {
   tokenNo: number;
   date: string;
   language: string;
+  languages: string[];
   clinic: string;
   doctor: string;
-  visitId: string;
   instructions: Record<string, string>;
 };
 
@@ -35,7 +35,12 @@ try {
     let text = data.instructions[lang];
     if (!text)
       text = (
-        await api<{ text: string }>("POST", "/ai/instructions", { visitId: data.visitId, language: lang })
+        await api<{ text: string }>(
+          "GET",
+          `/share/${encodeURIComponent(code)}/instructions?lang=${encodeURIComponent(lang)}`,
+          undefined,
+          { timeoutMs: AI_TIMEOUT_MS },
+        )
       ).text;
     data.instructions[lang] = text;
     textEl.textContent = text;
@@ -47,16 +52,22 @@ try {
   const play = h("button", { class: "btn primary play-big", type: "button" }, icon("play"), "Play");
   play.addEventListener("click", async () => {
     stopSpeaking();
-    await speak(textEl.textContent ?? "", lang, { rate: 0.85 });
+    const r = await speak(textEl.textContent ?? "", lang, { rate: 0.85 });
+    if (r.blocked) note.textContent = "The phone blocked the sound — tap Play again.";
   });
   const select = h(
     "select",
     { class: "text", "aria-label": "Language" },
-    LANGUAGES.map((l) => h("option", { value: l.code, selected: l.code === lang ? true : null }, l.native)),
+    LANGUAGES.filter((l) => data.languages.includes(l.code)).map((l) =>
+      h("option", { value: l.code, selected: l.code === lang ? true : null }, l.native),
+    ),
   ) as HTMLSelectElement;
   select.addEventListener("change", () => {
     lang = select.value;
-    void load();
+    load().catch((err: unknown) => {
+      note.textContent =
+        err instanceof ApiErr ? `${err.message} ${err.hint}` : "Couldn’t load that language. Try again.";
+    });
   });
   replace(
     main,
@@ -79,9 +90,10 @@ try {
   );
   await load();
 } catch (err) {
+  const offline = err instanceof ApiErr && (err.status === 0 || err.code === "bad_response");
   replace(
     main,
-    h("h1", {}, "Instructions not found"),
+    h("h1", {}, offline ? "Can’t reach the hospital’s server" : "Instructions not found"),
     h(
       "p",
       { class: "muted" },

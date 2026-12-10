@@ -32,8 +32,8 @@ ask IT early, or use a personal machine for the demo build.
 
 1. Add your Gemini key: copy the env file and paste the key after `GEMINI_API_KEY=`
    (free key: <https://aistudio.google.com/apikey>). Without it the app still starts,
-   in Rules mode. The speech key is built in (`SPEECH_API_KEY` overrides it;
-   `USE_BUILTIN_KEYS=off` runs with zero keys in Rules mode + Browser mic):
+   in Rules mode. For Indian-language cloud speech, also paste a key after
+   `SPEECH_API_KEY=`. Without it the app uses the browser mic (Chrome/Edge):
 
 ```powershell
 Copy-Item .env.example .env
@@ -100,17 +100,20 @@ the template:
 ## 5. Deploy the live link (HTTPS is required for the microphone)
 
 Browsers allow the microphone only on HTTPS (or localhost). Pick one option; all use
-the same Dockerfile. Set `GEMINI_API_KEY` in the host's dashboard for Live AI (never
-upload `.env`); the speech key is built in. Keep `DEMO_MODE=on` (the default) so judges get
-seeded data.
+the same Dockerfile. Set `GEMINI_API_KEY` in the host's dashboard for Live AI and `SPEECH_API_KEY` for cloud
+speech (never upload `.env`; no key is built in). Keep `DEMO_MODE=on` (the default) so judges get
+seeded data, and set `DEMO_ADMIN_CODE` so only the team can reset it.
 
 ### Option A — Railway (our live link)
 
 1. Push the repo to a **public GitHub repo**.
 2. railway.com → **New Project** → **Deploy from GitHub repo** → pick the repo.
    Railway builds the `Dockerfile` via `railway.json`.
-3. Variables: add **`GEMINI_API_KEY`** (service → Variables) so the live link has Live
-   AI. The speech key is built in; optionally set `SPEECH_API_KEY` to use your own.
+3. Variables (service → Variables): add **`GEMINI_API_KEY`** for Live AI and
+   **`SPEECH_API_KEY`** for the in-app mic and the patient's voice (without it: Browser mic).
+   Add **`DEMO_ADMIN_CODE`**: the reset button is hidden on the live link; open
+   `/?admin=1` and type this code to reset the demo data. Set these **before** deploying a
+   version without the built-in key, or the live link drops to the browser mic.
 4. Service → **Settings → Networking → Generate Domain**. Edit the subdomain to
    `dictora` if it is free → `https://dictora.up.railway.app`. Railway injects `PORT`
    and the app listens on it. Share and QR links use the Railway domain automatically
@@ -129,7 +132,7 @@ Cost: Railway needs a trial or Hobby plan; the app is one small container.
 2. render.com → New → **Web Service** → connect the repo → Runtime **Docker**.
 3. Port `8080`; Health check path `/healthz`.
 4. Env vars: `PUBLIC_URL=https://<your-app>.onrender.com` and `GEMINI_API_KEY`;
-   optionally `SPEECH_API_KEY` to override the built-in speech key.
+   and `SPEECH_API_KEY` for cloud speech (without it: browser mic).
 5. Free instances sleep when idle and have no persistent disk: the app re-seeds demo data
    on boot, which is fine for judging. Open the link 1 min before demoing to wake it.
    Add a persistent disk mounted at `/data` on a paid instance if you need persistence.
@@ -165,7 +168,7 @@ re-seeds on each new instance; `--min-instances 1` keeps it warm for judges.
 | `better-sqlite3` fails to load in the image | The Dockerfile's prod-deps stage loads it at build time; if it fails, the base image changed — keep `node:22-slim` (glibc), not Alpine |
 | Port 8080 already in use | Change the left side in compose: `"8090:8080"` |
 | Mic blocked on the live link | It must be HTTPS; click the lock icon → allow microphone |
-| "Browser mic" badge instead of "Cloud speech" | No speech key (or `USE_BUILTIN_KEYS=off` / `STT_PROVIDER=browser`). Set `SPEECH_API_KEY`, or use Chrome/Edge for the browser mic (Firefox has no Web Speech recognition) |
+| "Browser mic" badge instead of "Cloud speech" | No speech key (or `STT_PROVIDER=browser`). Set `SPEECH_API_KEY`, or use Chrome/Edge for the browser mic (Firefox has no Web Speech recognition) |
 | "Rules mode" badge instead of "Live AI" | No Gemini key (or `LLM_MODE=rules`). Set `GEMINI_API_KEY` |
 | `npm start` / `npm run dev` fails with certificate errors (corporate network with TLS inspection) | The scripts pass `--use-system-ca` so Node trusts the Windows certificate store; make sure you run them through npm and Node ≥ 22.18 |
 | Changes not visible | `docker compose up --build` (rebuild), hard refresh the page |

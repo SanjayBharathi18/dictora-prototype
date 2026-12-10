@@ -52,14 +52,30 @@ const TENS: Record<string, number> = {
 
 type Tok = { word: string; raw: string };
 
+// Own keys only: "constructor" or "toString" are not number words (BUG-104).
+const isUnit = (w: string) => Object.hasOwn(UNITS, w);
+const isTen = (w: string) => Object.hasOwn(TENS, w);
+const trailOf = (raw: string) => /([^A-Za-z0-9]*)$/.exec(raw)?.[1] ?? "";
+
 function isNumWord(w: string): boolean {
-  return w in UNITS || w in TENS || w === "hundred" || w === "sau";
+  return isUnit(w) || isTen(w) || w === "hundred" || w === "sau";
 }
 
 function wordValue(w: string): number | null {
-  if (w in UNITS) return UNITS[w]!;
-  if (w in TENS) return TENS[w]!;
+  if (isUnit(w)) return UNITS[w]!;
+  if (isTen(w)) return TENS[w]!;
   return null;
+}
+
+/** Unicode encodes each script's digits as one run 0–9, so a digit's value is its offset in the run:
+ * "१२" and "೧೨" become "12". */
+export function asciiDigits(text: string): string {
+  return text.replace(/(?![0-9])\p{Nd}/gu, (d) => {
+    const cp = d.codePointAt(0)!;
+    let start = cp;
+    while (/\p{Nd}/u.test(String.fromCodePoint(start - 1))) start--;
+    return String((cp - start) % 10);
+  });
 }
 
 export function normalizeNumbers(text: string): string {
@@ -96,15 +112,25 @@ export function normalizeNumbers(text: string): string {
         i++;
       }
     }
+    // Decimals: "hundred point two". Punctuation ends the number, so "point two, one forty by
+    // ninety" keeps the BP instead of reading 100.21 (BUG-103).
     let decimals = "";
-    if (i + 1 < toks.length && toks[i]!.word === "point" && toks[i + 1]!.word in UNITS) {
+    let trailing = trailOf(run[run.length - 1]!.raw);
+    if (
+      !trailing &&
+      i + 1 < toks.length &&
+      toks[i]!.word === "point" &&
+      !trailOf(toks[i]!.raw) &&
+      isUnit(toks[i + 1]!.word)
+    ) {
       i++;
-      while (i < toks.length && toks[i]!.word in UNITS && UNITS[toks[i]!.word]! < 10) {
+      while (i < toks.length && isUnit(toks[i]!.word) && UNITS[toks[i]!.word]! < 10) {
         decimals += String(UNITS[toks[i]!.word]);
+        trailing = trailOf(toks[i]!.raw);
         i++;
+        if (trailing) break;
       }
     }
-    const trailing = /([^A-Za-z0-9]*)$/.exec(run[run.length - 1]!.raw)?.[1] ?? "";
     out.push(lead + runToNumber(run.map((r) => r.word)) + (decimals ? "." + decimals : "") + trailing);
   }
   return out.join(" ").replace(/\s+([,.;?!])/g, "$1");

@@ -30,7 +30,7 @@
       </section>
 
       <section aria-labelledby="stats-title">
-        <h2 id="stats-title" class="visually-hidden">Summary</h2>
+        <h2 id="stats-title" class="visually-hidden">Today</h2>
         <div class="stats" id="stats"></div>
       </section>
 
@@ -66,7 +66,7 @@
       <form method="dialog" id="add-form" novalidate>
         <div class="row between">
           <h2 id="add-title">Add patient</h2>
-          <button class="icon-btn" value="cancel" aria-label="Close" formnovalidate>✕</button>
+          <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
         </div>
         <p class="muted">
           Say: <strong>"Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi"</strong>
@@ -103,8 +103,8 @@
         <div id="lookup-result"></div>
         <p class="error-text" id="add-error" role="alert"></p>
         <div class="row end">
-          <button class="btn" value="cancel" formnovalidate>Cancel</button>
-          <button class="btn primary lg" id="add-submit" value="default">Add to queue</button>
+          <button class="btn" type="button" data-close>Cancel</button>
+          <button class="btn primary lg" id="add-submit" type="submit">Add to queue</button>
         </div>
       </form>
     </dialog>

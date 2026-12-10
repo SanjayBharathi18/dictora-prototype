@@ -19,18 +19,16 @@ owns: prerequisites list, open questions
 
 ## Keys
 
-The Gemini key is not in the repo: put it in `.env` (copy `.env.example`; never commit
-`.env`) or in the host's variables. A shared prototype key for the speech service is
-built in (`server/builtin-keys.ts`, committed on purpose by the project owner); an env
-key overrides it.
+No key is in the repo. Put keys in `.env` (copy `.env.example`; never commit `.env`) or in
+the host's variables. `npm run secrets:check` fails if a key-shaped string is committed.
 
 | Key | Needed for | Required? |
 |---|---|---|
 | `GEMINI_API_KEY` (Google Gemini) | Live AI structuring + patient-language instructions | Set it in `.env` or the host's variables (free key: aistudio.google.com/apikey). Without it: Rules mode + scripted demo |
-| `SPEECH_API_KEY` (Indian-language cloud speech service) | In-app mic ("Cloud speech"), translation, patient-language voice | Provided via the built-in key or env. Without any key: Browser mic (Web Speech) |
+| `SPEECH_API_KEY` (Indian-language cloud speech service) | In-app mic ("Cloud speech"), translation, patient-language voice | Set it in `.env` or the host's variables. Without it: Browser mic (Web Speech) and the browser voice |
 
-`USE_BUILTIN_KEYS=off` ignores the built-in speech key (zero-key test). The owner rotates
-it after judging.
+The Round 2 shared speech key (`server/builtin-keys.ts`) was removed (BUG-001). The owner must
+revoke it at the provider. `USE_BUILTIN_KEYS` is ignored now.
 
 ## First run (no `.env` needed)
 

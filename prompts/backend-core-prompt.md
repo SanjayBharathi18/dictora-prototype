@@ -43,9 +43,8 @@ Contracts you must follow exactly:
 
 ### 2.1 `server/config.ts`
 - Parse `process.env` with zod; defaults from `docs/system.md` §6.
-- Keys: `GEMINI_API_KEY` from env only (never committed). `SPEECH_API_KEY` from env,
-  else the built-in speech prototype key (`server/builtin-keys.ts`) unless
-  `USE_BUILTIN_KEYS=off`.
+- Keys: `GEMINI_API_KEY` and `SPEECH_API_KEY` from env only (never committed; the Round 2
+  built-in speech key was removed, BUG-001).
 - Derive `llmMode`: explicit `LLM_MODE`, else `live` if a Gemini key exists, else `rules`.
 - Export a frozen `Config`. Never log secret values (log `hasGeminiKey: true`).
 

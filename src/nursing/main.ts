@@ -1,10 +1,12 @@
 import "../styles/boards.css";
 import { initShell } from "../lib/shell.ts";
 import { api } from "../lib/api.ts";
+import { boot } from "../lib/boot.ts";
+import { autoRefresh } from "../lib/refresh.ts";
 import { $, h, icon, replace } from "../lib/dom.ts";
 import { fmtTime, sexLabel } from "../lib/format.ts";
 
-await initShell("nursing");
+await boot(() => initShell("nursing"));
 
 type Task = {
   id: string;
@@ -78,5 +80,5 @@ function card(t: Task): HTMLElement {
   );
 }
 
-await load();
-setInterval(() => void load(), 10000);
+await boot(load);
+autoRefresh(load);

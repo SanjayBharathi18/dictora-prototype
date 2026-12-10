@@ -129,9 +129,55 @@ export function $(sel: string, root: ParentNode = document): HTMLElement {
   return el;
 }
 
+const FOCUSABLE = "button, input, select, textarea, a[href], summary, [tabindex]";
+
+/** What identifies a control across re-renders: its id, or its kind, label, text and row. */
+function focusKey(el: Element): string {
+  if (el.id) return `#${el.id}`;
+  const row = el.closest("[data-rx], [data-item], [data-id]");
+  const rowId =
+    row?.getAttribute("data-rx") ?? row?.getAttribute("data-item") ?? row?.getAttribute("data-id") ?? "";
+  const label = el.getAttribute("aria-label") ?? "";
+  return [
+    el.tagName,
+    el.getAttribute("name") ?? "",
+    label,
+    (el.textContent ?? "").trim().slice(0, 60),
+    rowId,
+  ].join("|");
+}
+
+/**
+ * Re-renders `el`. A control inside it that had keyboard focus gets it back in the new content, with
+ * its caret, so a keyboard user is not thrown back to the top of the page (BUG-058).
+ */
 export function replace(el: Element, ...children: (Child | Child[])[]): void {
+  const active = document.activeElement;
+  const had = active && active !== document.body && el.contains(active) ? active : null;
+  let key = "";
+  let nth = 0;
+  let caret: [number, number] | null = null;
+  if (had) {
+    key = focusKey(had);
+    nth = [...el.querySelectorAll(FOCUSABLE)].filter((x) => focusKey(x) === key).indexOf(had);
+    if (had instanceof HTMLInputElement || had instanceof HTMLTextAreaElement)
+      caret = [had.selectionStart ?? 0, had.selectionEnd ?? 0];
+  }
   el.replaceChildren();
   append(el, children);
+  if (!had) return;
+  const same = [...el.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => focusKey(x) === key);
+  const next = same[nth] ?? same[0];
+  if (!next) return;
+  next.focus({ preventScroll: true });
+  if (caret && (next instanceof HTMLInputElement || next instanceof HTMLTextAreaElement)) {
+    const len = next.value.length;
+    try {
+      next.setSelectionRange(Math.min(caret[0], len), Math.min(caret[1], len));
+    } catch {
+      /* this input type has no caret */
+    }
+  }
 }
 
 export function param(name: string): string | null {
