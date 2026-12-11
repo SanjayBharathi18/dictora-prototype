@@ -156,7 +156,7 @@ export function resetDemo(d: SeedDeps): void {
 }
 
 /** All the demo data: the Round 2 patients and visits, then the platform (CH-09), then each feature. */
-export function seed(d: SeedDeps): void {
+function seed(d: SeedDeps): void {
   d.db.transaction(() => {
     seedRound2(d.repos);
     seedPlatform(d);

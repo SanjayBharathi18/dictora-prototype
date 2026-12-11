@@ -386,8 +386,8 @@ test("vitals: temperature also accepts the °C/°F conversion of a spoken number
   assert.deepEqual(off.warnings, ["Vitals: couldn't find temperature 101.6 °F in what was said — check"]);
 });
 
-test("golden: every scripted demo stage passes ground() unchanged", () => {
-  const dx = `${DEMO.examine} ${DEMO.diagnose}`; // the tour files one dictation into both stages
+test("golden: every stage of the sample consultation passes ground() unchanged", () => {
+  const dx = `${DEMO.examine} ${DEMO.diagnose}`; // the Diagnosis tab files one dictation into both stages
   const cases: [StageName, string, ReturnType<typeof rulesFor>][] = [
     ["qa", renderTranscript(DEMO.talk), DEMO.qaOutput],
     ["findings", dx, rulesFor("findings", dx)],
@@ -405,7 +405,7 @@ test("golden: every scripted demo stage passes ground() unchanged", () => {
     assert.deepEqual(warnings, [], `${stage}: ${input.slice(0, 30)}`);
     assert.deepEqual(raw, before, "ground() does not change its input");
   }
-  // Not vacuous: the fixtures do fill every section the tour shows.
+  // Not vacuous: the fixtures do fill every section of the note.
   const qa = cases[0]![2] as LlmQa;
   assert.equal(qa.items.length + qa.turns.length, 12);
   assert.equal((cases[1]![2] as LlmFindings).exam.length, 4);
@@ -418,7 +418,7 @@ test("golden: every scripted demo stage passes ground() unchanged", () => {
   assert.equal((cases[6]![2] as LlmPlan).rx.length + (cases[7]![2] as LlmPlan).rx.length, 2);
 });
 
-test("golden (live stand-in): the plan prompt's worked example for the tour dictation passes unchanged", () => {
+test("golden (live stand-in): the plan prompt's worked example for the sample dictation passes unchanged", () => {
   // prompts/runtime/plan.md shows this output for (almost) DEMO.plan, so live mode returns much the same.
   const llm: LlmPlan = {
     rx: [

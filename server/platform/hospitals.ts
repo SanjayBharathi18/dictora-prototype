@@ -6,8 +6,8 @@ import type { Doctor, DoctorListItem, Hospital } from "../../shared/schemas/plat
 
 /**
  * Hospitals and doctors (CH-09, B8). All are fictional and flagged `demo`. The env clinic and
- * doctor become `h-default` and `d-default` at every boot, so the Round 2 flows and the Hindi tour
- * keep working unchanged (B6): with no doctor signed in, everything is at the default hospital.
+ * doctor become `h-default` and `d-default` at every boot, so the Round 2 flows keep working
+ * unchanged (B6): with no doctor signed in, everything is at the default hospital.
  */
 export const DEFAULT_HOSPITAL_ID = "h-default";
 export const DEFAULT_DOCTOR_ID = "d-default";

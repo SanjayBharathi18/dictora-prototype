@@ -15,8 +15,6 @@ export type DictationBox = {
   /** Words the mic has settled on; added after the earlier ones. */
   addFinal(text: string): void;
   submitNow(source: DictationSource): Promise<void>;
-  /** Types the text, submits it, and resolves once the submit handler has finished (BUG-014). */
-  type(text: string, source: DictationSource, msPerChar?: number): Promise<void>;
 };
 
 export function createDictationBox(opts: {
@@ -109,16 +107,5 @@ export function createDictationBox(opts: {
       textarea.value = live.final(text);
     },
     submitNow: submit,
-    async type(text, source, msPerChar = 18) {
-      textarea.focus({ preventScroll: true });
-      textarea.value = "";
-      live.reset();
-      for (const ch of text) {
-        textarea.value += ch;
-        await new Promise((r) => setTimeout(r, msPerChar));
-      }
-      await new Promise((r) => setTimeout(r, 300));
-      await submit(source);
-    },
   };
 }

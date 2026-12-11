@@ -396,7 +396,7 @@ test("BUG-078: a brand of 3 characters or fewer counts near a form word, strengt
   assert.equal(r.brand, "Pan");
 });
 
-// The scripted demo must parse exactly as before (shared/demo/script.ts DEMO.plan, allergyTry, fix).
+// The sample consultation must parse exactly as before (shared/demo/script.ts DEMO.plan, allergyTry, fix).
 test("demo: plan, allergy try and fix parse as before", () => {
   const plan = parsePlan(
     "Paracetamol 650 one tablet twice daily after food for 5 days. Cetirizine 10 at night. Get CBC and throat swab. Give injection diclofenac 75 IM stat. Warm saline gargles, plenty of fluids. Review after 5 days, earlier if fever persists.",
