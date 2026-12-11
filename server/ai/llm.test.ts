@@ -137,3 +137,45 @@ test("BUG-098: the caller's signal stops the chain", async () => {
   assert.ok(performance.now() - t0 < 1000);
   assert.deepEqual(f.models, ["m1"]);
 });
+
+test("CH-11/CH-13: photos and PDFs go inline after the prompt, with a longer budget", async () => {
+  let sent: unknown = null;
+  const f = fakeFetch(() => geminiJson({ ok: true }));
+  const spy = (async (url: string | URL | Request, init?: RequestInit) => {
+    sent = JSON.parse(String(init!.body));
+    return f.fn(url, init);
+  }) as typeof fetch;
+  const cfg = loadConfig({
+    GEMINI_API_KEY: ["test", "only"].join("-"),
+    LLM_MODEL: "m1",
+  } as NodeJS.ProcessEnv);
+  const llm = createLlm(cfg, { fetch: spy });
+  assert.ok(llm);
+  const out = await llm({
+    system: "s",
+    user: "read this",
+    schema: Out,
+    label: "read_upload",
+    images: [{ mime: "image/jpeg", base64: "AAAA" }],
+  });
+  assert.deepEqual(out, { ok: true });
+  const parts = (sent as { contents: { parts: unknown[] }[] }).contents[0]!.parts;
+  assert.deepEqual(parts, [{ text: "read this" }, { inlineData: { mimeType: "image/jpeg", data: "AAAA" } }]);
+  assert.ok(budgetFor("read_upload").firstMs > budgetFor("plan").firstMs);
+});
+
+test("CH-11: an unsupported file type is refused before any call", async () => {
+  const f = fakeFetch(() => geminiJson({ ok: true }));
+  const llm = llmWith(f);
+  await assert.rejects(
+    llm({
+      system: "s",
+      user: "u",
+      schema: Out,
+      label: "read_upload",
+      images: [{ mime: "image/gif", base64: "R0lG" }],
+    }),
+    LlmUnusable,
+  );
+  assert.deepEqual(f.models, []);
+});
