@@ -4,9 +4,11 @@ import type { Limits } from "../guard.ts";
 import { requireAccess } from "../auth/guard.ts";
 import { createAccounts } from "../platform/accounts.ts";
 import { createAssistant, type Asker } from "../patient/assistant.ts";
+import { createEducation } from "../patient/education.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import {
   AskInput,
+  EducationInput,
   FeelingInput,
   type AskReply,
   type RepliesResponse,
@@ -15,6 +17,8 @@ import {
 
 /** Room for the speech service, the intent call, the ask engine and a translation, each under its own timeout. */
 const ASK_MS = 45_000;
+/** MedlinePlus (5 s), the summary and its translation. */
+const EDUCATION_MS = 35_000;
 
 /**
  * CH-12 (P2 · talk to my prescription): her questions to the assistant, and the doctor inbox. Every
@@ -24,6 +28,7 @@ export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
   const accounts = createAccounts(d.db);
   const assistant = createAssistant(d);
+  const education = createEducation(d);
 
   /** Who asks, for whom, and the language she reads: `?lang=`, else the account's, else her own. */
   const asker = (c: Context, signal: AbortSignal = c.req.raw.signal): Asker => {
@@ -55,6 +60,14 @@ export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {
     const who = asker(c, deadline(c, ASK_MS));
     const input = await body(c, AskInput);
     const out: AskReply = await assistant.ask(who, input);
+    return c.json(out);
+  });
+
+  // Her yes or no to "Search trusted health sites?" (asked each time).
+  r.post("/me/patients/:pid/thread/:qid/education", async (c) => {
+    const who = asker(c, deadline(c, EDUCATION_MS));
+    const input = await body(c, EducationInput);
+    const out: RepliesResponse = { replies: await education.answer(who, c.req.param("qid"), input) };
     return c.json(out);
   });
 

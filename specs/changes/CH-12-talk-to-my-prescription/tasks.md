@@ -36,7 +36,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
     forward, other; feelings; since-thread; 401/403.
   - Satisfies: R1.3, R2.2, R3.1, R3.4, R4.1–R4.4, R7.1, R7.2, R8.1, R8.2
 
-- [ ] **T6 — Education, opt-in**
+- [x] **T6 — Education, opt-in**
   - Files: `server/patient/education.ts`, `server/patient/data/medlineplus.json`, `shared/patient/verify-summary.ts`
     (+ test), `prompts/runtime/platform/education.md`, routes, tests
   - Done when: offer → yes → warned saved copy (zero keys); live path with fake fetch + LLM keeps only grounded
@@ -93,3 +93,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   LLM intent; ask engine translated under the checks, else templates; forward with quotes; offer to search;
   feeling said in the ask box), the patient routes, `intent.md` and `answer.md`, and `sinceThread` /
   `sinceFeelings` (demo rows left out).
+- 2026-12-11 — T6 done: after her yes only — live: the English topic term alone to the MedlinePlus web service
+  (5 s timeout, cached a day), an LLM summary kept sentence by sentence against the fetched text, then translated
+  under the checks; zero keys or MedlinePlus down: the saved copy with the fixed title in her language, the English
+  text with a note, and the credit in the text and the source.

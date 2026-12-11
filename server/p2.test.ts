@@ -13,6 +13,7 @@ import type { Speech } from "./speech.ts";
 import { createThread } from "./patient/thread.ts";
 import { createAssistant, type Asker } from "./patient/assistant.ts";
 import { sinceFeelings, sinceThread } from "./patient/since-thread.ts";
+import { createEducation, parseHealthTopics, savedTopic } from "./patient/education.ts";
 import { addDoneVisit, daysAgo, freeToken } from "./db/seed-helpers.ts";
 import { MEENAKSHI, KARTHIK, VIKRAM, BANYAN_TREE } from "../shared/demo/meenakshi.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
@@ -463,4 +464,174 @@ test("CH-12.T5 since last visit: her questions and alerts in English (or marked)
     3,
     "the demo question is not",
   );
+});
+
+test("CH-12.T6 demo check 4, zero keys: 'What is DVT?', then yes, gives the warned, credited saved copy", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  const res = await b.call("POST", ASK, { text: "What is DVT?", method: "typed" });
+  assert.equal(res.json.question.intent, "education");
+  assert.equal(res.json.next, "offer_education");
+  assert.equal(res.json.replies[0].answerKind, "offer");
+  assert.equal(res.json.replies[0].text, t("p2.say.offerEducation", "ta-IN"));
+  const qid = res.json.question.id;
+  const url = `/api/me/patients/${PID}/thread/${qid}/education`;
+  const yes = await b.call("POST", url, { yes: true, method: "tap" });
+  assert.equal(yes.status, 200, JSON.stringify(yes.json));
+  const [a] = yes.json.replies;
+  assert.equal(a.answerKind, "education");
+  assert.equal(a.mode, "saved");
+  const lines = a.text.split("\n");
+  assert.equal(lines[0], "இது பொதுவான தகவல், உங்கள் மருத்துவரிடமிருந்து வந்தது அல்ல.");
+  assert.equal(lines[1], "ஆழ் நரம்பில் இரத்த உறைவு (DVT)");
+  assert.equal(lines[2], t("p2.say.inEnglish", "ta-IN"));
+  assert.ok(a.text.includes(savedTopic("dvt")!.summary), "the saved English text, as saved");
+  assert.equal(lines.at(-1), "ஆதாரம்: MedlinePlus, அமெரிக்க தேசிய மருத்துவ நூலகம்");
+  const src = a.sources.find((x: { type: string }) => x.type === "education");
+  assert.deepEqual(src, {
+    type: "education",
+    topicId: "dvt",
+    title: "Deep Vein Thrombosis",
+    url: "https://medlineplus.gov/deepveinthrombosis.html",
+    source: "MedlinePlus (U.S. National Library of Medicine)",
+    retrieved: "2026-12-10",
+    saved: true,
+  });
+  assert.equal((await b.call("POST", url, { yes: true, method: "tap" })).status, 409, "asked and answered");
+  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_education'"), 1);
+
+  const again = await b.call("POST", `${ASK}?lang=en-IN`, {
+    text: "What is a knee replacement?",
+    method: "typed",
+  });
+  const no = await b.call(
+    "POST",
+    `/api/me/patients/${PID}/thread/${again.json.question.id}/education?lang=en-IN`,
+    {
+      yes: false,
+      method: "voice",
+    },
+  );
+  assert.equal(no.json.replies[0].answerKind, "declined");
+  assert.equal(
+    no.json.replies[0].text,
+    "All right, I won't search. You can ask your doctor at your next visit.",
+  );
+  const record = await b.call("POST", ASK, { text: "sugar mathirai eppo?", method: "typed" });
+  const notOffered = await b.call(
+    "POST",
+    `/api/me/patients/${PID}/thread/${record.json.question.id}/education`,
+    {
+      yes: true,
+      method: "tap",
+    },
+  );
+  assert.equal(notOffered.status, 409);
+  assert.equal(notOffered.json.error.code, "not_offered");
+});
+
+const XML = `<?xml version="1.0" encoding="UTF-8"?>
+<nlmSearchResult><term>deep vein thrombosis</term><count>9</count><list num="9" start="0" per="1">
+<document rank="0" url="https://medlineplus.gov/deepveinthrombosis.html">
+<content name="title">&lt;span class="qt0"&gt;Deep&lt;/span&gt; &lt;span class="qt0"&gt;Vein&lt;/span&gt; Thrombosis</content>
+<content name="FullSummary">&lt;p&gt;Deep vein thrombosis, or DVT, is a blood clot that forms in a vein deep in the body. Most deep vein clots occur in the lower leg or thigh.&lt;/p&gt;&lt;p&gt;Common symptoms are:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Warmth and tenderness over the vein&lt;/li&gt;&lt;/ul&gt;</content>
+</document></list></nlmSearchResult>`;
+
+test("CH-12.T6 a MedlinePlus reply is read: its first topic, title and summary as plain lines", () => {
+  assert.deepEqual(parseHealthTopics(XML), {
+    title: "Deep Vein Thrombosis",
+    url: "https://medlineplus.gov/deepveinthrombosis.html",
+    summary:
+      "Deep vein thrombosis, or DVT, is a blood clot that forms in a vein deep in the body. Most deep vein clots occur in the lower leg or thigh.\nCommon symptoms are:\n- Warmth and tenderness over the vein",
+  });
+  assert.equal(parseHealthTopics("<nlmSearchResult><count>0</count></nlmSearchResult>"), null);
+  assert.equal(parseHealthTopics(XML.replace("https://medlineplus.gov", "https://evil.example")), null);
+});
+
+test("CH-12.T6 live: only the topic term goes out, with a timeout; only grounded sentences are kept, then translated", async () => {
+  const seen: { url: string; signal: AbortSignal | null | undefined; headers: unknown }[] = [];
+  const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
+    seen.push({ url: String(url), signal: init?.signal, headers: init?.headers });
+    return new Response(XML, { status: 200 });
+  }) as typeof fetch;
+  let llmInput = "";
+  const f = fakes({
+    llm: (label, user) => {
+      if (label === "p2_education") {
+        llmInput = user;
+        return {
+          sentences: [
+            {
+              text: "DVT is a blood clot that forms in a vein deep in the body.",
+              quote: "is a blood clot that forms in a vein deep in the body",
+            },
+            {
+              text: "DVT is cured by apixaban in 14 days.",
+              quote: "Most deep vein clots occur in the lower leg or thigh",
+            },
+          ],
+        };
+      }
+      return { intent: "education", english: "What is DVT?", topic: "deep vein thrombosis" };
+    },
+    translate: (text, from, to) => (from === "en-IN" && to === "ta-IN" ? `[ta] ${text}` : text),
+  });
+  const s = setup({ llm: f.llm, speech: f.speech });
+  const assistant = createAssistant(s.deps);
+  const who: Asker = {
+    patientId: PID,
+    accountId: MEENAKSHI.accountId,
+    lang: "ta-IN",
+    signal: new AbortController().signal,
+    spend: () => {},
+  };
+  const asked = await assistant.ask(who, { text: "மீனாட்சி சுந்தரம் கேட்கிறேன்: DVT என்றால் என்ன?", method: "voice" });
+  assert.equal(asked.next, "offer_education");
+  const out = await createEducation(s.deps, { fetch: fakeFetch }).answer(who, asked.question.id, {
+    yes: true,
+    method: "voice",
+  });
+  assert.equal(seen.length, 1);
+  const u = new URL(seen[0]!.url);
+  assert.equal(u.origin + u.pathname, "https://wsearch.nlm.nih.gov/ws/query");
+  assert.deepEqual([...u.searchParams.keys()].sort(), ["db", "retmax", "term"]);
+  assert.equal(u.searchParams.get("term"), "deep vein thrombosis", "the English topic term only");
+  assert.ok(!seen[0]!.url.includes("%E0"), "none of her words (no Tamil) leave the server");
+  assert.ok(seen[0]!.signal instanceof AbortSignal);
+  assert.ok(llmInput.includes("Most deep vein clots occur"), "the LLM summarises the fetched text");
+  const a = out[0]!;
+  assert.equal(a.mode, "live");
+  assert.ok(a.text.includes("[ta] DVT is a blood clot that forms in a vein deep in the body."));
+  assert.ok(!a.text.includes("apixaban"), "an ungrounded sentence is dropped");
+  assert.ok(a.text.startsWith(t("p2.say.educationWarning", "ta-IN")));
+  const src = a.sources.find((x) => x.type === "education");
+  assert.equal(src?.type === "education" && src.saved, false);
+});
+
+test("CH-12.T6 MedlinePlus slow or down: the saved copy, labelled saved", async () => {
+  const hang = (async (_url: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("timeout", "TimeoutError")));
+    })) as typeof fetch;
+  const f = fakes({ llm: () => ({ sentences: [] }) });
+  const s = setup({ llm: f.llm });
+  const assistant = createAssistant(s.deps);
+  const who: Asker = {
+    patientId: PID,
+    accountId: MEENAKSHI.accountId,
+    lang: "en-IN",
+    signal: new AbortController().signal,
+    spend: () => {},
+  };
+  const asked = await assistant.ask(who, { text: "What is DVT?", method: "typed" });
+  const started = Date.now();
+  // AbortSignal.timeout does not hold the event loop open; a server's sockets do, a test needs a timer.
+  const alive = setInterval(() => {}, 1000);
+  const out = await createEducation(s.deps, { fetch: hang, timeoutMs: 50 })
+    .answer(who, asked.question.id, { yes: true, method: "tap" })
+    .finally(() => clearInterval(alive));
+  assert.ok(Date.now() - started < 2000, "the timeout ends the wait");
+  assert.equal(out[0]!.mode, "saved");
+  assert.ok(out[0]!.text.includes("Deep vein thrombosis, or DVT, is a blood clot"));
+  assert.ok(!out[0]!.text.includes(t("p2.say.inEnglish", "en-IN")), "no 'in English' note for English");
 });
