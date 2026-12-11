@@ -86,4 +86,4 @@ sees more than 50 lakh OPD visits a year.
 | Doctors drop it if correcting is slower than writing | Voice edits ("change duration to 3 days"); tap-to-edit any cell; Wispr Flow dictation into any field; numbers shown big; rule-based parsing for speed |
 | Accuracy in strong accents, dialects, crowded rooms is unproven | Language selector + auto-detect; Wispr Flow custom dictionary; original-language text kept under each answer; measured by the "% edited" metric |
 | **Privacy** (recording consultations) | Spoken **consent** in the patient's language before recording; audio is **not stored** (text only); data stays in the hospital's own container; audit log; designed for India's **DPDP Act 2023** |
-| LLM outage or no key | Rule-based parsers + scripted demo; "Rules mode" badge |
+| LLM outage or no key | Rule-based parsers; "Rules mode" badge |

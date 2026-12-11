@@ -27,14 +27,13 @@ a big button as the backup. Typing is the last fallback.
 
 ## 2. Voice channels
 
-Dictora has three ways to get speech in and one way out. Code hides them behind
+Dictora has two ways to get speech in and one way out. Code hides them behind
 one seam, `VoiceSource` ([system.md](system.md) §5).
 
 | Channel | What it is | Who speaks | Used for |
 |---|---|---|---|
 | **A. Wispr Flow dictation** (works in every box) | The Wispr Flow desktop app types polished text into whichever text field has focus. Dictora gives every section a focused **Dictation box** that Flow writes into | Doctor | Add patient, findings, diagnosis, plan, medicines, edits, notes, commands typed by Flow ("Dictora next") |
 | **B. In-app mic** (cloud speech; Web Speech API as fallback) | Records the mic, cuts chunks at natural pauses and sends each to the cloud speech service (§9.1). Badge "Cloud speech". Without a speech key, or with `STT_PROVIDER=browser`: browser Web Speech, badge "Browser mic" | Doctor + patient (ambient) | Conversation, dictation, consent answer, read-back "yes/no", missing dose, commands |
-| **C. Scripted** | Pre-written timed transcript played as if spoken | — | Judge tour, offline demo, tests |
 | **Out: voice** | `speak(text, lang)`: cloud voice for the patient's language, browser `speechSynthesis` as fallback; English read-back on the local browser voice | App → doctor / patient | Consent prompt, read-back, patient instructions, answers to voice queries |
 
 Wispr Flow details (install, dictionary, snippets, hotkeys) and the cloud speech
@@ -53,7 +52,6 @@ Assumption: a regional doctor's patients share one language.
   patient's `preferredLanguage` instead. Changing the picker inside a consultation that
   is not confirmed saves it for this patient ("Lakshmi speaks Tamil now. The app stays in
   English.") and stops an open mic.
-- The judge tour always uses Hindi (its scripted consultation is Hindi).
 - The mic dock shows a small chip: "Patient language: Tamil" in Q&A, or
   "Dictation → English record" in dictation tabs.
 
@@ -63,14 +61,14 @@ Assumption: a regional doctor's patients share one language.
 |---|---|---|---|---|
 | Add patient | Doctor / reception | Wispr Flow → Quick-add box | In-app mic (`en-IN`; 12 s cloud, 10 s browser) | Type in form |
 | Consent | App speaks, patient answers | Voice in patient language → in-app mic (patient lang; 7 s cloud, 6 s browser) | Doctor taps "Patient agreed (tap)" | — |
-| Q&A (conversation) | Doctor + patient | In-app mic, continuous, cloud `conversation` mode (auto-detects language, adds English) | Wispr Flow hands-free into the Conversation box | Scripted / type |
+| Q&A (conversation) | Doctor + patient | In-app mic, continuous, cloud `conversation` mode (auto-detects language, adds English) | Wispr Flow hands-free into the Conversation box | Type |
 | Diagnosis (findings + diagnosis) | Doctor | Wispr Flow or in-app mic (cloud `dictation` mode → English) → Diagnosis box | The other one | Type / vitals form |
 | Plan | Doctor | Wispr Flow or in-app mic → Plan box | The other one | Type into table |
 | Prescription | Doctor | Wispr Flow or in-app mic → Medicine box | The other one | Type into table |
 | Read-back | App speaks, doctor answers | Local English voice → in-app mic (5 s; 7 s for a missing field) | Tap ✓ Correct / Change per row | — |
 | Commands | Doctor | In-app mic or Wispr Flow text starting with "Dictora" | Hotkeys / buttons | — |
 | Patient instructions / Send | App speaks | Cloud voice in patient language | Printed text / WhatsApp message in patient language | — |
-| Intake kiosk (Tier 2) | Patient | In-app mic, patient language, one question at a time | Scripted | — |
+| Intake kiosk (Tier 2) | Patient | In-app mic, patient language, one question at a time | — | — |
 
 ### 2.2 How Wispr Flow text is detected
 
@@ -238,9 +236,8 @@ record can't change."
 | Hold `Shift` | While the Q&A mic is open: what is said now is the patient's; release to go back to Auto |
 | `←` / `→` / `Home` / `End` | With focus on a stage tab: move between the enabled tabs (only the current tab is a Tab stop; BUG-058) |
 
-While the judge tour plays, these keys do nothing; use the tour's Pause / Exit buttons.
-While a dialog is open (for example the allergy override reason), they do nothing
-either: the dialog has the keyboard (BUG-059).
+While a dialog is open (for example the allergy override reason), these keys do nothing:
+the dialog has the keyboard (BUG-059).
 
 Do **not** bind Wispr Flow's own hotkey (default hold `Ctrl+Win` on Windows,
 `Fn` on Mac). It must reach Wispr Flow.
@@ -326,8 +323,7 @@ after all rows: speak "All medicines confirmed. Say confirm to finish."
 1. When a consultation opens without consent, the Q&A tab shows the consent card: the
    text in the patient's language (§2.0) with the English text below, and three buttons:
    **Play & listen for answer**, **Patient agreed (tap)**, **Patient declined**. Nothing
-   plays by itself (only the judge tour asks on its own). The mic button or `F2` on the
-   card also asks.
+   plays by itself. The mic button or `F2` on the card also asks.
 2. Hindi text: *"Namaste. Doctor aapki baatchit ko likhne ke liye Dictora ka
    upyog karenge. Awaaz save nahi hogi, sirf likha hua record rahega. Kya aap
    sahmat hain? Haan ya nahi boliye."*
@@ -421,7 +417,7 @@ or the patient's phone.
 | Sound-alike drug | Amber flag "Sounds like Clonidine — confirm" with "Yes, Clonazepam" and "Change to Clonidine" |
 | LLM timeout / error | Keep the rule-based result. The toast adds " (Rules mode)" and "AI unavailable — used quick rules"; the items carry the "Rules draft" tag. The header badge stays as `/api/config` says |
 | Note not saved (network down, server error) | Autosave retries (1 s, then up to 8 s apart) and the patient card shows "Not saved yet — retrying. Keep this page open." until a save works. A hidden tab saves at once; a closing page sends one last save |
-| Note changed in another tab | Three-way merge; clashes keep the other tab's version with a notice ([screens.md](screens.md) §9) |
+| Note changed in another tab | Three-way merge; clashes keep the other tab's version with a notice ([screens.md](screens.md) §8) |
 | Sound blocked by the browser (no click on the page yet) | "The browser blocked sound on this page — click anywhere on it once, then try again." Nothing pretends it was heard |
 | Wake word + a phrase that is not a command | Not a command: the words stay as content. No "didn't catch that" toast |
 | Any other failure without its own message | Toast with the server's message and hint, or "Something went wrong. Try again."; the same message at most once every 4 s; cancels stay quiet |

@@ -15,8 +15,8 @@ owns: tool roles, Wispr Flow desktop facts, cloud speech contract, LLM provider 
  │     the focused Dictora text box  ────────────┼──┐             │  /api/ai/* → LLM client ─────────┼──► Google Gemini API
  │                                                │  │  HTTPS      │       └─ rules fallback          │
  │  Dictora web app (Vite + TS)                  │  ├────────────►│  /api/speech/* → speech client ──┼──► cloud speech service
- │   • mic: cloud chunks (WAV) | Web Speech |     │  │  JSON + WAV │       (STT, translate, TTS)      │
- │          scripted (judge tour)                 │  │             │  SQLite (/data/dictora.db)      │
+ │   • mic: cloud chunks (WAV) | Web Speech       │  │  JSON + WAV │       (STT, translate, TTS)      │
+ │                                                │  │             │  SQLite (/data/dictora.db)      │
  │   • speak(): cloud voice | speechSynthesis     │──┘             │  serves dist/ (static pages)     │
  └────────────────────────────────────────────────┘                └──────────────────────────────────┘
 ```
@@ -238,12 +238,11 @@ toast says "Type, or dictate with Wispr Flow." instead.
   falls back to the rule-based parser, the toast adds "AI unavailable — used quick rules"
   and the section shows "Rules mode".
 - One request per stage per stop; no streaming.
-- `LLM_MODE`: `live` (Gemini), `rules` (no LLM; rule-based parsers), `scripted`
-  (fixture answers for the demo script). Empty: `live` if a Gemini key exists, else `rules`.
-  In `scripted` mode a stage with no fixture never calls Gemini: it uses the rules and is
-  labelled "Rules mode", never as AI output.
+- `LLM_MODE`: `live` (Gemini) or `rules` (no LLM; rule-based parsers). Empty: `live` if a Gemini key exists,
+  else `rules`. `scripted` is still accepted and files like `rules`, since no stage has a scripted answer
+  (CH-17): it never calls Gemini, and each section says "Rules mode", never AI output.
 - Header badge: "Live AI" (tooltip "Gemini structures what was said"), "Rules mode" or
-  "Scripted".
+  "Scripted" (`LLM_MODE=scripted`).
 - Contracts and prompts: [ai-pipeline.md](ai-pipeline.md), [prompts/runtime/](../prompts/runtime/).
 
 ## 4. Docker

@@ -55,9 +55,8 @@ Dictora **never suggests** a diagnosis or a medicine. It records and formats wha
 No install and no setup. Use Chrome or Edge.
 
 1. Open **[dictora-prototype-production.up.railway.app](https://dictora-prototype-production.up.railway.app/)**.
-2. Click **Start judge tour**. It walks through the whole consultation in about 3 minutes, and it needs no microphone.
-3. Or try it yourself: click **Add patient by voice** to start with a new patient (or open a waiting patient from the queue). Pick the language in **Patients speak**, allow the microphone, and go through the tabs: **Q&A → Diagnosis → Plan → Prescription → Send**.
-4. For the patient side, open `/me/` and follow the [knee journey runbook](specs/quality/knee-journey-runbook.md): Meenakshi's knee replacement in ten steps, from her son's phone to the doctor's screen.
+2. Follow the [knee journey runbook](specs/quality/knee-journey-runbook.md): Meenakshi's knee replacement in ten steps, from her son's phone (`/me/`) to the doctor's screen.
+3. Or try the doctor's consult yourself: click **Add patient by voice** to start with a new patient (or open a waiting patient from the queue). Pick the language in **Patients speak**, allow the microphone, and go through the tabs: **Q&A → Diagnosis → Plan → Prescription → Send**.
 
 All patients and data in the demo are made up.
 

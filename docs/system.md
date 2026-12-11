@@ -30,8 +30,8 @@ Dictation box (text) ──► client parseCommand() ── command? ──► r
         ▼
 Live mode only: client rules parse (instant draft, provenance "rules"; the result replaces it)
         │
-        ▼ POST /api/ai/structure {visitId, stage, text, scripted, source}
-server: zod validate → consent check (Q&A) → locked check → LLM (or rules/scripted)
+        ▼ POST /api/ai/structure {visitId, stage, text, source}
+server: zod validate → consent check (Q&A) → locked check → LLM (or rules)
         → zod validate output → grounding (drop items and values not said)
         → normalise + enrich (formulary match, LASA, allergy check, missing fields, 1-0-1)
         → return { patch: StagePatch, mode, warnings, latencyMs }
@@ -76,7 +76,7 @@ dictora/
 │  ├─ cover/     pmjay-facts pmjay-rules parse-cover format page draft-request (P3, CH-13)
 │  ├─ nearby/    item-key geo demo-stock rank send-ahead contact pincode pmjay-note (P1, CH-14; + *.test.ts)
 │  ├─ similar/   similarity features match masking explain (P5, CH-15)
-│  └─ demo/      script.ts (judge-tour consultation + scripted Q&A) meenakshi.ts (the knee-journey cast and GP visits)
+│  └─ demo/      script.ts (the Round 2 sample consultation the tests use; renderTranscript) meenakshi.ts (the knee-journey cast and GP visits)
 │                knee-journey.ts (the two visits of the After surgery demo step, CH-16)
 ├─ server/
 │  ├─ main.ts  app.ts  config.ts  http.ts  log.ts     (+ app.test.ts: API end-to-end)
@@ -96,14 +96,14 @@ dictora/
 │  ├─ cover/   pmjay.ts (P3 service) packages.ts + pmjay-packages.json read-card.ts panel.ts (CH-13)
 │  ├─ nearby/  pharmacies.ts (P1 service) reference.ts data/ (JSON + licence README) (CH-14)
 │  ├─ similar/ similar.ts features.ts panel.ts (P5, CH-15)
-│  ├─ ai/      llm.ts (Gemini client; text, photos and PDFs) stage-runner.ts (live/rules/scripted + grounding) instructions.ts quick-add.ts prompt-input.ts prompts.ts platform-prompts.ts
-│  └─ routes/  patients.ts visits.ts speech.ts auth.ts me.ts   (config, demo reset/tour are in app.ts)
+│  ├─ ai/      llm.ts (Gemini client; text, photos and PDFs) stage-runner.ts (live/rules + grounding) instructions.ts quick-add.ts prompt-input.ts prompts.ts platform-prompts.ts
+│  └─ routes/  patients.ts visits.ts speech.ts auth.ts me.ts   (config and the demo reset are in app.ts)
 │              p4-share p4-sources p2-assistant p3-cover p1-nearby p5-similar   (one router per feature, CH-09 scaffold)
 │              demo-journey.ts (the knee journey's demo steps, CH-16)
 ├─ scripts/   secrets-check.ts (npm run secrets:check) juror-probe.ts (npm run probe)
 ├─ e2e/       patient-today.spec.ts (Playwright, one browser path; npm run test:e2e, CH-16)
 └─ src/                                          ← Vite root
-   ├─ index.html + home/main.ts   queue, add patient by voice, stats, judge tour start
+   ├─ index.html + home/main.ts   queue, add patient by voice, stats
    ├─ consult/   tabs Q&A (consent → talk) → Diagnosis → Plan → Prescription (read-back, confirm) → Send
    │             store (autosave) merge (409 three-way merge) structure-queue last-added render
    ├─ print/     A5 Rx · lab slip · nursing sheet · patient sheet (?doc=rx|lab|nursing|patient)
@@ -117,7 +117,7 @@ dictora/
    ├─ inbox/     the doctor inbox (CH-12): inbox-view (alerts, questions, the reply with its preview) inbox-text
    ├─ pharmacy/  nursing/
    ├─ voice/     dictation-box burst (Wispr Flow burst detection) live-text cloud (chunked mic → /api/speech) level (noise gate) stt-fallback webspeech speak mic-dock mic-errors (mic error → title + hint) scripted earcons
-   ├─ lib/       dom api boot (start-up error card) shell (header, "Patients speak" picker, Shared record, Inbox + count) coach toast format prefs refresh (board auto-refresh) share-link
+   ├─ lib/       dom api boot (start-up error card) shell (header, "Patients speak" picker, Shared record, Inbox + count) toast format prefs refresh (board auto-refresh) share-link
    ├─ styles/    tokens base components home consult boards print
    └─ public/    favicon.svg me.webmanifest me-icon.svg (the patient app is installable)
 ```
@@ -378,9 +378,9 @@ accepts `Idempotency-Key`: a repeat with the same key gets the first answer back
 | `POST /api/visits/:id/consent` | `{ given, method: "voice"\|"tap", language, transcript }` → `Visit` | Audit `consent`. `409 locked` once the visit is done |
 | `POST /api/visits/:id/segments` | `SegmentInput[]` (≤ 200; each may carry `english`, ≤ 4000 chars, nullable) → `{ ok, count }` | Needs consent (`409 consent_required`). Stored in one transaction. The client posts each line as it is said |
 | `GET /api/visits/:id/segments` | → `{ segments: { speaker, lang, text, english, source, at }[] }` | Ordered by `at`, then by insert order. 404 for an unknown visit. The consult page rebuilds the transcript with it after a reload (BUG-022) |
-| `PUT /api/visits/:id/note` | `{ note, version }` → `{ version }` | `409 version_conflict` with the current `version` → the client runs a three-way merge ([screens.md](screens.md) §9). `409 locked` when confirmed |
+| `PUT /api/visits/:id/note` | `{ note, version }` → `{ version }` | `409 version_conflict` with the current `version` → the client runs a three-way merge ([screens.md](screens.md) §8). `409 locked` when confirmed |
 | `POST /api/visits/:id/audit` | `{ type, payload ≤ 2 KB }` → `{ ok }` | `type`: `edit`, `delete`, `readback_yes`, `readback_no`, `readback_skip`, `override`, `print`, `play_patient`, `dictation`, `command`, `send_rx`. 404 for an unknown visit |
-| `POST /api/ai/structure` | `{ visitId, stage: "qa"\|"findings"\|"diagnosis"\|"plan", text ≤ 20000, scripted?, source? }` → `{ patch: StagePatch, mode, warnings[], latencyMs }` | The core; see [ai-pipeline.md](ai-pipeline.md). Q&A needs consent (`409 consent_required`); a confirmed note answers `423 locked`. Audits `ai_fill` / `rules_fill` / `scripted_fill` and `dictation` |
+| `POST /api/ai/structure` | `{ visitId, stage: "qa"\|"findings"\|"diagnosis"\|"plan", text ≤ 20000, source? }` → `{ patch: StagePatch, mode, warnings[], latencyMs }` | The core; see [ai-pipeline.md](ai-pipeline.md). `mode` is `live` or `rules`; an old `scripted` flag is accepted and ignored. Q&A needs consent (`409 consent_required`); a confirmed note answers `423 locked`. Audits `ai_fill` / `rules_fill` and `dictation` |
 | `POST /api/ai/instructions` | `{ visitId, language }` → `{ text, mode: "cached"\|"live"\|"translated"\|"template" }` | Patient-language instructions, cached in the note. `409 not_confirmed` until the note is confirmed |
 | `POST /api/visits/:id/confirm` | `{ overrides?: { itemId, override }[], version? }` → `{ visit, shareCode, shareUrl }` | Gates in [concept.md](concept.md) §5. `422 blocked` with `blocking: { itemId, kind, field, message }[]`; `409 version_conflict` (with `version`) when `version` is not the note's current one; `409 locked` when already confirmed. An allergy override needs a reason of ≥ 3 characters (else `400 invalid_body`). One transaction: override audits, lock, `done`, share code, nursing tasks, audit `confirm`. `durationSeconds` is null when the visit was never started, else at least 1 |
 | `POST /api/visits/:id/mark` | `{ field: "dispensed"\|"teachback" }` → `Visit` | Pharmacy buttons; each time is set once |
@@ -393,8 +393,7 @@ accepts `Idempotency-Key`: a repeat with the same key gets the first answer back
 | `POST /api/speech/speak` | `{ text ≤ 3000, lang }` → `{ audios: base64 WAV[], mime }` | Cloud TTS. `503 speech_unavailable` when TTS is off |
 | `POST /api/speech/translate` | `{ text ≤ 3000, from, to }` → `{ text }` | |
 | `GET /api/config` | → `{ llmMode, sttProvider: "cloud"\|"browser", tts, defaultPatientLanguage, demo, hosted, publicUrl, clinic, doctor, signedInDoctor }` | Page badges, patient-language default. `hosted` = `PUBLIC_URL` or `RAILWAY_PUBLIC_DOMAIN` is set. `publicUrl` is null when not hosted |
-| `POST /api/demo/tour` | → `{ patient, tokenNo }` or `409 demo_patient_missing` | The demo patient (Ramesh) and a free token for today: 14, or 901+ when 14 is taken. Deletes nothing, so tours on a shared link never touch another judge's visit. Only when `DEMO_MODE=on` (else 404) |
-| `POST /api/demo/reset` | → `{ ok }` | Deletes all rows and re-seeds the demo data, in one transaction. Only when `DEMO_MODE=on` (else 404). Hosted: needs header `x-demo-admin` equal to `DEMO_ADMIN_CODE`, else `403 admin_only` |
+| `POST /api/demo/reset` | → `{ ok }` | Deletes all rows and re-seeds the demo data, in one transaction. Only when `DEMO_MODE=on` (else 404). Hosted: needs header `x-demo-admin` equal to `DEMO_ADMIN_CODE`, else `403 admin_only`. No page calls it; for operations and tests, next to `npm run seed` |
 | `POST /api/auth/otp` | `{ phone }` → `{ ok, expiresInSec, demoCode? }` | CH-09. Phone normalised to 10 digits. 3 codes per phone and 20 per client per 10 min; 30 verify tries per client per 10 min (`429 rate_limited`). `demoCode` only when `DEMO_MODE=on` (shown as "Demo code"); otherwise `503 sms_unavailable` |
 | `POST /api/auth/verify` | `{ phone, code }` → `{ account, profiles }` + `dx_pat` cookie | Creates the account, links patients with that phone as `self`. `400 otp_invalid` (with `attemptsLeft`), `400 otp_expired`. Cookie: httpOnly, SameSite=Lax, path `/api`, `Secure` when hosted, 30 days |
 | `POST /api/auth/logout` | → `{ ok }` | Ends the patient session |
@@ -498,7 +497,7 @@ followUp, referral }`. Items carry ids, provenance and their flags.
 | 409 | `version_conflict` | Stale note version on `PUT /note` or confirm; extra `version` |
 | 409 | `token_taken` | Token already used today by another patient |
 | 409 | `not_confirmed` | Patient instructions asked for before confirm |
-| 409 | `demo_patient_missing` | Tour started without the demo patient; After surgery without Meenakshi, Banyan Tree or Dr Vikram (CH-16) |
+| 409 | `demo_patient_missing` | After surgery without Meenakshi, Banyan Tree or Dr Vikram (CH-16) |
 | 409 | `share_used` / `code_expired` / `share_not_pending` / `share_closed` | Share already claimed / code older than 15 min / answer to a share not waiting for one / revoke of a closed share (CH-10) |
 | 409 | `not_offered` / `not_forwardable` / `preview_stale` | Education answer for a question that was not offered it / forward of an emergency or an already forwarded question / a reply's translation without a matching preview (CH-12) |
 | 409 | `too_many_uploads` / `not_readable` / `already_read` / `recording_closed` | 50 uploads / read asked for a demo, ABHA or open item / read twice / lines after finish (CH-11) |
@@ -526,7 +525,7 @@ followUp, referral }`. Items carry ids, provenance and their flags.
 ```ts
 // src/voice/voice-source.ts
 export type VoiceSource = {
-  kind: "cloud" | "webspeech" | "wispr-desktop" | "scripted";
+  kind: "cloud" | "webspeech" | "wispr-desktop";
   start(opts: { lang: string; mode: "conversation" | "dictation" | "answer"; signal: AbortSignal }): void;
   stop(): void;
   on(event: "interim" | "final" | "level" | "state" | "error", cb: (e: any) => void): () => void;
@@ -538,7 +537,7 @@ export function speak(text: string, lang: string, opts?: { rate?: number; signal
 export function canSpeak(lang: string): Promise<boolean>;   // cloud voice or installed browser voice
 // server/ai/stage-runner.ts
 export type StageRunner = (stage: Stage, input: StageInput, signal: AbortSignal) => Promise<StageResponse>;
-// implementations: live (Gemini), rules, scripted
+// implementations: live (Gemini), rules
 // server/speech.ts
 export type Speech = { transcribe(audio, mode, hint); speak(text, lang); translate(text, from, to, signal?) };
 ```
@@ -557,12 +556,12 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
 | `DATA_DIR` | `./data` (`/data` in Docker) | SQLite location |
 | `PUBLIC_URL` | empty | Base of share/QR links. Empty → `https://$RAILWAY_PUBLIC_DOMAIN` if set. With neither, the pages build the link from the address they were opened with (`/api/config` `publicUrl` is null), and confirm's `shareUrl` says `http://localhost:$PORT` |
 | `RAILWAY_PUBLIC_DOMAIN` | set by Railway | Used for share links when `PUBLIC_URL` is empty |
-| `DEMO_MODE` | `on` | Seed demo queue on empty DB; show judge tour; allow `/api/demo/reset`. On/off values are case-insensitive (`on`, `off`, `true`, `false`, `yes`, `no`, `1`, `0`) |
+| `DEMO_MODE` | `on` | Seed demo queue on empty DB; allow `/api/demo/reset`. On/off values are case-insensitive (`on`, `off`, `true`, `false`, `yes`, `no`, `1`, `0`) |
 | `DEMO_ADMIN_CODE` | empty | Code for `POST /api/demo/reset` on a hosted deployment (header `x-demo-admin`). Empty → reset is refused there. Local runs need no code |
 | `LOG_LEVEL` | `info` | `error` keeps errors only; `warn` (or `warning`) drops info lines; any other value, `debug` included, logs everything. Case-insensitive |
 | `TRUST_PROXY` | `railway` on Railway, else `off` | Which header names the client for rate limits: `railway` = `X-Real-IP`; `on` = the right-most `X-Forwarded-For` hop (a generic proxy); `off` = the socket address. The raw `X-Forwarded-For` is never trusted (BUG-041) |
 | `USE_BUILTIN_KEYS` | — | **Deprecated, ignored** (the committed speech key was removed, BUG-001). Logs `config_deprecated` at startup |
-| `LLM_MODE` | empty | `live` \| `rules` \| `scripted`. Empty → `live` if a Gemini key exists, else `rules` |
+| `LLM_MODE` | empty | `live` \| `rules` \| `scripted`. Empty → `live` if a Gemini key exists, else `rules`. `scripted` now files like `rules` (no stage has a scripted answer since CH-17); only the header badge differs |
 | `GEMINI_API_KEY` | empty | Google Gemini. Never committed: set it in `.env` or the host's variables. Empty → Rules mode |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | First model tried |
 | `LLM_FALLBACK_MODELS` | `gemini-3.1-flash-lite,gemini-3.8-flash` | Tried in order on a busy or missing model, a timeout or invalid JSON. Rules: [integration.md](integration.md) §3 |
@@ -656,8 +655,8 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
 | Browser modules (`node --test`, `src/**/*.test.ts`) | Pure client modules: merge, structure queue, delete-last, share link, burst detection, live text, noise gate, STT fallback, Web Speech restarts, cloud recorder start/stop and chunk timeouts, mic error messages |
 | Server | Routes with an in-memory SQLite; LLM client and model chain with a fake fetch; speech client and its error mapping; rate limits; logging; quick-add grounding; stage runner; 409 version conflict; confirm 422; patient PATCH changes only sent fields |
 | Platform (server) | One file per feature: `platform.test.ts` (accounts, profiles, record, doses, the scaffold, CH-09), `p4share.test.ts` (share, brief, ask, panels, CH-10), `p4sources.test.ts` (CH-11), `p2.test.ts` (ask, emergencies, forwards, inbox, education, CH-12), `cover.test.ts` (CH-13), `nearby.test.ts` (P1 routes, ranking, demo-stock guarantees, CH-14), `similar.test.ts` (CH-15), `demo-journey.test.ts` (start state, After surgery, CH-16) |
-| Journey (`server/journey.test.ts`) | The knee journey's ten beats as API calls on one zero-key app, in order, then revoke → 403 and the Hindi tour ([runbook](../specs/quality/knee-journey-runbook.md) §3) |
+| Journey (`server/journey.test.ts`) | The knee journey's ten beats as API calls on one zero-key app, in order, then revoke → 403 ([runbook](../specs/quality/knee-journey-runbook.md) §3) |
 | Patient app strings (`src/me/strings.test.ts`) | Every key of every dictionary in all 7 languages with the same placeholders; every key the patient app names is in a dictionary |
 | Scripts | `scripts/secrets-check.test.ts`; `scripts/juror-probe.test.ts` runs the juror probe against the app with zero keys |
-| E2E (Playwright, Chromium) | `npm run test:e2e` (not in `npm test`): `e2e/patient-today.spec.ts`, Karthik signs in with the demo code → Amma → her record → a visit → its instructions → "Taken" by tap. Its own server on `E2E_PORT` (default 8126), its own data folder, reset by the spec, zero keys. Not built: the judge tour end to end (CH-08) |
+| E2E (Playwright, Chromium) | `npm run test:e2e` (not in `npm test`): `e2e/patient-today.spec.ts`, Karthik signs in with the demo code → Amma → her record → a visit → its instructions → "Taken" by tap. Its own server on `E2E_PORT` (default 8126), its own data folder, reset by the spec, zero keys |
 | Manual | Cloud mic in Hindi, Tamil + English (conversation and dictation); Browser-mic fallback; Wispr Flow dictation into each Dictation box; cloud and browser voices on Windows + Android Chrome |
