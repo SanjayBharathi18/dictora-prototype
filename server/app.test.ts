@@ -234,19 +234,24 @@ test("keys: every key comes from the environment; zero keys means rules + browse
   const legacy = loadConfig({ USE_BUILTIN_KEYS: "on" } as NodeJS.ProcessEnv);
   assert.equal(legacy.sttProvider, "browser");
   assert.deepEqual(legacy.deprecated, ["USE_BUILTIN_KEYS"]);
+  // The scripted mode is gone (A9): an old .env that still asks for it starts in rules mode, and is reported.
+  const scripted = loadConfig({ LLM_MODE: " Scripted ", GEMINI_API_KEY: "test-key" } as NodeJS.ProcessEnv);
+  assert.equal(scripted.llmMode, "rules");
+  assert.deepEqual(scripted.deprecated, ["LLM_MODE"]);
 });
 
 test("config: on/off and mode values are case-insensitive (BUG-081)", () => {
   const c = loadConfig({
     DEMO_MODE: "OFF",
     TTS: " On ",
-    LLM_MODE: "Scripted",
+    LLM_MODE: "Rules",
+    GEMINI_API_KEY: "test-key",
     STT_PROVIDER: "BROWSER",
     LLM_THINKING: "Medium",
   } as NodeJS.ProcessEnv);
   assert.equal(c.DEMO_MODE, false);
   assert.equal(c.TTS, true);
-  assert.equal(c.llmMode, "scripted");
+  assert.equal(c.llmMode, "rules");
   assert.equal(c.sttProvider, "browser");
   assert.equal(c.LLM_THINKING, "medium");
   assert.equal(loadConfig({ DEMO_MODE: "ON" } as NodeJS.ProcessEnv).DEMO_MODE, true);

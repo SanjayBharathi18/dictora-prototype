@@ -28,7 +28,7 @@ const Env = z.object({
   // Deprecated (BUG-001): the committed speech key was removed. Accepted and ignored, with a warning.
   USE_BUILTIN_KEYS: z.string().optional(),
   // LLM (Google Gemini)
-  LLM_MODE: lower(z.enum(["live", "rules", "scripted", ""]).default("")),
+  LLM_MODE: lower(z.enum(["live", "rules", ""]).default("")),
   GEMINI_API_KEY: z.string().default(""),
   LLM_MODEL: z.string().default("gemini-3.5-flash-lite"),
   LLM_FALLBACK_MODELS: z.string().default("gemini-3.1-flash-lite,gemini-3.8-flash"),
@@ -68,12 +68,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   const blanksRemoved = Object.fromEntries(
     Object.entries(env).filter(([, v]) => v !== undefined && v !== ""),
   );
-  const e = Env.parse(blanksRemoved);
+  // The scripted mode was removed (A9). It already filed like rules, so an old .env that asks for it still
+  // starts, in rules mode, and the value is reported.
+  const scripted = blanksRemoved.LLM_MODE?.trim().toLowerCase() === "scripted";
+  const e = Env.parse(scripted ? { ...blanksRemoved, LLM_MODE: "rules" } : blanksRemoved);
   // Keys only come from the environment (.env or host variables). No key lives in git (C8).
   const GEMINI_API_KEY = e.GEMINI_API_KEY;
   const SPEECH_API_KEY = e.SPEECH_API_KEY;
-  const deprecated = e.USE_BUILTIN_KEYS === undefined ? [] : ["USE_BUILTIN_KEYS"];
-  const llmMode: "live" | "rules" | "scripted" = e.LLM_MODE || (GEMINI_API_KEY ? "live" : "rules");
+  const deprecated = [
+    ...(e.USE_BUILTIN_KEYS === undefined ? [] : ["USE_BUILTIN_KEYS"]),
+    ...(scripted ? ["LLM_MODE"] : []),
+  ];
+  const llmMode: "live" | "rules" = e.LLM_MODE || (GEMINI_API_KEY ? "live" : "rules");
   const sttProvider: "cloud" | "browser" = e.STT_PROVIDER || (SPEECH_API_KEY ? "cloud" : "browser");
   return Object.freeze({
     ...e,

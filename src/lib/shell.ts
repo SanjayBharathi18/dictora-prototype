@@ -71,17 +71,15 @@ function modeBadges(
 ): HTMLElement {
   const b = h("div", { class: "badges" });
   if (cfg.demo) b.append(h("span", { class: "badge", title: "Fictional patients and data" }, "Demo data"));
-  if (cfg.llmMode === "live")
-    b.append(h("span", { class: "badge live", title: "Gemini structures what was said" }, "Live AI"));
-  else if (cfg.llmMode === "rules")
-    b.append(
-      h(
-        "span",
-        { class: "badge rules", title: "No AI key: rule-based parsing (non-AI fallback)" },
-        "Rules mode",
-      ),
-    );
-  else b.append(h("span", { class: "badge scripted" }, "Scripted"));
+  b.append(
+    cfg.llmMode === "live"
+      ? h("span", { class: "badge live", title: "Gemini structures what was said" }, "Live AI")
+      : h(
+          "span",
+          { class: "badge rules", title: "No AI key: rule-based parsing (non-AI fallback)" },
+          "Rules mode",
+        ),
+  );
   b.append(
     cfg.sttProvider === "cloud"
       ? h(

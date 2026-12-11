@@ -68,9 +68,7 @@ function renderInput(stage: StageName, raw: string, patient: Patient, note: Cons
 export async function runStage(args: {
   stage: StageName;
   text: string;
-  /** Ignored: no stage has a scripted answer any more (CH-17). Requests may still send the flag. */
-  scripted?: boolean;
-  mode: "live" | "rules" | "scripted";
+  mode: "live" | "rules";
   patient: Patient;
   note: ConsultationNote;
   llm: LlmCall | null;

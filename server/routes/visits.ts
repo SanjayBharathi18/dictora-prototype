@@ -210,7 +210,6 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const res = await runStage({
       stage: input.stage,
       text: input.text,
-      scripted: input.scripted,
       mode: d.cfg.llmMode,
       patient,
       note: n.note,
