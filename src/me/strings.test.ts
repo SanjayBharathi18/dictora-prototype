@@ -4,7 +4,6 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { ui } from "../../shared/i18n/ui/core.ts";
-import { ui as journey } from "../../shared/i18n/ui/journey.ts";
 import { DICTIONARIES, duplicateKeys } from "../../shared/i18n/t.ts";
 import { LANGUAGES } from "../../shared/i18n/languages.ts";
 import { RELATIONS } from "./relations.ts";
@@ -48,8 +47,8 @@ test("keys built from a value exist for every value", () => {
   );
 });
 
-// Every dictionary, with the knee journey's (CH-16), which is not in DICTIONARIES yet (shared/i18n/t.ts).
-const ALL = [...DICTIONARIES, { feature: "journey", ui: journey }];
+// Every dictionary, the knee journey's (CH-16) included.
+const ALL = DICTIONARIES;
 const LANGS = LANGUAGES.map((l) => l.code);
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 

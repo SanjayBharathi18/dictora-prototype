@@ -6,6 +6,7 @@ import { ui as p2 } from "./ui/p2.ts";
 import { ui as p3 } from "./ui/p3.ts";
 import { ui as p1 } from "./ui/p1.ts";
 import { ui as p5 } from "./ui/p5.ts";
+import { ui as journey } from "./ui/journey.ts";
 
 /**
  * Interface text for the patient side (CH-09, C10). Every string the patient app shows or speaks
@@ -32,6 +33,7 @@ export const DICTIONARIES: readonly { feature: string; ui: Dict }[] = [
   { feature: "p3", ui: p3 },
   { feature: "p1", ui: p1 },
   { feature: "p5", ui: p5 },
+  { feature: "journey", ui: journey },
 ];
 
 /** `{name}` → vars.name. A placeholder with no value is left as it is. */

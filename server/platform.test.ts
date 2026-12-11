@@ -757,7 +757,7 @@ test("CH-09 scaffold: each feature's router, seed, migrations, strings and panel
   // Strings: one dictionary per feature.
   assert.deepEqual(
     DICTIONARIES.map((x) => x.feature),
-    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5"],
+    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5", "journey"],
   );
   // Panels (CH-15, CH-13): the server side exists for CH-10 to call.
   assert.equal(typeof similarPanel, "function");
