@@ -12,9 +12,10 @@ import {
   type CoverItem,
   type CoverVisit,
 } from "../../shared/cover/pmjay-rules.ts";
+import { ITEM_SOURCE } from "../../shared/record/item-label.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
-import { RecordItemKind, type SourceKey } from "../../shared/schemas/platform.ts";
+import { RecordItemKind } from "../../shared/schemas/platform.ts";
 import {
   CaptureMethod,
   CoverScheme,
@@ -60,13 +61,6 @@ type ItemRow = {
   extract_json: string | null;
   hidden: number;
   created_at: string;
-};
-
-const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
-  upload: "ai_read_upload",
-  recording: "patient_recording",
-  abha: "abha_demo",
-  guest_note: "guest_note",
 };
 
 export type AnswerInput = {
@@ -254,8 +248,8 @@ export function createCover(d: Deps) {
               id: r.id,
               title: r.title,
               date: r.item_date,
-              label: sourceLabel(ITEM_LABEL[kind.data], meta, lang),
-              labelEn: sourceLabel(ITEM_LABEL[kind.data], meta, "en-IN").text,
+              label: sourceLabel(ITEM_SOURCE[kind.data], meta, lang),
+              labelEn: sourceLabel(ITEM_SOURCE[kind.data], meta, "en-IN").text,
               extract: parseExtract(r.extract_json),
             },
           ];

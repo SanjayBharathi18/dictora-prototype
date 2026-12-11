@@ -9,6 +9,7 @@ import type {
 import type { RecordItemKind, SourceKey } from "../schemas/platform.ts";
 import type { RecordSource } from "../schemas/patient.ts";
 import { rxInstructionLine } from "../i18n/instructions.ts";
+import { ITEM_SOURCE } from "../record/item-label.ts";
 import { normalizeForRules, phraseRe } from "./phrases.ts";
 
 const r = String.raw;
@@ -103,13 +104,6 @@ export type RecordLine = {
   sourceKey: SourceKey;
 };
 
-const ITEM_KEY: Record<RecordItemKind, SourceKey> = {
-  upload: "ai_read_upload",
-  recording: "patient_recording",
-  abha: "abha_demo",
-  guest_note: "guest_note",
-};
-
 /** "Come back after 4 weeks", "after the orthopaedic opinion", as written. */
 function followUpText(fu: FollowUp): string {
   const after =
@@ -168,7 +162,7 @@ export function recordLines(data: RecordData): RecordLine[] {
       itemId: it.itemId,
       text: line,
       quote: line,
-      sourceKey: ITEM_KEY[it.kind],
+      sourceKey: ITEM_SOURCE[it.kind],
     });
   }
   return lines;

@@ -5,14 +5,8 @@ import type { BriefSource, LineMode, OpenLoop } from "../schemas/record.ts";
 import { visitChunkId } from "./chunks.ts";
 import { labelDate, sourceLabel } from "./provenance.ts";
 import { sameTest, testKey } from "./test-names.ts";
-import {
-  ITEM_SOURCE,
-  itemDay,
-  itemLabel,
-  type RecordItem,
-  type RecordView,
-  type RecordVisit,
-} from "./view.ts";
+import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
+import { ITEM_SOURCE, itemLabel } from "./item-label.ts";
 
 /**
  * Open loops (CH-10.R4, P4.4): only what earlier visits left open, never the AI's own ideas (C1).

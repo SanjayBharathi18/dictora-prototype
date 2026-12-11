@@ -4,13 +4,8 @@ import type { Deps } from "../http.ts";
 import { createHospitals } from "../platform/hospitals.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
-import {
-  itemDay,
-  itemLabel,
-  type RecordItem,
-  type RecordView,
-  type RecordVisit,
-} from "../../shared/record/view.ts";
+import { itemLabel } from "../../shared/record/item-label.ts";
+import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "../../shared/record/view.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
 import type { AskAudience } from "../../shared/schemas/ask.ts";
 import { RecordItemKind, type TimelineEntry } from "../../shared/schemas/platform.ts";
