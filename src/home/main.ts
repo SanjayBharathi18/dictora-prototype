@@ -2,10 +2,9 @@ import "../styles/home.css";
 import { initShell, useBrowserMic } from "../lib/shell.ts";
 import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
-import { $, h, icon, param, replace } from "../lib/dom.ts";
+import { $, h, icon, replace } from "../lib/dom.ts";
 import { fmtDate, fmtDuration, sexLabel } from "../lib/format.ts";
 import { toast } from "../lib/toast.ts";
-import { clearStaleTour, createCoach, handOffTour, setTour, tourLocked } from "../lib/coach.ts";
 import { createDictationBox, type DictationSource } from "../voice/dictation-box.ts";
 import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
 import { listenOnceCloud } from "../voice/cloud.ts";
@@ -13,19 +12,10 @@ import { micProblem } from "../voice/mic-errors.ts";
 import { getPatientLang } from "../lib/prefs.ts";
 import { earcon } from "../voice/earcons.ts";
 import { createSttFallback } from "../voice/stt-fallback.ts";
-import { wait } from "../voice/scripted.ts";
 import { LANGUAGES, languageName } from "../../shared/i18n/languages.ts";
 import { parseQuickAdd } from "../../shared/parse/quick-add.ts";
 import type { LlmQuickAdd } from "../../shared/schemas/llm.ts";
-import type {
-  Patient,
-  PatientSummary,
-  QueueRow,
-  QueueStats,
-  TourStart,
-  Visit,
-} from "../../shared/schemas/api.ts";
-import { DEMO } from "../../shared/demo/script.ts";
+import type { Patient, PatientSummary, QueueRow, QueueStats, Visit } from "../../shared/schemas/api.ts";
 
 const cfg = await boot(() => initShell("queue"));
 
@@ -59,10 +49,6 @@ quickMic.addEventListener("click", () => void quickListen());
 replace($("#quick-row"), h("div", { class: "grow" }, quick.el), quickMic);
 
 $("#add-btn").addEventListener("click", () => openAdd());
-const tourBtn = $("#tour-btn") as HTMLButtonElement;
-// The tour needs the demo data and /api/demo/tour (BUG-019).
-if (cfg.demo) tourBtn.addEventListener("click", () => void startTour());
-else tourBtn.hidden = true;
 
 form.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement;
@@ -81,20 +67,13 @@ for (const b of form.querySelectorAll<HTMLButtonElement>("[data-close]"))
   b.addEventListener("click", () => dialog.close());
 
 document.addEventListener("keydown", (e) => {
-  if (e.key === "F2" && dialog.open && !tourLocked()) {
+  if (e.key === "F2" && dialog.open) {
     e.preventDefault();
     void quickListen();
   }
 });
 
 await boot(load);
-// The queue never resumes a tour on its own: coming back mid-tour (or reloading) just ends it (BUG-019).
-if (clearStaleTour()) {
-  toast("The judge tour stopped. Start it again whenever you like.");
-} else if (cfg.demo && param("tour") === "1") {
-  history.replaceState(null, "", location.pathname);
-  void startTour();
-}
 
 // A signed-in demo doctor sees their own hospital's queue (CH-09.R1.4).
 if (cfg.signedInDoctor) {
@@ -468,63 +447,5 @@ async function addToQueue(startNow: boolean): Promise<Visit | null> {
     errorEl.textContent =
       err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not add the patient. Try again.";
     return null;
-  }
-}
-
-let tourRunning = false;
-
-async function startTour(): Promise<void> {
-  if (tourRunning) return; // a double-click must not run two tours (BUG-018)
-  tourRunning = true;
-  tourBtn.disabled = true;
-  let coach: ReturnType<typeof createCoach> | null = null;
-  try {
-    // The server picks the demo patient and a free token; it never deletes a visit (BUG-064, BUG-015).
-    const tour = await api<TourStart>("POST", "/demo/tour");
-    setTour(true);
-    coach = createCoach(() => location.reload());
-    await load();
-    coach.step(
-      1,
-      "A busy OPD: patients waiting with tokens. Every minute saved per patient means more patients seen before the OPD closes.",
-      "Everything that follows is driven by voice.",
-    );
-    await wait(4500);
-    await coach.gate();
-    coach.step(
-      2,
-      "Ramesh arrives. The doctor adds him by voice — Dictora fills the form and finds his old record by phone number.",
-      "Doctor dictates with Wispr Flow into the Quick-add box.",
-    );
-    openAdd();
-    coach.front();
-    await wait(800);
-    // Resolves only after quick-add and the record lookup have finished (BUG-014).
-    await quick.type(DEMO.quickAdd, "scripted", 28);
-    await wait(1200);
-    await coach.gate();
-    // Always the demo patient with the penicillin allergy, however the lookup went (BUG-015).
-    const card = [...lookupEl.querySelectorAll<HTMLElement>(".match-card")].find((c) =>
-      c.textContent?.includes(tour.patient.mrn),
-    );
-    usePatient(tour.patient, card);
-    field("tokenNo").value = String(tour.tokenNo);
-    const v = await addToQueue(false);
-    if (!v) throw new Error(errorEl.textContent || "the tour patient was not added.", { cause: "tour" });
-    await api("POST", `/visits/${v.id}/start`);
-    handOffTour(v.id);
-    location.href = `/consult/?visit=${v.id}`;
-  } catch (err) {
-    setTour(false);
-    coach?.remove();
-    tourRunning = false;
-    tourBtn.disabled = false;
-    const reason =
-      err instanceof ApiErr
-        ? `${err.message} ${err.hint}`
-        : err instanceof Error && err.cause === "tour"
-          ? err.message
-          : "try again.";
-    toast(`The tour stopped: ${reason}`, { tone: "warn" });
   }
 }

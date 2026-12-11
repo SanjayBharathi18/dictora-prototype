@@ -21,9 +21,9 @@ import { p5SimilarRoutes } from "./routes/p5-similar.ts";
 import { demoJourneyRoutes } from "./routes/demo-journey.ts";
 import { doctorSession } from "./auth/guard.ts";
 import { ensureDefaults } from "./platform/hospitals.ts";
-import { prepareTour, resetDemo } from "./db/seed.ts";
+import { resetDemo } from "./db/seed.ts";
 import { flowDictionary } from "../shared/clinical/formulary.ts";
-import type { AppConfig, TourStart } from "../shared/schemas/api.ts";
+import type { AppConfig } from "../shared/schemas/api.ts";
 
 /** Constant-time check of the demo admin code. No code configured = nobody is admin. */
 function isDemoAdmin(sent: string | undefined, code: string): boolean {
@@ -164,20 +164,6 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
     }
     resetDemo(d);
     return c.json({ ok: true });
-  });
-  api.post("/demo/tour", (c) => {
-    if (!d.cfg.DEMO_MODE) throw new ApiError(404, "not_found", "Demo mode is off.", "Set DEMO_MODE=on.");
-    const tour = prepareTour(d.repos);
-    if (!tour) {
-      throw new ApiError(
-        409,
-        "demo_patient_missing",
-        "The demo patient is missing.",
-        "Reset the demo data, then start the tour again.",
-      );
-    }
-    const body: TourStart = tour;
-    return c.json(body);
   });
   const limits = createLimits(d.cfg);
   api.route("/", authRoutes(d, limits));

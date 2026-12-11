@@ -1,6 +1,7 @@
 import type { LlmQa } from "../schemas/llm.ts";
 import type { TranscriptLine } from "../parse/qa-rules.ts";
 
+/** Ramesh Kumar's phone: the seeded returning patient in the Round 2 queue (docs/demo.md §1). */
 export const DEMO_PHONE = "9845012345";
 
 const TALK = [
@@ -22,9 +23,12 @@ const TALK = [
   { speaker: "patient", lang: "hi-IN", text: "Haan ji, rash aa gaya tha." },
 ] satisfies TranscriptLine[];
 
+/**
+ * The Round 2 sample consultation (Ramesh, fever and sore throat, penicillin allergy): the tests' standard
+ * example of what a doctor says at each stage. `qaOutput` is a model-style Q&A answer for `talk`; the grounding
+ * tests check that it survives the guard. No page plays this script.
+ */
 export const DEMO = {
-  quickAdd: "Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi",
-  consentAnswer: "हाँ जी, ठीक है।",
   talk: TALK,
   examine:
     "BP 140 by 90, pulse 88, temp 100.2, SpO2 97, throat congested, tonsils enlarged, no exudate, chest clear.",
@@ -97,6 +101,7 @@ export const DEMO = {
   } satisfies LlmQa,
 };
 
+/** Transcript lines as the text the Q&A stage reads: the consult page sends each line this way. */
 export function renderTranscript(lines: TranscriptLine[]): string {
   return lines
     .map(
@@ -105,13 +110,4 @@ export function renderTranscript(lines: TranscriptLine[]): string {
         (l.english && l.english !== l.text ? `\n[English: ${l.english}]` : ""),
     )
     .join("\n");
-}
-
-export function sameText(a: string, b: string): boolean {
-  const n = (s: string) =>
-    s
-      .toLowerCase()
-      .replace(/[^\p{L}\p{N}]+/gu, " ")
-      .trim();
-  return n(a) === n(b);
 }

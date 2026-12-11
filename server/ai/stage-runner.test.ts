@@ -26,7 +26,6 @@ const run = (over: Partial<Parameters<typeof runStage>[0]>) =>
   runStage({
     stage: "plan",
     text: DEMO.plan,
-    scripted: false,
     mode: "rules",
     patient,
     note: emptyNote(),
@@ -53,9 +52,13 @@ test("BUG-080: LLM_MODE=scripted labels the rules fallback 'rules', not 'scripte
   const findings = await run({ mode: "scripted", stage: "findings", text: DEMO.examine });
   assert.equal(findings.mode, "rules");
   assert.ok(findings.patch.stage === "findings" && findings.patch.vitalsProvenance === "rules");
-  // A fixture answer is still the scripted demo.
-  const qa = await run({ mode: "scripted", stage: "qa", text: renderTranscript(DEMO.talk) });
-  assert.equal(qa.mode, "scripted");
+  // No stage has a scripted answer any more (CH-17): the sample conversation is rules too, flag or not.
+  for (const scripted of [false, true]) {
+    const qa = await run({ mode: "scripted", scripted, stage: "qa", text: renderTranscript(DEMO.talk) });
+    assert.equal(qa.mode, "rules");
+    assert.ok(qa.patch.stage === "qa" && qa.patch.qa.length === 4);
+    assert.ok(qa.patch.qa.every((q) => q.provenance === "rules"));
+  }
 });
 
 test("BUG-090: when no model answers, the stage uses rules and says so", async () => {
@@ -121,11 +124,4 @@ test("BUG-088: comparison signs survive, and quotes of the neutralised text stil
   assert.match(user, /SpO2 < 90/);
   assert.equal(res.mode, "live");
   assert.ok(res.patch.stage === "diagnosis" && res.patch.diagnosis.length === 1, res.warnings.join("; "));
-});
-
-test("BUG-088: the scripted demo still matches its raw transcript", async () => {
-  const { seen, llm } = recorder();
-  const qa = await run({ mode: "live", llm, scripted: true, stage: "qa", text: renderTranscript(DEMO.talk) });
-  assert.equal(qa.mode, "scripted");
-  assert.equal(seen.length, 0);
 });

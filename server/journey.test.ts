@@ -10,7 +10,6 @@ import { applyPatch } from "../shared/clinical/stage-patch.ts";
 import type { ConsultationNote } from "../shared/schemas/note.ts";
 import { plannedProcedures } from "../shared/record/procedures.ts";
 import { sendAheadText, BANNER } from "../shared/nearby/send-ahead.ts";
-import { DEMO, renderTranscript } from "../shared/demo/script.ts";
 import { KARTHIK, MEENAKSHI, VIKRAM } from "../shared/demo/meenakshi.ts";
 import { AfterSurgeryResult, DISCHARGE_VISIT_ID, PLAN_DAYS_AGO } from "../shared/demo/knee-journey.ts";
 import { daysAgo } from "./db/seed-helpers.ts";
@@ -63,16 +62,11 @@ async function signIn(b: Browser, phone: string) {
   assert.equal(v.status, 200, JSON.stringify(v.json));
 }
 
-/** A consult page's dictation for one stage: structure it (Rules or scripted), apply, save. */
-async function dictate(b: Browser, visitId: string, stage: string, text: string, scripted = false) {
+/** A consult page's dictation for one stage: structure it (Rules mode), apply, save. */
+async function dictate(b: Browser, visitId: string, stage: string, text: string) {
   const loaded = await b.call("GET", `/api/visits/${visitId}`);
   let note: ConsultationNote = loaded.json.note;
-  const r = await b.call("POST", "/api/ai/structure", {
-    visitId,
-    stage,
-    text,
-    ...(scripted ? { scripted } : {}),
-  });
+  const r = await b.call("POST", "/api/ai/structure", { visitId, stage, text });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   note = applyPatch(note, r.json.patch, { allergies: loaded.json.patient.allergies }).note;
   const put = await b.call("PUT", `/api/visits/${visitId}/note`, { note, version: loaded.json.version });
@@ -509,26 +503,5 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     const denied = await vikram.call("GET", `${access}/brief`);
     assert.equal(denied.status, 403);
     assert.equal(denied.json.error.code, "share_revoked");
-  });
-
-  it("the Hindi judge tour still runs on the same instance (scripted)", async () => {
-    const desk = s.browser("192.0.2.14");
-    const tour = await desk.call("POST", "/api/demo/tour");
-    assert.equal(tour.status, 200, JSON.stringify(tour.json));
-    assert.equal(tour.json.patient.name, "Ramesh Kumar");
-    const v = await desk.call("POST", "/api/visits", {
-      patientId: tour.json.patient.id,
-      tokenNo: tour.json.tokenNo,
-    });
-    assert.equal(v.status, 201, JSON.stringify(v.json));
-    await desk.call("POST", `/api/visits/${v.json.id}/start`);
-    const consent = { given: true, method: "tap", language: "hi-IN", transcript: null };
-    assert.equal((await desk.call("POST", `/api/visits/${v.json.id}/consent`, consent)).status, 200);
-    const qa = await dictate(desk, v.json.id, "qa", renderTranscript(DEMO.talk), true);
-    assert.equal(qa.mode, "scripted");
-    assert.equal(qa.note.qa.length, 4);
-    await dictate(desk, v.json.id, "diagnosis", DEMO.diagnose, true);
-    const plan = await dictate(desk, v.json.id, "plan", DEMO.plan, true);
-    assert.equal(plan.note.plan.rx.length, 2);
   });
 });
