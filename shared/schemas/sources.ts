@@ -116,11 +116,13 @@ export type RecordingLines = z.infer<typeof RecordingLines>;
 
 /** `POST …/recordings/:iid/finish`. */
 export const RecordingFinish = z.object({
+  /** Null when it is not known: a recording left open (a closed tab) and stopped later from its page. */
   durationSec: z
     .number()
     .int()
     .min(0)
-    .max(6 * 3600),
+    .max(6 * 3600)
+    .nullable(),
 });
 
 export const RecordingInfo = z.object({

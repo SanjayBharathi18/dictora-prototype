@@ -3,7 +3,13 @@ import { h, icon, replace } from "../../lib/dom.ts";
 import { toast } from "../../lib/toast.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
 import type { ExtractLine } from "../../../shared/schemas/record-extract.ts";
-import type { ItemReply, ItemSummary, ItemView, ReadReason } from "../../../shared/schemas/sources.ts";
+import type {
+  ItemReply,
+  ItemSummary,
+  ItemView,
+  ReadReason,
+  RecordingFinished,
+} from "../../../shared/schemas/sources.ts";
 import type { ViewCtx } from "../ctx.ts";
 import { errorText } from "../errors.ts";
 import { LABEL_CHIP } from "../views/record.ts";
@@ -141,6 +147,34 @@ export async function renderItem(ctx: ViewCtx, itemId: string, back: string): Pr
     }
   };
 
+  // A recording left open (a closed tab, a dead phone): she stops it here, and it is saved.
+  const stopOpen = async (btn: HTMLButtonElement) => {
+    btn.disabled = true;
+    error.textContent = "";
+    status.replaceChildren(icon("loader"), " ", tt("record.saving"));
+    try {
+      const pid = encodeURIComponent(ctx.patient.patientId);
+      const r = await ctx.api<RecordingFinished>(
+        "POST",
+        `/me/patients/${pid}/recordings/${encodeURIComponent(itemId)}/finish?lang=${encodeURIComponent(ctx.lang)}`,
+        { durationSec: null },
+        { timeoutMs: AI_TIMEOUT_MS },
+      );
+      if (r.discarded) {
+        toast(tt("record.discarded"));
+        ctx.go(back);
+        return;
+      }
+      const why = reasonText(r.reason, tt);
+      if (why) toast(why, { tone: "warn" });
+      await renderItem(ctx, itemId, back);
+    } catch (err) {
+      status.textContent = "";
+      error.textContent = errorText(err, ctx.t);
+      btn.disabled = false;
+    }
+  };
+
   const hide = async () => {
     await ctx.api("PATCH", base, { hidden: !v.hidden });
     toast(ctx.t("me.saved"));
@@ -198,6 +232,15 @@ export async function renderItem(ctx: ViewCtx, itemId: string, back: string): Pr
     : null;
 
   const rec = v.recording;
+  const stopBtn: HTMLButtonElement | null =
+    rec?.status === "recording"
+      ? h(
+          "button",
+          { class: "btn primary lg", type: "button", onclick: () => void stopOpen(stopBtn!) },
+          icon("stop"),
+          tt("record.stop"),
+        )
+      : null;
   replace(
     ctx.el,
     h("h1", {}, v.title),
@@ -240,10 +283,12 @@ export async function renderItem(ctx: ViewCtx, itemId: string, back: string): Pr
             ? h(
                 "p",
                 { class: "small muted" },
-                tt("record.facts", {
-                  n: rec.lineCount,
-                  min: Math.max(1, Math.round((rec.durationSec ?? 0) / 60)),
-                }),
+                rec.durationSec === null
+                  ? tt("record.lineCount", { n: rec.lineCount })
+                  : tt("record.facts", {
+                      n: rec.lineCount,
+                      min: Math.max(1, Math.round(rec.durationSec / 60)),
+                    }),
               )
             : null,
           v.transcript.length
@@ -267,6 +312,7 @@ export async function renderItem(ctx: ViewCtx, itemId: string, back: string): Pr
     h(
       "div",
       { class: "row" },
+      stopBtn,
       readBtn,
       readAloud,
       self

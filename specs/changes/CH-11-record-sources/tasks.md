@@ -36,7 +36,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   - Files: `shared/i18n/ui/p4sources.ts`, `src/me/views/upload.ts`, `src/me/sources/*`.
   - Done when: the demo checks 1–3 pass in the browser as Karthik.
   - Satisfies: R1.1, R1.4, R1.5, R2.2, R3.2, R5.2
-- [ ] **T7 — Patient app: record a visit**
+- [x] **T7 — Patient app: record a visit**
   - Files: `src/me/views/record-visit.ts`, `src/me/sources/recorder.ts`, strings.
   - Done when: demo check 4 passes with the browser mic; typed lines work without a mic.
   - Satisfies: R4.1, R4.2, R4.5
@@ -67,3 +67,6 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   read route for a recording's summary again; 6 new tests (363 in all).
 - T6: `#/upload` (photo downscaled on the phone, PDF checked, store then read, spoken result), "Try a demo
   file", ABHA (demo), the item view (`?item=`); 67 strings in 7 languages; 6 new tests (369 in all).
+- T7: `#/record-visit` (the doctor's yes by tap, her yes by voice or tap, then cloud speech, the browser's
+  recognition or typing; lines sent in numbered batches with retries; Stop, finish, spoken result), "Stop and
+  save" for a recording left open (`durationSec` null); 41 more strings (108); 5 new tests (374 in all).

@@ -844,12 +844,27 @@ test("CH-11 an empty recording is not kept; one left open ends when the next sta
     stt: "browser",
     lines: WORDS,
   });
-  const b = await startRecording(son);
-  assert.equal(b.status, 201);
+  const next = await startRecording(son);
+  assert.equal(next.status, 201);
   const left = await son.call("GET", `/api/me/patients/${PID}/items/${a.json.item.id}`);
   assert.equal(left.json.recording.status, "done");
   assert.equal(left.json.title, "Visit recording · Dr Rao, Lakeside Clinic · not summarised");
   assert.equal(left.json.transcript.length, 2, "her words are kept");
+
+  // One left open (a closed tab) is stopped later from its page: its length is not known.
+  const c = await startRecording(son);
+  await son.call("POST", `/api/me/patients/${PID}/recordings/${c.json.item.id}/lines`, {
+    seq: 1,
+    stt: "browser",
+    lines: WORDS,
+  });
+  const later = await son.call("POST", `/api/me/patients/${PID}/recordings/${c.json.item.id}/finish`, {
+    durationSec: null,
+  });
+  assert.equal(later.status, 200);
+  assert.equal(later.json.item.recording.status, "done");
+  assert.equal(later.json.item.recording.durationSec, null);
+  const b = await startRecording(son);
 
   // A recording keeps at most MAX_TRANSCRIPT_CHARS of words.
   s.db

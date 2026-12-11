@@ -48,7 +48,7 @@ record ─▶ POST /recordings (consent + item) ─▶ …/lines ×n ─▶ …/
 | `GET /abha`, `POST /abha` | `{ abhaNumber }` → `{ status, imported, items }` | `400 invalid_abha`, `503 abha_unavailable` |
 | `POST /recordings` | `{ consent: { doctorAgreed, given, method, transcript, language }, language, stt, doctor?, place? }` → `201 { item }` (a recording left open is ended first) | `400 consent_required` |
 | `POST /recordings/:iid/lines` | `{ seq, stt, lines: { text, english? }[1..50] }` → `{ ok, lineCount, duplicate }` (a `seq` not above the last is ignored) | `409 recording_closed`, `413 recording_too_long` (200,000 chars) |
-| `POST /recordings/:iid/finish` | `{ durationSec }` → `{ item, discarded: false, reason }` (summarised, or words only), or `{ item: null, discarded: true }` when nothing was said; finishing twice returns the item | `404` |
+| `POST /recordings/:iid/finish` | `{ durationSec }` (null when not known: an open recording stopped later from its page) → `{ item, discarded: false, reason }` (summarised, or words only), or `{ item: null, discarded: true }` when nothing was said; finishing twice returns the item | `404` |
 
 `ItemView = { id, kind, title, date, label, facility, author, hidden, demo, extractMode, docType, lines,
 text, transcript: { text, english }[], file: { mime, pages, url } | null, canRead, recording, createdAt }`.
@@ -96,7 +96,8 @@ Consent is also an `audit_event` (`recording_consent`, no words). Seeded ids: `r
 - **`#/record-visit`:** step 1 "The doctor said yes" (tap) → step 2 her yes (`askYesNo`) → recording (level,
   live text, "Transcribing…", "N lines saved" / "Not saved yet, retrying") → Stop → saved → summary (key) or
   transcript with "Browser mic". No mic → blocked state with the reason, and the typed-line box. An open recording
-  from before offers "Finish and save".
+  from before offers "Stop and save" on its page. Her yes is asked in the account's language (`askYesNo` uses
+  `ctx.lang`); when that is not her language, a note says which language the question uses.
 
 ## Errors and fallbacks
 
@@ -106,7 +107,7 @@ Consent is also an `audit_event` (`recording_consent`, no words). Seeded ids: `r
 | LLM fails or times out | "AI reading failed" (`failed`) | Try again |
 | Cloud speech fails | Toast, switches to the browser mic (`createSttFallback`) | Lines keep coming |
 | Lines batch fails | "Not saved yet, retrying" | Same `seq` re-sent; the mic stays open |
-| Tab closed mid-recording | Item "in progress" with the words so far | "Finish and save" next time |
+| Tab closed mid-recording | Item "in progress" with the words so far | "Stop and save" on its page, or it ends when the next starts |
 
 ## Security and privacy
 
@@ -165,6 +166,12 @@ ABHA 10, recordings 20; reads use the AI limit. Demo files and ABHA only with `D
     (`busy`), so finishing never fails.
 15. **A recording left open ends when the next one starts** (words kept, "not summarised"; none → removed).
     Finishing with no words removes the item (`discarded`). Any account with access may append and finish.
+16. **The recording screen sends as it hears** (`src/me/sources/recorder.ts`): one request in flight, batches
+    of one way of hearing (≤ 50 lines, ≤ 24 KB), a lost batch re-sent with the same `seq` after 1, 2, 4 … 10 s,
+    a 4xx refusal (closed, too long) closes the queue and says why. Cloud speech goes in ≤ 12 s chunks; on a limit
+    or outage it moves to the browser's recognition, keeping every line. Stop waits for the last words (≤ 20 s
+    to send them), then finishes. Leaving the screen finishes quietly; `pagehide` only stops the microphone
+    (code rule 7), and the recording is then stopped from its page or by the next start.
 
 ## Docs touched (fold in at merge; not edited here)
 

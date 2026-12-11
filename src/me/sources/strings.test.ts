@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { ui } from "../../../shared/i18n/ui/p4sources.ts";
 import { DEMO_PICKER } from "../../../shared/record/demo-files.ts";
 import { UploadDocType } from "../../../shared/schemas/sources.ts";
+import { TROUBLE_KEY } from "./recorder.ts";
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const views = join(here, "..", "views");
@@ -31,7 +32,11 @@ test("every tt() key CH-11's screens use is in the p4sources dictionary", () => 
 });
 
 test("keys built from a value exist for every value", () => {
-  const built = [...UploadDocType.options.map((k) => `doc.${k}`), ...DEMO_PICKER.map((k) => `demo.${k}`)];
+  const built = [
+    ...UploadDocType.options.map((k) => `doc.${k}`),
+    ...DEMO_PICKER.map((k) => `demo.${k}`),
+    ...Object.values(TROUBLE_KEY),
+  ];
   assert.deepEqual(
     built.filter((k) => !(`p4sources.${k}` in ui)),
     [],
