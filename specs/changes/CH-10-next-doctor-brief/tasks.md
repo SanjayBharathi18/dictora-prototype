@@ -12,7 +12,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Files: `shared/record/qr.ts` (+ test).
   - Done when: matrices equal the `qrcode` package's for every mask and for its own mask choice.
   - Satisfies: R1.1
-- [ ] **T2 — Share data, state machine, guard, view log; patient routes, claim, status**
+- [x] **T2 — Share data, state machine, guard, view log; patient routes, claim, status**
   - Files: `shared/schemas/record.ts`, `server/db/migrations/p4share.ts`, `server/db/seed-p4share.ts`,
     `server/record/share.ts`, `server/routes/p4-share.ts`, `server/p4share.test.ts`.
   - Done when: create → claim → 403 `share_pending` → decide → 200 → revoke → 403, expiry 403, tries and limits.
@@ -64,3 +64,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
 ## Log
 - 2026-12-11 — T1 done: byte-mode QR encoder (v1–10, L/M/Q/H, penalty mask) and SVG in `shared/record/qr.ts`,
   checked module for module against the `qrcode` dev dependency for every mask and level.
+- 2026-12-11 — T2 done: share state machine with lazy expiry, hashed token, code (per-boot secret) and access id,
+  claim (doctor or guest), her answer with consent, revoke, view log, R1.8 binding and limits. The timeline
+  route came forward from T3 so the 403s had a record route to test against. One addition: the same signed-in
+  doctor may re-claim (a new tab), which rotates the access id.

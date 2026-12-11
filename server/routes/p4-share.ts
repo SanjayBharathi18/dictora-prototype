@@ -1,17 +1,245 @@
-import { Hono } from "hono";
-import type { Deps } from "../http.ts";
-import type { Limits } from "../guard.ts";
+import { Hono, type Context } from "hono";
+import { z } from "zod";
+import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
+import { clientIp, type Limits } from "../guard.ts";
+import { doctorSession, requireAccess } from "../auth/guard.ts";
+import { log } from "../log.ts";
+import { createRecord } from "../platform/record.ts";
+import {
+  ANSWER_MS,
+  createShares,
+  createTries,
+  normalizeCode,
+  shareFor,
+  shareNotFound,
+  type Claimant,
+  type ClaimOutcome,
+} from "../record/share.ts";
+import {
+  ShareClaim,
+  ShareDecision,
+  type AccessStatus,
+  type ClaimResult,
+  type ShareCreated,
+} from "../../shared/schemas/record.ts";
+
+const TEN_MIN = 10 * 60_000;
+const FIFTEEN_MIN = 15 * 60_000;
 
 /**
- * CH-10 (P4 · share and the next-doctor brief): this feature's API. Owned by CH-10; empty until it is
- * built (CH-09 scaffold).
+ * CH-10 (P4 · share and the next-doctor brief): this feature's API.
  *
- * `server/app.ts` mounts this router once, under `/api`, after the core routes. Write the paths in full
- * (e.g. `/me/patients/:pid/shares`, `/record-access/:accessId`). Every `/me/patients/:pid/*` route calls
- * `requireAccess(c, d, pid)` from `server/auth/guard.ts` first; a doctor-side route calls `doctorSession`
- * or `requireDoctor`. Build this feature's own data access from `d.db` in `server/<feature>/`.
+ *   Her side, `/me/patients/:pid/shares…` (`requireAccess` first): create a QR and code, list, answer a
+ *   claim, stop sharing, see who opened what.
+ *   The doctor's side, `/record-access/…`: claim by QR token or code, then, with the access id, the share's
+ *   status and (once she says yes) her record. Every record read writes a `share_view` row (R1.6).
+ *
+ * Logs never carry a code, a token, an access id, her words or a doctor's question (`server/app.ts` must
+ * redact the access id from the request path: see the CH-10 report).
  */
-export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
+export function p4ShareRoutes(d: Deps, _limits: Limits): Hono {
   const r = new Hono();
+  const shares = createShares(d);
+  const record = createRecord(d);
+  // R1.7: new codes per account; claims per client; wrong codes per client and in all.
+  const createPerAccount = createRateLimiter(10, TEN_MIN);
+  const claimPerClient = createRateLimiter(20, TEN_MIN);
+  const wrongPerClient = createTries(5, FIFTEEN_MIN);
+  const wrongAll = createTries(100, FIFTEEN_MIN);
+
+  const tooMany = (what: string, seconds: number) =>
+    new ApiError(
+      429,
+      "rate_limited",
+      `Too many ${what}.`,
+      "Wait a few minutes and try again.",
+      {},
+      { "retry-after": String(seconds) },
+    );
+
+  // ---- Her side -------------------------------------------------------------------------------
+
+  /** The profile behind `:pid`, after the access check: hers, or family's (they may share for her). */
+  const mine = (c: Context) => {
+    const pid = c.req.param("pid") ?? "";
+    return { pid, ...requireAccess(c, d, pid) };
+  };
+  const notHers = () => new ApiError(404, "not_found", "Share not found.", "Open Share again.");
+
+  r.post("/me/patients/:pid/shares", async (c) => {
+    const { pid, accountId } = mine(c);
+    await body(c, z.object({}));
+    if (!createPerAccount(accountId)) throw tooMany("new codes", 600);
+    const created: ShareCreated = shares.create(pid, accountId);
+    d.repos.audit.add(
+      null,
+      "share_created",
+      { patientId: pid, shareId: created.share.id },
+      `account:${accountId}`,
+    );
+    log("info", "share_created", { shareId: created.share.id });
+    return c.json(created, 201);
+  });
+
+  r.get("/me/patients/:pid/shares", (c) => {
+    const { pid } = mine(c);
+    return c.json({ shares: shares.list(pid) });
+  });
+
+  // Her yes or no to a doctor's claim, in her language, by voice or tap (R1.3, R1.4, C4).
+  r.post("/me/patients/:pid/shares/:sid/decide", async (c) => {
+    const { pid, accountId, role } = mine(c);
+    const input = await body(c, ShareDecision);
+    const out = shares.decide(pid, c.req.param("sid"), input, { accountId, role });
+    if (out === "not_found") throw notHers();
+    if (out === "not_pending")
+      throw new ApiError(
+        409,
+        "share_not_pending",
+        "This share is not waiting for an answer.",
+        "Open Share again to see where it stands.",
+      );
+    d.repos.audit.add(
+      null,
+      input.allow ? "share_approved" : "share_declined",
+      { patientId: pid, shareId: out.id, method: input.method, role },
+      `account:${accountId}`,
+    );
+    log("info", "share_decided", { shareId: out.id, allow: input.allow, method: input.method });
+    return c.json({ share: out });
+  });
+
+  r.post("/me/patients/:pid/shares/:sid/revoke", async (c) => {
+    const { pid, accountId } = mine(c);
+    await body(c, z.object({}));
+    const out = shares.revoke(pid, c.req.param("sid"));
+    if (out === "not_found") throw notHers();
+    if (out === "closed")
+      throw new ApiError(409, "share_closed", "This share has already ended.", "Nothing more to stop.");
+    d.repos.audit.add(null, "share_revoked", { patientId: pid, shareId: out.id }, `account:${accountId}`);
+    log("info", "share_revoked", { shareId: out.id });
+    return c.json({ share: out });
+  });
+
+  r.get("/me/patients/:pid/shares/:sid/views", (c) => {
+    const { pid } = mine(c);
+    const views = shares.views(pid, c.req.param("sid"));
+    if (!views) throw notHers();
+    return c.json({ views });
+  });
+
+  // ---- The doctor's side ----------------------------------------------------------------------
+
+  /**
+   * Claim by the QR token or the code (R1.2). The signed-in doctor claims as themself; anyone else types a
+   * name and hospital. Claiming only asks her: nothing of hers is shown until she says yes.
+   */
+  r.post("/record-access/claim", async (c) => {
+    const ip = clientIp(c, d.cfg.trustProxy);
+    if (!claimPerClient(ip)) throw tooMany("tries", 600);
+    const input = await body(c, ShareClaim);
+    const signed = doctorSession(c, d);
+    let who: Claimant;
+    if (signed)
+      who = {
+        kind: "doctor",
+        doctorId: signed.doctor.id,
+        hospitalId: signed.hospital.id,
+        name: signed.doctor.name,
+        hospital: signed.hospital.name,
+        specialty: signed.doctor.specialty,
+      };
+    else if (input.guest) who = { kind: "guest", ...input.guest };
+    else
+      throw new ApiError(
+        400,
+        "guest_required",
+        "Tell her who you are first.",
+        "Type your name and your hospital, or sign in as a Dictora doctor.",
+      );
+
+    let outcome: ClaimOutcome;
+    if (input.token !== undefined) outcome = shares.claim({ token: input.token }, who);
+    else {
+      // Out of tries: even the right code is refused, so a guesser learns nothing (R1.7).
+      if (wrongPerClient.left(ip) === 0 || wrongAll.left("*") === 0) throw tooMany("wrong codes", 900);
+      const code = normalizeCode(input.code ?? "");
+      outcome = code ? shares.claim({ code }, who) : { ok: false, reason: "not_found" };
+      if (!outcome.ok && outcome.reason === "not_found") {
+        wrongAll.fail("*");
+        const left = wrongPerClient.fail(ip);
+        throw new ApiError(
+          400,
+          "code_invalid",
+          "That code is not right.",
+          left > 0
+            ? `Check the 6 digits on her phone and try again. ${left} ${left === 1 ? "try" : "tries"} left.`
+            : "No tries left. Wait 15 minutes, or scan the QR code on her phone.",
+          { triesLeft: left },
+        );
+      }
+    }
+    if (!outcome.ok) {
+      if (outcome.reason === "not_found") throw shareNotFound();
+      if (outcome.reason === "expired")
+        throw new ApiError(
+          409,
+          "code_expired",
+          "This code has expired.",
+          "Ask her to tap Share again for a new code.",
+        );
+      throw new ApiError(
+        409,
+        "share_used",
+        "This code was already used.",
+        "Ask her to tap Share again for a new code.",
+      );
+    }
+    d.repos.audit.add(
+      null,
+      "share_claimed",
+      { patientId: outcome.share.patient_id, shareId: outcome.share.id, by: who.kind },
+      who.kind === "doctor" ? `doctor:${who.doctorId}` : "guest",
+    );
+    log("info", "share_claimed", { shareId: outcome.share.id, by: who.kind });
+    const res: ClaimResult = { accessId: outcome.accessId, status: outcome.share.status };
+    return c.json(res);
+  });
+
+  /**
+   * Where the share stands, polled by the doctor's page while she answers. Always 200 with the state; her
+   * name and age only once she has said yes (that read is logged).
+   */
+  r.get("/record-access/:accessId/status", (c) => {
+    const s = shareFor(c, d, shares, { approved: false });
+    const approved = s.status === "approved";
+    const p = approved ? d.repos.patients.get(s.patient_id) : null;
+    if (approved) shares.logView(s.id, "status");
+    const res: AccessStatus = {
+      status: s.status,
+      expiresAt: approved
+        ? s.expires_at
+        : s.status === "claimed" && s.claimed_at
+          ? new Date(Date.parse(s.claimed_at) + ANSWER_MS).toISOString()
+          : null,
+      claimer: shares.claimer(s)!,
+      patient: p
+        ? { id: p.id, name: p.name, ageYears: p.ageYears, sex: p.sex, language: p.preferredLanguage }
+        : null,
+      canConsult: approved && s.claimer_kind === "doctor",
+      canNote: approved && s.claimer_kind === "guest",
+    };
+    return c.json(res);
+  });
+
+  /** Her timeline without what she hid (R2.1, R2.2): the doctor learns only how many entries are hidden. */
+  r.get("/record-access/:accessId/timeline", (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const all = record.timeline(s.patient_id, "en-IN");
+    const entries = all.filter((e) => !e.hidden);
+    shares.logView(s.id, "timeline");
+    return c.json({ entries, hiddenCount: all.length - entries.length });
+  });
+
   return r;
 }

@@ -1,13 +1,12 @@
 import type { Db } from "./connection.ts";
 
 /**
- * CH-10 (P4 · share and the next-doctor brief): this feature's demo data. Owned by CH-10; empty until it
- * is built (CH-09 scaffold).
+ * CH-10 (P4 · share and the next-doctor brief): this feature's demo data. Owned by CH-10.
  *
- * `server/db/seed.ts` calls it after `seedPlatform` (hospitals, doctors, Meenakshi and Karthik, from
- * `shared/demo/meenakshi.ts`), on an empty database, at a demo reset, and once on a database that lacks
- * the platform seed. Rules: delete this feature's own rows first, so a second call changes nothing; touch
- * only this feature's tables; fictional data only, marked demo. Its tables' foreign keys to core tables
- * cascade (CH-09 design, "Demo data").
+ * There are no demo shares: the demo creates its share live, from her phone. A reset (and a second call)
+ * clears every share, its view log and the cached extractions, so the demo starts clean. Touches only this
+ * feature's tables; their foreign keys to core tables cascade (CH-09 design, "Demo data").
  */
-export function seed(db: Db): void {}
+export function seed(db: Db): void {
+  db.exec("DELETE FROM share_view; DELETE FROM share; DELETE FROM visit_extract;");
+}

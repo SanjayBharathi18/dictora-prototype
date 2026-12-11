@@ -142,12 +142,18 @@ CREATE TABLE visit_extract (visit_id TEXT NOT NULL REFERENCES visit(id) ON DELET
   globally; claiming only asks her, it never opens the record.
 - The QR encoder is our own, tested against the existing `qrcode` dev dependency (no new dependency).
 - The doctor page is English (doctor-facing, like the consult screen); the patient view is `t()` in 7 languages.
+- The same signed-in doctor may claim again with the code or QR (a new tab, a lost page): the access id rotates and
+  the old one stops working. A guest can't (there is no identity to match); she shows a new code.
+- Status checks while she hasn't answered return nothing of hers and are not logged; from her yes on, every read,
+  status included, writes a `share_view` row.
+- A doctor's claim is bound to the doctor id (R1.8): another doctor, or no sign-in, gets 403 `share_other_doctor`.
 
 ## Docs touched (fold in at merge)
 
 - **docs/system.md §3:** add the three tables above, one line each.
 - **§4:** add the API table above.
-- **§4.1:** `share_pending`, `share_declined`, `share_revoked`, `share_expired` (403); `share_not_found` (404);
+- **§4.1:** `share_pending`, `share_declined`, `share_revoked`, `share_expired`, `share_other_doctor` (403);
+  `share_not_found` (404);
   `share_used`, `code_expired`, `share_not_pending`, `share_closed` (409); `guest_required`, `code_invalid` (400).
 - **§7:** "Doctor-side paths carry an `accessId`: the request log redacts it; questions and notes are never logged."
 - **docs/screens.md:** her `#/share` and the doctor's `/record/` as in "UI and states".
