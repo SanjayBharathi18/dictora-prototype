@@ -31,8 +31,9 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   - Files: `server/cover/pmjay.ts`, `server/cover/panel.ts`, `server/routes/p3-cover.ts`, `server/cover.test.ts`.
   - Done when: the API tests pass with zero keys and with a fake LLM; hidden visits stay out for doctors.
   - Satisfies: R2.1–R2.5, R3.1, R5.5, R6.2
-- [ ] **T6 — Patient view `#/cover`**
-  - Files: `src/me/views/cover.ts`, `src/me/views/cover.test.ts`, `shared/i18n/ui/p3.ts`.
+- [x] **T6 — Patient view `#/cover`**
+  - Files: `src/me/views/cover.ts`, `src/me/views/cover.test.ts`, `shared/i18n/ui/p3.ts`, `shared/cover/page.ts`
+    (+ test).
   - Done when: as Karthik, demo card → TKR at Banyan Tree → the answer, by tap and by voice; Tamil plays.
   - Satisfies: R2.2, R2.4, R2.5, R6.1
 - [ ] **T7 — Doctor panel `renderCover`**
@@ -76,3 +77,13 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   doctor). The demo card's values come from the server and exist only in demo mode. 6 API tests (Karthik's demo
   check, Tamil, 401/403/404/400, rules then fake LLM, photo 503 and masking, nothing she said or no number logged,
   the doctor panel and a hidden visit).
+- 2026-12-11: T6 done. `src/me/views/cover.ts`: four steps, each by tap and by voice with its state on screen
+  (speaking, listening, one moment, heard, unclear, no mic): the hospital (list, or yes/no per hospital), the
+  operation (found in her record with its quote and label, a button each, said, or typed), her card (demo card,
+  photo when a key is set, said, or tapped with an optional last 4; always read back and saved only after her yes),
+  and the answer (Play/Stop, each line with its [P]/[N] source chips, demo and "not known" marks and record labels,
+  eligibility, the checklist, the English draft with Print and Copy, the NPPA caps, all sources, the legend, and
+  "Indicative only; the scheme decides" with the desk). "Ask by voice, step by step" runs the missing steps and plays
+  the answer. The picks live in the URL, so a language change redraws the same answer. 73 UI keys × 7 languages.
+  `shared/cover/page.ts`: the pure helpers. 9 tests (every p3 key the page names exists; each card name in 7
+  languages is understood when said back; the read-back with the last 4 digit by digit).
