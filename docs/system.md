@@ -76,7 +76,7 @@ dictora/
 │  ├─ cover/     pmjay-facts pmjay-rules parse-cover format page draft-request (P3, CH-13)
 │  ├─ nearby/    item-key geo demo-stock rank send-ahead contact pincode pmjay-note (P1, CH-14; + *.test.ts)
 │  ├─ similar/   similarity features match masking explain (P5, CH-15)
-│  └─ demo/      script.ts (the Round 2 sample consultation the tests use; renderTranscript) meenakshi.ts (the knee-journey cast and GP visits)
+│  └─ demo/      script.ts (the Round 2 sample consultation the tests use; renderTranscript) meenakshi.ts (the knee-journey cast and GP visits) notes.ts (the demo note builders the seeds share) knee-journey.ts (the After surgery step's shapes)
 │                knee-journey.ts (the two visits of the After surgery demo step, CH-16)
 ├─ server/
 │  ├─ main.ts  app.ts  config.ts  http.ts  log.ts     (+ app.test.ts: API end-to-end)
@@ -116,7 +116,7 @@ dictora/
    │             dialogs, consult or guest note; panel-similar (CH-15) and panel-cover (CH-13)
    ├─ inbox/     the doctor inbox (CH-12): inbox-view (alerts, questions, the reply with its preview) inbox-text
    ├─ pharmacy/  nursing/
-   ├─ voice/     dictation-box burst (Wispr Flow burst detection) live-text cloud (chunked mic → /api/speech) level (noise gate) stt-fallback webspeech speak mic-dock mic-errors (mic error → title + hint) scripted earcons
+   ├─ voice/     dictation-box burst (Wispr Flow burst detection) live-text cloud (chunked mic → /api/speech) level (noise gate) stt-fallback webspeech speak mic-dock mic-errors (mic error → title + hint) earcons
    ├─ lib/       dom api boot (start-up error card) shell (header, "Patients speak" picker, Shared record, Inbox + count) toast format prefs refresh (board auto-refresh) share-link
    ├─ styles/    tokens base components home consult boards print
    └─ public/    favicon.svg me.webmanifest me-icon.svg (the patient app is installable)
@@ -373,7 +373,7 @@ accepts `Idempotency-Key`: a repeat with the same key gets the first answer back
 | `POST /api/patients` | `PatientInput` → `201 Patient` | New MRN |
 | `GET /api/patients/:id/summary` | → `{ patient, lastVisit: { date, diagnosis[], rx[], rxItems } \| null }` | Last confirmed visit before today. For the revisit card and "last time" queries |
 | `PATCH /api/patients/:id` | partial → `Patient` | Allergies/chronic chips, phone, `preferredLanguage`. Changes **only the fields sent** (no defaults applied) |
-| `POST /api/ai/quick-add` | `{ text ≤ 500, scripted? }` → `{ fields, mode: "rules"\|"live" }` | Add-patient by voice. Rules first; the LLM only when live and the rules found no name. Rate-limited as AI. See [ai-pipeline.md](ai-pipeline.md) |
+| `POST /api/ai/quick-add` | `{ text ≤ 500 }` → `{ fields, mode: "rules"\|"live" }` | Add-patient by voice. Rules first; the LLM only when live and the rules found no name. Rate-limited as AI. See [ai-pipeline.md](ai-pipeline.md) |
 | `POST /api/visits` | `{ patientId, tokenNo }` → `201 Visit` | Status `waiting`. `200` with the existing visit when this patient already has that token today; `409 token_taken` when another patient has it |
 | `GET /api/visits/:id` | → `{ visit, patient, lastVisit, note, version, locked }` | Opens the consult page |
 | `POST /api/visits/:id/start` | → `Visit` | `in_consultation`; `started_at` is set once |
@@ -382,7 +382,7 @@ accepts `Idempotency-Key`: a repeat with the same key gets the first answer back
 | `GET /api/visits/:id/segments` | → `{ segments: { speaker, lang, text, english, source, at }[] }` | Ordered by `at`, then by insert order. 404 for an unknown visit. The consult page rebuilds the transcript with it after a reload (BUG-022) |
 | `PUT /api/visits/:id/note` | `{ note, version }` → `{ version }` | `409 version_conflict` with the current `version` → the client runs a three-way merge ([screens.md](screens.md) §8). `409 locked` when confirmed |
 | `POST /api/visits/:id/audit` | `{ type, payload ≤ 2 KB }` → `{ ok }` | `type`: `edit`, `delete`, `readback_yes`, `readback_no`, `readback_skip`, `override`, `print`, `play_patient`, `dictation`, `command`, `send_rx`. 404 for an unknown visit |
-| `POST /api/ai/structure` | `{ visitId, stage: "qa"\|"findings"\|"diagnosis"\|"plan", text ≤ 20000, source? }` → `{ patch: StagePatch, mode, warnings[], latencyMs }` | The core; see [ai-pipeline.md](ai-pipeline.md). `mode` is `live` or `rules`; an old `scripted` flag is accepted and ignored. Q&A needs consent (`409 consent_required`); a confirmed note answers `423 locked`. Audits `ai_fill` / `rules_fill` and `dictation` |
+| `POST /api/ai/structure` | `{ visitId, stage: "qa"\|"findings"\|"diagnosis"\|"plan", text ≤ 20000, source? }` → `{ patch: StagePatch, mode, warnings[], latencyMs }` | The core; see [ai-pipeline.md](ai-pipeline.md). `mode` is `live` or `rules`. Q&A needs consent (`409 consent_required`); a confirmed note answers `423 locked`. Audits `ai_fill` / `rules_fill` and `dictation` |
 | `POST /api/ai/instructions` | `{ visitId, language }` → `{ text, mode: "cached"\|"live"\|"translated"\|"template" }` | Patient-language instructions, cached in the note. `409 not_confirmed` until the note is confirmed |
 | `POST /api/visits/:id/confirm` | `{ overrides?: { itemId, override }[], version? }` → `{ visit, shareCode, shareUrl }` | Gates in [concept.md](concept.md) §5. `422 blocked` with `blocking: { itemId, kind, field, message }[]`; `409 version_conflict` (with `version`) when `version` is not the note's current one; `409 locked` when already confirmed. An allergy override needs a reason of ≥ 3 characters (else `400 invalid_body`). One transaction: override audits, lock, `done`, share code, nursing tasks, audit `confirm`. `durationSeconds` is null when the visit was never started, else at least 1 |
 | `POST /api/visits/:id/mark` | `{ field: "dispensed"\|"teachback" }` → `Visit` | Pharmacy buttons; each time is set once |
@@ -563,7 +563,7 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
 | `LOG_LEVEL` | `info` | `error` keeps errors only; `warn` (or `warning`) drops info lines; any other value, `debug` included, logs everything. Case-insensitive |
 | `TRUST_PROXY` | `railway` on Railway, else `off` | Which header names the client for rate limits: `railway` = `X-Real-IP`; `on` = the right-most `X-Forwarded-For` hop (a generic proxy); `off` = the socket address. The raw `X-Forwarded-For` is never trusted (BUG-041) |
 | `USE_BUILTIN_KEYS` | — | **Deprecated, ignored** (the committed speech key was removed, BUG-001). Logs `config_deprecated` at startup |
-| `LLM_MODE` | empty | `live` \| `rules` \| `scripted`. Empty → `live` if a Gemini key exists, else `rules`. `scripted` now files like `rules` (no stage has a scripted answer since CH-17); only the header badge differs |
+| `LLM_MODE` | empty | `live` \| `rules`. Empty → `live` if a Gemini key exists, else `rules`. The removed `scripted` mode (A9) is read as `rules`, with a warning in the log |
 | `GEMINI_API_KEY` | empty | Google Gemini. Never committed: set it in `.env` or the host's variables. Empty → Rules mode |
 | `LLM_MODEL` | `gemini-3.5-flash-lite` | First model tried |
 | `LLM_FALLBACK_MODELS` | `gemini-3.1-flash-lite,gemini-3.8-flash` | Tried in order on a busy or missing model, a timeout or invalid JSON. Rules: [integration.md](integration.md) §3 |

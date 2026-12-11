@@ -39,8 +39,8 @@ Effort: **S** < 4 h · **M** 4–12 h · **L** > 12 h (person-hours with an AI c
 | 16 | Regression safety | No e2e, no CI | Playwright harness + tour specs | CH-08 | M | Indirect: protects the demo during the last 48 h |
 | 17 | Real-user evidence | None recorded | Field sessions (5 elders, 2 doctors, 1 pharmacist) | [field-validation.md](../product/field-validation.md) | M (non-code) | **Very high** (the organisers' own method, step 4) |
 | 18 | Voice edits | Prompt only | Grammar, route, diff UI | CH-05 | M | Low (nice-to-have) |
-| 19 | Maintainability | 1,574-line `consult/main.ts` | Split into modules | — (post-finale) | L | None for the finale; **don't do it now** (C14) |
-| 20 | Several judges on the live link at once | "Start judge tour" deletes the shared token-14 visit; "Reset demo" wipes everyone's data (BUG-064) | Per-session tour visits; reset only with the admin code on hosted deployments | CH-06.T3, CH-01.T10 | S | **Critical**: one judge can break another judge's run |
+| 19 | Maintainability | 1,574-line `consult/main.ts` | Split into modules | CH-17 | L | **Done** (CH-17): the page is wiring only, guarded by `e2e/consult.spec.ts` |
+| 20 | Several judges on the live link at once | "Start judge tour" deleted the shared token-14 visit; "Reset demo" wiped everyone's data (BUG-064) | Reset only with the admin code on hosted deployments | CH-01.T10; the tour and the Reset button are gone (CH-17, A9) | S | **Closed**: no page can reset or rewrite the shared data |
 
 ## 2. Shared prerequisites (fix once, used by several changes)
 

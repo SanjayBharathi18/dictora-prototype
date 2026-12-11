@@ -15,7 +15,7 @@ a signed-in doctor also gets **Inbox** with the count of open items (CH-12). In 
 so the badges stay on screen (BUG-128).
 
 Mode badges: "Demo data", "Live AI" (tooltip "Gemini structures what was said"),
-"Rules mode" or "Scripted", "Cloud speech" or "Browser mic". The "Patients speak" picker
+"Rules mode", "Cloud speech" or "Browser mic". The "Patients speak" picker
 (top right) sets the patient language for the whole clinic; it does not change the UI
 language ([voice-flows.md](voice-flows.md) §2.0).
 

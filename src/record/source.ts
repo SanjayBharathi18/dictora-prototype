@@ -1,9 +1,11 @@
 import { ApiErr } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
+import { LABEL_CHIP } from "../lib/label-chip.ts";
 import { extractLineText, rxText, vitalsText } from "../../shared/record/chunks.ts";
 import { labelDate } from "../../shared/record/provenance.ts";
 import { holdsQuote } from "../../shared/record/share-ui.ts";
 import type { SharedItem, SharedVisit } from "../../shared/schemas/record.ts";
+import type { SourceKey } from "../../shared/schemas/platform.ts";
 import type { FollowUp } from "../../shared/schemas/note.ts";
 import type { Access } from "./access.ts";
 
@@ -17,17 +19,9 @@ export type SourceRef = {
   chunkId?: string | null;
 };
 
-/** The chip of a source label: confirmed, said, read by AI, or a guest's note. */
+/** The chip of a source label, in the one look it has on every screen (C19, `LABEL_CHIP`). */
 export function labelChip(sourceKey: string, text: string): HTMLElement {
-  const tone =
-    sourceKey === "doctor_confirmed"
-      ? "verified"
-      : sourceKey === "ai_read_upload"
-        ? "ai"
-        : sourceKey === "guest_note" || sourceKey === "abha_demo"
-          ? "warn"
-          : "info";
-  return h("span", { class: `chip ${tone}` }, text);
+  return h("span", { class: `chip ${LABEL_CHIP[sourceKey as SourceKey] ?? "info"}` }, text);
 }
 
 type Line = { text: string; said?: string | null };

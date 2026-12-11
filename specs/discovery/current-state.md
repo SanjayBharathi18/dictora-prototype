@@ -35,7 +35,7 @@ It runs with zero keys.
 | Surface | What works (verified) | Notes |
 |---|---|---|
 | **Queue** `/` | Today's queue and history ("Previous queue"); stats (waiting, seen, average time, minutes saved vs a 4-min baseline, AI-edit rate); add a patient by voice or Wispr Flow (quick-add → returning-patient lookup); reset demo; start judge tour | The "Wispr dictations" stat is computed by the API but **never shown** |
-| **Consult** `/consult/?visit=` | Stages Q&A → Diagnosis → Plan → Review → Send; spoken consent in the patient's language; ambient conversation capture (cloud speech chunks or Web Speech); dictation box with Wispr burst detection; voice commands with the "Dictora" wake word; read-back loop; confirm gate; Send tab (QR, WhatsApp, SMS, copy, spoken instructions) | `src/consult/main.ts` is 1,574 lines and holds almost all logic |
+| **Consult** `/consult/?visit=` | Stages Q&A → Diagnosis → Plan → Review → Send; spoken consent in the patient's language; ambient conversation capture (cloud speech chunks or Web Speech); dictation box with Wispr burst detection; voice commands with the "Dictora" wake word; read-back loop; confirm gate; Send tab (QR, WhatsApp, SMS, copy, spoken instructions) | Since CH-17, `src/consult/main.ts` only wires modules (consent, voice, filing, read-back, confirm, send …) and `src/consult/views/` has one file per panel |
 | **Print** `/print/` | A5 Rx, lab slip, nursing sheet and patient sheet; DRAFT stamp before confirm; QR | `doc=all` not implemented |
 | **Pharmacy** `/pharmacy/` | Today's confirmed Rx cards, "Play for patient", teach-back mark, dispensed mark; 10 s poll | Shows the full name (docs say first name) |
 | **Nursing** `/nursing/` | Pending and Done task cards; 10 s poll | — |
@@ -152,7 +152,7 @@ disagree, **the code wins**.
   - Scripted talk plays at 5.5 words/s. — **Fixed** (docs).
   - Only a Q&A fixture exists (there is no `fixtures/` folder). — **Fixed** (docs).
   - The end card has no Reset. — **Fixed** (docs).
-- **`AGENTS.md` code rules:** `consult/main.ts` is not "wiring only", `ApiErr` is a class, responses are cast rather than zod-validated on the client, and `api()` has no timeout. — **Left open**: AGENTS.md is outside the docs task. `api()` now has timeouts (15 s, AI 30 s; BUG-036); the rest stands.
+- **`AGENTS.md` code rules:** `consult/main.ts` is not "wiring only", `ApiErr` is a class, responses are cast rather than zod-validated on the client, and `api()` has no timeout. — `api()` has timeouts (15 s, AI 30 s; BUG-036), and `consult/main.ts` is wiring only since CH-17. `ApiErr` and the client-side casts stand.
 
 ## 10. What this means for the finale
 

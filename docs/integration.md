@@ -239,10 +239,8 @@ toast says "Type, or dictate with Wispr Flow." instead.
   and the section shows "Rules mode".
 - One request per stage per stop; no streaming.
 - `LLM_MODE`: `live` (Gemini) or `rules` (no LLM; rule-based parsers). Empty: `live` if a Gemini key exists,
-  else `rules`. `scripted` is still accepted and files like `rules`, since no stage has a scripted answer
-  (CH-17): it never calls Gemini, and each section says "Rules mode", never AI output.
-- Header badge: "Live AI" (tooltip "Gemini structures what was said"), "Rules mode" or
-  "Scripted" (`LLM_MODE=scripted`).
+  else `rules`. The removed `scripted` mode (A9) is read as `rules`, with a warning in the log.
+- Header badge: "Live AI" (tooltip "Gemini structures what was said") or "Rules mode".
 - Contracts and prompts: [ai-pipeline.md](ai-pipeline.md), [prompts/runtime/](../prompts/runtime/).
 
 ## 4. Docker
