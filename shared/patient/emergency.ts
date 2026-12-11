@@ -1,4 +1,7 @@
 import type { EmergencyKind } from "../schemas/patient.ts";
+import { normalizeForRules } from "./phrases.ts";
+
+export { normalizeForRules };
 
 /**
  * Emergency rules (CH-12.R1, C17, P2.8). Every question she asks is checked here first, before any AI or
@@ -762,19 +765,6 @@ const FUSED_NOT = new RegExp(
     .normalize("NFKC"),
   "u",
 );
-
-/** One spelling for the same words: NFKC, no invisible joiners, lower case, clauses split by " | ". */
-export function normalizeForRules(text: string): string {
-  return text
-    .normalize("NFKC")
-    .replace(/\p{Cf}/gu, "")
-    .toLowerCase()
-    .replace(/[’'`]/g, "")
-    .replace(/[.,!?;:।॥|()"“”[\]{}—–]+/g, " | ")
-    .replace(/[-_/\\]+/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
 
 type Rule = { kind: Listed; re: RegExp };
 

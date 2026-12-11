@@ -18,8 +18,8 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: every kind matches in 7 languages, native and romanised; known negations pass; unclear → emergency.
   - Satisfies: R1.1, R1.2, R1.4
 
-- [ ] **T3 — Intent, drug classes, feeling**
-  - Files: `shared/patient/{intent,drug-classes,feeling}.ts` (+ tests)
+- [x] **T3 — Intent, drug classes, feeling**
+  - Files: `shared/patient/{intent,drug-classes,feeling,topics,phrases}.ts` (+ tests)
   - Done when: fixtures in 7 languages and Hinglish/Tanglish classify; the merge never lowers `treatment`.
   - Satisfies: R2.1, R2.2, R7.1
 
@@ -79,3 +79,8 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
 - 2026-12-11 — T2 done: emergency rules for 10 kinds in 7 languages, own script and English letters, run on every
   question whatever the app language; adjacent negations only; "cannot" phrases and self-harm never negated;
   ordinary senses (high BP, anaesthesia, "can't swallow the tablet") excluded; fixed 108 / 14416 replies.
+
+- 2026-12-11 — T3 done: intent rules (change, permission, "should" without when/how, new symptom → treatment;
+  when/how/next visit → record; "what is" + topic → education; her own medicine → record), drug classes and
+  names in 7 languages (no fuzzy brand guesses: "pain" is not "Pan"), the ten saved topics with their English
+  search terms, and better / same / worse.

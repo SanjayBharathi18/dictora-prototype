@@ -92,7 +92,11 @@ CREATE INDEX thread_doctor ON thread_message(doctor_id, kind, status);
 6. **Second chance:** the emergency rules also run on the cloud-STT English and the speech-service English.
 7. **Education live needs the LLM** (grounded summary). With a speech key only, the saved copy is translated
    under the checks. The MedlinePlus credit is shown with every saved or live text.
-8. The talk view builds keys through `p2(…)` because `src/me/strings.test.ts` checks the core dictionary only;
+8. **Intent edges:** "should I take X?" is advice (treatment) unless the question asks when or how ("how long
+   should I take the blood thinner?" is a record question); activity questions ("can I start walking?") go to
+   the doctor; "what is X?" is a record question when X is hers, else education (blood thinner and pain classes
+   map to their saved topics). Medicine names are matched exactly, never by the formulary's fuzzy fallback.
+9. The talk view builds keys through `p2(…)` because `src/me/strings.test.ts` checks the core dictionary only;
    `src/me/views/talk.test.ts` checks the `p2.*` keys. The home view's "Dr X replied" needs CH-09's `home.ts`.
 
 ## UI and states
