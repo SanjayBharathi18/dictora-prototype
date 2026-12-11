@@ -2,41 +2,15 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
 import { openDb } from "./db/connection.ts";
-import { createRepos } from "./db/repos.ts";
 import { istDay } from "../shared/time/days.ts";
-import { seedIfEmpty } from "./db/seed.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
 import { DEMO, renderTranscript } from "../shared/demo/script.ts";
 import { applyPatch, type StageResponse } from "../shared/clinical/stage-patch.ts";
 import type { ConsultationNote } from "../shared/schemas/note.ts";
 import type { Speech } from "./speech.ts";
+import type { LlmCall } from "./ai/llm.ts";
+import { setup, type Setup } from "./test/kit.ts";
 
-function setup(env: Record<string, string> = {}, deps: { speech?: Speech } = {}) {
-  const cfg = loadConfig({
-    DATA_DIR: ":memory:",
-    DEMO_MODE: "on",
-    ...env,
-  } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm: null, speech: deps.speech ?? null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
-    const res = await app.request(path, {
-      method,
-      headers: { "content-type": "application/json", ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    return { status: res.status, json: (await res.json()) as any };
-  };
-  return { cfg, repos, call, app };
-}
-
-async function consent(call: ReturnType<typeof setup>["call"], visitId: string) {
+async function consent(call: Setup["call"], visitId: string) {
   const r = await call("POST", `/api/visits/${visitId}/consent`, {
     given: true,
     method: "tap",
@@ -46,7 +20,7 @@ async function consent(call: ReturnType<typeof setup>["call"], visitId: string) 
   assert.equal(r.status, 200, JSON.stringify(r.json));
 }
 
-async function newRamesh(call: ReturnType<typeof setup>["call"]) {
+async function newRamesh(call: Setup["call"]) {
   const look = await call("POST", "/api/patients/lookup", { phone: "9845012345" });
   assert.equal(look.json.matches.length, 1);
   assert.ok(look.json.matches[0].lastVisit, "returning patient has a last visit");
@@ -261,7 +235,7 @@ test("config: on/off and mode values are case-insensitive (BUG-081)", () => {
 test("demo reset needs the admin code on a hosted deployment (BUG-064)", async () => {
   const local = setup();
   assert.equal((await local.call("POST", "/api/demo/reset")).status, 200);
-  const hosted = setup({ PUBLIC_URL: "https://dictora.example", DEMO_ADMIN_CODE: "letmein-123" });
+  const hosted = setup({ env: { PUBLIC_URL: "https://dictora.example", DEMO_ADMIN_CODE: "letmein-123" } });
   const config = await hosted.call("GET", "/api/config");
   assert.equal(config.json.hosted, true);
   const denied = await hosted.call("POST", "/api/demo/reset");
@@ -275,7 +249,7 @@ test("demo reset needs the admin code on a hosted deployment (BUG-064)", async (
     (await hosted.call("POST", "/api/demo/reset", undefined, { "x-demo-admin": "letmein-123" })).status,
     200,
   );
-  const noCode = setup({ RAILWAY_PUBLIC_DOMAIN: "dictora.up.railway.app" });
+  const noCode = setup({ env: { RAILWAY_PUBLIC_DOMAIN: "dictora.up.railway.app" } });
   assert.equal((await noCode.call("POST", "/api/demo/reset", undefined, { "x-demo-admin": "" })).status, 403);
 });
 
@@ -382,7 +356,7 @@ test("BUG-003: conversation audio for a visit needs consent", async () => {
       return [];
     },
   };
-  const { call, app } = setup({}, { speech });
+  const { call, app } = setup({ speech });
   const visitId = await newRamesh(call);
   const send = (query: string) =>
     app.request(`/api/speech/transcribe?${query}`, {
@@ -471,7 +445,7 @@ test("BUG-086: other sites cannot change data", async () => {
 });
 
 test("BUG-086: a hosted deployment accepts only its own origin", async () => {
-  const { app } = setup({ PUBLIC_URL: "https://dictora.example.app", DEMO_ADMIN_CODE: "team-code" });
+  const { app } = setup({ env: { PUBLIC_URL: "https://dictora.example.app", DEMO_ADMIN_CODE: "team-code" } });
   // The admin code is right every time, so only the origin decides.
   const reset = (headers: Record<string, string>) =>
     app.request("/api/demo/reset", {
@@ -572,12 +546,14 @@ test("BUG-041 / BUG-082: every AI route is limited, and a rotating X-Forwarded-F
 });
 
 test("share links come from one public address: PUBLIC_URL, then Railway's domain, else none (BUG-042)", async () => {
-  const railway = setup({ RAILWAY_PUBLIC_DOMAIN: "dictora-production.up.railway.app" });
+  const railway = setup({ env: { RAILWAY_PUBLIC_DOMAIN: "dictora-production.up.railway.app" } });
   assert.equal(
     (await railway.call("GET", "/api/config")).json.publicUrl,
     "https://dictora-production.up.railway.app",
   );
-  const custom = setup({ PUBLIC_URL: "https://dictora.example", RAILWAY_PUBLIC_DOMAIN: "x.up.railway.app" });
+  const custom = setup({
+    env: { PUBLIC_URL: "https://dictora.example", RAILWAY_PUBLIC_DOMAIN: "x.up.railway.app" },
+  });
   assert.equal((await custom.call("GET", "/api/config")).json.publicUrl, "https://dictora.example");
   // Locally the browser uses the address it opened the app with (src/lib/share-link.ts).
   assert.equal((await setup().call("GET", "/api/config")).json.publicUrl, null);
@@ -585,36 +561,8 @@ test("share links come from one public address: PUBLIC_URL, then Railway's domai
 
 // ---------------------------------------------------------------- CH-04 server fix batch
 
-type FakeLlm = Parameters<typeof createApp>[0]["llm"];
-
-/** Like setup(), but in live mode with a fake LLM (no key, no network). */
-function setupLive(llm: FakeLlm, env: Record<string, string> = {}) {
-  const cfg = loadConfig({
-    DATA_DIR: ":memory:",
-    DEMO_MODE: "on",
-    LLM_MODE: "live",
-    ...env,
-  } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm, speech: null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  const call = async (method: string, path: string, body?: unknown, headers: Record<string, string> = {}) => {
-    const res = await app.request(path, {
-      method,
-      headers: { "content-type": "application/json", ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    return { status: res.status, json: (await res.json()) as any };
-  };
-  return { cfg, repos, call, app };
-}
-
 /** Files the demo diagnosis (doctor's dictation: no consent needed) and saves it; returns the new version. */
-async function fileDiagnosis(call: ReturnType<typeof setup>["call"], visitId: string): Promise<number> {
+async function fileDiagnosis(call: Setup["call"], visitId: string): Promise<number> {
   const loaded = await call("GET", `/api/visits/${visitId}`);
   const res = await call("POST", "/api/ai/structure", {
     visitId,
@@ -643,7 +591,7 @@ test("BUG-097: speech provider errors keep their meaning (429, 503, 502)", async
       throw next;
     },
   };
-  const { app } = setup({}, { speech });
+  const { app } = setup({ speech });
   const translate = async () => {
     const res = await app.request("/api/speech/translate", {
       method: "POST",
@@ -764,7 +712,7 @@ test("BUG-099: two languages generated at once both stay cached", async () => {
       return [];
     },
   };
-  const { call, repos } = setup({}, { speech });
+  const { call, repos } = setup({ speech });
   const visitId = await newRamesh(call);
   await fileDiagnosis(call, visitId);
   assert.equal((await call("POST", `/api/visits/${visitId}/confirm`, {})).status, 200);
@@ -912,8 +860,8 @@ test("BUG-081 (f): quick-add keeps only what the LLM read from the utterance", a
     phone: null,
     abha: null,
     language: "hi-IN", // not said
-  })) as unknown as FakeLlm;
-  const { call } = setupLive(llm);
+  })) as unknown as LlmCall;
+  const { call } = setup({ env: { LLM_MODE: "live" }, llm });
   const r = await call("POST", "/api/ai/quick-add", { text: "token 5, 30, female" });
   assert.equal(r.status, 200, JSON.stringify(r.json));
   assert.deepEqual(r.json.fields, {
@@ -933,8 +881,8 @@ test("BUG-098: /ai/instructions gives the LLM a deadline signal", async () => {
   const llm = (async (args: { signal?: AbortSignal }) => {
     signals.push(args.signal);
     throw new Error("no model answered");
-  }) as unknown as FakeLlm;
-  const { call } = setupLive(llm);
+  }) as unknown as LlmCall;
+  const { call } = setup({ env: { LLM_MODE: "live" }, llm });
   const visitId = await newRamesh(call);
   await fileDiagnosis(call, visitId);
   assert.equal((await call("POST", `/api/visits/${visitId}/confirm`, {})).status, 200);

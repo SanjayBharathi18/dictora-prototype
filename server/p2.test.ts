@@ -1,13 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "./config.ts";
-import { openDb } from "./db/connection.ts";
-import { createRepos } from "./db/repos.ts";
-import { resetDemo, seedIfEmpty } from "./db/seed.ts";
+import { resetDemo } from "./db/seed.ts";
 import { seed as seedP2 } from "./db/seed-p2.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
-import type { Deps } from "./http.ts";
 import type { LlmCall } from "./ai/llm.ts";
 import type { Speech } from "./speech.ts";
 import { createThread } from "./patient/thread.ts";
@@ -20,51 +14,9 @@ import { emptyNote } from "../shared/schemas/note.ts";
 import { t } from "../shared/i18n/t.ts";
 import { TEST_APIXABAN } from "../shared/patient/record-fixture.ts";
 import type { AskResult } from "../shared/schemas/ask.ts";
+import { count, doctorSignIn, setup, signedIn, signIn, type Browser, type Setup } from "./test/kit.ts";
 
 /** CH-12: talk to my prescription and the doctor inbox, through the API. */
-function setup(opts: { env?: Record<string, string>; llm?: LlmCall | null; speech?: Speech | null } = {}) {
-  const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on", ...opts.env } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const deps: Deps = {
-    cfg,
-    db,
-    repos,
-    llm: opts.llm ?? null,
-    speech: opts.speech ?? null,
-    prompts: loadPrompts(),
-  };
-  const app = createApp(deps, { distDir: "__none__", ready: () => true });
-  /** One browser: it keeps the cookies the server sets and sends them back, like a real one. */
-  const browser = () => {
-    const jar = new Map<string, string>();
-    const call = async (method: string, path: string, body?: unknown) => {
-      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const res = await app.request(path, {
-        method,
-        headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      for (const line of res.headers.getSetCookie()) {
-        const pair = line.split(";")[0]!;
-        const name = pair.slice(0, pair.indexOf("="));
-        const value = pair.slice(pair.indexOf("=") + 1);
-        if (!value || /max-age=0/i.test(line)) jar.delete(name);
-        else jar.set(name, value);
-      }
-      return { status: res.status, json: (await res.json()) as any };
-    };
-    return { call, jar };
-  };
-  return { cfg, db, repos, deps, browser };
-}
-
-type Setup = ReturnType<typeof setup>;
-type Browser = ReturnType<Setup["browser"]>;
-
-const count = (s: Setup, sql: string, ...args: unknown[]) =>
-  (s.db.prepare(sql).get(...args) as { n: number }).n;
 
 test("CH-12.T1 thread_message: the seed adds one labelled, sourced demo thread, and runs again without change", () => {
   const s = setup();
@@ -92,34 +44,24 @@ test("CH-12.T1 thread_message: the seed adds one labelled, sourced demo thread, 
   }
   seedP2(s.db);
   seedP2(s.db);
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message"), 2);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM thread_message"), 2);
 });
 
 test("CH-12.T1 a demo reset clears her thread with her (the key cascades) and seeds it again", () => {
   const s = setup();
   const thread = createThread(s.db);
   thread.add({ patientId: MEENAKSHI.patientId, kind: "feeling", lang: "ta-IN", text: "better" });
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message"), 3);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM thread_message"), 3);
   resetDemo({ cfg: s.cfg, db: s.db, repos: s.repos });
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message"), 2);
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message WHERE demo = 0"), 0);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM thread_message"), 2);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM thread_message WHERE demo = 0"), 0);
 });
 
 const PID = MEENAKSHI.patientId;
 const ASK = `/api/me/patients/${PID}/ask`;
 
-async function signIn(b: Browser, phone: string) {
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200, JSON.stringify(otp.json));
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200, JSON.stringify(v.json));
-}
-
-async function meenakshi(s: Setup): Promise<Browser> {
-  const b = s.browser();
-  await signIn(b, MEENAKSHI.phone);
-  return b;
-}
+/** Her phone, signed in. */
+const meenakshi = (s: Setup): Promise<Browser> => signedIn(s, MEENAKSHI.phone);
 
 /** The brief's test apixaban prescription: a discharge from Dr Vikram six days ago (CH-16 builds the real one). */
 function addDischarge(s: Setup, hidden = false): string {
@@ -183,7 +125,7 @@ test("CH-12.T5 her thread: 401 without a sign-in, 403 for someone else's profile
     ["POST", `/api/me/patients/${PID}/feelings`, { feeling: "better", method: "tap" }],
   ] as const)
     assert.equal((await stranger.call(m, path, body)).status, 403, path);
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message WHERE kind = 'alert'"), 0);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM thread_message WHERE kind = 'alert'"), 0);
   const b = await meenakshi(s);
   assert.equal((await b.call("POST", ASK, { text: "", method: "typed" })).status, 400);
   assert.equal((await b.call("POST", ASK, { text: "x".repeat(1001), method: "typed" })).status, 400);
@@ -297,7 +239,7 @@ test("CH-12.T5 demo check 2: 'Can I take my old pain tablet?' is forwarded with 
   assert.equal(fwd[0]!.status, "open");
   const quote = fwd[0]!.sources[0]!;
   assert.equal(quote.type === "record" && quote.itemId, "m1-advice-diclofenac");
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_forward'"), 1);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_forward'"), 1);
 
   const ta = await b.call("POST", ASK, { text: "பழைய வலி மாத்திரை சாப்பிடலாமா?", method: "voice" });
   assert.equal(ta.json.question.intent, "treatment");
@@ -498,7 +440,7 @@ test("CH-12.T6 demo check 4, zero keys: 'What is DVT?', then yes, gives the warn
     saved: true,
   });
   assert.equal((await b.call("POST", url, { yes: true, method: "tap" })).status, 409, "asked and answered");
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_education'"), 1);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_education'"), 1);
 
   const again = await b.call("POST", `${ASK}?lang=en-IN`, {
     text: "What is a knee replacement?",
@@ -636,10 +578,10 @@ test("CH-12.T6 MedlinePlus slow or down: the saved copy, labelled saved", async 
   assert.ok(!out[0]!.text.includes(t("p2.say.inEnglish", "en-IN")), "no 'in English' note for English");
 });
 
+/** A doctor's browser, signed in. */
 async function doctor(s: Setup, doctorId: string): Promise<Browser> {
   const b = s.browser();
-  const res = await b.call("POST", "/api/auth/doctor", { doctorId });
-  assert.equal(res.status, 200, JSON.stringify(res.json));
+  await doctorSignIn(b, doctorId);
   return b;
 }
 
@@ -709,7 +651,7 @@ test("CH-12.T7 demo checks 2 and 3: the forward in Dr Ananya's inbox; she replie
   assert.equal(sent.json.item.replies[0].text, text);
   assert.equal(sent.json.item.replies[0].mode, "none");
   assert.equal((await ananya.call("GET", "/api/doctor/inbox/count")).json.open, 0);
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_reply'"), 1);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_reply'"), 1);
 
   const mine = await b.call("GET", `/api/me/patients/${PID}/thread`);
   assert.equal(mine.json.unseenReplies, 1);

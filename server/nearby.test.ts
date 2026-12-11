@@ -1,14 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { loadConfig } from "./config.ts";
-import { openDb, type Db } from "./db/connection.ts";
-import { createRepos, nowIso } from "./db/repos.ts";
-import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
+import type { Db } from "./db/connection.ts";
+import { nowIso } from "./db/repos.ts";
+import { resetDemo, seedFeatures } from "./db/seed.ts";
 import { addDoneVisit, daysAgo, freeToken } from "./db/seed-helpers.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
-import type { Deps } from "./http.ts";
 import { createNearby } from "./nearby/pharmacies.ts";
 import { DEMO_PINCODE, HOSPITAL_PHARMACY_ID, readReference } from "./nearby/reference.ts";
 import { BANYAN_TREE, KARTHIK, MEENAKSHI, MEENAKSHI_VISITS, VIKRAM } from "../shared/demo/meenakshi.ts";
@@ -18,45 +14,9 @@ import { rankPharmacies, type RankPlace } from "../shared/nearby/rank.ts";
 import { phoneLinks } from "../shared/nearby/contact.ts";
 import { NearbyResponse } from "../shared/schemas/nearby.ts";
 import { emptyNote, type RxItem } from "../shared/schemas/note.ts";
+import { count, logged, setup, signIn } from "./test/kit.ts";
 
 /** CH-14: P1's reference data, demo stock and seed; then its API. */
-function setup() {
-  const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on" } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const deps: Deps = { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() };
-  const app = createApp(deps, { distDir: "__none__", ready: () => true });
-  /** One browser: it keeps the cookies the server sets and sends them back. */
-  const browser = () => {
-    const jar = new Map<string, string>();
-    const call = async (method: string, path: string, body?: unknown) => {
-      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const res = await app.request(path, {
-        method,
-        headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      for (const line of res.headers.getSetCookie()) {
-        const pair = line.split(";")[0]!;
-        const name = pair.slice(0, pair.indexOf("="));
-        const value = pair.slice(pair.indexOf("=") + 1);
-        if (!value || /max-age=0/i.test(line)) jar.delete(name);
-        else jar.set(name, value);
-      }
-      return { status: res.status, json: (await res.json()) as any };
-    };
-    return { call };
-  };
-  return { cfg, db, repos, deps, browser };
-}
-
-async function signIn(b: ReturnType<ReturnType<typeof setup>["browser"]>, phone: string) {
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200);
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200);
-}
 
 type Row = Record<string, unknown>;
 
@@ -71,8 +31,6 @@ function snapshot(db: Db): string {
     all("SELECT patient_id, pincode, method, set_by FROM patient_home ORDER BY patient_id"),
   ]);
 }
-
-const count = (db: Db, sql: string) => (db.prepare(sql).get() as { n: number }).n;
 
 test("CH-14.R2.1: the seed loads the research files, Banyan Tree's pharmacy and her home", () => {
   const { db } = setup();
@@ -481,19 +439,11 @@ test("CH-14.R8.1: her pincode is never logged", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
-  const lines: string[] = [];
-  const log = console.log;
-  const error = console.error;
-  console.log = (...a: unknown[]) => void lines.push(a.map(String).join(" "));
-  console.error = console.log;
-  try {
+  const { lines } = await logged(async () => {
     await b.call("PUT", `${AMMA}/home`, { pincode: "560069", method: "typed" });
     await b.call("GET", `${AMMA}/home`);
     await b.call("GET", `${AMMA}/nearby`);
-  } finally {
-    console.log = log;
-    console.error = error;
-  }
+  });
   assert.ok(lines.length >= 3, "the requests were logged");
   assert.ok(lines.every((l) => !l.includes("560069")));
 });

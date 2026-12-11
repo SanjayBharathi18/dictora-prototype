@@ -1,63 +1,21 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "./config.ts";
-import { FEATURE_MIGRATIONS, openDb } from "./db/connection.ts";
-import { createRepos, nowIso } from "./db/repos.ts";
+import { FEATURE_MIGRATIONS } from "./db/connection.ts";
+import { nowIso } from "./db/repos.ts";
 import { istDay } from "../shared/time/days.ts";
-import { FEATURE_SEEDS, seedFeatures, seedIfEmpty } from "./db/seed.ts";
+import { FEATURE_SEEDS, seedFeatures } from "./db/seed.ts";
 import { createLimits } from "./guard.ts";
 import { DICTIONARIES } from "../shared/i18n/t.ts";
 import { similarPanel } from "./similar/panel.ts";
 import { coverPanel } from "./cover/panel.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
 import { Hono } from "hono";
 import type { ApiError, Deps } from "./http.ts";
 import { requireAccess } from "./auth/guard.ts";
 import { createAccounts } from "./platform/accounts.ts";
 import { createSessions } from "./auth/sessions.ts";
+import { logged, setup, signIn, type Setup } from "./test/kit.ts";
 
 /** CH-09: hospitals and doctors, sign-in, accounts and the patient's record, through the API. */
-function setup(env: Record<string, string> = {}) {
-  const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on", ...env } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  /** One browser: it keeps the cookies the server sets and sends them back, like a real one. */
-  const browser = () => {
-    const jar = new Map<string, string>();
-    const call = async (
-      method: string,
-      path: string,
-      body?: unknown,
-      headers: Record<string, string> = {},
-    ) => {
-      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const res = await app.request(path, {
-        method,
-        headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...headers },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      const setCookies = res.headers.getSetCookie();
-      for (const line of setCookies) {
-        const pair = line.split(";")[0]!;
-        const name = pair.slice(0, pair.indexOf("="));
-        const value = pair.slice(pair.indexOf("=") + 1);
-        if (!value || /max-age=0/i.test(line)) jar.delete(name);
-        else jar.set(name, value);
-      }
-      return { status: res.status, json: (await res.json()) as any, setCookies };
-    };
-    return { call, jar };
-  };
-  return { cfg, db, repos, browser };
-}
-
-type Setup = ReturnType<typeof setup>;
 
 const newPatient = (s: Setup, name: string) =>
   s.repos.patients.create({
@@ -87,7 +45,7 @@ function addHospital(s: Setup) {
 }
 
 test("CH-09 boot: the env clinic and doctor are h-default and d-default", () => {
-  const s = setup({ CLINIC_NAME: "Test District Hospital", DOCTOR_NAME: "Dr Env" });
+  const s = setup({ env: { CLINIC_NAME: "Test District Hospital", DOCTOR_NAME: "Dr Env" } });
   const h = s.db.prepare("SELECT name, ownership, demo FROM hospital WHERE id = 'h-default'").get();
   assert.deepEqual({ ...(h as object) }, { name: "Test District Hospital", ownership: "public", demo: 1 });
   const d = s.db.prepare("SELECT name, hospital_id FROM doctor WHERE id = 'd-default'").get();
@@ -129,10 +87,10 @@ test("CH-09 demo doctor sign-in scopes config, queue, boards and new visits to t
   assert.equal(list.json.doctors[0].id, "d-default", "the default doctor comes first");
   assert.ok(list.json.doctors.some((x: any) => x.id === "d-test" && x.hospitalName === "Test Hospital"));
 
-  const signIn = await doc.call("POST", "/api/auth/doctor", { doctorId: "d-test" });
-  assert.equal(signIn.status, 200);
-  assert.equal(signIn.json.hospital.id, "h-test");
-  const cookie = signIn.setCookies.find((x) => x.startsWith("dx_doc="))!;
+  const picked = await doc.call("POST", "/api/auth/doctor", { doctorId: "d-test" });
+  assert.equal(picked.status, 200);
+  assert.equal(picked.json.hospital.id, "h-test");
+  const cookie = picked.res.headers.getSetCookie().find((x) => x.startsWith("dx_doc="))!;
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Lax/);
   assert.match(cookie, /Path=\/api/);
@@ -195,13 +153,13 @@ test("CH-09 demo doctor sign-in scopes config, queue, boards and new visits to t
 });
 
 test("CH-09 demo doctor sign-in: unknown doctor 404, stale cookie ignored, Secure when hosted", async () => {
-  const s = setup({ PUBLIC_URL: "https://dictora.example" });
+  const s = setup({ env: { PUBLIC_URL: "https://dictora.example" } });
   const doc = s.browser();
   assert.equal((await doc.call("POST", "/api/auth/doctor", { doctorId: "d-nobody" })).status, 404);
   assert.equal((await doc.call("POST", "/api/auth/doctor", {})).status, 400);
   const ok = await doc.call("POST", "/api/auth/doctor", { doctorId: "d-default" });
   assert.match(
-    ok.setCookies.find((x) => x.startsWith("dx_doc="))!,
+    ok.res.headers.getSetCookie().find((x) => x.startsWith("dx_doc="))!,
     /Secure/,
   );
   // A cookie the server doesn't know is no session.
@@ -212,21 +170,12 @@ test("CH-09 demo doctor sign-in: unknown doctor 404, stale cookie ignored, Secur
 });
 
 test("CH-09 demo doctor sign-in is off without demo mode", async () => {
-  const s = setup({ DEMO_MODE: "off" });
+  const s = setup({ env: { DEMO_MODE: "off" } });
   const { call } = s.browser();
   assert.equal((await call("GET", "/api/doctors")).status, 404);
   assert.equal((await call("POST", "/api/auth/doctor", { doctorId: "d-default" })).status, 404);
   assert.equal((await call("GET", "/api/config")).json.signedInDoctor, null);
 });
-
-/** Phone sign-in, as the app does it: ask for a code, then send the demo code back. */
-async function signIn(b: ReturnType<Setup["browser"]>, phone: string) {
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200, JSON.stringify(otp.json));
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200, JSON.stringify(v.json));
-  return v;
-}
 
 test("CH-09 phone sign-in: code, verify, me; her own patients are linked by phone", async () => {
   const s = setup();
@@ -248,7 +197,7 @@ test("CH-09 phone sign-in: code, verify, me; her own patients are linked by phon
     v.json.profiles.map((p: any) => [p.name, p.role]),
     [["Ramesh Kumar", "self"]],
   );
-  const cookie = v.setCookies.find((x) => x.startsWith("dx_pat="))!;
+  const cookie = v.res.headers.getSetCookie().find((x) => x.startsWith("dx_pat="))!;
   for (const flag of [/HttpOnly/, /SameSite=Lax/, /Path=\/api/, /Max-Age=2592000/])
     assert.match(cookie, flag);
   assert.doesNotMatch(cookie, /Secure/);
@@ -323,7 +272,7 @@ test("CH-09 phone sign-in: rate limit per phone, bad numbers, and no SMS without
   assert.equal(bad.status, 400);
   assert.equal(bad.json.error.code, "invalid_body");
 
-  const off = setup({ DEMO_MODE: "off" }).browser();
+  const off = setup({ env: { DEMO_MODE: "off" } }).browser();
   const r = await off.call("POST", "/api/auth/otp", { phone: "9845012345" });
   assert.equal(r.status, 503);
   assert.equal(r.json.error.code, "sms_unavailable");
@@ -333,23 +282,18 @@ test("CH-09 phone sign-in: rate limit per phone, bad numbers, and no SMS without
 test("CH-09 phone sign-in: logs carry a masked phone and never the code", async () => {
   const s = setup();
   const b = s.browser();
-  const lines: string[] = [];
-  const keep = { log: console.log, error: console.error };
-  console.log = (...a: unknown[]) => void lines.push(a.join(" "));
-  console.error = console.log;
-  try {
+  const logs = await logged(async () => {
     const v = await signIn(b, "9845012345");
     assert.equal(v.status, 200);
     const otp = await b.call("POST", "/api/auth/otp", { phone: "9845012345" });
     await b.call("POST", "/api/auth/verify", { phone: "9845012345", code: "999999" });
-    const text = lines.join("\n");
-    assert.ok(lines.length > 0);
-    assert.ok(!text.includes("9845012345"), "no full phone number in the logs");
-    assert.ok(!text.includes(otp.json.demoCode), "no code in the logs");
-    assert.ok(text.includes("98xxxxxx45"));
-  } finally {
-    Object.assign(console, keep);
-  }
+    return otp;
+  });
+  const { out: otp, lines, text } = logs;
+  assert.ok(lines.length > 0);
+  assert.ok(!text.includes("9845012345"), "no full phone number in the logs");
+  assert.ok(!text.includes(otp.json.demoCode), "no code in the logs");
+  assert.ok(text.includes("98xxxxxx45"));
 });
 
 test("CH-09 an account with no profile creates one, linked as self", async () => {
@@ -381,7 +325,7 @@ test("CH-09 an account with no profile creates one, linked as self", async () =>
 
 test("CH-09 requireAccess: 401 when nobody is signed in, then 403 without a live link", async () => {
   const s = setup();
-  const deps = { cfg: s.cfg, db: s.db, repos: s.repos, llm: null, speech: null, prompts: loadPrompts() };
+  const deps = s.deps;
   const probe = new Hono();
   probe.onError((e, c) => c.json({ code: (e as ApiError).code }, (e as ApiError).status));
   probe.get("/probe/:pid", (c) => c.json(requireAccess(c, deps, c.req.param("pid"))));
@@ -709,7 +653,7 @@ test("CH-09 today: doses from her confirmed prescriptions at the demo clock's ti
 });
 
 test("CH-09 today: without demo mode the clock can't be moved", async () => {
-  const s = setup({ DEMO_MODE: "off" });
+  const s = setup({ env: { DEMO_MODE: "off" } });
   const account = createAccounts(s.db).signIn(IRFAN_PHONE);
   const token = createSessions(s.db).start("patient", { accountId: account.id });
   const pid = createAccounts(s.db).profiles(account.id)[0]!.patientId;
@@ -724,7 +668,7 @@ test("CH-09 today: without demo mode the clock can't be moved", async () => {
 
 test("CH-09 scaffold: each feature's router, seed, migrations, strings and panels are wired once", async () => {
   const s = setup();
-  const d: Deps = { cfg: s.cfg, db: s.db, repos: s.repos, llm: null, speech: null, prompts: loadPrompts() };
+  const d = s.deps;
   // Routers: one per feature, each a Hono router (mounted under /api by createApp).
   const limits = createLimits(s.cfg);
   for (const [file, name] of [

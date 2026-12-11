@@ -1,12 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "./config.ts";
-import { openDb } from "./db/connection.ts";
-import { createRepos } from "./db/repos.ts";
-import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
+import { resetDemo, seedFeatures } from "./db/seed.ts";
 import { addDoneVisit, buildNote, daysAgo, freeToken } from "./db/seed-helpers.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
 import { createThread } from "./patient/thread.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
 import { istDay } from "../shared/time/days.ts";
@@ -24,33 +19,12 @@ import {
   PLANNING_VISIT_ID,
   TIME_SKIP_LABEL,
 } from "../shared/demo/knee-journey.ts";
+import { count, setup, signedIn, type Setup } from "./test/kit.ts";
 
 const STEP = "/api/demo/journey/after-surgery";
 
-function setup(env: Record<string, string> = {}, opts: { seed?: boolean } = {}) {
-  const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on", ...env } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  if (opts.seed !== false) seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  const call = async (method: string, path: string, headers: Record<string, string> = {}) => {
-    const res = await app.request(path, {
-      method,
-      headers: { "content-type": "application/json", ...headers },
-    });
-    return { status: res.status, json: (await res.json()) as any };
-  };
-  return { cfg, db, repos, call, app };
-}
-type Setup = ReturnType<typeof setup>;
-
 const herVisits = (s: Setup) => s.repos.visits.confirmedFor(MEENAKSHI.patientId);
 const atBanyan = (s: Setup) => herVisits(s).filter((v) => v.hospitalId === BANYAN_TREE.id);
-const count = (s: Setup, sql: string, ...args: unknown[]) =>
-  (s.db.prepare(sql).get(...args) as { n: number }).n;
 
 /** Dr Vikram's beat-4 consult, as the Rules parsers file his dictation, confirmed today. */
 function liveConsult(s: Setup, plan: string): string {
@@ -113,14 +87,17 @@ test("CH-16.R1.1: after a reset, the journey's start state", async () => {
   );
   assert.equal(atBanyan(s).length, 0, "nothing at Banyan Tree yet");
   for (const id of ["ri-m-xray", "ri-m-old-rx", "abha-cataract-p-meenakshi", "abha-renal-p-meenakshi"])
-    assert.equal(count(s, "SELECT COUNT(*) AS n FROM record_item WHERE id = ?", id), 1, id);
+    assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM record_item WHERE id = ?", id), 1, id);
   const home = s.db.prepare("SELECT pincode FROM patient_home WHERE patient_id = ?").get(MEENAKSHI.patientId);
   assert.deepEqual({ ...(home as object) }, { pincode: "560011" });
   assert.equal(
-    count(s, "SELECT COUNT(*) AS n FROM patient_cover WHERE patient_id = ?", MEENAKSHI.patientId),
+    count(s.db, "SELECT COUNT(*) AS n FROM patient_cover WHERE patient_id = ?", MEENAKSHI.patientId),
     0,
   );
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM p5_notice WHERE patient_id = ?", MEENAKSHI.patientId), 0);
+  assert.equal(
+    count(s.db, "SELECT COUNT(*) AS n FROM p5_notice WHERE patient_id = ?", MEENAKSHI.patientId),
+    0,
+  );
   const status = JourneyStatus.parse((await s.call("GET", "/api/demo/journey")).json);
   assert.deepEqual(status.afterSurgery, { done: false, label: TIME_SKIP_LABEL, visits: [] });
 });
@@ -194,13 +171,13 @@ test("CH-16.R2.1, R2.2, R2.4: After surgery adds the planning and discharge visi
 test("CH-16.R2.5: After surgery again changes nothing", async () => {
   const s = setup();
   const first = AfterSurgeryResult.parse((await s.call("POST", STEP)).json);
-  const visits = count(s, "SELECT COUNT(*) AS n FROM visit");
-  const events = count(s, "SELECT COUNT(*) AS n FROM audit_event");
+  const visits = count(s.db, "SELECT COUNT(*) AS n FROM visit");
+  const events = count(s.db, "SELECT COUNT(*) AS n FROM audit_event");
   const again = AfterSurgeryResult.parse((await s.call("POST", STEP)).json);
   assert.equal(again.changed, false);
   assert.deepEqual(again.visits, first.visits);
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM visit"), visits);
-  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event"), events);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM visit"), visits);
+  assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM audit_event"), events);
   const status = JourneyStatus.parse((await s.call("GET", "/api/demo/journey")).json);
   assert.deepEqual(status.afterSurgery, { done: true, label: TIME_SKIP_LABEL, visits: first.visits });
 });
@@ -246,24 +223,24 @@ test("CH-16.R2.2: a consult that planned no knee replacement moves, and the plan
 });
 
 test("CH-16.R2.6: demo mode only; hosted, the reset's admin code", async () => {
-  const off = setup({ DEMO_MODE: "off" });
+  const off = setup({ env: { DEMO_MODE: "off" } });
   assert.equal((await off.call("POST", STEP)).status, 404);
   assert.equal((await off.call("GET", "/api/demo/journey")).status, 404);
-  const hosted = setup({ PUBLIC_URL: "https://dictora.example", DEMO_ADMIN_CODE: "letmein-123" });
+  const hosted = setup({ env: { PUBLIC_URL: "https://dictora.example", DEMO_ADMIN_CODE: "letmein-123" } });
   const denied = await hosted.call("POST", STEP);
   assert.equal(denied.status, 403);
   assert.equal(denied.json.error.code, "admin_only");
-  assert.equal((await hosted.call("POST", STEP, { "x-demo-admin": "wrong" })).status, 403);
+  assert.equal((await hosted.call("POST", STEP, undefined, { "x-demo-admin": "wrong" })).status, 403);
   assert.equal(atBanyan(hosted).length, 0, "nothing written");
   assert.equal((await hosted.call("GET", "/api/demo/journey")).status, 200, "the status is read-only");
-  assert.equal((await hosted.call("POST", STEP, { "x-demo-admin": "letmein-123" })).status, 200);
+  assert.equal((await hosted.call("POST", STEP, undefined, { "x-demo-admin": "letmein-123" })).status, 200);
   assert.equal(atBanyan(hosted).length, 2);
-  const noCode = setup({ RAILWAY_PUBLIC_DOMAIN: "dictora.up.railway.app" });
-  assert.equal((await noCode.call("POST", STEP, { "x-demo-admin": "" })).status, 403);
+  const noCode = setup({ env: { RAILWAY_PUBLIC_DOMAIN: "dictora.up.railway.app" } });
+  assert.equal((await noCode.call("POST", STEP, undefined, { "x-demo-admin": "" })).status, 403);
 });
 
 test("CH-16.R2.7: without the demo cast, After surgery asks for a reset", async () => {
-  const s = setup({}, { seed: false });
+  const s = setup({ seed: false });
   const res = await s.call("POST", STEP);
   assert.equal(res.status, 409);
   assert.equal(res.json.error.code, "demo_patient_missing");
@@ -289,35 +266,11 @@ test("CH-16: the discharge prescription names hospital-list medicines, and apixa
   assert.equal(PLANNING_VISIT.note.plan.rx.length, 0, "the planning visit prescribes nothing");
 });
 
-/** Her phone: signed in with the demo code; keeps the session cookie. */
-async function herPhone(s: Setup) {
-  const jar = new Map<string, string>();
-  const send = async (method: string, path: string, body?: unknown) => {
-    const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-    const res = await s.app.request(path, {
-      method,
-      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    for (const line of res.headers.getSetCookie()) {
-      const pair = line.split(";")[0]!;
-      jar.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
-    }
-    return { status: res.status, json: (await res.json()) as any };
-  };
-  const otp = await send("POST", "/api/auth/otp", { phone: MEENAKSHI.phone });
-  assert.equal(
-    (await send("POST", "/api/auth/verify", { phone: MEENAKSHI.phone, code: otp.json.demoCode })).status,
-    200,
-  );
-  return send;
-}
-
 test("CH-16 D5: her forwarded question goes to Dr Ananya before After surgery, to Dr Vikram after it", async () => {
   const s = setup();
-  const her = await herPhone(s);
+  const her = await signedIn(s, MEENAKSHI.phone);
   const ask = async (text: string) => {
-    const r = await her("POST", `/api/me/patients/${MEENAKSHI.patientId}/ask?lang=en-IN`, {
+    const r = await her.call("POST", `/api/me/patients/${MEENAKSHI.patientId}/ask?lang=en-IN`, {
       text,
       method: "typed",
     });

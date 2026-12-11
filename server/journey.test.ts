@@ -1,12 +1,6 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "./config.ts";
-import { openDb } from "./db/connection.ts";
-import { createRepos } from "./db/repos.ts";
 import { istDay } from "../shared/time/days.ts";
-import { seedIfEmpty } from "./db/seed.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
 import { applyPatch } from "../shared/clinical/stage-patch.ts";
 import type { ConsultationNote } from "../shared/schemas/note.ts";
 import { plannedProcedures } from "../shared/record/procedures.ts";
@@ -14,54 +8,13 @@ import { sendAheadText, BANNER } from "../shared/nearby/send-ahead.ts";
 import { KARTHIK, MEENAKSHI, VIKRAM } from "../shared/demo/meenakshi.ts";
 import { AfterSurgeryResult, DISCHARGE_VISIT_ID, PLAN_DAYS_AGO } from "../shared/demo/knee-journey.ts";
 import { daysAgo } from "./db/seed-helpers.ts";
+import { setup, signIn, type Browser } from "./test/kit.ts";
 
 /**
  * CH-16.R4: the knee journey of platform.md §5 as one API test, beats 1–10 in order on one app instance, with
  * zero keys. Every step uses the routes the pages use. The runbook (specs/quality/knee-journey-runbook.md)
  * gives the same beats as clicks.
  */
-
-function setup() {
-  const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on", TRUST_PROXY: "on" } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm: null, speech: null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  /** One browser (its own address and cookie jar), as in server/p4share.test.ts. */
-  const browser = (ip: string) => {
-    const jar = new Map<string, string>();
-    const call = async (method: string, path: string, body?: unknown) => {
-      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const res = await app.request(path, {
-        method,
-        headers: { "content-type": "application/json", "x-forwarded-for": ip, ...(cookie ? { cookie } : {}) },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      for (const line of res.headers.getSetCookie()) {
-        const pair = line.split(";")[0]!;
-        const name = pair.slice(0, pair.indexOf("="));
-        const value = pair.slice(pair.indexOf("=") + 1);
-        if (!value || /max-age=0/i.test(line)) jar.delete(name);
-        else jar.set(name, value);
-      }
-      const type = res.headers.get("content-type") ?? "";
-      return { status: res.status, json: type.includes("json") ? ((await res.json()) as any) : null };
-    };
-    return { call };
-  };
-  return { db, repos, browser };
-}
-type Browser = ReturnType<ReturnType<typeof setup>["browser"]>;
-
-async function signIn(b: Browser, phone: string) {
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200, JSON.stringify(otp.json));
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200, JSON.stringify(v.json));
-}
 
 /** A consult page's dictation for one stage: structure it (Rules mode), apply, save. */
 async function dictate(b: Browser, visitId: string, stage: string, text: string) {
@@ -82,7 +35,7 @@ const VIKRAM_REPLY =
 const at = (hhmm: string) => encodeURIComponent(`${istDay()}T${hhmm}:00+05:30`);
 
 describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => {
-  const s = setup();
+  const s = setup({ env: { TRUST_PROXY: "on" } });
   const karthik = s.browser("198.51.100.22");
   const her = s.browser("198.51.100.21");
   const vikram = s.browser("203.0.113.40");
