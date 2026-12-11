@@ -131,8 +131,9 @@ ABHA 10, recordings 20; reads use the AI limit. Demo files and ABHA only with `D
 3. **Keys through `tt()`**: `src/me/strings.test.ts` checks `t("…")` keys against core only, so my client
    code calls `tt("upload.title")` (= `t("p4sources.upload.title")`) and my own test checks those keys.
 4. **Recording lines are appended in batches** (64 KB body limit; a crash keeps what was said).
-5. **Demo files are SVG under `DATA_DIR/uploads/`**, rendered with the item's date and patient; the seed finds
-   `DATA_DIR` from the database file. Hiding stays her right only (CH-09, C18): Karthik can upload, not hide.
+5. **Demo files are SVG under `DATA_DIR/uploads/`**, rendered with the item's date and patient; the seed and
+   the routes find `DATA_DIR` from the database file (`openDb(DATA_DIR)` puts it there), so an in-memory test
+   database gets its own temporary folder. A missing demo paper is made again when it is opened. Hiding stays her right only (CH-09, C18): Karthik can upload, not hide.
 6. **Store, then read** (two calls): each state is visible, and a failed read is tried again without a new
    upload. `canRead` = an LLM key and `LLM_MODE=live`.
 7. **Unread titles say so** ("Lab report (photo) · not read", "· reading failed"): CH-09's label for kind
@@ -144,7 +145,11 @@ ABHA 10, recordings 20; reads use the AI limit. Demo files and ABHA only with `D
    cut with "…". `readable: false` (not a paper, a medical image, a blur) or no lines → `failed`,
    reason `nothing_read`. An unread upload keeps an empty extract with her `docType`, so a retry knows it.
 10. **Orphan files are swept** by each seed run (a demo reset takes her photos with her rows); only names
-    this feature makes are touched. 50 uploads per profile (demo files don't count).
+    this feature makes are touched (`ri-…`, `abha-…`). 50 uploads per profile (demo files don't count).
+11. **The picker offers the papers that fit anyone** (the old prescription, a CBC); the X-ray names her GP, so
+    it is hers only (seeded). Trying a file she already has opens that one (200, `existing: true`).
+12. **ABHA linking is open to family too** (it adds labelled demo records, it hides nothing); the link records
+    who linked. Linking again imports nothing and leaves hidden records hidden. `DEMO_MODE=off` → 503.
 
 ## Docs touched (fold in at merge; not edited here)
 

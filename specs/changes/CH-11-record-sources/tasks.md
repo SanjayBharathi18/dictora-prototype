@@ -22,7 +22,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   - Files: `server/record/read-upload.ts` (+test), `prompts/runtime/platform/read-upload.md`, routes, tests.
   - Done when: a fake LLM's extract is stored `live`; a failure is stored `failed` and can be read again.
   - Satisfies: R1.3, R1.5
-- [ ] **T4 — Demo files, ABHA (demo), seed**
+- [x] **T4 — Demo files, ABHA (demo), seed**
   - Files: `server/record/abha-demo.ts`, `server/db/seed-p4sources.ts`, routes, tests.
   - Done when: Meenakshi has the X-ray, the old prescription and two ABHA records with the right labels; a new
     profile links ABHA once; the picker adds a demo file.
@@ -61,3 +61,5 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   routes, the 8 MB body limit for uploads; 3 API tests (347 in all).
 - T3: `read_upload` with a lenient answer shape (`LlmExtract` → `fromLlm`), the read route (live, or failed
   with a reason, tried again), its prompt; 6 new tests (353 in all).
+- T4: seed (her X-ray, old prescription, ABHA link and two ABHA records, papers in DATA_DIR, orphans swept),
+  the demo picker and ABHA (demo) routes; 4 new tests (357 in all).

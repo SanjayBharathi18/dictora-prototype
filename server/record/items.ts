@@ -14,13 +14,21 @@ import type { Db } from "../db/connection.ts";
 import { nowIso } from "../db/repos.ts";
 import { log } from "../log.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
-import { extForMime, transcriptLines } from "../../shared/record/sources.ts";
-import { DEMO_DOCS, demoDocSvg, patientLine, type DemoDoc } from "../../shared/record/demo-files.ts";
+import { extForMime, itemText, transcriptLines } from "../../shared/record/sources.ts";
+import {
+  DEMO_DOCS,
+  demoDate,
+  demoDocSvg,
+  demoExtract,
+  patientLine,
+  type DemoDoc,
+} from "../../shared/record/demo-files.ts";
 import { ExtractMode, parseExtract, type RecordExtract } from "../../shared/schemas/record-extract.ts";
 import { RecordItemKind, type SourceKey } from "../../shared/schemas/platform.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import {
   SttKind,
+  type DemoDocKey,
   type ItemSummary,
   type ItemView,
   type RecordingInfo,
@@ -102,25 +110,27 @@ const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
 
 export const UPLOADS_DIR = "uploads";
 
-let memRoot: string | null = null;
+const memRoots = new WeakMap<Db, string>();
+let memParent: string | null = null;
 
 /**
- * Where an install keeps its files: DATA_DIR. An in-memory database (the tests) has no folder, so it
- * gets one temporary folder per process, removed when the process exits.
+ * Where an install keeps its files: DATA_DIR, the folder of its database file (`openDb(DATA_DIR)` puts
+ * `dictora.db` there). An in-memory database (the tests) gets its own temporary folder, all removed when
+ * the process exits.
  */
-export function dataRoot(dataDir: string): string {
-  if (dataDir && dataDir !== ":memory:") return dataDir;
-  if (!memRoot) {
-    const dir = mkdtempSync(join(tmpdir(), "dictora-files-"));
-    process.once("exit", () => rmSync(dir, { recursive: true, force: true }));
-    memRoot = dir;
-  }
-  return memRoot;
-}
-
-/** DATA_DIR from the database itself (`openDb` puts the file in it), for the seed. */
 export function dataRootOf(db: Db): string {
-  return db.name && db.name !== ":memory:" ? dirname(db.name) : dataRoot(":memory:");
+  if (db.name && db.name !== ":memory:") return dirname(db.name);
+  let dir = memRoots.get(db);
+  if (!dir) {
+    if (!memParent) {
+      const parent = mkdtempSync(join(tmpdir(), "dictora-files-"));
+      process.once("exit", () => rmSync(parent, { recursive: true, force: true }));
+      memParent = parent;
+    }
+    dir = mkdtempSync(join(memParent, "db-"));
+    memRoots.set(db, dir);
+  }
+  return dir;
 }
 
 /** `uploads/<itemId>.<ext>`: the item id is the only name a file ever has. */
@@ -163,7 +173,8 @@ export function removeItemFile(root: string, rel: string | null): void {
   }
 }
 
-const OWN_FILE = /^[A-Za-z0-9_-]+\.(jpg|png|webp|pdf|svg|bin)$/;
+/** The names this module gives files: `ri-…` (uploads, demo files) and `abha-…` (ABHA demo records). */
+const OWN_FILE = /^(ri|abha)-[A-Za-z0-9_-]+\.(jpg|png|webp|pdf|svg|bin)$/;
 
 /**
  * Removes files no item points to any more: after a demo reset her photos go with her rows. Only names
@@ -197,13 +208,11 @@ export function demoDocOf(x: RecordExtract | null): DemoDoc | null {
   return Object.values(DEMO_DOCS).find((d) => d.title === x.title && d.facility === x.facility) ?? null;
 }
 
+/** Who a demo paper is printed for. */
+export type PaperPatient = { name: string; ageYears: number | null; sex: string | null };
+
 /** A demo document's paper, dated as its item and with her name and age on that date. */
-export function demoPaper(
-  doc: DemoDoc,
-  date: string,
-  patient: { name: string; ageYears: number | null; sex: string | null },
-  today: string,
-): string {
+export function demoPaper(doc: DemoDoc, date: string, patient: PaperPatient, today: string): string {
   return demoDocSvg(doc, { date, patient: patientLine(patient, date, today) });
 }
 
@@ -397,4 +406,46 @@ export function itemSummary(
   if (!v) return null;
   const { lines, text, transcript, ...rest } = v;
   return { ...rest, lineCount: v.kind === "recording" ? transcript.length : lines.length };
+}
+
+/**
+ * A demo document as one of her items, pre-read (`extract_mode` demo, `demo` 1), with its paper written
+ * under DATA_DIR: a picker file or a seeded paper is an upload, an ABHA record names its hospital as its
+ * source (CH-09 builds the label "ABHA record (demo) · hospital · date" from it).
+ */
+export function addDemoItem(
+  items: Items,
+  root: string,
+  o: {
+    id?: string;
+    key: DemoDocKey;
+    patientId: string;
+    patient: PaperPatient;
+    createdBy: string | null;
+    today: string;
+  },
+): ItemRow {
+  const doc = DEMO_DOCS[o.key];
+  const date = demoDate(doc, o.today);
+  const extract = demoExtract(doc, o.today);
+  const id = o.id ?? `ri-${randomUUID()}`;
+  const rel = filePathFor(id, "image/svg+xml");
+  writeDemoPaper(root, rel, demoPaper(doc, date, o.patient, o.today));
+  return items.insert({
+    id,
+    patientId: o.patientId,
+    kind: doc.kind,
+    title: doc.title,
+    date,
+    source: doc.kind === "abha" ? doc.facility : "ai_read_upload",
+    author: doc.author,
+    filePath: rel,
+    mime: "image/svg+xml",
+    pages: 1,
+    text: itemText(extract),
+    extract,
+    extractMode: "demo",
+    demo: true,
+    createdBy: o.createdBy,
+  });
 }

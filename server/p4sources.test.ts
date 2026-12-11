@@ -1,18 +1,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadConfig } from "./config.ts";
 import { openDb } from "./db/connection.ts";
 import { createRepos } from "./db/repos.ts";
-import { seedIfEmpty } from "./db/seed.ts";
+import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
+import { MEENAKSHI_ABHA_MASKED } from "./db/seed-p4sources.ts";
+import { MEENAKSHI_VISITS } from "../shared/demo/meenakshi.ts";
+import { shiftDate } from "../shared/record/sources.ts";
+import { todayIst } from "./db/repos.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { bodyLimitFor } from "./hardening.ts";
 import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
 import type { LlmExtract } from "../shared/schemas/sources.ts";
-import { createItems, dataRoot, resolveInside, sweepFiles } from "./record/items.ts";
+import { createItems, dataRootOf, resolveInside, sweepFiles } from "./record/items.ts";
 import { MAX_UPLOADS } from "./routes/p4-sources.ts";
+import { createAccounts } from "./platform/accounts.ts";
+import { createSessions } from "./auth/sessions.ts";
 
 /** CH-11: uploads, demo files, ABHA (demo) and her recordings, through the API. */
 function setup(env: Record<string, string> = {}, llm: LlmCall | null = null) {
@@ -64,7 +71,7 @@ function setup(env: Record<string, string> = {}, llm: LlmCall | null = null) {
     };
     return { call, raw, jar };
   };
-  return { cfg, db, repos, browser, root: dataRoot(cfg.DATA_DIR) };
+  return { cfg, db, repos, browser, root: dataRootOf(db) };
 }
 
 type Setup = ReturnType<typeof setup>;
@@ -452,4 +459,236 @@ test("CH-11 zero keys: reading says it needs a key; LLM_MODE=rules with a key re
     503,
   );
   assert.equal(calls.length, 0);
+});
+
+/** A new phone with a profile of its own, as she would register. Without demo mode (no OTP), signed in directly. */
+async function newcomer(s: Setup, phone: string, name = "Lakshmi Devi") {
+  if (!s.cfg.DEMO_MODE) {
+    const p = s.repos.patients.create({
+      name,
+      ageYears: 58,
+      sex: "F",
+      phone,
+      abhaNumber: null,
+      preferredLanguage: "ta-IN",
+      allergies: [],
+      chronic: [],
+    });
+    const account = createAccounts(s.db).signIn(phone);
+    const b = s.browser();
+    b.jar.set("dx_pat", createSessions(s.db).start("patient", { accountId: account.id }));
+    return { b, pid: p.id };
+  }
+  const b = await signIn(s, phone);
+  const p = await b.call("POST", "/api/me/patients", {
+    name,
+    ageYears: 58,
+    sex: "F",
+    preferredLanguage: "ta-IN",
+  });
+  assert.equal(p.status, 201, JSON.stringify(p.json));
+  return { b, pid: p.json.patientId as string };
+}
+
+test("CH-11 seed: Karthik sees her X-ray (demo) with its impression lines, the old prescription and ABHA records", async () => {
+  const s = setup();
+  const son = await signIn(s, KARTHIK_PHONE);
+  const list = await son.call("GET", `/api/me/patients/${PID}/items?lang=en-IN`);
+  assert.equal(list.status, 200);
+  const byId = new Map(list.json.items.map((x: any) => [x.id, x]));
+  const sep = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-2")!;
+  const xray: any = byId.get("ri-m-xray");
+  assert.equal(xray.title, "X-ray report, both knees");
+  assert.equal(xray.date, shiftDate(shiftDate(todayIst(), -sep.daysAgo), 3), "just after the Sep visit");
+  assert.equal(xray.demo, true);
+  assert.equal(xray.extractMode, "demo");
+  assert.equal(xray.kind, "upload");
+  assert.equal(xray.label.key, "ai_read_upload");
+  assert.equal(xray.facility, "Tulasi Imaging Centre");
+  assert.equal(xray.file.mime, "image/svg+xml");
+  assert.equal(xray.canRead, false);
+  const one = await son.call("GET", `/api/me/patients/${PID}/items/ri-m-xray?lang=en-IN`);
+  const right = one.json.lines.find((l: any) => l.kind === "impression" && l.side === "right");
+  assert.equal(right.test, "X-ray knees");
+  assert.match(
+    right.text,
+    /Severe tricompartmental osteoarthritis, right knee \(Kellgren-Lawrence grade IV\)/,
+  );
+  assert.match(one.json.text, /^Severe tricompartmental/, "the impression leads");
+  const rx: any = byId.get("ri-m-old-rx");
+  assert.match(rx.date, /^2025-/);
+  const rxView = await son.call("GET", `/api/me/patients/${PID}/items/ri-m-old-rx`);
+  const med = rxView.json.lines.find((l: any) => l.kind === "medicine");
+  assert.deepEqual(
+    [med.medicine.name, med.medicine.strength, med.medicine.frequency],
+    ["Diclofenac", "50 mg", "BD"],
+  );
+
+  // ABHA (demo): her link and its two records, each labelled with its hospital and date.
+  const abha = await son.call("GET", `/api/me/patients/${PID}/abha`);
+  assert.deepEqual(
+    { ...abha.json, linkedAt: null },
+    { available: true, linked: true, abhaMasked: MEENAKSHI_ABHA_MASKED, linkedAt: null, demo: true },
+  );
+  const rec = await son.call("GET", `/api/me/patients/${PID}/record?lang=en-IN`);
+  const labels = rec.json.entries.filter((e: any) => e.kind === "abha").map((e: any) => e.label.text);
+  assert.deepEqual(labels, [
+    "ABHA record (demo) · Sangam Clinical Laboratory, Chennai · 2 Jul 2024",
+    "ABHA record (demo) · Thamarai Eye Hospital, Chennai · 15 Mar 2019",
+  ]);
+  const renal = rec.json.entries.find((e: any) => e.id === "abha-renal-p-meenakshi");
+  assert.equal(renal.demo, true);
+  assert.match(renal.summary, /Serum creatinine: 0\.9 mg\/dL/);
+  const eye = await son.call("GET", `/api/me/patients/${PID}/items/abha-cataract-p-meenakshi`);
+  assert.equal(eye.json.facility, "Thamarai Eye Hospital, Chennai");
+  assert.ok(eye.json.lines.some((l: any) => l.kind === "procedure" && /Phacoemulsification/.test(l.text)));
+
+  // The demo paper opens: fictional, text on paper, her name on it.
+  const file = await son.raw("GET", xray.file.url);
+  assert.equal(file.status, 200);
+  assert.equal(file.headers.get("content-type"), "image/svg+xml");
+  const svg = await file.text();
+  assert.match(svg, /RADIOLOGY REPORT/);
+  assert.match(svg, /DEMO · fictional/);
+  assert.match(svg, /Patient: Meenakshi Sundaram, 72 F/);
+  // A demo item is never "read" again.
+  assert.equal((await son.call("POST", `/api/me/patients/${PID}/items/ri-m-xray/read`, {})).status, 409);
+});
+
+test("CH-11 seed: runs twice without change, writes the papers into DATA_DIR and survives a reset", () => {
+  const dir = mkdtempSync(join(tmpdir(), "ch11-seed-"));
+  try {
+    const cfg = loadConfig({ DATA_DIR: dir, DEMO_MODE: "on" } as NodeJS.ProcessEnv);
+    const db = openDb(dir);
+    const repos = createRepos(db);
+    seedIfEmpty({ cfg, db, repos });
+    const count = () => (db.prepare("SELECT COUNT(*) AS n FROM record_item").get() as { n: number }).n;
+    const n = count();
+    assert.ok(n >= 4);
+    seedFeatures(db);
+    seedFeatures(db);
+    assert.equal(count(), n, "a second run changes nothing");
+    assert.equal((db.prepare("SELECT COUNT(*) AS n FROM abha_link").get() as { n: number }).n, 1);
+    for (const id of ["ri-m-xray", "ri-m-old-rx", "abha-cataract-p-meenakshi", "abha-renal-p-meenakshi"]) {
+      const file = join(dir, "uploads", `${id}.svg`);
+      assert.ok(existsSync(file), id);
+      assert.match(readFileSync(file, "utf8"), /Not a real report/);
+    }
+    // A reset takes her own uploads with her rows; the demo papers are written again.
+    const orphan = join(dir, "uploads", "ri-0000.jpg");
+    writeFileSync(orphan, JPEG);
+    resetDemo({ cfg, db, repos });
+    assert.equal(existsSync(orphan), false);
+    assert.ok(existsSync(join(dir, "uploads", "ri-m-xray.svg")));
+    assert.equal(count(), n);
+    db.close();
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("CH-11 demo picker: adds a pre-read file once; demo mode only; only the picker's files", async () => {
+  const s = setup();
+  const { b, pid } = await newcomer(s, "9123400002");
+  const add = await b.call("POST", `/api/me/patients/${pid}/demo-files?lang=en-IN`, {
+    key: "old-prescription",
+  });
+  assert.equal(add.status, 201, JSON.stringify(add.json));
+  const item = add.json.item;
+  assert.equal(add.json.existing, false);
+  assert.equal(item.demo, true);
+  assert.equal(item.extractMode, "demo");
+  assert.equal(item.kind, "upload");
+  assert.equal(item.title, "Prescription, Sri Lakshmi Clinic");
+  assert.ok(item.lines.some((l: any) => l.medicine?.name === "Diclofenac"));
+  assert.equal(item.label.text, "Read by AI from your upload · not checked by a doctor");
+  const svg = await (await b.raw("GET", item.file.url)).text();
+  assert.match(svg, /Patient: Lakshmi Devi/);
+  const again = await b.call("POST", `/api/me/patients/${pid}/demo-files`, { key: "old-prescription" });
+  assert.equal(again.status, 200);
+  assert.equal(again.json.existing, true);
+  assert.equal(again.json.item.id, item.id);
+  assert.equal(
+    (await b.call("POST", `/api/me/patients/${pid}/demo-files`, { key: "cbc-report" })).status,
+    201,
+  );
+  assert.equal(
+    (await b.call("POST", `/api/me/patients/${pid}/demo-files`, { key: "xray-knees" })).status,
+    400,
+  );
+  assert.equal((await b.call("POST", `/api/me/patients/${pid}/demo-files`, { key: "nope" })).status, 400);
+  // Not hers: 403, as every route.
+  assert.equal(
+    (await b.call("POST", `/api/me/patients/${PID}/demo-files`, { key: "cbc-report" })).status,
+    403,
+  );
+  // A demo file stays in her timeline, marked demo.
+  const rec = await b.call("GET", `/api/me/patients/${pid}/record`);
+  assert.ok(rec.json.entries.some((e: any) => e.id === item.id && e.demo));
+
+  const off = setup({ DEMO_MODE: "off" });
+  const { b: b2, pid: pid2 } = await newcomer(off, "9123400003");
+  assert.equal(
+    (await b2.call("POST", `/api/me/patients/${pid2}/demo-files`, { key: "cbc-report" })).status,
+    404,
+  );
+});
+
+test("CH-11 ABHA (demo): any 14 digits link once and import two labelled records; the number is never kept", async () => {
+  const s = setup();
+  const { b, pid } = await newcomer(s, "9123400004");
+  const before = await b.call("GET", `/api/me/patients/${pid}/abha`);
+  assert.deepEqual(before.json, {
+    available: true,
+    linked: false,
+    abhaMasked: null,
+    linkedAt: null,
+    demo: true,
+  });
+  const bad = await b.call("POST", `/api/me/patients/${pid}/abha`, { abhaNumber: "1234" });
+  assert.equal(bad.status, 400);
+  assert.equal(bad.json.error.code, "invalid_abha");
+  assert.equal((await b.call("POST", `/api/me/patients/${pid}/abha`, {})).status, 400);
+  const link = await b.call("POST", `/api/me/patients/${pid}/abha?lang=en-IN`, {
+    abhaNumber: "91-7788-1234-5678",
+  });
+  assert.equal(link.status, 200, JSON.stringify(link.json));
+  assert.equal(link.json.imported, 2);
+  assert.equal(link.json.status.linked, true);
+  assert.equal(link.json.status.abhaMasked, "xx-xxxx-xxxx-5678");
+  assert.deepEqual(
+    link.json.items.map((x: any) => [x.kind, x.demo, x.extractMode, x.label.text]),
+    [
+      ["abha", true, "demo", "ABHA record (demo) · Thamarai Eye Hospital, Chennai · 15 Mar 2019"],
+      ["abha", true, "demo", "ABHA record (demo) · Sangam Clinical Laboratory, Chennai · 2 Jul 2024"],
+    ],
+  );
+  // Idempotent: a second link imports nothing; a record she hid stays hidden.
+  const eyeId = link.json.items[0].id;
+  assert.equal(
+    (await b.call("PATCH", `/api/me/patients/${pid}/items/${eyeId}`, { hidden: true })).status,
+    200,
+  );
+  const twice = await b.call("POST", `/api/me/patients/${pid}/abha`, { abhaNumber: "91778812345678" });
+  assert.equal(twice.json.imported, 0);
+  assert.equal(twice.json.items.length, 2);
+  assert.equal(twice.json.items[0].hidden, true);
+  // Nowhere in the database is the number, and the patient row keeps none.
+  const dump = JSON.stringify(
+    ["abha_link", "audit_event", "record_item", "patient"].map((t) =>
+      s.db.prepare(`SELECT * FROM ${t}`).all(),
+    ),
+  );
+  assert.ok(!dump.includes("91778812345678") && !dump.includes("7788-1234"), "the number is not stored");
+  assert.equal(
+    (s.db.prepare("SELECT abha_number FROM patient WHERE id = ?").get(pid) as any).abha_number,
+    null,
+  );
+
+  const off = setup({ DEMO_MODE: "off" });
+  const { b: b2, pid: pid2 } = await newcomer(off, "9123400005");
+  assert.equal((await b2.call("GET", `/api/me/patients/${pid2}/abha`)).json.available, false);
+  const no = await b2.call("POST", `/api/me/patients/${pid2}/abha`, { abhaNumber: "91778812345678" });
+  assert.equal(no.status, 503);
+  assert.equal(no.json.error.code, "abha_unavailable");
 });

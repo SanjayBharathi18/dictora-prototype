@@ -7,8 +7,9 @@ import { createAccounts } from "../platform/accounts.ts";
 import { todayIst } from "../db/repos.ts";
 import { log } from "../log.ts";
 import {
+  addDemoItem,
   createItems,
-  dataRoot,
+  dataRootOf,
   demoDocOf,
   demoPaper,
   filePathFor,
@@ -21,11 +22,23 @@ import {
   type ItemRow,
 } from "../record/items.ts";
 import { readUpload } from "../record/read-upload.ts";
-import { isPastDate, itemText, pdfPageCount, sniffMime, uploadTitle } from "../../shared/record/sources.ts";
+import { abhaStatus, linkAbha } from "../record/abha-demo.ts";
+import { DEMO_PICKER } from "../../shared/record/demo-files.ts";
+import {
+  isPastDate,
+  itemText,
+  maskAbha,
+  normalizeAbha,
+  pdfPageCount,
+  sniffMime,
+  uploadTitle,
+} from "../../shared/record/sources.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import type { Profile } from "../../shared/schemas/platform.ts";
 import {
+  AbhaLinkInput,
+  DemoFileInput,
   MAX_PDF_PAGES,
   MAX_UPLOAD_BASE64,
   MAX_UPLOAD_BYTES,
@@ -49,7 +62,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
   const accounts = createAccounts(d.db);
   const items = createItems(d.db);
-  const root = dataRoot(d.cfg.DATA_DIR);
+  const root = dataRootOf(d.db);
 
   /** The LLM can read files and summarise words: a key, and the live mode. */
   const serverCanRead = () => d.llm !== null && d.cfg.llmMode === "live";
@@ -62,6 +75,8 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     };
   };
   const uploadLimit = perClient(20, 10 * 60_000, "uploads");
+  const demoLimit = perClient(30, 10 * 60_000, "demo files");
+  const abhaLimit = perClient(10, 10 * 60_000, "ABHA links");
 
   /** The profile behind `:pid`, after the access check (401, then 403). */
   const access = (c: Context): { accountId: string; profile: Profile } => {
@@ -232,6 +247,99 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       "content-length": String(bytes.length),
       "content-disposition": `inline; filename="${row.id}.${ext}"`,
       "cache-control": "private, no-store",
+    });
+  });
+
+  // R2.2: "Try a demo file": a fictional paper, already read, marked demo (demo mode only).
+  r.post("/me/patients/:pid/demo-files", async (c) => {
+    const { accountId, profile } = access(c);
+    if (!d.cfg.DEMO_MODE)
+      throw new ApiError(404, "not_found", "Demo files are off.", "Set DEMO_MODE=on to try them.");
+    demoLimit(c);
+    const { key } = await body(c, DemoFileInput);
+    if (!DEMO_PICKER.includes(key))
+      throw new ApiError(
+        400,
+        "invalid_body",
+        "That is not one of the demo files to try.",
+        "Pick one from the list.",
+      );
+    const lang = langOf(c, accountId, profile);
+    // One of each: trying the same file again opens the one she has.
+    const have = items
+      .list(profile.patientId)
+      .find(
+        (row) =>
+          row.demo === 1 && row.kind === "upload" && demoDocOf(parseExtract(row.extract_json))?.key === key,
+      );
+    if (have) return c.json({ item: view(have, lang), existing: true });
+    const patient = d.repos.patients.get(profile.patientId);
+    if (!patient) throw itemNotFound();
+    const row = addDemoItem(items, root, {
+      key,
+      patientId: profile.patientId,
+      patient,
+      createdBy: accountId,
+      today: todayIst(),
+    });
+    d.repos.audit.add(
+      null,
+      "record_demo_file",
+      { patientId: profile.patientId, itemId: row.id, key },
+      `account:${accountId}`,
+    );
+    return c.json({ item: view(row, lang), existing: false }, 201);
+  });
+
+  // R3: ABHA (demo). Never a real ABDM connection: demo mode only, every record labelled demo.
+  r.get("/me/patients/:pid/abha", (c) => {
+    const { profile } = access(c);
+    return c.json(abhaStatus(d.db, profile.patientId, d.cfg.DEMO_MODE));
+  });
+
+  r.post("/me/patients/:pid/abha", async (c) => {
+    const { accountId, profile } = access(c);
+    if (!d.cfg.DEMO_MODE)
+      throw new ApiError(
+        503,
+        "abha_unavailable",
+        "ABHA linking is not available: Dictora has no ABDM connection.",
+        "Upload a photo of the paper instead.",
+      );
+    abhaLimit(c);
+    const digits = normalizeAbha((await body(c, AbhaLinkInput)).abhaNumber);
+    if (!digits)
+      throw new ApiError(
+        400,
+        "invalid_abha",
+        "An ABHA number has 14 digits.",
+        "Type the 14 digits, e.g. 91-1234-5678-9012.",
+      );
+    const patient = d.repos.patients.get(profile.patientId);
+    if (!patient) throw itemNotFound();
+    const lang = langOf(c, accountId, profile);
+    const { imported, items: rows } = linkAbha(d.db, root, {
+      patientId: profile.patientId,
+      patient,
+      masked: maskAbha(digits),
+      linkedBy: accountId,
+      today: todayIst(),
+    });
+    // The number itself is never stored or logged: only its last 4 digits, in the link.
+    d.repos.audit.add(
+      null,
+      "abha_linked",
+      { patientId: profile.patientId, demo: true, imported },
+      `account:${accountId}`,
+    );
+    log("info", "abha_linked", { demo: true, imported });
+    return c.json({
+      status: abhaStatus(d.db, profile.patientId, d.cfg.DEMO_MODE),
+      imported,
+      items: rows.flatMap((row) => {
+        const v = itemSummary(row, { lang, serverCanRead: serverCanRead(), session: null });
+        return v ? [v] : [];
+      }),
     });
   });
 
