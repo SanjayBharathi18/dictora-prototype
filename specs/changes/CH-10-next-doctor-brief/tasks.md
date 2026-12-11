@@ -46,7 +46,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Files: `src/record/*` (not the two panel files).
   - Done when: the demo check runs in the browser with zero keys.
   - Satisfies: R1.2, R2.1–R2.3, R3.2, R5.1, R6.1, R6.2, R7.1
-- [ ] **T9 — Smoke run and wrap-up**
+- [x] **T9 — Smoke run and wrap-up**
   - Files: this folder.
   - Done when: the demo check runs against `npm start` on port 8110 with curl; tasks ticked.
 
@@ -92,3 +92,12 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   line, the source dialog (visit note and transcript or item lines and file, the quote marked), "Ask her record"
   (dictation box, in-app mic with a language pick, live answer with citations or Rules-mode passages), consult or
   guest note, timeline, and both panels mounted with `PanelCtx`. Built and typechecked; not run in a browser here.
+- 2026-12-11 — T9 done: `npm run build`, then `npm start` on 8110 (zero keys, demo mode), with curl through the demo
+  check. Meenakshi's code was claimed by Dr Vikram (pending, 403 `share_pending`); she said yes in Tamil; the brief
+  showed OA, T2DM, HTN, gastritis, metformin and amlodipine, the sulfa allergy, HbA1c pending, the Orthopaedics
+  referral, the follow-up, diclofenac stopped with its reason and the ankle watch, every line sourced. "Any GI
+  bleed history?" (and the Tamil question) gave the gastritis passages in Rules mode. The consult got token 501,
+  and the panels answered `not_built`. Her log listed every read. After she revoked, the brief and ask gave 403
+  `share_revoked`. Karthik shared for her, a guest claimed by QR and added a labelled note, and the old QR gave
+  `share_used`. The server log held no code, token, phone, question or note; it does show the access id in
+  request paths, which needs the `server/app.ts` redaction in the report. The server was stopped afterwards.
