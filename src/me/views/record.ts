@@ -70,14 +70,20 @@ export async function render(ctx: ViewCtx): Promise<void> {
       h(
         "div",
         { class: "row" },
-        e.type === "visit"
-          ? h(
-              "button",
-              { class: "btn primary lg", type: "button", onclick: () => ctx.go("visit", { id: e.id }) },
-              icon("file"),
-              t("me.record.open"),
-            )
-          : null,
+        h(
+          "button",
+          {
+            class: "btn primary lg",
+            type: "button",
+            // A visit opens its own view; an item opens on the page that made it (CH-11).
+            onclick: () =>
+              e.type === "visit"
+                ? ctx.go("visit", { id: e.id })
+                : ctx.go(e.kind === "recording" ? "record-visit" : "upload", { item: e.id }),
+          },
+          icon("file"),
+          t("me.record.open"),
+        ),
         self
           ? h(
               "button",
