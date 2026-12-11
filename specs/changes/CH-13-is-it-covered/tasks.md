@@ -39,7 +39,7 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
 - [x] **T7 — Doctor panel `renderCover`**
   - Files: `src/record/panel-cover.ts`, `shared/i18n/ui/p3.ts`.
   - Satisfies: R6.2
-- [ ] **T8 — Smoke test and log**
+- [x] **T8 — Smoke test and log**
   - Files: this file.
   - Done when: the demo check runs on a built server (port 8113) with zero keys.
 
@@ -94,3 +94,16 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   request (with Print) fold away; it ends "Indicative only; the scheme decides" with the desk. No access id: a hint,
   no request; 401/403, 404 and other failures each say so. It loads only the p3 dictionary, so the doctor's page
   stays small. 7 more keys × 7 languages; the key-scan test covers the panel.
+- 2026-12-11: T8 done. `npm run build`, then the server on port 8113 (`DATA_DIR=/tmp/ch13-data DEMO_MODE=on`, zero
+  keys). As Karthik (9000000022): `cover/start` gives both hospitals, TKR planned from Dr Ananya Rao's referral
+  (City District, 12 Oct 2026; no default hospital) and the demo card; the demo card saves with `by: family, son,
+  you`; TKR at Banyan Tree answers with the referral found, the committee rule, ₹65,000 [N] (1 Aug 2025), the
+  checklist (card ✓, referral ✓, Aadhaar to bring, doctor's note and X-ray report unticked), the English draft, the
+  desk and "Indicative only; the scheme decides". In Tamil the same answer, with ₹65,000, 1800 425 8330, 14555 and
+  Dr Ananya Rao unchanged in the spoken script and Latin digits. Also: 404 for an unknown hospital, 400 for a bad
+  language, 401 signed out; Tamil words parsed by the rules; "not sure" → no card; a photo with no key → 503; an
+  unknown operation → "I don't have this one yet" with 14555; City District → not listed, no referral needed.
+  As Meenakshi (9000000021): the card shows as saved by her son; removed, the answer shows eligibility (age 72).
+  The log has `cover_parse` with mode and found only: no words, number or phone. `/me/` and `/record/` serve; the
+  panel route answers 404 here until CH-10 merges. Server stopped by its PID. Not run in a real browser (none in
+  this environment): the voice and tap paths are checked by type checks, unit tests and these API calls.

@@ -101,8 +101,9 @@ CREATE TABLE pmjay_package (id TEXT PRIMARY KEY, procedure_id TEXT NOT NULL, sch
 (select; "Is it …?" by voice), operation (planned line with its label; buttons; say it; other), card (saved card
 with who saved it; else photo, demo card, say it, tap and last-4), answer (Play; four cards; eligibility; checklist;
 draft with Print and Copy; sources). Voice states: speaking, listening, processing, heard, unclear, no mic, plus
-"Reading the card…". "Talk me through it" runs hospital → operation → card → Play. Doctor panel: one card, four
-compact sections, checklist and the draft in `<details>`.
+"Reading the card…". "Ask by voice, step by step" runs the missing steps (hospital → operation → card) and then
+plays the answer. Doctor panel: one card, four compact sections, eligibility, checklist and the draft in
+`<details>`.
 
 ## Error handling
 
@@ -129,7 +130,8 @@ Audit `cover_card_saved` / `cover_card_removed` with scheme, method and demo fla
 | Unit | 7 languages, native and romanised; negation; last 4; native digits | `shared/cover/parse-cover.test.ts` |
 | Unit | every line sourced; missing marked; no full number | `shared/cover/draft-request.test.ts` |
 | API | seed; start; answer as Karthik; demo card save and audit; parse rules and fake LLM; read card (zero keys 503; fake LLM masks); 401/403; doctor panel hides hidden visits; Tamil | `server/cover.test.ts` |
-| Unit | every `p3.` key the view and panel use exists | `src/me/views/cover.test.ts` |
+| Unit | every `p3.` key the view and panel use exists; keys built from a value | `src/me/views/cover.test.ts` |
+| Unit | the answer's query; her words → a procedure; the card read back (last 4 digit by digit); each card name in 7 languages is understood when said back | `shared/cover/page.test.ts` |
 
 ## Docs-touched (exact additions when merged)
 
@@ -160,3 +162,11 @@ Audit `cover_card_saved` / `cover_card_removed` with scheme, method and demo fla
 - The draft is English: it is for the desk. Its frame and the answers are in her language.
 - The photo is shrunk in the browser to fit the 64 KB body limit; a larger limit for `…/cover/card/read` in
   `server/hardening.ts` would allow sharper photos (reported, not made).
+- The page checks a typed last 4 with a regex that mirrors `Last4`, so zod is not shipped to the patient app; the
+  server checks it again with zod (`CardInput`).
+- The doctor panel's frame strings are p3 keys shown in the answer's language (English for a doctor), and the
+  panel loads only the p3 dictionary, not `t.ts` (which pulls in every feature's), so the doctor's page stays
+  small. For the same reason it keeps its own copy of the six source-label chip classes (`LABEL_CHIP` in
+  `src/me/views/record.ts` imports the whole patient view).
+- Until CH-10 serves `/api/record-access/:accessId/cover`, the panel on this branch shows "Cover is not available
+  for this record here" (the route answers 404).
