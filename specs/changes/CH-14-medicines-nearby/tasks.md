@@ -18,7 +18,7 @@ Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`
     `shared/schemas/nearby.ts`.
   - Done when: complete first, then most and nearest; Kendras match only exact generics; texts and links tested.
   - Satisfies: R1.2, R3.1, R3.2, R4.2–R4.4, R5.1–R5.3, R6.1
-- [ ] **T3 — Data, schema and seed**
+- [x] **T3 — Data, schema and seed**
   - Files: `server/nearby/data/*`, `server/db/migrations/p1.ts`, `server/nearby/reference.ts`,
     `server/db/seed-p1.ts`, `server/nearby.test.ts`.
   - Done when: the seed runs twice without change; the guarantees hold for the GP and discharge lists near 560011;
@@ -54,3 +54,4 @@ Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`
 ## Log
 - 2026-12-11: T1 done. `itemKey()` keys a row as `generic|strength|form` by exact names only (formulary names, aliases, brands, plus Eliquis, Apigy, Amlokind, Tramad; salts dropped; calcium + D3 spellings joined), keeps the brand, defaults the unit and the form; `resolveKey()` maps a row with no strength (or a combination's first part) to the only listed strength, not exact. `haversineKm`, `roundKm`. `demoInStock` = FNV-1a mod 100 < 75 (74.3% over 8,000 test pairs).
 - 2026-12-11: T2 done. `rankPharmacies` (≤ 5 km, at least one item; complete by distance, then most items, distance, name; each missing item → nearest listed place that has it; total = one pack of each priced item it can give), `canSell` (a Kendra needs a brand-less, exact row with a Jan Aushadhi product, else `exact`), `priceFor` (Kendra MRP; named brand; else the first listed brand as `representative_mrp`), `ceilingFor`; `rxLine`/`sendAheadText`, wa.me and sms links without a number; `phoneLinks`, `directionsUrl`; `pincodeFromSpeech` (digits and number words in 7 languages), `typedPincode`, `spokenDigits`; `pmjayProcedure` (0–14 days). zod shapes in `shared/schemas/nearby.ts`. 363 tests pass.
+- 2026-12-11: T3 done. The three research files copied unchanged to `server/nearby/data/` with a licence README (OSM ODbL, PMBI, NPPA, India Post via api.postalpincode.in; Kendra owners and mobiles left out). Migration p1 (pincode, pharmacy, pharmacy_stock, medicine_price, patient_home). `loadReference` checks the files with zod, adds Banyan Tree Orthopaedic Hospital Pharmacy (fictional, demo, no phone) and writes demo stock (hash; near 560011 the nearest place lacks amlodipine 5 mg and Shriniwas Medicals, 0.5 km with a phone, has all). The seed sets Meenakshi's home to 560011; it runs twice and after a reset without a change. Near 560011 her discharge list gives 7 places with all 7 items (Shriniwas first), then Banyan Tree's pharmacy with 6. 370 tests pass.
