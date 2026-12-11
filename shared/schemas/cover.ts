@@ -39,6 +39,26 @@ export const HospitalPmjay = z.object({
 });
 export type HospitalPmjay = z.infer<typeof HospitalPmjay>;
 
+/**
+ * One curated package (`pmjay_package`, loaded from `server/cover/pmjay-packages.json`): a rate only
+ * where a source gives one (research §3, §6), with that source's tag, link and date.
+ */
+export const PmjayPackage = z.object({
+  id: z.string().min(1),
+  /** A procedure in `shared/record/procedures.ts`. */
+  procedureId: z.string().min(1),
+  scheme: z.string().min(1),
+  state: z.string().min(1),
+  rateInr: z.number().int().positive().nullable(),
+  tag: z.enum(["P", "N"]),
+  source: z.string().min(1),
+  sourceUrl: z.url(),
+  asOf: z.string().regex(/^\d{4}-\d{2}(-\d{2})?$/),
+  /** The fact in `shared/cover/pmjay-facts.ts` that states the rate. */
+  factId: z.string().min(1),
+});
+export type PmjayPackage = z.infer<typeof PmjayPackage>;
+
 /** Her saved card as the app shows it: the last 4 only, how it was captured, who confirmed it and when. */
 export const CoverCard = z.object({
   scheme: CoverScheme,

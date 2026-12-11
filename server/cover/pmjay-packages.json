@@ -1,0 +1,26 @@
+[
+  {
+    "id": "ka-tkr",
+    "procedureId": "tkr",
+    "scheme": "AB-ArK",
+    "state": "Karnataka",
+    "rateInr": 65000,
+    "tag": "N",
+    "source": "The New Indian Express",
+    "sourceUrl": "https://www.newindianexpress.com/states/karnataka/2025/Aug/01/karnataka-to-fully-fund-joint-surgeries-in-government-hospitals",
+    "asOf": "2025-08-01",
+    "factId": "ka-joint-packages"
+  },
+  {
+    "id": "ka-thr",
+    "procedureId": "thr",
+    "scheme": "AB-ArK",
+    "state": "Karnataka",
+    "rateInr": 100000,
+    "tag": "N",
+    "source": "The New Indian Express",
+    "sourceUrl": "https://www.newindianexpress.com/states/karnataka/2025/Aug/01/karnataka-to-fully-fund-joint-surgeries-in-government-hospitals",
+    "asOf": "2025-08-01",
+    "factId": "ka-joint-packages"
+  }
+]

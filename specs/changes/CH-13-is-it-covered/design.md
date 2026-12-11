@@ -35,7 +35,7 @@ demo card / tap ──────────┘                       pmjay_pa
 | Card reader | `server/cover/read-card.ts` | `readCard(d, image, signal)` and `parseCoverLlm(d, text, signal)`; masks to last 4 at once |
 | Panel | `server/cover/panel.ts` | `coverPanel(d, input)` → `CoverResult` (fills the CH-09 stub) |
 | Routes | `server/routes/p3-cover.ts` | the API below |
-| Data | `server/db/migrations/p3.ts`, `server/db/seed-p3.ts`, `server/cover/data/pmjay-packages.json` | tables; packages; hospital PM-JAY data |
+| Data | `server/db/migrations/p3.ts`, `server/db/seed-p3.ts`, `server/cover/pmjay-packages.json` | tables; packages; hospital PM-JAY data |
 | Prompts | `prompts/runtime/platform/read-card.md`, `parse-cover.md` | loaded with `platformPrompt()` |
 | Patient view | `src/me/views/cover.ts` | hospital → operation → card → answer; voice and tap; print/copy the draft |
 | Doctor panel | `src/record/panel-cover.ts` | compact English render of `/api/record-access/:accessId/cover` |
@@ -76,8 +76,9 @@ CREATE TABLE pmjay_package (id TEXT PRIMARY KEY, procedure_id TEXT NOT NULL, sch
 - **Never stored or logged:** the card photo, the full card number, her words. `by_account` has no foreign key: the
   card is hers, whoever saved it.
 - **Seed** (`seed-p3.ts`): deletes `pmjay_package` and Meenakshi's `patient_cover` row, loads the packages JSON,
-  and sets `pmjay_json` for Banyan Tree (`orthopaedics`, not a pilot, desk "Arogya Mitra desk, ground floor
-  (demo)") and City District Hospital (`general_medicine`, desk "Arogya Mitra desk, OPD block (demo)").
+  and sets `pmjay_json` for Banyan Tree (`orthopaedics`, not a pilot, desk "Arogya Mitra desk, ground floor")
+  and City District Hospital (`general_medicine`, desk "Arogya Mitra desk, OPD block"). The answer shows the
+  desk with "(demo)" from the hospital's `demo` flag.
 - **Packages fallback:** an empty table (DEMO_MODE off, or a volume seeded before CH-13) reads the shipped JSON.
 
 ## Rules (the four answers)
@@ -135,7 +136,7 @@ Audit `cover_card_saved` / `cover_card_removed` with scheme, method and demo fla
 - **docs/system.md §3**, after the CH-09 tables: the two `CREATE TABLE` statements above, then: "`patient_cover`
   (CH-13) holds her PM-JAY card: scheme, last 4 characters only, how it was captured, who confirmed it and when.
   The photo and full number are never stored. `pmjay_package` holds the curated packages (TKR ₹65,000 and THR ₹1
-  lakh, AB-ArK [N]), loaded from `server/cover/data/pmjay-packages.json`. `hospital.pmjay_json` is
+  lakh, AB-ArK [N]), loaded from `server/cover/pmjay-packages.json`. `hospital.pmjay_json` is
   `{ empanelled: string[], pilotNoReferral: boolean, desk: string }` (demo data). Audit types `cover_card_saved`,
   `cover_card_removed`."
 - **docs/system.md §4**, the six rows of the API table above, under a "Cover (CH-13)" sub-heading.
@@ -151,6 +152,10 @@ Audit `cover_card_saved` / `cover_card_removed` with scheme, method and demo fla
   hospitals 11 Nov 2026; NPPA extension order 13 Nov 2026). Sources with no date show "checked 10 Dec 2026"
   (the research date).
 - City District Hospital stays `general_medicine` (CH-09's choice): it referred her; it is not shown as doing TKRs.
+- The packages file is `server/cover/pmjay-packages.json`, not under `server/cover/data/` as contracts.md suggests:
+  `.gitignore` ignores every `data/` folder, so a file there would never be committed.
+- The desk text in `pmjay_json` stays as CH-09 seeds it ("…, ground floor"; CH-09's seed test checks it); the
+  brief's "(demo)" is added where the desk is shown, from the hospital's `demo` flag, so it is still labelled.
 - Hospital by voice is a yes/no per hospital (robust in 7 languages) rather than name matching.
 - The draft is English: it is for the desk. Its frame and the answers are in her language.
 - The photo is shrunk in the browser to fit the 64 KB body limit; a larger limit for `…/cover/card/read` in

@@ -12,9 +12,9 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   - Files: `shared/cover/pmjay-facts.ts` (+ test), `shared/schemas/cover.ts`.
   - Done when: every [P]/[N] fact of the research is there with tag, URL and date; none is [UNVERIFIED].
   - Satisfies: R1.1, R5.2
-- [ ] **T2 — Tables, packages and hospital data**
-  - Files: `server/db/migrations/p3.ts`, `server/db/seed-p3.ts`, `server/cover/data/pmjay-packages.json`,
-    `server/cover.test.ts`.
+- [x] **T2 — Tables, packages and hospital data**
+  - Files: `server/db/migrations/p3.ts`, `server/db/seed-p3.ts`, `server/cover/pmjay-packages.json`,
+    `server/cover/packages.ts`, `server/cover.test.ts`.
   - Done when: a reset loads both packages, sets both hospitals' `pmjay_json`, leaves Meenakshi with no card, and
     runs twice without harm.
   - Satisfies: R1.2
@@ -55,3 +55,7 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
 
 ## Log
 - 2026-12-11: T1 done. `shared/cover/pmjay-facts.ts`: 28 facts from the research's [P] and [N] lines (none [UNVERIFIED]), each with tag, source, https link and date (`dated: source`, or `checked` 10 Dec 2026 when the source has none; three dates checked online: DHO 28 Oct, 97 hospitals 11 Nov, NPPA order 13 Nov 2026), the NPPA cap table, the desk numbers. `shared/cover/format.ts`: ₹ and counts with Indian grouping, dates in her language with Latin digits (C5). `shared/schemas/cover.ts`: card, inputs, LLM contracts, `CoverResult`, `CoverStart`.
+- 2026-12-11: T2 done. Migration 1 (`patient_cover`, last 4 only, cascades with the patient; `pmjay_package`).
+  `server/cover/pmjay-packages.json` (TKR ₹65,000, THR ₹1 lakh [N], NIE 1 Aug 2025) loaded by `seed-p3.ts`,
+  read by `packages(db)`, which falls back to the file when the table is empty. Both hospitals' `pmjay_json` set;
+  the desk texts stay as CH-09 seeds them (its test checks them) and "(demo)" is added where shown. 4 tests.
