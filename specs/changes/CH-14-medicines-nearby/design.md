@@ -142,6 +142,12 @@ are not audited. The data has no Jan Aushadhi owner names or mobile numbers (a t
 - The send-ahead text is English (the pharmacist reads it) and adds "For: <pharmacy>".
 - Reference data loads on first use when empty, so an older volume works; Meenakshi's home comes from the seed.
 - A representative MRP for a row that names another brand is labelled "typical price, not this brand's".
+- The best match is said once per tab, profile, prescription and language when the page has had a tap (the
+  browser blocks sound before), else on Play; so switching to Tamil says it again in Tamil.
+- `src/me/strings.test.ts` checks only core keys, so the view calls `p1(...)` (a wrapper of `ctx.t`) and its own
+  test checks every `p1.*` key it uses.
+- `server/nearby/data/` is matched by the root `.gitignore`'s `data/` (meant for `DATA_DIR`), so its files were
+  added with `git add -f`; tracked files stay tracked. Suggested for the merge: `data/` → `/data/` in `.gitignore`.
 
 ## Docs touched (exact additions, for the merge)
 
