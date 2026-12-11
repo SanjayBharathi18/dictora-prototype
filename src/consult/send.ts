@@ -160,6 +160,8 @@ export function createSend(deps: { cfg: AppConfig; store: Store; audit: Audit })
   };
 }
 
+export type Send = ReturnType<typeof createSend>;
+
 /** iPhone, iPod, or an iPad (which says it is a Mac, but has touch): SMS links differ there. */
 export function isIos(userAgent: string, maxTouchPoints: number): boolean {
   return /iP(?:hone|ad|od)/.test(userAgent) || (userAgent.includes("Macintosh") && maxTouchPoints > 1);

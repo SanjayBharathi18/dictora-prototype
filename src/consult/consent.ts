@@ -162,3 +162,5 @@ export function createConsent(deps: {
     },
   };
 }
+
+export type Consent = ReturnType<typeof createConsent>;

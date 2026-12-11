@@ -1,32 +1,37 @@
 import "../styles/consult.css";
 import { initShell } from "../lib/shell.ts";
-import { api } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { $, param } from "../lib/dom.ts";
 import { toast } from "../lib/toast.ts";
-import { stopSpeaking } from "../voice/speak.ts";
-import { createStore } from "./store.ts";
-import { adjacentStage, stepTo, type Stage } from "./stages.ts";
-import { initialState, keepWrittenUp, openVisit, restoreTranscript } from "./load.ts";
-import { createAudit } from "./audit.ts";
-import { createEdits } from "./edits.ts";
-import { createSafety } from "./safety.ts";
-import { createLastVisit } from "./last-visit.ts";
-import { createFiling } from "./filing.ts";
-import { createConversation } from "./conversation.ts";
-import { createConsent } from "./consent.ts";
-import { createReadBack } from "./readback.ts";
-import { createConfirm } from "./confirm.ts";
-import { createSend } from "./send.ts";
-import { createAddedLog, TAB_SECTIONS } from "./last-added.ts";
-import type { Handlers } from "./handlers.ts";
-import { createDictationBoxes, isDictationStage } from "./dictation.ts";
-import { createDock } from "./dock.ts";
-import { createRenderer } from "./render.ts";
-import { createVoice } from "./voice.ts";
 import type { CommandIntent } from "../../shared/parse/commands.ts";
-import { languageName } from "../../shared/i18n/languages.ts";
-import type { Patient, LangCode } from "../../shared/schemas/api.ts";
+import { createAudit } from "./audit.ts";
+import { createCommands } from "./commands.ts";
+import { createConfirm } from "./confirm.ts";
+import { createConsent } from "./consent.ts";
+import { createConversation } from "./conversation.ts";
+import { createDictationBoxes } from "./dictation.ts";
+import { createDock } from "./dock.ts";
+import { createEdits } from "./edits.ts";
+import { createFiling } from "./filing.ts";
+import type { Handlers } from "./handlers.ts";
+import { createPatientLanguage } from "./language.ts";
+import { createAddedLog } from "./last-added.ts";
+import { createLastVisit } from "./last-visit.ts";
+import { initialState, keepWrittenUp, openVisit, restoreTranscript } from "./load.ts";
+import { createNavigation } from "./navigation.ts";
+import { createReadBack } from "./readback.ts";
+import { createRenderer } from "./render.ts";
+import { createSafety } from "./safety.ts";
+import { createSend } from "./send.ts";
+import { bindShortcuts } from "./shortcuts.ts";
+import type { Stage } from "./stages.ts";
+import { createStore } from "./store.ts";
+import { createVoice } from "./voice.ts";
+
+/*
+ * The consult page: the doctor's OPD voice scribe for one visit. This file only wires the modules
+ * together (code rule 1); each module's header says what it owns.
+ */
 
 const cfg = await boot(() => initShell("consult"));
 const visitId = param("visit");
@@ -36,19 +41,19 @@ if (!visitId) {
 }
 
 const loaded = await openVisit(visitId);
-
-/**
- * The language this patient speaks drives consent, speech and instructions. Opening a visit never
- * rewrites it: the header picker follows the patient instead (BUG-043). The app UI stays English.
- */
-let patientLangCode: LangCode = loaded.patient.preferredLanguage;
-const patientLang = (): LangCode => patientLangCode;
-const picker = document.getElementById("patient-lang") as HTMLSelectElement | null;
-if (picker) picker.value = patientLang();
-
+const language = createPatientLanguage(loaded.patient.preferredLanguage);
+const patientLang = language.get;
 const store = createStore(initialState(loaded, await restoreTranscript(visitId, loaded.note)), {
   notice: (m) => toast(m, { tone: "warn" }),
 });
+
+// The modules call one another in a ring: a command opens a step, opening a step ends the read-back,
+// the read-back files what it hears. These forward to modules made further down; none is called
+// before every module exists.
+const goto = (stage: Stage): void => nav.goto(stage);
+const needConsent = (): void => nav.needConsent();
+const runCommand = (cmd: CommandIntent): Promise<void> => commands.run(cmd);
+
 const audit = createAudit(store);
 /** Filing order, so "Dictora delete last" removes the newest item on the current tab (BUG-035). */
 const addedLog = createAddedLog();
@@ -59,7 +64,7 @@ const boxes = createDictationBoxes({
   talk: (t, src) => conversation.onText(t, src),
   dictate: (stage, t, src) => filing.dictate(stage, t, src),
 });
-const dock = createDock({ onToggle: () => void micToggle(), lang: patientLang });
+const dock = createDock({ onToggle: () => void commands.micToggle(), lang: patientLang });
 const voice = createVoice({
   cfg,
   store,
@@ -69,19 +74,9 @@ const voice = createVoice({
   command: (cmd) => void runCommand(cmd),
   heard: (seg, confidence) => conversation.add(seg, confidence),
   writeUp: () => void conversation.writeUp(),
-  needConsent: () => needConsent(),
-});
-const lastVisit = createLastVisit({ store, edits, addedLog, voice, goto });
-const filing = createFiling({
-  cfg,
-  store,
-  dock,
-  voice,
-  edits,
-  addedLog,
-  command: runCommand,
   needConsent,
 });
+const filing = createFiling({ cfg, store, dock, voice, edits, addedLog, command: runCommand, needConsent });
 const conversation = createConversation({
   cfg,
   store,
@@ -102,11 +97,27 @@ const readBack = createReadBack({
   goto,
   structure: filing.structure,
 });
+const nav = createNavigation({ store, dock, boxes, voice, readBack, consent });
+const lastVisit = createLastVisit({ store, edits, addedLog, voice, goto });
 const send = createSend({ cfg, store, audit });
 const confirm = createConfirm({ cfg, store, voice, readBack, goto, loadDone: send.loadDone });
+const commands = createCommands({
+  store,
+  audit,
+  voice,
+  goto,
+  edits,
+  addedLog,
+  writeUp: conversation.writeUp,
+  consent,
+  readBack,
+  confirm,
+  lastVisit,
+  send,
+});
 
 const handlers: Handlers = {
-  goto: (s) => goto(s),
+  goto,
   consent: (given, method) => consent.answer(given, method),
   askConsent: () => void consent.ask(),
   deleteItem: (section, id) => edits.deleteItem(section, id),
@@ -129,7 +140,6 @@ const handlers: Handlers = {
   repeatRx: () => lastVisit.repeatRx(),
   send: (channel, phone) => void send.send(channel, phone),
 };
-
 const render = createRenderer({ boxes, dock, handlers, qr: send.qr });
 
 $("#talk-process").addEventListener("click", () => void conversation.writeUp());
@@ -140,195 +150,14 @@ document.getElementById("consult")?.setAttribute("aria-busy", "false");
 goto(store.get().stage);
 if (store.get().locked) void send.loadDone().catch(() => undefined);
 
-document.addEventListener("keydown", (e) => {
-  if (document.querySelector("dialog[open]")) return; // a dialog has the keyboard (BUG-059)
-  if (e.key === "F2") {
-    e.preventDefault();
-    void micToggle();
-  } else if (e.altKey && e.key === "ArrowRight") {
-    e.preventDefault();
-    void runCommand({ intent: "next" });
-  } else if (e.altKey && e.key === "ArrowLeft") {
-    e.preventDefault();
-    void runCommand({ intent: "back" });
-  } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
-    e.preventDefault();
-    void confirm();
-  } else if (
-    (e.ctrlKey || e.metaKey) &&
-    e.key.toLowerCase() === "z" &&
-    !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)
-  ) {
-    e.preventDefault();
-    edits.undo();
-  } else if (e.key === "Escape") {
-    // Esc stops everything: the consent question, the read-back (not just its sentence), the mic
-    // and all speech (BUG-031).
-    consent.cancel();
-    readBack.cancel();
-    voice.stopMic();
-    stopSpeaking();
-  } else if (e.key === "Shift" && store.get().stage === "talk" && voice.micOpen()) {
-    store.set({ speaker: "patient" });
-  }
+bindShortcuts({
+  store,
+  voice,
+  micToggle: commands.micToggle,
+  runCommand,
+  confirm,
+  undo: edits.undo,
+  cancelConsent: consent.cancel,
+  cancelReadBack: readBack.cancel,
 });
-document.addEventListener("keyup", (e) => {
-  if (e.key === "Shift" && store.get().stage === "talk" && voice.micOpen()) store.set({ speaker: "unknown" });
-});
-
-// Changing the picker inside a consult is the doctor's choice for this patient: save it.
-window.addEventListener("patientlang", (e) => {
-  const s = store.get();
-  const lang = (e as CustomEvent<LangCode>).detail;
-  if (s.locked || lang === patientLangCode) {
-    if (picker) picker.value = patientLang();
-    return;
-  }
-  if (voice.micOpen()) voice.stopMic();
-  api<Patient>("PATCH", `/patients/${s.patient.id}`, { preferredLanguage: lang })
-    .then((patient) => {
-      patientLangCode = patient.preferredLanguage;
-      store.set({ patient });
-      voice.idleDock();
-      toast(
-        `${patient.name.split(" ")[0]} speaks ${languageName(patientLangCode)} now. The app stays in English.`,
-      );
-    })
-    .catch(() => {
-      if (picker) picker.value = patientLang();
-      toast("Could not change the patient's language. Try again.", { tone: "danger" });
-    });
-});
-
-function goto(target: Stage): void {
-  const s = store.get();
-  const { stage, endsReadBack } = stepTo(target, { locked: s.locked, consent: s.visit.consent });
-  if (endsReadBack) readBack.cancel();
-  // Leaving a tab ends what was listening there, so the dock never says idle over an open mic (BUG-051).
-  if (stage !== "consent") consent.cancel();
-  if (voice.micOpen()) voice.stopMic();
-  store.set({ stage, ui: { ...s.ui, editing: null } });
-  if (!(readBack.active() && stage === "review"))
-    dock.setState(
-      s.visit.consent?.given === false && stage === "talk" ? "blocked" : "idle",
-      dock.label(stage),
-      "",
-    );
-  if (isDictationStage(stage)) setTimeout(() => boxes[stage].focus(), 50);
-}
-
-async function micToggle(): Promise<void> {
-  const s = store.get();
-  if (voice.micOpen()) {
-    voice.stopMic();
-    return;
-  }
-  if (s.locked) return;
-  if (!voice.micUsable()) return;
-  stopSpeaking();
-  // During the read-back the mic button stops it, as Esc does, instead of opening a second mic
-  // while the read-back waits for its answer (BUG-031).
-  if (readBack.active()) return readBack.cancel();
-  // While the consent question is playing or listening, the mic button cancels it (BUG-017).
-  if (s.stage === "consent") return consent.asking() ? consent.cancel() : consent.ask();
-  if (s.stage === "done") return;
-  if (s.stage === "talk" && !s.visit.consent?.given) {
-    toast("Consent first. Ask the patient on the Consent step.", { tone: "warn" });
-    goto("consent");
-    return;
-  }
-  await voice.startMic(s.stage);
-}
-
-async function runCommand(cmd: CommandIntent): Promise<void> {
-  const s = store.get();
-  audit("command", { intent: cmd.intent });
-  switch (cmd.intent) {
-    case "next": {
-      const next = adjacentStage(s.stage, 1); // the tab the doctor was on, before the write-up
-      if (s.stage === "talk" && s.segments.length > s.processedSegments) await conversation.writeUp();
-      if (next) goto(next);
-      break;
-    }
-    case "back": {
-      const back = adjacentStage(s.stage, -1);
-      if (back) goto(back);
-      break;
-    }
-    case "go":
-      goto(cmd.stage);
-      break;
-    case "stop":
-      voice.stopMic();
-      break;
-    case "listen":
-      if (!voice.micOpen()) await micToggle();
-      break;
-    case "delete_last": {
-      if (!edits.editable()) break;
-      const target = addedLog.lastIn(TAB_SECTIONS[s.stage] ?? [], s.note);
-      if (target) edits.deleteItem(target.section, target.id);
-      else toast("Nothing to delete on this tab.");
-      break;
-    }
-    case "delete_row": {
-      if (!edits.editable()) break;
-      const rx = s.note.plan.rx[cmd.row - 1];
-      if (rx) edits.deleteItem("rx", rx.id);
-      else toast(`There is no medicine ${cmd.row}.`);
-      break;
-    }
-    case "read_back":
-      if (!edits.editable()) break;
-      if (s.stage !== "review") goto("review");
-      await readBack.run();
-      break;
-    case "confirm":
-      await confirm();
-      break;
-    case "last_visit":
-      await lastVisit.read();
-      break;
-    case "repeat_rx":
-      if (edits.editable()) lastVisit.repeatRx();
-      break;
-    case "allergies": {
-      const a = s.patient.allergies;
-      const text = a.length ? `Allergies on file: ${a.join(", ")}.` : "No allergies recorded.";
-      toast(text, { tone: a.length ? "danger" : "info" });
-      await voice.speakOut(text, "en-IN");
-      break;
-    }
-    case "print":
-      if (s.locked) send.print("rx");
-      else toast("Confirm the consultation first, then print.");
-      break;
-    case "play_patient":
-      if (s.locked) await send.playInstructions(s.patient.preferredLanguage);
-      else toast("Confirm first — then the instructions are spoken to the patient.");
-      break;
-    case "send":
-      if (s.locked) goto("done");
-      else toast("Confirm the prescription first, then send it.");
-      break;
-    case "start_next":
-      location.href = "/";
-      break;
-    case "yes":
-    case "no":
-      // Only an answer to the row being read back counts; a stray "ok" elsewhere confirms nothing.
-      if (readBack.active() && s.stage === "review") readBack.answer(cmd.intent);
-      break;
-    case "repeat":
-      if (s.ui.readText) await voice.speakOut(s.ui.readText, "en-IN");
-      break;
-  }
-}
-
-/** Patient consent is missing for a conversation step: say so and open the Consent tab (BUG-003). */
-function needConsent(): void {
-  toast("Consent first. Ask the patient on the Consent tab before recording the conversation.", {
-    tone: "warn",
-  });
-  goto("consent");
-}
+language.listen({ store, voice });
