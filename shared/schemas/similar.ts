@@ -34,9 +34,12 @@ export const ProgressPoint = z.object({
 });
 export type ProgressPoint = z.infer<typeof ProgressPoint>;
 
+/** A Kellgren-Lawrence grade, 0 to 4. */
+const KlGrade = z.literal([0, 1, 2, 3, 4]);
+
 /** `outcome_case.features_json`: the case's coded clinical picture besides its own columns. */
 export const CaseFeaturesJson = z.object({
-  kl: z.number().int().min(0).max(4).nullable().default(null),
+  kl: KlGrade.nullable().default(null),
   diabetes: z.boolean().nullable().default(null),
   hypertension: z.boolean().nullable().default(null),
   bmiBand: z.enum(BMI_BANDS).nullable().default(null),
@@ -90,7 +93,7 @@ export type Summary = z.infer<typeof Summary>;
 export const Since = z.enum(["6m", "1y", "6m+"]);
 export type Since = z.infer<typeof Since>;
 
-const KlShown = z.union([z.number().int().min(0).max(4), z.enum(KL_BANDS)]);
+const KlShown = z.union([KlGrade, z.enum(KL_BANDS)]);
 
 /** A past case's fields as shown: generalised or not shown (null) by masking. */
 export const ShownFeaturesSchema = z.object({

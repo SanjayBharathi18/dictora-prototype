@@ -135,6 +135,15 @@ reached. Never stored: names, dates, doctors, free text, medicines. The seed del
   - The view calls `p(key: P5Key)` (wrapping `ctx.t`), so the compiler checks every `p5.*` key.
     `src/me/strings.test.ts` checks only the core dictionary, so the view writes no literal `t("p5.…")`.
 - **Panel** (English): same data, a procedure select, raw-English state lines for doctor-only states.
+  - Each case shows every detail masking left (KL grade included), then "Like her" and "Different", time since
+    surgery and the progress table. Her compared details sit in a `<details>` with their source labels and
+    quotes; "Her medicines are never used."
+  - The select lists the curated procedures, the planned one marked "(planned in her notes)"; it shows in `ok`,
+    `too_few` and `no_procedure`, and asks again with `?procedure=`. A failed load shows the server's message
+    and Retry; with no `accessId` (the stub page) it asks to open a shared record first.
+  - Source chips copy `LABEL_CHIP`'s classes (6 lines) so the record page doesn't load the patient app.
+- **Labels.** In demo mode the reply says `labels.demo` on every state, for both audiences; otherwise it says it
+  when the hospital or the cases are demo.
 
 ## Error handling
 

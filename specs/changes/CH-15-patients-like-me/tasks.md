@@ -36,7 +36,7 @@ and `npm run format:check`.
   - Done when: the notice is spoken and answered by voice or tap; Play speaks Tamil fixed phrases; every state
     renders; smoke-tested on port 8115 as Karthik.
   - Satisfies: R4.1, R4.2, R5.1–R5.3, R6.1
-- [ ] **T7 — Doctor panel**
+- [x] **T7 — Doctor panel**
   - Files: `src/record/panel-similar.ts`.
   - Done when: the panel renders every status in English with a procedure picker and the labels.
   - Satisfies: R5.1, R5.4, R6.1
@@ -79,3 +79,9 @@ and `npm run format:check`.
   strings in 7 languages. Play's heading now ends as a sentence. Smoke-tested on 8115 as Karthik: notice → yes →
   25 similar, "18 walked with a stick or better by 6 weeks", 8 cases at Banyan Tree; City District too few; bad
   links 400/404; stop → declined → yes again; nothing of hers in the server log.
+- 2026-12-11: T7 done. `renderSimilar`: English panel with the demo and de-identified labels, a line for each
+  state without cases (her OK pending, declined, no procedure, guest, too few, under 18), a procedure select
+  over the curated list, the summary, each case's shown details with % similar, like her / different, time
+  since surgery and progress, her compared details with sources, and Retry on errors. The demo label is now on
+  every state in demo mode (server), and the KL grade is typed 0–4 in the schema. 1 test. The route itself is
+  CH-10's, so the panel was checked by build and type-check here.

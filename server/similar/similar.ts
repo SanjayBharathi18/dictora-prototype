@@ -77,7 +77,7 @@ function toCase(r: CaseRow): OutcomeCase | null {
       ageBand: ageBand as AgeBand,
       sex: sex as Sex,
       side,
-      kl: f.data.kl as OutcomeCase["kl"],
+      kl: f.data.kl,
       diabetes: f.data.diabetes,
       hypertension: f.data.hypertension,
       bmiBand: f.data.bmiBand,
@@ -178,7 +178,8 @@ export function createSimilar(d: Deps) {
         summary: null,
         cases: [],
         someHidden: false,
-        labels: { demo: false, deidentified: true },
+        // "Demo data: synthetic patients" on every state in demo mode, else when the data is demo (C9).
+        labels: { demo: d.cfg.DEMO_MODE, deidentified: true },
       };
       const done = (status: SimilarResult["status"], shown = 0): SimilarResult => {
         d.repos.audit.add(
@@ -245,14 +246,14 @@ export function createSimilar(d: Deps) {
         throw new ApiError(404, "not_found", "Hospital not found.", "Pick a hospital from the list.");
       if (!hospital) return done("no_hospital");
       out.hospital = { id: hospital.id, name: hospital.name, demo: hospital.demo, from };
-      out.labels = { demo: hospital.demo, deidentified: true };
+      out.labels = { demo: d.cfg.DEMO_MODE || hospital.demo, deidentified: true };
 
       // Her yes comes before her record is compared with anyone's (C4).
       if (answer === null) return done(input.audience === "patient" ? "notice_required" : "notice_pending");
       if (answer === "no") return done("declined");
 
       const cases = pool(hospital.id, id);
-      out.labels = { demo: hospital.demo || cases.some((c) => c.demo), deidentified: true };
+      out.labels = { demo: out.labels.demo || cases.some((c) => c.demo), deidentified: true };
       const forProcedure: PlannedFor = out.procedure;
       const her = herFeatures(record, forProcedure);
       out.features = featureRows(her, jointOf(id));

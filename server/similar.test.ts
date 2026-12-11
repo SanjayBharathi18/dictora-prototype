@@ -9,6 +9,7 @@ import { loadPrompts } from "./ai/prompts.ts";
 import type { Deps } from "./http.ts";
 import { createApp } from "./app.ts";
 import { similarPanel } from "./similar/panel.ts";
+import { createSimilar } from "./similar/similar.ts";
 import { loadRecord } from "./similar/features.ts";
 import { herFeatures } from "../shared/similar/features.ts";
 import { extractLine } from "../shared/schemas/record-extract.ts";
@@ -438,7 +439,9 @@ test("the doctor's panel: waits for her yes, then cases at the doctor's hospital
   assert.equal(hip.status, "too_few", "no hip replacements at Banyan Tree");
   assert.equal(hip.procedure?.from, "doctor");
   await assert.rejects(panel(s, { procedure: "cataract surgery" }), /not known/);
-  assert.equal((await panel(s, { hospitalId: null })).status, "no_hospital", "a guest doctor");
+  const guest = await panel(s, { hospitalId: null });
+  assert.equal(guest.status, "no_hospital", "a guest doctor");
+  assert.equal(guest.labels.demo, true, "demo mode: the demo label on every state");
   // Her app, in the summary view: the summary, no cases.
   const mine = await b.call("GET", URL_SIMILAR);
   assert.equal(mine.json.view, "summary");
@@ -514,6 +517,23 @@ test("only this hospital's opted-in, eligible cases count", async () => {
     "too_few",
     "a bad row is skipped",
   );
+});
+
+test("outside demo mode the demo label comes from the data: none without a hospital, on for demo cases", async () => {
+  const s = setup({ DEMO_MODE: "off" });
+  assert.deepEqual((await panel(s, { hospitalId: null })).labels, { demo: false, deidentified: true });
+  const pending = await panel(s);
+  assert.equal(pending.labels.demo, true, "Banyan Tree is a demo hospital");
+  // No SMS outside demo mode, so her yes is stored as the route would store it.
+  createSimilar(s.d).saveNotice(
+    PID,
+    { answer: "yes", method: "voice", heard: "ஆமாம்", language: "ta-IN" },
+    "a-karthik",
+    "family",
+  );
+  const r = await panel(s);
+  assert.equal(r.status, "ok");
+  assert.equal(r.labels.demo, true);
 });
 
 test("a child is never compared, nor asked", async () => {
