@@ -188,7 +188,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
       listening = ctl;
       error.textContent = "";
       show("listening", p1("home.listening"));
-      let heard: string | null = null;
+      let heard: string | null;
       let english: string | null = null;
       let micFailed = false;
       if (how === "cloud") {

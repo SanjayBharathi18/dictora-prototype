@@ -32,7 +32,7 @@ export function splitClauses(text: string): string[] {
     .filter(Boolean);
   const out: string[] = [];
   for (const r of rough) {
-    const drugs = findDrugs(r).filter((d) => !NURSING_RE.test(r));
+    const drugs = NURSING_RE.test(r) ? [] : findDrugs(r);
     if (drugs.length < 2) {
       out.push(r);
       continue;

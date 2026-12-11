@@ -776,7 +776,7 @@ const RULES: Rule[] = (Object.keys(NATIVE) as Listed[]).flatMap((kind) => [
   ...ROMAN[kind].map((src) => ({ kind, re: compile(src, true) })),
 ]);
 
-const LEG_RULES: RegExp[] = LEG_SWELLING.map((src) => compile(src, /^[\x00-\x7F]*$/.test(src)));
+const LEG_RULES: RegExp[] = LEG_SWELLING.map((src) => compile(src, /^\p{ASCII}*$/u.test(src)));
 
 function negated(t: string, start: number, end: number, kind: Listed): boolean {
   if (kind === "self_harm") return false;

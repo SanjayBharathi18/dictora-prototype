@@ -222,7 +222,7 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
       replace(status, "Listening… speak your reply in English.");
       const before = box.value.trim();
       let micFailed = false;
-      let heard: string | null = null;
+      let heard: string | null;
       try {
         if (cloud) {
           const r = await listenOnceCloud("en-IN", LISTEN_MS, {

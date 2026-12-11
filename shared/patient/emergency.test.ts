@@ -96,7 +96,7 @@ test("CH-12.T2 every emergency kind matches in all 7 languages, in their own scr
     for (const [lang, phrases] of Object.entries(byLang)) {
       if (lang !== "en") {
         assert.ok(
-          phrases.some((p) => /[^\x00-\x7F]/.test(p)) && phrases.some((p) => /^[\x00-\x7F]+$/.test(p)),
+          phrases.some((p) => /\P{ASCII}/u.test(p)) && phrases.some((p) => /^\p{ASCII}+$/u.test(p)),
           `${kind} ${lang}: one in its script, one typed in English letters`,
         );
       }

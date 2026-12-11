@@ -14,7 +14,7 @@ export const PATTERNS: { name: string; re: RegExp }[] = [
   { name: "Private key block", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/g },
   {
     name: "Key assigned in config",
-    re: /\b(?:GEMINI_API_KEY|SPEECH_API_KEY|DEMO_ADMIN_CODE|[A-Z_]*SECRET[A-Z_]*)\s*[:=]\s*["']?[A-Za-z0-9_\-]{20,}/g,
+    re: /\b(?:GEMINI_API_KEY|SPEECH_API_KEY|DEMO_ADMIN_CODE|[A-Z_]*SECRET[A-Z_]*)\s*[:=]\s*["']?[A-Za-z0-9_-]{20,}/g,
   },
 ];
 
