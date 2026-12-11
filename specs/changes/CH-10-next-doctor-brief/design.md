@@ -47,15 +47,15 @@ her app #/share ──POST shares──▶ share(open: token#, code#) ◀──c
 | `GET /me/patients/:pid/shares` | → `{ shares: Share[] }` (latest 20) | 401, 403 |
 | `POST …/shares/:sid/decide` | `{ allow, method, transcript, language }` → `{ share }` | 404, `409 share_not_pending` |
 | `POST …/shares/:sid/revoke` | `{}` → `{ share }` | 404, `409 share_closed` |
-| `GET …/shares/:sid/views` | → `{ views: { at, what, detail }[] }` | 404 |
+| `GET …/shares/:sid/views` | → `{ views: { at, what, date }[] }` (latest 200) | 404 |
 | `POST /record-access/claim` | `{ token? \| code?, guest?: { name, hospital } }` → `{ accessId, status }` | `400 guest_required`, `400 code_invalid` (`triesLeft`), `404 share_not_found`, `409 share_used`, `409 code_expired`, 429 |
 | `GET /record-access/:aid/status` | → `{ status, expiresAt, claimer, patient \| null, canConsult, canNote }` | 404 |
-| `GET …/brief`, `…/timeline` | → `Brief`; `{ entries: TimelineEntry[], hiddenCount }` | 403 `share_*`, `forbidden` |
+| `GET …/brief`, `…/timeline` | → `Brief`; `{ entries: TimelineEntry[], hiddenCount }` | 403 `share_*` (incl. `share_other_doctor`), 404 |
 | `GET …/visits/:vid`, `…/items/:iid`, `…/items/:iid/file` | → `SharedVisit`, `SharedItem`, bytes | 403, 404 |
-| `POST …/ask` | `{ question ≤ 500, lang? }` → `AskResult` | 403, 429 (AI limit) |
-| `POST …/notes` | `{ text ≤ 4000, method }` → `201 { id, label }` (guest only) | 403 |
-| `POST …/consult` | `{}` → `{ visitId, tokenNo, url }` (the claiming doctor only) | 403 |
-| `GET …/similar?procedure=`, `…/cover?procedure=` | → the panel's JSON | 403 |
+| `POST …/ask` | `{ question 2–500, lang? }` → `AskResult` | 400, 403, 429 (AI limit) |
+| `POST …/notes` | `{ text 2–4000 }` → `201 { id, label }` (guest only) | `403 note_guest_only`, 429 (10 per share per hour) |
+| `POST …/consult` | `{}` → `201 { visitId, tokenNo, url }`; `200` with the day's open visit (the claiming doctor only) | `403 consult_doctor_only` |
+| `GET …/similar?procedure=&lang=`, `…/cover?procedure=&lang=` | → the panel's JSON | 403, `400 invalid_query` |
 
 ## Data (`server/db/migrations/p4share.ts`, migration 1)
 
@@ -170,11 +170,18 @@ CREATE TABLE visit_extract (visit_id TEXT NOT NULL REFERENCES visit(id) ON DELET
   writes each sentence's "[doctor, date]" from the cited chunk, so a source can't be invented in the text.
 - A question costs one AI unit in both modes (40 per client per minute): it also bounds retrieval work.
 
+- Panels get `procedure` as a `PROCEDURES` id (`tkr`, `thr`): from `?procedure=` (an id, or a name
+  `findProcedures` knows; other text passes as typed), else the newest visible visit's `plannedProcedures()`.
+  The hospital is the claiming doctor's; a guest's is null.
+- "Start a consult" twice the same day returns the visit not yet confirmed (no second token). A guest note is titled
+  "Note from {hospital}", dated today, `demo` 0, `created_by` `share:<id>`; 10 per share per hour.
+
 ## Docs touched (fold in at merge)
 
 - **docs/system.md §3:** add the three tables above, one line each.
 - **§4:** add the API table above.
-- **§4.1:** `share_pending`, `share_declined`, `share_revoked`, `share_expired`, `share_other_doctor` (403);
+- **§4.1:** `share_pending`, `share_declined`, `share_revoked`, `share_expired`, `share_other_doctor`, `note_guest_only`,
+  `consult_doctor_only` (403);
   `share_not_found` (404);
   `share_used`, `code_expired`, `share_not_pending`, `share_closed` (409); `guest_required`, `code_invalid` (400).
 - **§7:** "Doctor-side paths carry an `accessId`: the request log redacts it; questions and notes are never logged."

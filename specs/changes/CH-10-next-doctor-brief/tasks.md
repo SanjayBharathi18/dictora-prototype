@@ -33,7 +33,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Done when: "any GI bleed history?" returns the gastritis passages in Rules mode, and a fake LLM's invented
     drug, number, id or quote is dropped.
   - Satisfies: R5.1–R5.5
-- [ ] **T6 — Doctor B adds to the record; panels**
+- [x] **T6 — Doctor B adds to the record; panels**
   - Files: `server/routes/p4-share.ts`, tests.
   - Done when: a guest note is a labelled `guest_note`; Dr Vikram's consult gets a Banyan Tree token from 501;
     similar and cover answer behind the share check.
@@ -79,3 +79,6 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   and brands), the answer verifier (ids, grounded quotes, numbers, drug names), `askRecord` (S-ids for the model,
   brackets by the server, 8 s, Rules mode on any failure), `ask.md`, `POST …/ask` (one AI unit, logged as a view,
   the question never logged). Her allergies and conditions became one cited "on her file" chunk.
+- 2026-12-11 — T6 done: guest notes as labelled `guest_note` items (guest only, 10 per share per hour, never
+  logged), "Start a consult" (the claiming doctor's hospital, `nextToken`, 501 at Banyan Tree, the day's open visit
+  reused), similar and cover behind the share check with `panelInput` (doctor's hospital or null, procedure id).

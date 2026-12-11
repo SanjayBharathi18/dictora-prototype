@@ -284,3 +284,22 @@ export const AskQuestion = z.object({
   lang: LangCode.optional(),
 });
 export type AskQuestion = z.infer<typeof AskQuestion>;
+
+/** `POST /api/record-access/:accessId/notes`: a guest doctor's note, typed or dictated (R6.2). */
+export const GuestNote = z.object({ text: z.string().trim().min(2).max(4000) });
+export type GuestNote = z.infer<typeof GuestNote>;
+
+/** The saved note: a `guest_note` record item in her record, with its label (C19). */
+export const GuestNoteSaved = z.object({ id: z.string(), label: SourceLabel });
+export type GuestNoteSaved = z.infer<typeof GuestNoteSaved>;
+
+/** `POST /api/record-access/:accessId/consult`: a visit for her at the doctor's hospital, opened in the consult screen (R6.1). */
+export const ConsultStarted = z.object({ visitId: z.string(), tokenNo: z.number().int(), url: z.string() });
+export type ConsultStarted = z.infer<typeof ConsultStarted>;
+
+/** `GET /api/record-access/:accessId/similar` and `/cover`: which procedure (a `PROCEDURES` id or its name). */
+export const PanelQuery = z.object({
+  procedure: z.string().trim().max(80).optional(),
+  lang: LangCode.optional(),
+});
+export type PanelQuery = z.infer<typeof PanelQuery>;

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
@@ -5,9 +6,14 @@ import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.
 import { clientIp, type Limits } from "../guard.ts";
 import { doctorSession, requireAccess } from "../auth/guard.ts";
 import { log } from "../log.ts";
-import { todayIst } from "../db/repos.ts";
+import { nowIso, todayIst } from "../db/repos.ts";
+import { createHospitals } from "../platform/hospitals.ts";
+import { similarPanel } from "../similar/panel.ts";
+import { coverPanel } from "../cover/panel.ts";
+import { sourceLabel } from "../../shared/record/provenance.ts";
 import { EXTRACT_MS, liveLoops } from "../record/extract.ts";
 import { briefSince } from "../record/since.ts";
+import { panelInput } from "../record/panels.ts";
 import { ASK_MS, askRecord } from "../record/ask.ts";
 import { buildBrief } from "../../shared/record/brief.ts";
 import {
@@ -34,8 +40,12 @@ import type { RecordView } from "../../shared/record/view.ts";
 import type { AskResult } from "../../shared/schemas/ask.ts";
 import {
   AskQuestion,
+  GuestNote,
+  PanelQuery,
   ShareClaim,
   ShareDecision,
+  type ConsultStarted,
+  type GuestNoteSaved,
   type AccessStatus,
   type ClaimResult,
   type Brief,
@@ -72,6 +82,9 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
   const claimPerClient = createRateLimiter(20, TEN_MIN);
   const wrongPerClient = createTries(5, FIFTEEN_MIN);
   const wrongAll = createTries(100, FIFTEEN_MIN);
+  // R6.2: a guest's notes per share, so one access can't flood her record.
+  const notesPerShare = createRateLimiter(10, 60 * 60_000);
+  const hospitals = createHospitals(d.db);
 
   const tooMany = (what: string, seconds: number) =>
     new ApiError(
@@ -339,6 +352,116 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     shares.logView(s.id, "ask");
     return c.json(res);
   });
+
+  // ---- Doctor B adds to the record (R6) ---------------------------------------------------------
+
+  /**
+   * A guest doctor's note (R6.2): a `guest_note` item in her record, labelled with the name and hospital the
+   * guest typed, "not through Dictora" (C19). A signed-in doctor starts a consult instead. Never logged.
+   */
+  r.post("/record-access/:accessId/notes", async (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    if (s.claimer_kind !== "guest")
+      throw new ApiError(
+        403,
+        "note_guest_only",
+        "Notes here are for doctors outside Dictora.",
+        "Start a consult to add to her record.",
+      );
+    const input = await body(c, GuestNote);
+    if (!notesPerShare(s.id)) throw tooMany("notes", 3600);
+    const id = `item-${randomUUID()}`;
+    const today = todayIst();
+    const name = s.claimer_name ?? "";
+    const hospital = s.claimer_hospital ?? "";
+    d.db
+      .prepare(
+        `INSERT INTO record_item (id, patient_id, kind, title, item_date, source, author, text, extract_mode, hidden,
+           demo, created_by, created_at)
+         VALUES (?, ?, 'guest_note', ?, ?, ?, ?, ?, 'none', 0, 0, ?, ?)`,
+      )
+      .run(
+        id,
+        s.patient_id,
+        `Note from ${hospital}`,
+        today,
+        hospital,
+        name,
+        input.text,
+        `share:${s.id}`,
+        nowIso(),
+      );
+    d.repos.audit.add(
+      null,
+      "share_guest_note",
+      { patientId: s.patient_id, shareId: s.id, itemId: id },
+      `share:${s.id}`,
+    );
+    shares.logView(s.id, "note", id);
+    log("info", "share_guest_note", { shareId: s.id, itemId: id });
+    const res: GuestNoteSaved = {
+      id,
+      label: sourceLabel("guest_note", { doctor: name, hospital, date: today }),
+    };
+    return c.json(res, 201);
+  });
+
+  /**
+   * "Start a consult" (R6.1): a visit for her at the signed-in doctor's hospital with the next token there,
+   * opened in the normal consult screen (consent, read-back and confirm gates as always). Asking again the
+   * same day returns the visit not yet confirmed.
+   */
+  r.post("/record-access/:accessId/consult", async (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const doc = s.claimer_kind === "doctor" ? doctorSession(c, d) : null;
+    if (!doc)
+      throw new ApiError(
+        403,
+        "consult_doctor_only",
+        "Only a signed-in Dictora doctor can start a consult.",
+        "Add a note to her record instead.",
+      );
+    await body(c, z.object({}));
+    const today = todayIst();
+    const open = d.db
+      .prepare(
+        `SELECT id FROM visit WHERE patient_id = ? AND hospital_id = ? AND doctor_id = ? AND visit_date = ?
+           AND status IN ('waiting', 'in_consultation') ORDER BY arrived_at DESC LIMIT 1`,
+      )
+      .get(s.patient_id, doc.hospital.id, doc.doctor.id, today) as { id: string } | undefined;
+    const visit = open
+      ? d.repos.visits.get(open.id)!
+      : d.repos.visits.create(s.patient_id, hospitals.nextToken(doc.hospital.id, today), today, undefined, {
+          hospitalId: doc.hospital.id,
+          doctorId: doc.doctor.id,
+        });
+    if (!open) {
+      d.repos.audit.add(visit.id, "share_consult", { shareId: s.id }, `doctor:${doc.doctor.id}`);
+      log("info", "share_consult", { shareId: s.id, visitId: visit.id });
+    }
+    shares.logView(s.id, "consult", visit.id);
+    const res: ConsultStarted = {
+      visitId: visit.id,
+      tokenNo: visit.tokenNo,
+      url: `/consult/?visit=${encodeURIComponent(visit.id)}`,
+    };
+    return c.json(res, open ? 200 : 201);
+  });
+
+  // ---- Panels (R7.1, contracts.md) ------------------------------------------------------------
+
+  const panels = { similar: similarPanel, cover: coverPanel } as const;
+  for (const what of ["similar", "cover"] as const) {
+    r.get(`/record-access/:accessId/${what}`, async (c) => {
+      const s = shareFor(c, d, shares, { approved: true });
+      const q = PanelQuery.safeParse({ procedure: c.req.query("procedure"), lang: c.req.query("lang") });
+      if (!q.success)
+        throw new ApiError(400, "invalid_query", "Invalid procedure or language.", "Check the request.");
+      const input = panelInput(s, visible(s), q.data.procedure || undefined, q.data.lang);
+      shares.logView(s.id, what);
+      return c.json(await panels[what](d, input));
+    });
+  }
 
   /** The item's file, read under DATA_DIR only (contracts.md): images and PDFs inline, the rest downloads. */
   r.get("/record-access/:accessId/items/:iid/file", (c) => {

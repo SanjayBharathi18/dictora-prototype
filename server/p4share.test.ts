@@ -15,6 +15,9 @@ import { addDoneVisit, daysAgo } from "./db/seed-helpers.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
 import { askRecord, RULES_LEAD_IN } from "./record/ask.ts";
 import { labelDate } from "../shared/record/provenance.ts";
+import { panelInput, procedureOf } from "./record/panels.ts";
+import { demoRecord } from "../shared/record/demo-record.ts";
+import { todayIst } from "./db/repos.ts";
 
 /** CH-10: sharing her record, the doctor's side and the brief, through the API. */
 
@@ -995,4 +998,160 @@ test("CH-10 ask: the doctor's audience leaves out what she hid; her own includes
     lang: "en-IN",
   });
   assert.deepEqual(nobody, { answer: "", citations: [], mode: "rules", unanswerable: true, passages: [] });
+});
+
+/** A guest (not signed in) claims with a name and hospital, and she says yes. */
+async function guestApproved(s: Setup) {
+  const her = s.browser("198.51.100.21");
+  await signIn(her, MEENAKSHI.phone);
+  const made = await her.call("POST", shares(), {});
+  const guest = s.browser("203.0.113.50");
+  const claim = await guest.call("POST", "/api/record-access/claim", {
+    token: made.json.token,
+    guest: { name: "Dr Anitha Rao", hospital: "City Clinic, Jayanagar" },
+  });
+  assert.equal(claim.status, 200, JSON.stringify(claim.json));
+  const sid = made.json.share.id as string;
+  const yes = await her.call("POST", `${shares()}/${sid}/decide`, {
+    allow: true,
+    method: "tap",
+    transcript: null,
+    language: "ta-IN",
+  });
+  assert.equal(yes.status, 200);
+  return { her, guest, sid, access: `/api/record-access/${claim.json.accessId}` };
+}
+
+test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", async () => {
+  const s = setup();
+  const { her, guest, sid, access } = await guestApproved(s);
+  const text = "Steroid injection given in the right knee today. Review in two weeks.";
+  const { out: saved, text: logs } = await logged(() => guest.call("POST", `${access}/notes`, { text }));
+  assert.equal(saved.status, 201, JSON.stringify(saved.json));
+  assert.deepEqual(saved.json.label, {
+    key: "guest_note",
+    text: "Note by Dr Anitha Rao (guest, City Clinic, Jayanagar) · not through Dictora",
+  });
+  assert.ok(!logs.includes("Steroid injection"), "the note is never logged");
+  const row = s.db.prepare("SELECT * FROM record_item WHERE id = ?").get(saved.json.id) as any;
+  assert.equal(row.patient_id, MEENAKSHI.pid);
+  assert.equal(row.kind, "guest_note");
+  assert.equal(row.source, "City Clinic, Jayanagar");
+  assert.equal(row.author, "Dr Anitha Rao");
+  assert.equal(row.text, text);
+  assert.equal(row.created_by, `share:${sid}`);
+  assert.equal(row.demo, 0);
+  assert.equal(row.hidden, 0);
+  assert.equal(row.item_date, todayIst());
+
+  // It is in her own record, with its label, and in what the doctor sees.
+  const mine = await her.call("GET", "/api/me/patients/p-meenakshi/record");
+  const entry = mine.json.entries.find((e: any) => e.id === saved.json.id);
+  assert.equal(entry.label.key, "guest_note");
+  assert.equal(entry.kind, "guest_note");
+  const tl = await guest.call("GET", `${access}/timeline`);
+  assert.ok(tl.json.entries.some((e: any) => e.id === saved.json.id && e.label.key === "guest_note"));
+  const asked = await guest.call("POST", `${access}/ask`, { question: "any injection in the knee?" });
+  assert.equal(asked.json.passages[0].itemId, saved.json.id);
+  assert.equal(asked.json.passages[0].sourceKey, "guest_note");
+
+  // Her log names it.
+  const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
+  assert.ok(views.some((v: any) => v.what === "note" && v.date === todayIst()));
+
+  assert.equal((await guest.call("POST", `${access}/notes`, { text: " " })).status, 400);
+  assert.equal((await guest.call("POST", `${access}/notes`, { text: "x".repeat(4001) })).status, 400);
+  // A guest can't start a consult.
+  const consult = await guest.call("POST", `${access}/consult`, {});
+  assert.equal(consult.status, 403);
+  assert.equal(consult.json.error.code, "consult_doctor_only");
+  // Ten notes an hour per share.
+  for (let i = 0; i < 9; i++)
+    assert.equal((await guest.call("POST", `${access}/notes`, { text: `Note ${i + 2}` })).status, 201);
+  const flood = await guest.call("POST", `${access}/notes`, { text: "One too many" });
+  assert.equal(flood.status, 429);
+  assert.equal(flood.json.error.code, "rate_limited");
+});
+
+test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 501 (R6.1)", async () => {
+  const s = setup();
+  const { her, doc, access, sid } = await approved(s);
+  const started = await doc.call("POST", `${access}/consult`, {});
+  assert.equal(started.status, 201, JSON.stringify(started.json));
+  assert.equal(started.json.tokenNo, 501);
+  assert.equal(started.json.url, `/consult/?visit=${started.json.visitId}`);
+  const v = s.repos.visits.get(started.json.visitId)!;
+  assert.equal(v.patientId, MEENAKSHI.pid);
+  assert.equal(v.hospitalId, "h-banyan");
+  assert.equal(v.doctorId, "d-vikram");
+  assert.equal(v.visitDate, todayIst());
+  assert.equal(v.status, "waiting");
+
+  // The same day, the same open visit.
+  const again = await doc.call("POST", `${access}/consult`, {});
+  assert.equal(again.status, 200);
+  assert.equal(again.json.visitId, started.json.visitId);
+
+  // It is in his queue, and the consult screen opens it.
+  const queue = await doc.call("GET", "/api/queue");
+  assert.ok(queue.json.visits.some((q: any) => q.visit.id === started.json.visitId));
+  const opened = await doc.call("GET", `/api/visits/${started.json.visitId}`);
+  assert.equal(opened.status, 200);
+  assert.equal(opened.json.locked, false);
+
+  // A signed-in doctor writes in the consult, not a guest note.
+  const note = await doc.call("POST", `${access}/notes`, { text: "Saw her today." });
+  assert.equal(note.status, 403);
+  assert.equal(note.json.error.code, "note_guest_only");
+
+  const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
+  assert.ok(views.some((x: any) => x.what === "consult"));
+
+  // After she stops sharing, no new consult from the share.
+  await her.call("POST", `${shares()}/${sid}/revoke`, {});
+  assert.equal((await doc.call("POST", `${access}/consult`, {})).status, 403);
+});
+
+test("CH-10 panels: similar and cover behind the share check, with the doctor's hospital and procedure (R7.1)", async () => {
+  const s = setup();
+  const w = await claimed(s);
+  assert.equal((await w.doc.call("GET", `${w.access}/similar`)).status, 403, "not before her yes");
+  const { her, doc, access, sid } = await approved(setup());
+  const sim = await doc.call("GET", `${access}/similar`);
+  assert.equal(sim.status, 200);
+  assert.deepEqual(sim.json, { status: "not_built" });
+  const cov = await doc.call("GET", `${access}/cover?procedure=tkr&lang=en-IN`);
+  assert.equal(cov.status, 200);
+  assert.deepEqual(cov.json, { status: "not_built" });
+  assert.equal((await doc.call("GET", `${access}/cover?lang=xx`)).status, 400);
+  const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
+  assert.deepEqual(
+    views.slice(0, 2).map((x: any) => x.what),
+    ["cover", "similar"],
+  );
+
+  // What the panels get: the doctor's hospital (a guest: none), and the planned procedure as its id.
+  const rec = demoRecord("2026-12-11");
+  const doctorShare = {
+    patient_id: "p-meenakshi",
+    claimer_kind: "doctor" as const,
+    claimer_hospital_id: "h-banyan",
+  };
+  assert.deepEqual(panelInput(doctorShare, rec, undefined), {
+    patientId: "p-meenakshi",
+    hospitalId: "h-banyan",
+    procedure: "tkr",
+    audience: "doctor",
+    lang: "en-IN",
+  });
+  const guestShare = { patient_id: "p-meenakshi", claimer_kind: "guest" as const, claimer_hospital_id: null };
+  assert.equal(panelInput(guestShare, rec, undefined, "ta-IN").hospitalId, null);
+  assert.equal(procedureOf("TKR", rec), "tkr");
+  assert.equal(procedureOf("total hip replacement", rec), "thr");
+  assert.equal(procedureOf("cataract surgery", rec), "cataract surgery");
+  assert.equal(
+    procedureOf(undefined, { ...rec, visits: rec.visits.slice(1) }),
+    null,
+    "never from a diagnosis",
+  );
 });
