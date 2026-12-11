@@ -242,14 +242,17 @@ export function resolveKey(item: ItemKey, priced: readonly string[]): { key: str
   return fits.length === 1 ? { key: fits[0]!, exact: false } : null;
 }
 
-/** How she sees the medicine, as the doctor wrote it: "Paracetamol 650 mg", "Dolo 650 mg (Paracetamol)". */
-export function itemName(rx: RxLike, item: ItemKey): string {
+/**
+ * How she sees the medicine, as the doctor wrote it: "Paracetamol 650 mg", "Dolo 650 mg (Paracetamol)"; with the
+ * row's form, "Dolo 650 mg tablet (Paracetamol)".
+ */
+export function itemName(rx: RxLike, item: ItemKey, form: string | null = null): string {
   const strength = item.strength ?? normaliseStrength(rx.strength);
   if (item.brand) {
     const generic = rx.generic?.trim() || item.generic;
-    return `${[item.brand, strength].filter(Boolean).join(" ")}${generic ? ` (${generic})` : ""}`;
+    return `${[item.brand, strength, form].filter(Boolean).join(" ")}${generic ? ` (${generic})` : ""}`;
   }
-  return [rx.generic?.trim() || parseText(rx.drugSpoken).name.trim() || rx.drugSpoken.trim(), strength]
+  return [rx.generic?.trim() || parseText(rx.drugSpoken).name.trim() || rx.drugSpoken.trim(), strength, form]
     .filter(Boolean)
     .join(" ");
 }

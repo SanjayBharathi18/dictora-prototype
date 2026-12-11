@@ -13,7 +13,7 @@ Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`
   - Done when: "Paracetamol 650", "PCM 650" and "Dolo 650" give one key; brands are kept; the hash gives about
     75% and is stable.
   - Satisfies: R2.2, R3.3, R4.1
-- [ ] **T2 — Ranking, cost, send-ahead text, contact, spoken pincode, PM-JAY note, shapes**
+- [x] **T2 — Ranking, cost, send-ahead text, contact, spoken pincode, PM-JAY note, shapes**
   - Files: `shared/nearby/rank.ts`, `send-ahead.ts`, `contact.ts`, `pincode.ts`, `pmjay-note.ts` (+ tests),
     `shared/schemas/nearby.ts`.
   - Done when: complete first, then most and nearest; Kendras match only exact generics; texts and links tested.
@@ -53,3 +53,4 @@ Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`
 
 ## Log
 - 2026-12-11: T1 done. `itemKey()` keys a row as `generic|strength|form` by exact names only (formulary names, aliases, brands, plus Eliquis, Apigy, Amlokind, Tramad; salts dropped; calcium + D3 spellings joined), keeps the brand, defaults the unit and the form; `resolveKey()` maps a row with no strength (or a combination's first part) to the only listed strength, not exact. `haversineKm`, `roundKm`. `demoInStock` = FNV-1a mod 100 < 75 (74.3% over 8,000 test pairs).
+- 2026-12-11: T2 done. `rankPharmacies` (≤ 5 km, at least one item; complete by distance, then most items, distance, name; each missing item → nearest listed place that has it; total = one pack of each priced item it can give), `canSell` (a Kendra needs a brand-less, exact row with a Jan Aushadhi product, else `exact`), `priceFor` (Kendra MRP; named brand; else the first listed brand as `representative_mrp`), `ceilingFor`; `rxLine`/`sendAheadText`, wa.me and sms links without a number; `phoneLinks`, `directionsUrl`; `pincodeFromSpeech` (digits and number words in 7 languages), `typedPincode`, `spokenDigits`; `pmjayProcedure` (0–14 days). zod shapes in `shared/schemas/nearby.ts`. 363 tests pass.

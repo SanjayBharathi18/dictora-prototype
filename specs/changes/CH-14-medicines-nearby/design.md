@@ -37,17 +37,21 @@ speaks the top result in her language, and offers Call, Directions and Send ahea
 | `PUT /api/me/patients/:pid/home` | `{ pincode: /^[1-9]\d{5}$/, method: "voice"\|"typed" }` → `Home` (self or family) | 400 `invalid_body` |
 | `GET /api/me/patients/:pid/nearby?visitId=&lang=` | → `NearbyResponse` | 404 `not_found`, 400 `invalid_query` |
 
-`NearbyResponse = { status, home, visits[], visit, prescription, items[], pharmacies[], pmjay, labels, attribution }`:
+`NearbyResponse = { status, home, visits[], visit, prescription, items[], pharmacies[], pmjay, labels, attribution,
+maxKm }` (zod in `shared/schemas/nearby.ts`, with the research files' row shapes `PriceRow`, `PlaceRow`, `PincodeRow`):
 - `status`: `ok` · `no_home` · `unknown_pincode` · `none_near` · `no_rx`.
 - `visits[]` `{ id, date, doctor, hospital, rxCount }`; `visit` adds its `label` (C19). `prescription`
   `{ patientName, doctor, hospital, date }` feeds the send-ahead text.
-- `items[]` `{ id, key, name, brand, asPrescribed, priced: { key, exact } | null, ceiling: PriceRef | null }`.
-- `pharmacies[]` `{ id, name, kind: pharmacy|jan_aushadhi|hospital, lat, lng, address, phones[], openingHours,
-  distanceKm, complete, has, of, items: { itemId, ok, reason: stock|exact|null, price }[], missing: { itemId,
-  nearest: { id, name, distanceKm } | null }[], totalInr, unpriced, source, sourceRef, demo }`.
+- `items[]` `{ id, key, name, brand, asPrescribed, priced: { key, exact } | null, ceiling: PriceRef | null }`, one
+  per stock key (rows with the same key count once; their lines are joined with "; ").
+- `pharmacies[]` `{ id, name, kind: pharmacy|jan_aushadhi|hospital, lat, lng, address, phones: { display, tel }[],
+  openingHours, distanceKm, complete, has, of, items: { itemId, ok, reason: stock|exact|null, price }[], missing:
+  { itemId, nearest: { id, name, distanceKm } | null }[], totalInr, unpriced, source, sourceRef, demo,
+  directionsUrl }`.
 - `PriceRef = { type: brand_mrp|representative_mrp|jan_aushadhi_mrp|nppa_ceiling, mrpInr, packUnits, perUnitInr,
   productName, brand, source, sourceUrl, asOf, sourceDate, forStrength }`.
-- `pmjay` `{ text, source, url } | null`; `labels` `{ stock, distance }`, `attribution`, in her language.
+- `pmjay` `{ procedure, text, source, url } | null`; `labels` `{ stock, distance }`, `attribution`, in her
+  language; `maxKm` 5.
 
 ## Data (migration p1, one string)
 
@@ -95,6 +99,16 @@ The seed replaces every reference row and only Meenakshi's `patient_home` row. `
   pharmacy, 0.2 km) has all but amlodipine 5 mg, which is on both the GP and the discharge lists.
 - **PM-JAY note.** `plannedProcedures(note)` or `findProcedures(chiefComplaint)` finds one, and the visit is 0–14
   days old (IST).
+- **Spoken pincode.** Native digits become ASCII; digits and number words (English, the six languages' own words,
+  romanised Hindi, English said in Tamil script, "double"/"triple", English teens and tens) next to each other form
+  a run, any other word ends it ("3rd" too). The first run of exactly 6 digits (not starting with 0) wins, else all
+  runs together if they make 6; else nothing, and she is asked again. It is read back digit by digit before saving.
+- **Send ahead.** English text: "Prescription for <name>", "<doctor> · <hospital> · <date>", numbered rows as
+  prescribed (name as written with its brand and form, dose, frequency, timing, duration, instructions), "For
+  <pharmacy>: please keep these medicines ready.", the banner. WhatsApp `https://wa.me/?text=`, SMS `sms:?body=`
+  (iOS `sms:&body=`); no number is filled in.
+- **Phones.** OSM's field is split on `;`, `,`, `/`; +91, 0 and 0091 prefixes become `tel:+91` and 10 digits;
+  toll-free stays; anything else is dropped (then no Call button).
 
 ## UI and states (`#/nearby`, basic, existing classes)
 
