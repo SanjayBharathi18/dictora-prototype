@@ -25,7 +25,7 @@ and `npm run format:check`.
   - Files: `server/db/migrations/p5.ts`, `server/db/seed-p5.ts`, `server/similar.test.ts` (seed tests).
   - Done when: ~150 cases at Banyan Tree, identical on every run, with the stated distributions; reset-safe.
   - Satisfies: R7.1
-- [ ] **T5 — Service, routes, doctor panel server, `P5_PATIENT_VIEW`**
+- [x] **T5 — Service, routes, doctor panel server, `P5_PATIENT_VIEW`**
   - Files: `server/similar/{similar,panel}.ts`, `server/routes/p5-similar.ts`, `server/config.ts`,
     `.env.example`, `server/similar.test.ts`.
   - Done when: API tests pass for notice → ok as Karthik, declined, doctor pending, hidden, summary view, too
@@ -66,3 +66,7 @@ and `npm run format:check`.
   3 sensitive) and 4 at City District, the same every run. Calibrated on Meenakshi: 25 similar at Banyan Tree,
   "18 walked with a stick or better by 6 weeks", some hidden; City District too few. Cases shown pick the best
   of each kind first (match.ts) so the screen isn't eight alike. 6 tests.
+- 2026-12-11: T5 done. `createSimilar` (notice, procedure, hospital, pool, audit), the two patient routes (30 a
+  minute per client), `similarPanel` for CH-10, `P5_PATIENT_VIEW`. API tests: notice → ok as Karthik, too few
+  at City District, bad queries, access, declined, doctor pending/ok/guest/hidden, summary view, eligibility,
+  child, rate limit. 10 tests.

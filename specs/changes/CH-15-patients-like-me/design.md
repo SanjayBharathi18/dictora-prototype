@@ -50,8 +50,8 @@ plus the cases already shown exactly that way, makes ≥ 5. So every shown combi
 rare case is never shown in a combination of its own. Counting over the pool, not the query's matches, makes a
 case's masking the same for every query and viewer, so repeated queries can't be intersected.
 
-**Hospital for her:** `?hospitalId=`, else the planning visit's hospital if it holds cases, else the hospital with
-the most eligible cases for that procedure. `hospitals` lists the planning visit's hospital and those with cases
+**Hospital for her:** `?hospitalId=`, else the planning visit's hospital if it holds at least 5 eligible cases for
+that procedure, else the hospital with the most (counts never leave the server). `hospitals` lists the planning visit's hospital and those with cases
 (names only, no counts). **Procedure for her:** only one planned in her notes. **For the doctor:** any curated
 procedure (`PROCEDURES`), default the planned one; a guest (no hospital) gets `no_hospital`.
 
