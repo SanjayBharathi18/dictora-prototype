@@ -180,6 +180,11 @@ CREATE TABLE visit_extract (visit_id TEXT NOT NULL REFERENCES visit(id) ON DELET
   Stopping a doctor's access asks yes first, by voice or tap; an unused code is cancelled at once. "Read the code
   aloud" speaks the digits apart. The code lives only in the page's memory: after a reload she shows a new one.
 
+- The doctor's page stops polling once she says yes: when she stops sharing, his next call gets 403 and the page
+  says so (no status read every few seconds in her log). The QR token is taken off the address bar at once.
+- The guest note is a plain text box (Wispr Flow and typing) with the in-app mic and a Save button: the dictation
+  box files a Wispr burst on its own, which suits the consult, not a note.
+
 ## Docs touched (fold in at merge)
 
 - **docs/system.md §3:** add the three tables above, one line each.

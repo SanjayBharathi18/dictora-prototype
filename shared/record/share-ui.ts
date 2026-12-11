@@ -70,3 +70,21 @@ export function collapseViews(views: readonly ShareView[]): ViewLine[] {
   }
   return out;
 }
+
+const words = (s: string) =>
+  s
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, " ")
+    .trim();
+
+/**
+ * True when a line of a visit or item holds the quote a brief line or answer rests on (to mark it in the source
+ * view), or, for a line of 12 letters or more, when the quote holds the line (a diagnosis and the words said).
+ */
+export function holdsQuote(line: string | null | undefined, quote: string | null | undefined): boolean {
+  if (!line || !quote) return false;
+  const a = words(line);
+  const q = words(quote);
+  if (!a || !q) return false;
+  return a.includes(q) || (a.length >= 12 && q.includes(a));
+}

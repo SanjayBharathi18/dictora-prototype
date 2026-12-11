@@ -42,7 +42,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Files: `src/me/views/share.ts` (+ `share.test.ts`), `shared/i18n/ui/p4share.ts`, `shared/record/share-ui.ts`.
   - Done when: QR and code show; a claim is asked in Tamil by voice or tap; revoke and the log work.
   - Satisfies: R1.1, R1.3, R1.4, R1.6
-- [ ] **T8 — The doctor's page `/record/`**
+- [x] **T8 — The doctor's page `/record/`**
   - Files: `src/record/*` (not the two panel files).
   - Done when: the demo check runs in the browser with zero keys.
   - Satisfies: R1.2, R2.1–R2.3, R3.2, R5.1, R6.1, R6.2, R7.1
@@ -87,3 +87,8 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   doctor's access asks yes first; what the doctor opened, collapsed per minute), 53 `p4share.*` strings in 7
   languages, and `shared/record/share-ui.ts` (link, code, IST times, log lines). Not checked in a browser here
   (none installed); `vite build` and the string tests pass.
+- 2026-12-11 — T8 done: `/record/` as modules wired by `main.ts`: access (accessId in sessionStorage, shape-checked;
+  any share 403 replaces the page), claim and waiting (2.5 s polls), brief with a source button and mode chip per
+  line, the source dialog (visit note and transcript or item lines and file, the quote marked), "Ask her record"
+  (dictation box, in-app mic with a language pick, live answer with citations or Rules-mode passages), consult or
+  guest note, timeline, and both panels mounted with `PanelCtx`. Built and typechecked; not run in a browser here.

@@ -4,6 +4,7 @@ import {
   collapseViews,
   dateTimeText,
   formatCode,
+  holdsQuote,
   recordLink,
   recordPage,
   spokenCode,
@@ -59,4 +60,17 @@ test("share-ui: her log, one line per minute and kind; status checks in a row as
     ],
   );
   assert.deepEqual(collapseViews([]), []);
+});
+
+test("share-ui: a line holds the quote, or a long line is held by it", () => {
+  const said = "Please stop the diclofenac; it is causing the stomach burning.";
+  assert.equal(holdsQuote(`Doctor: ${said}`, said), true);
+  assert.equal(
+    holdsQuote("Osteoarthritis of the right knee", "Osteoarthritis of the right knee, provisional"),
+    true,
+  );
+  assert.equal(holdsQuote("Knee", "Osteoarthritis of the right knee"), false, "a short line is not marked");
+  assert.equal(holdsQuote("Stop diclofenac: it caused the stomach burning.", said), false);
+  assert.equal(holdsQuote(null, said), false);
+  assert.equal(holdsQuote("BP 150/90", ""), false);
 });
