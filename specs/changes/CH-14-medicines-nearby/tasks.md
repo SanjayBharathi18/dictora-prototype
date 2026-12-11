@@ -8,7 +8,7 @@ title: P1 · My medicines nearby — Tasks
 Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`. Before each commit:
 `npm run check`, `npm test`, `npm run format:check`.
 
-- [ ] **T1 — Item keys, distance and demo stock**
+- [x] **T1 — Item keys, distance and demo stock**
   - Files: `shared/nearby/item-key.ts`, `geo.ts`, `demo-stock.ts` (+ tests).
   - Done when: "Paracetamol 650", "PCM 650" and "Dolo 650" give one key; brands are kept; the hash gives about
     75% and is stable.
@@ -52,3 +52,4 @@ Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`
 | R8 | T5 |
 
 ## Log
+- 2026-12-11: T1 done. `itemKey()` keys a row as `generic|strength|form` by exact names only (formulary names, aliases, brands, plus Eliquis, Apigy, Amlokind, Tramad; salts dropped; calcium + D3 spellings joined), keeps the brand, defaults the unit and the form; `resolveKey()` maps a row with no strength (or a combination's first part) to the only listed strength, not exact. `haversineKm`, `roundKm`. `demoInStock` = FNV-1a mod 100 < 75 (74.3% over 8,000 test pairs).
