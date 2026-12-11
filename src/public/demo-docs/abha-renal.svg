@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="436" viewBox="0 0 760 436" font-family="Arial, Helvetica, sans-serif" fill="black">
+<title>Renal function test (demo)</title>
+<rect width="760" height="436" fill="white" stroke="lightgray"/>
+<text x="40" y="56" font-size="24" font-weight="bold">Sangam Clinical Laboratory, Chennai</text>
+<text x="720" y="40" font-size="14" font-weight="bold" fill="firebrick" text-anchor="end">DEMO · fictional</text>
+<text x="40" y="80" font-size="14" fill="dimgray">T. Nagar, Chennai (fictional)</text>
+<text x="40" y="114" font-size="18" font-weight="bold" letter-spacing="2">RENAL FUNCTION TEST</text>
+<line x1="40" y1="128" x2="720" y2="128" stroke="dimgray" stroke-width="1"/>
+<text x="40" y="158" font-size="15">Patient: Meenakshi Sundaram, 70 F</text>
+<text x="40" y="180" font-size="15">Date: 2 Jul 2024</text>
+<text x="40" y="228" font-size="15">Serum creatinine: 0.9 mg/dL (0.6 - 1.1)</text>
+<text x="40" y="260" font-size="15">Blood urea: 28 mg/dL (15 - 40)</text>
+<text x="40" y="292" font-size="15">Serum sodium: 138 mmol/L (135 - 145)</text>
+<text x="40" y="324" font-size="15">Serum potassium: 4.2 mmol/L (3.5 - 5.1)</text>
+<text x="40" y="370" font-size="15" font-style="italic">Dr A. Selvi, MD (Biochemistry)</text>
+<text x="40" y="406" font-size="12" fill="firebrick">Fictional document made for the Dictora demo. Not a real report.</text>
+</svg>

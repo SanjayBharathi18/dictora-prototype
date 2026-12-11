@@ -8,7 +8,7 @@ title: Record sources — Tasks
 Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `npm run check`, `npm test` and
 `npm run format:check`.
 
-- [ ] **T1 — Shapes, pure helpers, demo documents**
+- [x] **T1 — Shapes, pure helpers, demo documents**
   - Files: `shared/schemas/sources.ts`, `shared/record/sources.ts` (+test), `shared/record/demo-files.ts`
     (+test), `src/public/demo-docs/*.svg`.
   - Done when: every demo extract parses, every line is on its printed page, the helpers are tested.
@@ -54,3 +54,6 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
 | R5 | T2, T4, T6 |
 
 ## Log
+
+- T1: shapes (`shared/schemas/sources.ts`), pure helpers and five fictional demo documents rendered as
+  text-on-paper SVG; 16 new tests (344 in all).
