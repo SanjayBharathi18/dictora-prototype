@@ -43,6 +43,12 @@ export type Chunk = {
   kind: ChunkKind;
 };
 
+/** A visit chunk's id: `part` is `cc`, `dx:<id>`, `vitals`, `exam:<id>`, `findings`, `rx:<id>`, `inv:<id>`,
+ * `adv:<id>`, `ref`, `fu`, `mentioned`, or `t:<n>` for the n-th transcript line (from 1). */
+export const visitChunkId = (visitId: string, part: string): string => `v:${visitId}:${part}`;
+/** An item chunk's id: `part` is `title`, `text:<n>`, or an extracted line's id. */
+export const itemChunkId = (itemId: string, part: string): string => `i:${itemId}:${part}`;
+
 /** Item text is cut into pieces of about this many characters, at sentence ends. */
 const PIECE = 480;
 
@@ -130,7 +136,7 @@ function visitChunks(v: RecordVisit, lang: LangCode): Chunk[] {
   };
   const out: Chunk[] = [];
   const add = (part: string, kind: ChunkKind, text: string) => {
-    if (text.trim()) out.push({ ...base, id: `v:${v.id}:${part}`, kind, text: text.trim() });
+    if (text.trim()) out.push({ ...base, id: visitChunkId(v.id, part), kind, text: text.trim() });
   };
   const n = v.note;
   if (n.chiefComplaint) add("cc", "complaint", `Chief complaint: ${n.chiefComplaint}`);
@@ -184,7 +190,7 @@ function visitChunks(v: RecordVisit, lang: LangCode): Chunk[] {
         date: v.date,
         doctor: v.doctor,
         visitId: v.id,
-        id: `v:${v.id}:t:${i + 1}`,
+        id: visitChunkId(v.id, `t:${i + 1}`),
         kind: "transcript",
         text: `${who}: ${text}`,
       });
@@ -199,17 +205,17 @@ function itemChunks(it: RecordItem, lang: LangCode): Chunk[] {
   const out: Chunk[] = [];
   const text = pieces(it.text ?? "");
   if (text.length === 0 && !it.extract?.lines.length)
-    out.push({ ...base, id: `i:${it.id}:title`, kind: "item_text", text: it.title });
+    out.push({ ...base, id: itemChunkId(it.id, "title"), kind: "item_text", text: it.title });
   text.forEach((p, i) =>
     out.push({
       ...base,
-      id: `i:${it.id}:text:${i + 1}`,
+      id: itemChunkId(it.id, `text:${i + 1}`),
       kind: "item_text",
       text: i === 0 ? `${it.title}: ${p}` : p,
     }),
   );
   for (const l of it.extract?.lines ?? [])
-    out.push({ ...base, id: `i:${it.id}:${l.id}`, kind: "item_line", text: extractLineText(l) });
+    out.push({ ...base, id: itemChunkId(it.id, l.id), kind: "item_line", text: extractLineText(l) });
   return out;
 }
 

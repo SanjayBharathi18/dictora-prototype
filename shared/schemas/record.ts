@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { LangCode } from "./api.ts";
 import { ConsultationNote, DiagnosisItem, Mentioned, Plan } from "./note.ts";
-import { RecordItemKind, Role, SourceLabel, TimelineEntry, TranscriptLine } from "./platform.ts";
+import { RecordItemKind, Role, SourceKey, SourceLabel, TimelineEntry, TranscriptLine } from "./platform.ts";
 import { ExtractMode, RecordExtract } from "./record-extract.ts";
+import { SinceLastVisit } from "./ask.ts";
 
 /**
  * Shapes of P4 · share and the next-doctor brief (CH-10). Her app shares her record with a QR or a 6-digit
@@ -191,3 +192,87 @@ export const SharedItem = z.object({
   demo: z.boolean(),
 });
 export type SharedItem = z.infer<typeof SharedItem>;
+
+/** Where a brief line comes from (R3.2, C19): its label, the visit or item, and the words it rests on. */
+export const BriefSource = z.object({
+  sourceKey: SourceKey,
+  label: z.string(),
+  visitId: z.string().nullable(),
+  itemId: z.string().nullable(),
+  /** The words in the source, as written or said. */
+  quote: z.string(),
+  date: z.string().nullable(),
+  doctor: z.string().nullable(),
+  /** The chunk that holds the quote (`shared/record/chunks.ts`), to point at in the source view. */
+  chunkId: z.string().nullable(),
+});
+export type BriefSource = z.infer<typeof BriefSource>;
+
+/**
+ * How a line was found: from the note's own fields (`note`), by the rules regex over the doctor's words
+ * (`rules`, shown as "Rules mode"), or by the LLM with its quote grounded in the doctor's words (`live`).
+ */
+export const LineMode = z.enum(["note", "rules", "live"]);
+export type LineMode = z.infer<typeof LineMode>;
+
+export const BriefLine = BriefSource.extend({
+  id: z.string(),
+  text: z.string(),
+  /** A second line in the UI: "as of 12 Oct 2026 · Dr Ananya Rao". */
+  detail: z.string().nullable(),
+  mode: LineMode,
+  /** The same fact in other sources, newest first (the same diagnosis at three visits). */
+  also: z.array(BriefSource),
+});
+export type BriefLine = z.infer<typeof BriefLine>;
+
+export const LoopKind = z.enum(["test", "referral", "follow_up", "stopped", "watch"]);
+export type LoopKind = z.infer<typeof LoopKind>;
+
+/** What an earlier visit left open (R4.1): never the AI's own ideas (C1). */
+export const OpenLoop = BriefLine.extend({
+  kind: LoopKind,
+  /** Follow-ups: when it was due (YYYY-MM-DD), when a time was given. */
+  due: z.string().nullable(),
+  /** Stopped medicines: the drug, and the reason as the doctor gave it. */
+  drug: z.string().nullable(),
+  reason: z.string().nullable(),
+});
+export type OpenLoop = z.infer<typeof OpenLoop>;
+
+/** "Since last visit" (P4.3): counted from her latest visit at the viewer's hospital, else her latest one. */
+export const BriefSince = SinceLastVisit.extend({
+  from: BriefSource.nullable(),
+  atViewerHospital: z.boolean(),
+});
+export type BriefSince = z.infer<typeof BriefSince>;
+
+/** A procedure the newest visit names (`plannedProcedures`), for the P3 and P5 panels. */
+export const BriefProcedure = z.object({
+  id: z.string(),
+  name: z.string(),
+  side: z.enum(["right", "left", "both"]).nullable(),
+  source: BriefSource,
+});
+export type BriefProcedure = z.infer<typeof BriefProcedure>;
+
+/** `GET /api/record-access/:accessId/brief`: one screen, every line traceable to its source (R3). */
+export const Brief = z.object({
+  patient: SharedPatient,
+  /** YYYY-MM-DD in IST: medicines are current as of this day. */
+  today: z.string(),
+  problems: z.array(BriefLine),
+  medicines: z.array(BriefLine),
+  allergies: z.array(BriefLine),
+  results: z.array(BriefLine),
+  loops: z.array(OpenLoop),
+  since: BriefSince.nullable(),
+  procedure: BriefProcedure.nullable(),
+  hiddenCount: z.number().int(),
+  counts: z.object({ visits: z.number().int(), items: z.number().int() }),
+  /** Stopped medicines and watch-fors: by rules only, by the LLM for every visit, or for some. */
+  extraction: z.enum(["rules", "live", "partial"]),
+  /** Built from fictional demo data (C9). */
+  demo: z.boolean(),
+});
+export type Brief = z.infer<typeof Brief>;

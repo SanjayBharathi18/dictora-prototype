@@ -21,7 +21,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Files: `shared/record/view.ts`, `shared/record/chunks.ts` (+ test), `server/record/record.ts`, routes, tests.
   - Done when: hidden entries never reach the doctor, the hidden note shows, a file outside `DATA_DIR` is refused.
   - Satisfies: R2.1–R2.3
-- [ ] **T4 — Test names, open loops, brief, since last visit, extraction; brief route**
+- [x] **T4 — Test names, open loops, brief, since last visit, extraction; brief route**
   - Files: `shared/record/test-names.ts`, `open-loops.ts`, `brief.ts` (+ tests), `server/record/extract.ts`,
     `server/record/since.ts`, `prompts/runtime/platform/extract.md`, routes, tests.
   - Done when: Meenakshi's brief shows T2DM, HTN, knee OA, amlodipine and metformin, the sulfa allergy, HbA1c
@@ -71,3 +71,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
 - 2026-12-11 — T3 done: `loadRecord` (one place for the hidden rule), `RecordView`, chunks, the timeline built from
   it, visit, item and file routes; files resolved under `realpath(DATA_DIR)`, symlinks out refused, only images
   and PDFs inline. `shared/record/demo-record.ts` gives the unit tests Meenakshi's record.
+- 2026-12-11 — T4 done: test keys (imaging keeps the body part), open loops (note rules for tests, referrals and
+  follow-ups; regex for stops and watch-fors; live finds merged), the brief, since last visit, live extraction
+  grounded and cached per note version (8 s, AI limit asked first, failures cached 10 min), the brief route.
+  A stopped drug's line shows that visit's diagnoses beside it (facts side by side, no inference).

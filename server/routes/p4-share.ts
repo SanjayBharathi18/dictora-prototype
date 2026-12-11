@@ -1,10 +1,14 @@
 import { readFileSync } from "node:fs";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
-import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
+import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.ts";
 import { clientIp, type Limits } from "../guard.ts";
 import { doctorSession, requireAccess } from "../auth/guard.ts";
 import { log } from "../log.ts";
+import { todayIst } from "../db/repos.ts";
+import { EXTRACT_MS, liveLoops } from "../record/extract.ts";
+import { briefSince } from "../record/since.ts";
+import { buildBrief } from "../../shared/record/brief.ts";
 import {
   inlineType,
   itemFileRow,
@@ -31,6 +35,7 @@ import {
   ShareDecision,
   type AccessStatus,
   type ClaimResult,
+  type Brief,
   type ShareCreated,
   type SharedTimeline,
 } from "../../shared/schemas/record.ts";
@@ -56,7 +61,7 @@ const FIFTEEN_MIN = 15 * 60_000;
  * Logs never carry a code, a token, an access id, her words or a doctor's question (`server/app.ts` must
  * redact the access id from the request path: see the CH-10 report).
  */
-export function p4ShareRoutes(d: Deps, _limits: Limits): Hono {
+export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
   const shares = createShares(d);
   // R1.7: new codes per account; claims per client; wrong codes per client and in all.
@@ -258,6 +263,33 @@ export function p4ShareRoutes(d: Deps, _limits: Limits): Hono {
   };
   const notInRecord = (what: string) =>
     new ApiError(404, "not_found", `${what} not found.`, "Go back to her record and open it again.");
+
+  /**
+   * The brief (R3): deterministic from the visible record; with an LLM key, each visit's stopped medicines
+   * and watch-fors are also extracted once (grounded, cached), within 8 s, else the rules stand alone.
+   */
+  r.get("/record-access/:accessId/brief", async (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const rec = visible(s);
+    const allow = (calls: number) => {
+      try {
+        limits.ai(c, calls);
+        return true;
+      } catch {
+        return false; // over the AI limit: rules only, never a failed brief
+      }
+    };
+    const { live, extraction } = await liveLoops(d, rec.visits, deadline(c, EXTRACT_MS), allow);
+    const viewerHospital = s.claimer_kind === "doctor" ? s.claimer_hospital_id : null;
+    const brief: Brief = buildBrief(rec, {
+      today: todayIst(),
+      live,
+      since: briefSince(d, rec, viewerHospital),
+      extraction,
+    });
+    shares.logView(s.id, "brief");
+    return c.json(brief);
+  });
 
   /** Her timeline without what she hid (R2.1, R2.2): the doctor learns only how many entries are hidden. */
   r.get("/record-access/:accessId/timeline", (c) => {

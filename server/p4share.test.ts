@@ -10,6 +10,9 @@ import { seedIfEmpty } from "./db/seed.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { createTries, normalizeCode } from "./record/share.ts";
+import { LlmUnusable } from "./ai/llm.ts";
+import { addDoneVisit, daysAgo } from "./db/seed-helpers.ts";
+import { emptyNote } from "../shared/schemas/note.ts";
 
 /** CH-10: sharing her record, the doctor's side and the brief, through the API. */
 
@@ -541,6 +544,228 @@ test("CH-10 an item's file is read under DATA_DIR only", async () => {
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("CH-10 the brief: Meenakshi's case on one screen, every line with its source (zero keys)", async () => {
+  const s = setup();
+  const { her, doc, access, sid } = await approved(s);
+  const v3 = s.repos.visits.get("v-meenakshi-3")!;
+  // Two check-ins since her last visit, one with how she felt.
+  const due = new Date(Date.parse(v3.confirmedAt!) + 86_400_000).toISOString();
+  s.db
+    .prepare(
+      "INSERT INTO checkin (id, patient_id, due_at, answer, method, feeling_json, created_at) VALUES (?, 'p-meenakshi', ?, ?, 'voice', ?, ?)",
+    )
+    .run("c1", due, "taken", JSON.stringify({ text: "Knee pain is less today" }), due);
+  s.db
+    .prepare(
+      "INSERT INTO checkin (id, patient_id, due_at, answer, method, created_at) VALUES ('c2', 'p-meenakshi', ?, 'not_taken', 'tap', ?)",
+    )
+    .run(due, due);
+
+  const r = await doc.call("GET", `${access}/brief`);
+  assert.equal(r.status, 200, JSON.stringify(r.json));
+  const b = r.json;
+  assert.equal(b.extraction, "rules");
+  assert.equal(b.patient.name, "Meenakshi Sundaram");
+  const problems = b.problems.map((p: any) => p.text);
+  assert.ok(problems.includes("Type 2 diabetes mellitus"));
+  assert.ok(problems.includes("Hypertension"));
+  assert.ok(problems.includes("Primary osteoarthritis of the right knee, severe"));
+  const meds = b.medicines.map((m: any) => m.text.split(" ")[0]);
+  assert.deepEqual(meds.sort(), ["Amlodipine", "Metformin"]);
+  assert.equal(b.allergies[0].text, "Sulfa drugs (rash)");
+  assert.deepEqual(
+    b.loops.map((l: any) => [l.kind, l.mode]),
+    [
+      ["test", "note"],
+      ["referral", "note"],
+      ["follow_up", "note"],
+      ["stopped", "rules"],
+      ["watch", "rules"],
+    ],
+  );
+  assert.match(b.loops[0].text, /^HbA1c/);
+  assert.match(b.loops[3].text, /^Diclofenac stopped/);
+  assert.match(b.loops[4].text, /ankles swell/);
+  for (const line of [...b.problems, ...b.medicines, ...b.allergies, ...b.results, ...b.loops]) {
+    assert.ok(line.sourceKey && line.label && line.quote, line.id);
+    assert.ok(line.visitId || line.itemId, line.id);
+  }
+  assert.equal(b.procedure.id, "tkr");
+  // Since her last visit (none at Banyan Tree: her latest anywhere).
+  assert.equal(b.since.atViewerHospital, false);
+  assert.equal(b.since.from.visitId, "v-meenakshi-3");
+  assert.deepEqual(b.since.doses, { taken: 1, notTaken: 1, unsure: 0 });
+  assert.deepEqual(
+    b.since.feelings.map((f: any) => f.text),
+    ["Knee pain is less today"],
+  );
+  assert.equal((await her.call("GET", `${shares()}/${sid}/views`)).json.views[0].what, "brief");
+
+  // An upload with a matching test name closes the HbA1c loop (R4.3).
+  addItem(s, {
+    id: "item-hba1c",
+    title: "Lab report",
+    date: new Date().toISOString().slice(0, 10),
+    extract: {
+      docType: "lab_report",
+      title: "HbA1c report",
+      date: null,
+      facility: "Jayanagar Diagnostics",
+      author: null,
+      lines: [
+        {
+          id: "l1",
+          page: 1,
+          kind: "lab_value",
+          text: "HbA1c 7.9 %",
+          test: "HbA1c",
+          value: "7.9",
+          unit: "%",
+          refRange: "4.0-5.6",
+          flag: "high",
+          side: null,
+          medicine: null,
+          sourceText: null,
+        },
+      ],
+    },
+  });
+  const after = (await doc.call("GET", `${access}/brief`)).json;
+  assert.ok(!after.loops.some((l: any) => l.kind === "test"));
+  assert.equal(after.results[0].itemId, "item-hba1c");
+  assert.equal(after.results[0].sourceKey, "ai_read_upload");
+});
+
+test("CH-10 since last visit counts from her last visit at the viewer's hospital (R7.2)", async () => {
+  const s = setup();
+  // She was at Banyan Tree 100 days ago, before the GP's October visit.
+  const note = emptyNote();
+  note.chiefComplaint = "Knee pain, first orthopaedic visit";
+  addDoneVisit(s.repos, MEENAKSHI.pid, daysAgo(100), 777, 300, note, {
+    id: "v-banyan-old",
+    hospitalId: "h-banyan",
+    doctorId: "d-vikram",
+  });
+  const old = s.repos.visits.get("v-banyan-old")!;
+  const at = (days: number) => new Date(Date.parse(old.confirmedAt!) + days * 86_400_000).toISOString();
+  const add = s.db.prepare(
+    "INSERT INTO checkin (id, patient_id, due_at, answer, method, created_at) VALUES (?, 'p-meenakshi', ?, ?, 'tap', ?)",
+  );
+  add.run("b1", at(-1), "taken", at(-1)); // before it: not counted
+  add.run("b2", at(2), "taken", at(2));
+  add.run("b3", at(3), "unsure", at(3));
+  const { doc, access } = await approved(s);
+  const b = (await doc.call("GET", `${access}/brief`)).json;
+  assert.equal(b.since.atViewerHospital, true);
+  assert.equal(b.since.from.visitId, "v-banyan-old");
+  assert.deepEqual(b.since.doses, { taken: 1, notTaken: 0, unsure: 1 });
+  assert.deepEqual(b.since.questions, [], "CH-12's part, empty until it is built");
+
+  // A guest has no hospital: from her latest visit anywhere.
+  const t = setup();
+  const her = t.browser("198.51.100.21");
+  await signIn(her, MEENAKSHI.phone);
+  const made = await her.call("POST", shares(), {});
+  const guest = t.browser("203.0.113.55");
+  const claim = await guest.call("POST", "/api/record-access/claim", {
+    code: made.json.code,
+    guest: { name: "Dr Guest", hospital: "Guest Clinic" },
+  });
+  await her.call("POST", `${shares()}/${made.json.share.id}/decide`, {
+    allow: true,
+    method: "tap",
+    transcript: null,
+    language: "ta-IN",
+  });
+  const g = (await guest.call("GET", `/api/record-access/${claim.json.accessId}/brief`)).json;
+  assert.equal(g.since.atViewerHospital, false);
+  assert.equal(g.since.from.visitId, "v-meenakshi-3");
+});
+
+test("CH-10 the brief with an LLM: grounded finds kept and cached, invented ones dropped", async () => {
+  let calls = 0;
+  const llm = (async (args: { label: string; user: string; signal?: AbortSignal }) => {
+    assert.equal(args.label, "extract_loops");
+    assert.ok(args.signal, "every call has a signal");
+    calls++;
+    const input = JSON.parse(args.user) as { doctorSaid: string[] };
+    const items = [];
+    if (input.doctorSaid.some((l) => l.includes("stop the diclofenac")))
+      items.push(
+        {
+          kind: "stopped",
+          drug: "Diclofenac",
+          reason: "it is causing the stomach burning",
+          sourceText: "Please stop the diclofenac; it is causing the stomach burning.",
+        },
+        // Invented: never said.
+        {
+          kind: "stopped",
+          drug: "Aspirin",
+          reason: "bleeding risk",
+          sourceText: "Stop the aspirin, it can cause bleeding.",
+        },
+        // A real line, but the drug isn't in it.
+        {
+          kind: "stopped",
+          drug: "Metformin",
+          reason: null,
+          sourceText: "Do quadriceps exercises twice a day",
+        },
+      );
+    if (input.doctorSaid.some((l) => l.includes("orthopaedic opinion")))
+      items.push({
+        kind: "watch",
+        drug: null,
+        reason: null,
+        sourceText: "See me again after the orthopaedic opinion.",
+      });
+    return { items };
+  }) as unknown as FakeLlm;
+  const s = setup({ LLM_MODE: "live" }, llm);
+  const { doc, access } = await approved(s);
+  const b = (await doc.call("GET", `${access}/brief`)).json;
+  assert.equal(b.extraction, "live");
+  assert.equal(calls, 3, "one call per visit");
+  const stops = b.loops.filter((l: any) => l.kind === "stopped");
+  assert.deepEqual(
+    stops.map((l: any) => [l.drug, l.mode]),
+    [["Diclofenac", "live"]],
+  );
+  const watch = b.loops.filter((l: any) => l.kind === "watch").map((l: any) => [l.text, l.mode]);
+  assert.deepEqual(watch, [
+    ["See me again after the orthopaedic opinion.", "live"],
+    ["If your ankles swell, tell the doctor.", "rules"],
+  ]);
+  const cached = s.db
+    .prepare("SELECT visit_id, note_version, mode FROM visit_extract ORDER BY visit_id")
+    .all();
+  assert.deepEqual(
+    cached.map((x: any) => [x.visit_id, x.note_version, x.mode]),
+    ["v-meenakshi-1", "v-meenakshi-2", "v-meenakshi-3"].map((id) => [
+      id,
+      s.repos.notes.get(id)!.version,
+      "live",
+    ]),
+    "one row per visit and note version",
+  );
+  await doc.call("GET", `${access}/brief`);
+  assert.equal(calls, 3, "cached per visit and note version");
+
+  // A model that can't answer: rules only, the failure cached.
+  const t = setup({ LLM_MODE: "live" }, (async () => {
+    throw new LlmUnusable("no model");
+  }) as unknown as FakeLlm);
+  const x = await approved(t);
+  const rules = (await x.doc.call("GET", `${x.access}/brief`)).json;
+  assert.equal(rules.extraction, "rules");
+  assert.ok(rules.loops.some((l: any) => l.kind === "stopped" && l.mode === "rules"));
+  assert.equal(
+    (t.db.prepare("SELECT COUNT(*) AS n FROM visit_extract WHERE mode = 'failed'").get() as any).n,
+    3,
+  );
 });
 
 test("CH-10 helpers: codes as read out, wrong tries in a window", () => {
