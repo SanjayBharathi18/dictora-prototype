@@ -8,7 +8,7 @@ title: P2 · Talk to my prescription — Tasks
 Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`, `npm test` and
 `npm run format:check` pass before each commit.
 
-- [ ] **T1 — Thread data and shapes**
+- [x] **T1 — Thread data and shapes**
   - Files: `server/db/migrations/p2.ts`, `shared/schemas/patient.ts`, `server/patient/thread.ts`, `server/db/seed-p2.ts`
   - Done when: `thread_message` migrates; the seed clears its rows and adds one labelled demo thread, twice
     without change. · Satisfies: R8.1, R8.3
@@ -74,3 +74,5 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
 | R8 | T1, T5, T8 |
 
 ## Log
+- 2026-12-11 — T1 done: `thread_message` (feature migration p2 #1, cascades from `patient`), the zod shapes, the
+  thread store, and a seed that clears the table and adds one labelled, sourced demo question and answer.
