@@ -69,13 +69,14 @@ export function addDoneVisit(
   });
   // Times on the visit's own day, in order: arrival 5–20 min before the start, then the confirm
   // (BUG-011: every arrival was the seed time, after the start; past visits started today).
+  // A past visit starts between 09:30 and 17:22 (BUG-127: token 501 used to start it 66 h later).
   const start =
     date === todayIst()
       ? Math.max(
           Date.now() - duration * 1000 - (10 + Math.max(0, 12 - token) * 15) * 60_000,
           Date.parse(`${date}T00:30:00+05:30`), // a seed just after midnight stays on today
         )
-      : Date.parse(`${date}T09:30:00+05:30`) + token * 8 * 60_000;
+      : Date.parse(`${date}T09:30:00+05:30`) + (token % 60) * 8 * 60_000;
   const arrived = new Date(start - (5 + ((token * 7) % 16)) * 60_000).toISOString();
   const started = new Date(start).toISOString();
   repos.db
