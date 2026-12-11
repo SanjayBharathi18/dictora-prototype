@@ -1,0 +1,56 @@
+---
+change: CH-13
+title: P3 · Is it covered here? — Tasks
+---
+
+# CH-13 · Is it covered here? — Tasks
+
+Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `npm run check`, `npm test` and
+`npm run format:check`.
+
+- [ ] **T1 — Fact base and shapes**
+  - Files: `shared/cover/pmjay-facts.ts` (+ test), `shared/schemas/cover.ts`.
+  - Done when: every [P]/[N] fact of the research is there with tag, URL and date; none is [UNVERIFIED].
+  - Satisfies: R1.1, R5.2
+- [ ] **T2 — Tables, packages and hospital data**
+  - Files: `server/db/migrations/p3.ts`, `server/db/seed-p3.ts`, `server/cover/data/pmjay-packages.json`,
+    `server/cover.test.ts`.
+  - Done when: a reset loads both packages, sets both hospitals' `pmjay_json`, leaves Meenakshi with no card, and
+    runs twice without harm.
+  - Satisfies: R1.2
+- [ ] **T3 — Rules engine, draft request and the answer phrases**
+  - Files: `shared/cover/pmjay-rules.ts`, `shared/cover/draft-request.ts` (+ tests), `shared/i18n/ui/p3.ts`.
+  - Done when: the demo case and the edge cases pass in 7 languages; no "you are covered"; closing and desk on
+    every answer; ₹65,000 and the phone numbers survive.
+  - Satisfies: R3.2, R4.1–R4.5, R5.1–R5.4
+- [ ] **T4 — Card parse rules and the LLM steps**
+  - Files: `shared/cover/parse-cover.ts` (+ test), `server/cover/read-card.ts`,
+    `prompts/runtime/platform/read-card.md`, `prompts/runtime/platform/parse-cover.md`.
+  - Satisfies: R2.1, R2.3
+- [ ] **T5 — Service, routes and the doctor panel's server side**
+  - Files: `server/cover/pmjay.ts`, `server/cover/panel.ts`, `server/routes/p3-cover.ts`, `server/cover.test.ts`.
+  - Done when: the API tests pass with zero keys and with a fake LLM; hidden visits stay out for doctors.
+  - Satisfies: R2.1–R2.5, R3.1, R5.5, R6.2
+- [ ] **T6 — Patient view `#/cover`**
+  - Files: `src/me/views/cover.ts`, `src/me/views/cover.test.ts`, `shared/i18n/ui/p3.ts`.
+  - Done when: as Karthik, demo card → TKR at Banyan Tree → the answer, by tap and by voice; Tamil plays.
+  - Satisfies: R2.2, R2.4, R2.5, R6.1
+- [ ] **T7 — Doctor panel `renderCover`**
+  - Files: `src/record/panel-cover.ts`.
+  - Satisfies: R6.2
+- [ ] **T8 — Smoke test and log**
+  - Files: this file.
+  - Done when: the demo check runs on a built server (port 8113) with zero keys.
+
+## Coverage check
+
+| Requirement | Tasks |
+|---|---|
+| R1 | T1, T2 |
+| R2 | T4, T5, T6 |
+| R3 | T3, T5 |
+| R4 | T3 |
+| R5 | T1, T3, T5 |
+| R6 | T5, T6, T7 |
+
+## Log
