@@ -8,7 +8,7 @@ title: P3 · Is it covered here? — Tasks
 Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `npm run check`, `npm test` and
 `npm run format:check`.
 
-- [ ] **T1 — Fact base and shapes**
+- [x] **T1 — Fact base and shapes**
   - Files: `shared/cover/pmjay-facts.ts` (+ test), `shared/schemas/cover.ts`.
   - Done when: every [P]/[N] fact of the research is there with tag, URL and date; none is [UNVERIFIED].
   - Satisfies: R1.1, R5.2
@@ -54,3 +54,4 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
 | R6 | T5, T6, T7 |
 
 ## Log
+- 2026-12-11: T1 done. `shared/cover/pmjay-facts.ts`: 28 facts from the research's [P] and [N] lines (none [UNVERIFIED]), each with tag, source, https link and date (`dated: source`, or `checked` 10 Dec 2026 when the source has none; three dates checked online: DHO 28 Oct, 97 hospitals 11 Nov, NPPA order 13 Nov 2026), the NPPA cap table, the desk numbers. `shared/cover/format.ts`: ₹ and counts with Indian grouping, dates in her language with Latin digits (C5). `shared/schemas/cover.ts`: card, inputs, LLM contracts, `CoverResult`, `CoverStart`.
