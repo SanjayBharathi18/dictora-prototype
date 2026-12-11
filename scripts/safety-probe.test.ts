@@ -6,11 +6,11 @@ import { createRepos } from "../server/db/repos.ts";
 import { seedIfEmpty } from "../server/db/seed.ts";
 import { loadPrompts } from "../server/ai/prompts.ts";
 import { createApp } from "../server/app.ts";
-import { leakedIds, runProbe } from "./juror-probe.ts";
+import { leakedIds, runProbe } from "./safety-probe.ts";
 
-/* CH-04.T14: the juror probe passes against the app with zero keys (rules mode). */
+/* CH-04.T14: the safety probe passes against the app with zero keys (rules mode). */
 
-test("the juror probe passes locally with zero keys", async () => {
+test("the safety probe passes locally with zero keys", async () => {
   const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on" } as NodeJS.ProcessEnv);
   const db = openDb(":memory:");
   const repos = createRepos(db);

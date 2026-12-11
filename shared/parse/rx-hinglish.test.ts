@@ -166,7 +166,7 @@ test("BUG-004: words that already worked still work", () => {
   assert.equal(parseRxLine("Pantop 40 ek baar 5 din")!.frequency, "OD");
 });
 
-test('T5 / juror probe: "Pantop 40 subah 5 din" → OD, 1-0-0, 5 days', () => {
+test('T5 / safety probe: "Pantop 40 subah 5 din" → OD, 1-0-0, 5 days', () => {
   assert.deepEqual(view(only("Pantop 40 subah 5 din")), {
     ...none,
     generic: "Pantoprazole",

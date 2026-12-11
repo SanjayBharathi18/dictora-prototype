@@ -23,7 +23,7 @@
     "format:check": "prettier --check .",
     "seed": "node --env-file-if-exists=.env server/db/seed-cli.ts",
     "secrets:check": "node scripts/secrets-check.ts",
-    "probe": "node scripts/juror-probe.ts"
+    "probe:safety": "node scripts/safety-probe.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.11",
