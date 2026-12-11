@@ -6,7 +6,9 @@ import { NearbyStatus, PlaceKind } from "../../../shared/schemas/nearby.ts";
 
 /** `t()` shows a missing key as itself, so a typo would put "p1.…" on her screen: each key must exist. */
 test("every p1 key the Nearby view uses is in the P1 dictionary", () => {
-  const src = readFileSync(new URL("./nearby.ts", import.meta.url), "utf8");
+  const src = ["./nearby.ts", "./nearby-home.ts", "./nearby-cards.ts"]
+    .map((f) => readFileSync(new URL(f, import.meta.url), "utf8"))
+    .join("\n");
   const used = [...src.matchAll(/\bp1\(\s*"([a-zA-Z0-9_.]+)"/g)].map((m) => `p1.${m[1]}`);
   assert.ok(used.length > 30, `found only ${used.length} keys`);
   const built = [
