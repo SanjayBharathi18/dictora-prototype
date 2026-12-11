@@ -1,0 +1,54 @@
+---
+change: CH-14
+title: P1 · My medicines nearby — Tasks
+---
+
+# CH-14 · P1 · My medicines nearby — Tasks
+
+Rules: one task = one commit (`feat(CH-14.T<n>): …`), in order, on `feat/ch14`. Before each commit:
+`npm run check`, `npm test`, `npm run format:check`.
+
+- [ ] **T1 — Item keys, distance and demo stock**
+  - Files: `shared/nearby/item-key.ts`, `geo.ts`, `demo-stock.ts` (+ tests).
+  - Done when: "Paracetamol 650", "PCM 650" and "Dolo 650" give one key; brands are kept; the hash gives about
+    75% and is stable.
+  - Satisfies: R2.2, R3.3, R4.1
+- [ ] **T2 — Ranking, cost, send-ahead text, contact, spoken pincode, PM-JAY note, shapes**
+  - Files: `shared/nearby/rank.ts`, `send-ahead.ts`, `contact.ts`, `pincode.ts`, `pmjay-note.ts` (+ tests),
+    `shared/schemas/nearby.ts`.
+  - Done when: complete first, then most and nearest; Kendras match only exact generics; texts and links tested.
+  - Satisfies: R1.2, R3.1, R3.2, R4.2–R4.4, R5.1–R5.3, R6.1
+- [ ] **T3 — Data, schema and seed**
+  - Files: `server/nearby/data/*`, `server/db/migrations/p1.ts`, `server/nearby/reference.ts`,
+    `server/db/seed-p1.ts`, `server/nearby.test.ts`.
+  - Done when: the seed runs twice without change; the guarantees hold for the GP and discharge lists near 560011;
+    no owner names or mobiles in the data.
+  - Satisfies: R1.3, R2.1, R2.3, R2.4
+- [ ] **T4 — Strings in 7 languages**
+  - Files: `shared/i18n/ui/p1.ts`.
+  - Done when: the dictionary tests pass (7 languages, same placeholders, `p1.` prefix).
+  - Satisfies: R7.2
+- [ ] **T5 — Service and routes**
+  - Files: `server/nearby/pharmacies.ts`, `server/routes/p1-nearby.ts`, `server/nearby.test.ts`.
+  - Done when: the API tests pass for home, nearby, statuses, 401/403/404 and the PM-JAY note.
+  - Satisfies: R1.1, R1.4, R3.*, R4.*, R6.1, R8.1
+- [ ] **T6 — The Nearby view**
+  - Files: `src/me/views/nearby.ts`.
+  - Done when: the smoke test click-path works: prefilled 560011, the list, Call, Directions, Send ahead, Tamil
+    Play; the mic states show.
+  - Satisfies: R1.2, R3.3, R5.*, R7.1, R7.3
+
+## Coverage check
+
+| Requirement | Tasks |
+|---|---|
+| R1 | T2, T3, T5, T6 |
+| R2 | T1, T3 |
+| R3 | T1, T2, T5, T6 |
+| R4 | T1, T2, T5 |
+| R5 | T2, T6 |
+| R6 | T2, T5 |
+| R7 | T4, T6 |
+| R8 | T5 |
+
+## Log
