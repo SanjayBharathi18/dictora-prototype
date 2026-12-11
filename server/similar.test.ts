@@ -104,6 +104,8 @@ test("her record for P5: confirmed visits newest first, the planned knee replace
 
 test("a doctor never gets what she hid; she still has all of it", () => {
   const s = setup();
+  // Only this test's own X-ray: CH-11 seeds her demo papers, which would blur what is hidden here.
+  s.db.prepare("DELETE FROM record_item WHERE patient_id = ?").run(PID);
   addXray(s, true);
   s.repos.visits.setHidden("v-meenakshi-3", true);
   const mine = loadRecord(s.d, PID, "patient", "en-IN")!;
@@ -328,8 +330,9 @@ test("Karthik opens Similar for Amma: the notice first, then knee replacements a
   assert.equal(r.json.view, "cases");
   assert.equal(r.json.k, 5);
   assert.deepEqual(r.json.labels, { demo: true, deidentified: true });
-  assert.equal(r.json.summary.n, 25);
-  assert.deepEqual(r.json.summary.count, { kind: "exact", x: 18 });
+  // With CH-11's X-ray report in her record, her KL grade (IV) is known too.
+  assert.equal(r.json.summary.n, 30);
+  assert.deepEqual(r.json.summary.count, { kind: "exact", x: 23 });
   assert.equal(r.json.cases.length, 8);
   assert.equal(r.json.someHidden, true);
   for (const c of r.json.cases) assert.ok(c.similarity >= 80);
@@ -445,7 +448,7 @@ test("the doctor's panel: waits for her yes, then cases at the doctor's hospital
   // Her app, in the summary view: the summary, no cases.
   const mine = await b.call("GET", URL_SIMILAR);
   assert.equal(mine.json.view, "summary");
-  assert.equal(mine.json.summary.n, 25);
+  assert.equal(mine.json.summary.n, 30);
   assert.deepEqual(mine.json.cases, []);
 });
 
