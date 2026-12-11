@@ -42,7 +42,7 @@ record ─▶ POST /recordings (consent + item) ─▶ …/lines ×n ─▶ …/
 | `GET /items` | → `{ items: ItemView[], canRead }` | |
 | `GET /items/:iid` | → `ItemView` | `404` |
 | `GET /items/:iid/file` | → the file (`content-type` = its mime, `private, no-store`) | `404` |
-| `POST /items/:iid/read` | `{}` → `{ item }` (`live`, or `failed` with 200) | `503 llm_unavailable`, `409 not_readable` (demo, ABHA, open recording), `429` (AI limit) |
+| `POST /items/:iid/read` | `{}` → `{ item, reason }` (`live` with `reason: null`, or `failed` with 200 and `reason` `nothing_read` \| `llm_failed`) | `503 llm_unavailable`, `409 not_readable` (demo, ABHA, open recording), `409 already_read`, `404 file_missing`, `429` (AI limit) |
 | `PATCH /items/:iid` | CH-09's: `{ hidden }` | `403` for family |
 | `POST /demo-files` | `{ key }` → `201 { item }` | `404` when `DEMO_MODE=off` |
 | `GET /abha`, `POST /abha` | `{ abhaNumber }` → `{ status, imported, items }` | `400 invalid_abha`, `503 abha_unavailable` |
@@ -133,6 +133,18 @@ ABHA 10, recordings 20; reads use the AI limit. Demo files and ABHA only with `D
 4. **Recording lines are appended in batches** (64 KB body limit; a crash keeps what was said).
 5. **Demo files are SVG under `DATA_DIR/uploads/`**, rendered with the item's date and patient; the seed finds
    `DATA_DIR` from the database file. Hiding stays her right only (CH-09, C18): Karthik can upload, not hide.
+6. **Store, then read** (two calls): each state is visible, and a failed read is tried again without a new
+   upload. `canRead` = an LLM key and `LLM_MODE=live`.
+7. **Unread titles say so** ("Lab report (photo) · not read", "· reading failed"): CH-09's label for kind
+   `upload` always reads "Read by AI from your upload", so the title carries the truth (C9).
+8. **The bytes decide the type** (magic bytes; the phone's declared type is ignored). A body longer than
+   6 MB of base64 is refused by its `content-length` first, so it is "too large" (413), not "invalid" (400).
+9. **The LLM's answer is lenient** (`LlmExtract`: no ids, no length limits); limits are applied after: a
+   value, unit or name too long to be one is dropped (the line's text keeps it), never cut; a long line is
+   cut with "…". `readable: false` (not a paper, a medical image, a blur) or no lines → `failed`,
+   reason `nothing_read`. An unread upload keeps an empty extract with her `docType`, so a retry knows it.
+10. **Orphan files are swept** by each seed run (a demo reset takes her photos with her rows); only names
+    this feature makes are touched. 50 uploads per profile (demo files don't count).
 
 ## Docs touched (fold in at merge; not edited here)
 

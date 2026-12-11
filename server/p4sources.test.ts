@@ -9,7 +9,8 @@ import { seedIfEmpty } from "./db/seed.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { bodyLimitFor } from "./hardening.ts";
-import type { LlmCall } from "./ai/llm.ts";
+import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
+import type { LlmExtract } from "../shared/schemas/sources.ts";
 import { createItems, dataRoot, resolveInside, sweepFiles } from "./record/items.ts";
 import { MAX_UPLOADS } from "./routes/p4-sources.ts";
 
@@ -306,4 +307,149 @@ test("CH-11 files: only inside DATA_DIR; the upload route alone takes 8 MB; orph
   assert.equal(existsSync(orphan), false);
   assert.equal(existsSync(join(s.root, "uploads", "notes.txt")), true, "only our own names");
   assert.equal(existsSync(join(s.root, `uploads/${keep.json.item.id}.jpg`)), true);
+});
+
+/** A fake LLM: answers from `replies` in turn (an Error is thrown), and records every call. */
+function fakeLlm(...replies: (unknown | Error)[]) {
+  const calls: Parameters<LlmCall>[0][] = [];
+  const llm = (async (args: Parameters<LlmCall>[0]) => {
+    calls.push(args);
+    const next = replies.length > 1 ? replies.shift() : replies[0];
+    if (next instanceof Error) throw next;
+    return next;
+  }) as LlmCall;
+  return { llm, calls };
+}
+
+const RENAL: LlmExtract = {
+  readable: true,
+  docType: "lab_report",
+  title: "Renal function test",
+  date: "2026-11-30",
+  facility: "Demo Lab",
+  author: "Dr Demo Pathologist",
+  lines: [
+    {
+      page: 1,
+      kind: "lab_value",
+      text: "Serum creatinine 0.9 mg/dL (0.6 - 1.1)",
+      test: "Serum creatinine",
+      value: "0.9",
+      unit: "mg/dL",
+      refRange: "0.6 - 1.1",
+      flag: null,
+      side: null,
+      medicine: null,
+      sourceText: null,
+    },
+    {
+      page: 1,
+      kind: "impression",
+      text: "Renal function within normal limits",
+      test: null,
+      value: null,
+      unit: null,
+      refRange: null,
+      flag: null,
+      side: null,
+      medicine: null,
+      sourceText: null,
+    },
+  ],
+};
+
+test("CH-11 read with a key: the fake LLM's lines are stored live, conclusions first, label unchanged", async () => {
+  const { llm, calls } = fakeLlm(RENAL);
+  const s = setup({}, llm);
+  const her = await signIn(s, MEENAKSHI_PHONE);
+  const up = await upload(her);
+  assert.equal(up.json.item.canRead, true, "a key: it can be read");
+  assert.equal(up.json.item.extractMode, "none", "stored first, read next");
+  const read = await her.call("POST", `/api/me/patients/${PID}/items/${up.json.item.id}/read?lang=en-IN`, {});
+  assert.equal(read.status, 200, JSON.stringify(read.json));
+  const item = read.json.item;
+  assert.equal(read.json.reason, null);
+  assert.equal(item.extractMode, "live");
+  assert.equal(item.title, "Renal function test");
+  assert.equal(item.date, "2026-11-30");
+  assert.equal(item.facility, "Demo Lab");
+  assert.equal(item.canRead, false, "read once");
+  assert.deepEqual(
+    item.lines.map((l: any) => [l.id, l.page, l.text]),
+    [
+      ["l1", 1, "Serum creatinine 0.9 mg/dL (0.6 - 1.1)"],
+      ["l2", 1, "Renal function within normal limits"],
+    ],
+  );
+  assert.equal(item.label.text, "Read by AI from your upload · not checked by a doctor");
+  // The photo went to the model inline, with the read_upload budget.
+  assert.equal(calls[0]!.label, "read_upload");
+  assert.equal(calls[0]!.images![0]!.mime, "image/jpeg");
+  assert.equal(calls[0]!.images![0]!.base64, JPEG.toString("base64"));
+  // In the timeline: the conclusion leads the summary.
+  const rec = await her.call("GET", `/api/me/patients/${PID}/record?lang=en-IN`);
+  const entry = rec.json.entries.find((e: any) => e.id === item.id);
+  assert.match(entry.summary, /^Renal function within normal limits\nSerum creatinine 0\.9/);
+  const row = s.db
+    .prepare("SELECT extract_mode, extract_json FROM record_item WHERE id = ?")
+    .get(item.id) as any;
+  assert.equal(row.extract_mode, "live");
+  assert.equal(JSON.parse(row.extract_json).lines.length, 2);
+  // Read once: a second read is refused.
+  const again = await her.call("POST", `/api/me/patients/${PID}/items/${item.id}/read`, {});
+  assert.equal(again.status, 409);
+  assert.equal(again.json.error.code, "already_read");
+});
+
+test("CH-11 a failed read is stored as failed, says so, and can be tried again", async () => {
+  const { llm } = fakeLlm(
+    new LlmUnusable("no model answered: timeout"),
+    { ...RENAL, readable: false },
+    RENAL,
+  );
+  const s = setup({}, llm);
+  const son = await signIn(s, KARTHIK_PHONE);
+  const up = await upload(son, { docType: "prescription" });
+  const url = `/api/me/patients/${PID}/items/${up.json.item.id}/read`;
+  const first = await son.call("POST", url, {});
+  assert.equal(first.status, 200);
+  assert.equal(first.json.reason, "llm_failed");
+  assert.equal(first.json.item.extractMode, "failed");
+  assert.equal(first.json.item.title, "Prescription (photo) · reading failed");
+  assert.equal(first.json.item.canRead, true, "she can try again");
+  assert.deepEqual(first.json.item.lines, []);
+  const second = await son.call("POST", url, {});
+  assert.equal(second.json.reason, "nothing_read");
+  assert.equal(second.json.item.extractMode, "failed");
+  const third = await son.call("POST", url, {});
+  assert.equal(third.json.item.extractMode, "live");
+  assert.equal(third.json.item.title, "Renal function test");
+  const audit = s.db
+    .prepare("SELECT payload_json FROM audit_event WHERE type = 'record_read'")
+    .all() as any[];
+  assert.equal(audit.length, 3);
+  assert.ok(
+    audit.every((a) => !a.payload_json.includes("creatinine")),
+    "no words in the audit",
+  );
+});
+
+test("CH-11 zero keys: reading says it needs a key; LLM_MODE=rules with a key reads nothing either", async () => {
+  const s = setup();
+  const her = await signIn(s, MEENAKSHI_PHONE);
+  const up = await upload(her);
+  const read = await her.call("POST", `/api/me/patients/${PID}/items/${up.json.item.id}/read`, {});
+  assert.equal(read.status, 503);
+  assert.equal(read.json.error.code, "llm_unavailable");
+  assert.equal(read.json.error.message, "Not read: AI reading needs a key.");
+  const { llm, calls } = fakeLlm(RENAL);
+  const rules = setup({ LLM_MODE: "rules" }, llm);
+  const b = await signIn(rules, MEENAKSHI_PHONE);
+  const up2 = await upload(b);
+  assert.equal(up2.json.item.canRead, false);
+  assert.equal(
+    (await b.call("POST", `/api/me/patients/${PID}/items/${up2.json.item.id}/read`, {})).status,
+    503,
+  );
+  assert.equal(calls.length, 0);
 });

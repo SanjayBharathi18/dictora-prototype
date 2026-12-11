@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { LangCode } from "./api.ts";
 import { RecordItemKind, SourceLabel } from "./platform.ts";
-import { DocType, ExtractLine, ExtractMode } from "./record-extract.ts";
+import { DocType, ExtractLine, ExtractLineKind, ExtractMode } from "./record-extract.ts";
 
 /**
  * Shapes of the record sources (CH-11): uploads read by AI, demo files, ABHA (demo) and her own
@@ -174,3 +174,43 @@ export type ItemSummary = z.infer<typeof ItemSummary>;
 
 export const ItemList = z.object({ items: z.array(ItemSummary), canRead: z.boolean() });
 export type ItemList = z.infer<typeof ItemList>;
+
+/**
+ * What the LLM returns when it reads a file (`read_upload`) or summarises her recording
+ * (`summarise_recording`): a RecordExtract without ids and without length limits, which are applied
+ * after (`fromLlm` in `shared/record/sources.ts`), so one long printed line doesn't fail the whole read.
+ */
+export const LlmLine = z.object({
+  page: z.number().int(),
+  kind: ExtractLineKind,
+  text: z.string(),
+  test: z.string().nullable(),
+  value: z.string().nullable(),
+  unit: z.string().nullable(),
+  refRange: z.string().nullable(),
+  flag: z.enum(["high", "low", "abnormal", "normal"]).nullable(),
+  side: z.enum(["right", "left", "both"]).nullable(),
+  medicine: z
+    .object({
+      name: z.string(),
+      strength: z.string().nullable(),
+      dose: z.string().nullable(),
+      frequency: z.string().nullable(),
+      duration: z.string().nullable(),
+    })
+    .nullable(),
+  sourceText: z.string().nullable(),
+});
+export type LlmLine = z.infer<typeof LlmLine>;
+
+export const LlmExtract = z.object({
+  /** False when nothing in the file (or the words) can be read: a photo that is not a document, a blur. */
+  readable: z.boolean(),
+  docType: DocType,
+  title: z.string(),
+  date: z.string().nullable(),
+  facility: z.string().nullable(),
+  author: z.string().nullable(),
+  lines: z.array(LlmLine).max(200),
+});
+export type LlmExtract = z.infer<typeof LlmExtract>;

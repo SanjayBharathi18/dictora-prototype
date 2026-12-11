@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { randomUUID } from "node:crypto";
-import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
+import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.ts";
 import { clientIp, type Limits } from "../guard.ts";
 import { requireAccess } from "../auth/guard.ts";
 import { createAccounts } from "../platform/accounts.ts";
@@ -14,12 +14,14 @@ import {
   filePathFor,
   itemSummary,
   itemView,
+  readable,
   readItemFile,
   removeItemFile,
   writeItemFile,
   type ItemRow,
 } from "../record/items.ts";
-import { isPastDate, pdfPageCount, sniffMime, uploadTitle } from "../../shared/record/sources.ts";
+import { readUpload } from "../record/read-upload.ts";
+import { isPastDate, itemText, pdfPageCount, sniffMime, uploadTitle } from "../../shared/record/sources.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import type { Profile } from "../../shared/schemas/platform.ts";
@@ -27,11 +29,16 @@ import {
   MAX_PDF_PAGES,
   MAX_UPLOAD_BASE64,
   MAX_UPLOAD_BYTES,
+  UploadDocType,
   UploadInput,
+  UploadMime,
 } from "../../shared/schemas/sources.ts";
 
 /** Her own uploads per profile: enough for a life's papers, not a disk-filler. */
 export const MAX_UPLOADS = 50;
+
+/** A read stops within LLM_TIMEOUT_MS plus this: under the client's 30 s (AI_TIMEOUT_MS). */
+const READ_EXTRA_MS = 2000;
 
 /**
  * CH-11: the sources of her record. Uploads (photo or PDF, read by AI when there is a key), demo files,
@@ -171,6 +178,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       { patientId: profile.patientId, itemId: id, mime, pages, bytes: bytes.length },
       `account:${accountId}`,
     );
+    log("info", "upload_stored", { mime, pages, bytes: bytes.length });
     return c.json({ item: view(row, langOf(c, accountId, profile)) }, 201);
   });
 
@@ -225,6 +233,90 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       "content-disposition": `inline; filename="${row.id}.${ext}"`,
       "cache-control": "private, no-store",
     });
+  });
+
+  /** Why a read can't start: not hers to read (demo, ABHA, an open recording), already read, or no key. */
+  const readGate = (row: ItemRow): void => {
+    if (!readable(row, items.session(row.id)))
+      throw new ApiError(
+        409,
+        "not_readable",
+        "This item can't be read by AI.",
+        "Demo files and ABHA records come already read; a recording is summarised when it ends.",
+      );
+    if (row.extract_mode === "live")
+      throw new ApiError(
+        409,
+        "already_read",
+        "This item has been read already.",
+        "Open it to see what was read.",
+      );
+    if (!serverCanRead())
+      throw new ApiError(
+        503,
+        "llm_unavailable",
+        "Not read: AI reading needs a key.",
+        "The file is kept. It can be read once the server has an AI key.",
+      );
+  };
+
+  // R1.3, R1.5: read her upload with the LLM; a failure is stored as `failed`, and she can try again.
+  r.post("/me/patients/:pid/items/:iid/read", async (c) => {
+    const { accountId, profile } = access(c);
+    const row = item(profile, c.req.param("iid"));
+    readGate(row);
+    limits.ai(c);
+    const lang = langOf(c, accountId, profile);
+    const signal = deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS);
+    const mime = UploadMime.safeParse(row.mime);
+    if (row.kind !== "upload" || !mime.success) throw itemNotFound();
+    const bytes = readItemFile(root, row.file_path ?? "");
+    if (!bytes)
+      throw new ApiError(404, "file_missing", "The file of this item is missing.", "Upload the paper again.");
+    const before = parseExtract(row.extract_json);
+    const said = UploadDocType.safeParse(before?.docType);
+    const docType = said.success ? said.data : "other";
+    const out = await readUpload(
+      d.llm!,
+      { bytes, mime: mime.data, docType, pages: row.pages },
+      todayIst(),
+      signal,
+    );
+    let after: ItemRow | null;
+    if (out.ok) {
+      after = items.update(profile.patientId, row.id, {
+        title: out.extract.title,
+        item_date: out.extract.date ?? row.item_date,
+        author: out.extract.author,
+        text: itemText(out.extract),
+        extract: out.extract,
+        extract_mode: "live",
+      });
+    } else {
+      const title = uploadTitle(docType, mime.data, "failed");
+      after = items.update(profile.patientId, row.id, {
+        title,
+        extract: { docType, title, date: row.item_date, facility: null, author: null, lines: [] },
+        extract_mode: "failed",
+      });
+    }
+    d.repos.audit.add(
+      null,
+      "record_read",
+      {
+        patientId: profile.patientId,
+        itemId: row.id,
+        mode: out.ok ? "live" : "failed",
+        ...(out.ok ? { lines: out.extract.lines.length } : { reason: out.reason }),
+      },
+      `account:${accountId}`,
+    );
+    log(
+      "info",
+      "upload_read",
+      out.ok ? { mode: "live", lines: out.extract.lines.length } : { mode: "failed", reason: out.reason },
+    );
+    return c.json({ item: view(after ?? row, lang), reason: out.ok ? null : out.reason });
   });
 
   return r;

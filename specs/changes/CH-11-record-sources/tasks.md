@@ -18,7 +18,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
     `server/hardening.ts`, `server/p4sources.test.ts`.
   - Done when: a zero-key upload is stored, "not read", in the timeline, its file served only with access.
   - Satisfies: R1.2, R1.4, R1.6, R1.7, R5.1
-- [ ] **T3 — AI reading of uploads**
+- [x] **T3 — AI reading of uploads**
   - Files: `server/record/read-upload.ts` (+test), `prompts/runtime/platform/read-upload.md`, routes, tests.
   - Done when: a fake LLM's extract is stored `live`; a failure is stored `failed` and can be read again.
   - Satisfies: R1.3, R1.5
@@ -59,3 +59,5 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   text-on-paper SVG; 16 new tests (344 in all).
 - T2: migration (`abha_link`, `recording_session`), `server/record/items.ts`, upload, list, item and file
   routes, the 8 MB body limit for uploads; 3 API tests (347 in all).
+- T3: `read_upload` with a lenient answer shape (`LlmExtract` → `fromLlm`), the read route (live, or failed
+  with a reason, tried again), its prompt; 6 new tests (353 in all).

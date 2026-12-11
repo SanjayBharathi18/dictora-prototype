@@ -1,10 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { extractLine, RecordExtract } from "../schemas/record-extract.ts";
-import { MAX_UPLOAD_BASE64, UploadInput } from "../schemas/sources.ts";
+import { LlmExtract, MAX_UPLOAD_BASE64, UploadInput, type LlmLine } from "../schemas/sources.ts";
 import {
   cleanExtract,
   extForMime,
+  fromLlm,
   groundRecordingLines,
   isPastDate,
   itemText,
@@ -198,4 +199,69 @@ test("an upload body: base64 only, within 6 MB", () => {
   assert.ok(!UploadInput.safeParse({ ...ok, mime: "image/gif" }).success);
   assert.ok(!UploadInput.safeParse({ ...ok, data: "A".repeat(MAX_UPLOAD_BASE64 + 4) }).success);
   assert.equal(MAX_UPLOAD_BASE64, 8_000_000);
+});
+
+const llmLine = (part: Partial<LlmLine> & Pick<LlmLine, "kind" | "text">): LlmLine => ({
+  page: 1,
+  test: null,
+  value: null,
+  unit: null,
+  refRange: null,
+  flag: null,
+  side: null,
+  medicine: null,
+  sourceText: null,
+  ...part,
+});
+
+test("the LLM's answer becomes an extract: limits applied without cutting a value", () => {
+  const raw: LlmExtract = {
+    readable: true,
+    docType: "prescription",
+    title: "Prescription",
+    date: "14/06/2025",
+    facility: "Sri Lakshmi Clinic",
+    author: "Dr S. Raghavan",
+    lines: [
+      llmLine({
+        kind: "medicine",
+        text: "Tab. Diclofenac 50 mg BD x 10 days",
+        medicine: { name: "Diclofenac", strength: "50 mg", dose: null, frequency: "BD", duration: "10 days" },
+      }),
+      llmLine({
+        kind: "lab_value",
+        text: "Creatinine 0.9",
+        test: "Creatinine",
+        value: "x".repeat(41),
+        page: 3,
+      }),
+      llmLine({ kind: "finding", text: "word ".repeat(150) }),
+      llmLine({
+        kind: "medicine",
+        text: "Something",
+        medicine: { name: "", strength: "1", dose: null, frequency: null, duration: null },
+      }),
+    ],
+  };
+  assert.ok(LlmExtract.safeParse(raw).success);
+  const x = fromLlm(raw, { pages: 2, today: "2026-12-11", keepSourceText: false });
+  assert.ok(RecordExtract.safeParse(x).success);
+  assert.equal(x.date, null, "not an ISO date");
+  assert.deepEqual(x.lines[0]!.medicine, {
+    name: "Diclofenac",
+    strength: "50 mg",
+    dose: null,
+    frequency: "BD",
+    duration: "10 days",
+  });
+  assert.equal(x.lines[1]!.value, null, "a 41-character value is dropped, not cut");
+  assert.equal(x.lines[1]!.test, "Creatinine");
+  assert.equal(x.lines[1]!.page, 2, "within the file's pages");
+  assert.equal(x.lines[2]!.text.length, 500);
+  assert.ok(x.lines[2]!.text.endsWith("…"));
+  assert.equal(x.lines[3]!.medicine, null, "a medicine without a name is no medicine");
+  assert.deepEqual(
+    x.lines.map((l) => l.id),
+    ["l1", "l2", "l3", "l4"],
+  );
 });

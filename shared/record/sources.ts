@@ -1,7 +1,7 @@
 import { isGrounded, tokens } from "../clinical/verify.ts";
 import { asciiDigits } from "../parse/numbers.ts";
 import type { ExtractLine, RecordExtract } from "../schemas/record-extract.ts";
-import type { SpokenLine, UploadDocType, UploadMime } from "../schemas/sources.ts";
+import type { LlmExtract, SpokenLine, UploadDocType, UploadMime } from "../schemas/sources.ts";
 
 /**
  * Pure rules of the record sources (CH-11): what a file really is, how many pages a PDF has, the ABHA
@@ -136,6 +136,60 @@ export function cleanExtract(
     author: clean(x.author, 120),
     lines: lines.slice(0, 200).map((l, i) => ({ ...l, id: `l${i + 1}` })),
   };
+}
+
+/** A field within its limit, or null: a value too long to be a value is dropped, never cut (C1). */
+const within = (s: string | null, max: number): string | null => {
+  const v = s?.replace(/\s+/g, " ").trim();
+  return v && v.length <= max ? v : null;
+};
+
+/**
+ * The LLM's answer as an extract: ids "l1", "l2", …, the schema's limits applied (a too-long name, value
+ * or unit is dropped, the line's text keeps it; a too-long line is cut with "…"), then `cleanExtract`.
+ */
+export function fromLlm(
+  raw: LlmExtract,
+  o: { pages: number | null; today: string; keepSourceText: boolean },
+): RecordExtract {
+  const lines: ExtractLine[] = raw.lines.map((l, i) => {
+    const text = l.text.replace(/\s+/g, " ").trim();
+    const name = within(l.medicine?.name ?? null, 80);
+    return {
+      id: `l${i + 1}`,
+      page: l.page,
+      kind: l.kind,
+      text: text.length > 500 ? `${text.slice(0, 499)}…` : text,
+      test: within(l.test, 80),
+      value: within(l.value, 40),
+      unit: within(l.unit, 30),
+      refRange: within(l.refRange, 60),
+      flag: l.flag,
+      side: l.side,
+      medicine:
+        l.medicine && name
+          ? {
+              name,
+              strength: within(l.medicine.strength, 40),
+              dose: within(l.medicine.dose, 40),
+              frequency: within(l.medicine.frequency, 40),
+              duration: within(l.medicine.duration, 40),
+            }
+          : null,
+      sourceText: l.sourceText,
+    };
+  });
+  return cleanExtract(
+    {
+      docType: raw.docType,
+      title: raw.title,
+      date: raw.date && /^\d{4}-\d{2}-\d{2}$/.test(raw.date) ? raw.date : null,
+      facility: raw.facility,
+      author: raw.author,
+      lines,
+    },
+    o,
+  );
 }
 
 /** A report's conclusions: they lead the item's text, so the timeline shows them first. */
