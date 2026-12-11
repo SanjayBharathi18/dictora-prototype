@@ -1,0 +1,58 @@
+---
+change: CH-15
+title: P5 · Patients like this one — Tasks
+---
+
+# CH-15 · P5 · Patients like this one — Tasks
+
+Rules: one task = one commit (`feat(CH-15.T<n>): …`), in order. Each commit passes `npm run check`, `npm test`
+and `npm run format:check`.
+
+- [x] **T1 — Requirements, design, tasks** (`docs(CH-15)`)
+  - Files: `specs/changes/CH-15-patients-like-me/*.md`.
+- [ ] **T2 — Similarity, masking, explain, pipeline (pure)**
+  - Files: `shared/similar/{similarity,masking,explain,match}.ts` (+ tests), `shared/schemas/similar.ts`,
+    `shared/i18n/ui/p5.ts` (the phrase strings).
+  - Done when: unit tests prove the k-check boundary, every ladder step, hiding, pool-wide masking, banded
+    counts, every exclusion, and that phrases use shown fields only.
+  - Satisfies: R2.3, R3.1–R3.4, R4.1, R4.2
+- [ ] **T3 — Her features from her record**
+  - Files: `shared/similar/features.ts` (+ test), `server/similar/features.ts`.
+  - Done when: KL, HbA1c, BMI, ICD group, side and comorbidities are read with sources; medicines are never read;
+    unknown stays unknown; doctors don't get hidden visits or items.
+  - Satisfies: R1.1–R1.5, R2.1
+- [ ] **T4 — Schema and synthetic cohort**
+  - Files: `server/db/migrations/p5.ts`, `server/db/seed-p5.ts`, `server/similar.test.ts` (seed tests).
+  - Done when: ~150 cases at Banyan Tree, identical on every run, with the stated distributions; reset-safe.
+  - Satisfies: R7.1
+- [ ] **T5 — Service, routes, doctor panel server, `P5_PATIENT_VIEW`**
+  - Files: `server/similar/{similar,panel}.ts`, `server/routes/p5-similar.ts`, `server/config.ts`,
+    `.env.example`, `server/similar.test.ts`.
+  - Done when: API tests pass for notice → ok as Karthik, declined, doctor pending, hidden, summary view, too
+    few, other hospital, no consent, no ids/dates/medicines in cases.
+  - Satisfies: R2.1, R2.2, R3.2, R5.2–R5.4, R6.1
+- [ ] **T6 — Patient view `#/similar`**
+  - Files: `src/me/views/similar.ts`, `shared/i18n/ui/p5.ts` (view strings).
+  - Done when: the notice is spoken and answered by voice or tap; Play speaks Tamil fixed phrases; every state
+    renders; smoke-tested on port 8115 as Karthik.
+  - Satisfies: R4.1, R4.2, R5.1–R5.3, R6.1
+- [ ] **T7 — Doctor panel**
+  - Files: `src/record/panel-similar.ts`.
+  - Done when: the panel renders every status in English with a procedure picker and the labels.
+  - Satisfies: R5.1, R5.4, R6.1
+
+## Coverage check
+
+| Requirement | Tasks |
+|---|---|
+| R1 | T3 |
+| R2 | T2, T3, T5 |
+| R3 | T2, T5 |
+| R4 | T2, T6 |
+| R5 | T5, T6, T7 |
+| R6 | T5, T6, T7 |
+| R7 | T4 |
+
+## Log
+- 2026-12-11: T1 done. Requirements (R1–R7, EARS), design (pipeline, weights, pool-wide masking ladder, API,
+  tables, states, decisions, exact `docs/system.md` additions) and tasks.
