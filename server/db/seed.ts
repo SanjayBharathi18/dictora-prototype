@@ -11,6 +11,7 @@ import { seed as seedP2 } from "./seed-p2.ts";
 import { seed as seedP3 } from "./seed-p3.ts";
 import { seed as seedP1 } from "./seed-p1.ts";
 import { seed as seedP5 } from "./seed-p5.ts";
+import { seed as seedJourney } from "./seed-journey.ts";
 
 export type { SeedDeps } from "./seed-helpers.ts";
 
@@ -96,6 +97,8 @@ export const FEATURE_SEEDS: readonly { feature: string; seed: (db: Db) => void }
   { feature: "p3", seed: seedP3 },
   { feature: "p1", seed: seedP1 },
   { feature: "p5", seed: seedP5 },
+  // Last: the knee journey (CH-16) reads every feature's start state.
+  { feature: "journey", seed: seedJourney },
 ];
 
 export function seedFeatures(db: Db): void {

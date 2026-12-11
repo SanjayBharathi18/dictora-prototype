@@ -742,7 +742,7 @@ test("CH-09 scaffold: each feature's router, seed, migrations, strings and panel
   // Seeds: in order, and each runs again without harm (it deletes its own rows first).
   assert.deepEqual(
     FEATURE_SEEDS.map((f) => f.feature),
-    ["p4share", "p4sources", "p2", "p3", "p1", "p5"],
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "journey"],
   );
   seedFeatures(s.db);
   seedFeatures(s.db);
