@@ -91,15 +91,15 @@ The build order and the reasoning are in [product/finale-prd.md](product/finale-
 | CH-05 | Voice edits: "Dictora, change cetirizine to 5 days" | Could | **Parked** (A8) | [req](changes/CH-05-voice-edit/requirements.md) · [design](changes/CH-05-voice-edit/design.md) · [tasks](changes/CH-05-voice-edit/tasks.md) | — |
 | CH-06 | Stage demo: hardened tour engine, presenter mode, impact meter | Should | **Re-scoped** (A8): its tour engine is reused for the knee journey in CH-16 | [req](changes/CH-06-stage-demo/requirements.md) · [design](changes/CH-06-stage-demo/design.md) · [tasks](changes/CH-06-stage-demo/tasks.md) | — |
 | CH-07 | Speech cost and latency: usage ledger, phrase cache, one STT call per chunk | Could | **Parked** (A8) | [req](changes/CH-07-speech-cost/requirements.md) · [design](changes/CH-07-speech-cost/design.md) · [tasks](changes/CH-07-speech-cost/tasks.md) | CH-01 |
-| CH-08 | End-to-end regression with Playwright | Should | **Re-scoped** (A8): its setup tests the knee journey in CH-16 | [req](changes/CH-08-e2e-regression/requirements.md) · [design](changes/CH-08-e2e-regression/design.md) · [tasks](changes/CH-08-e2e-regression/tasks.md) | — |
+| CH-08 | End-to-end regression with Playwright | Should | **Re-scoped** (A8): CH-16 adds Playwright with one browser path of the knee journey (`npm run test:e2e`) | [req](changes/CH-08-e2e-regression/requirements.md) · [design](changes/CH-08-e2e-regression/design.md) · [tasks](changes/CH-08-e2e-regression/tasks.md) | — |
 | CH-09 | Accounts, hospitals and the record: phone + OTP, profiles and family, hospitals and doctors, the patient app shell, the timeline with labels and hiding, UI text in 7 languages, reminders | **Must** | **Done** (11 Dec) | [folder](changes/CH-09-accounts-and-record/) | — |
-| CH-10 | P4 · Share and the next-doctor brief: QR sharing with approval, guest view, brief, open loops, ask the record | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-10-next-doctor-brief/) | CH-09 |
-| CH-11 | Record sources: uploads read by AI, the patient's own recordings, ABHA (demo) | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-11-record-sources/) | CH-09 |
-| CH-12 | P2 · Talk to my prescription: emergencies, answers with sources, ask my doctor, education, check-ins | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-12-talk-to-my-prescription/) | CH-09 (codes against the CH-10 ask-engine contract) |
-| CH-13 | P3 · Is it covered here: PM-JAY 70+ in Karnataka, four answers, checklist, desk | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-13-is-it-covered/) | CH-09 |
-| CH-14 | P1 · My medicines nearby: real pharmacies, demo stock, prices, send ahead | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-14-medicines-nearby/) | CH-09 |
-| CH-15 | P5 · Patients like this one: similarity, masking, k-check, synthetic cohort | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-15-patients-like-me/) | CH-09 |
-| CH-16 | The knee journey: full seed, tour, end-to-end test, runbook | **Must** | Proposed | [folder](changes/CH-16-knee-journey/) | All of the above |
+| CH-10 | P4 · Share and the next-doctor brief: QR sharing with approval, guest view, brief, open loops, ask the record | **Must** | **Done** (merged `87394ce`, integration `5b528ea`) | [folder](changes/CH-10-next-doctor-brief/) | CH-09 |
+| CH-11 | Record sources: uploads read by AI, the patient's own recordings, ABHA (demo) | **Must** | **Done** (merged `9e2c811`) | [folder](changes/CH-11-record-sources/) | CH-09 |
+| CH-12 | P2 · Talk to my prescription: emergencies, answers with sources, ask my doctor, education, check-ins | **Must** | **Done** (merged `da41eaa`, integration `45684a5`) | [folder](changes/CH-12-talk-to-my-prescription/) | CH-09 (codes against the CH-10 ask-engine contract) |
+| CH-13 | P3 · Is it covered here: PM-JAY 70+ in Karnataka, four answers, checklist, desk | **Must** | **Done** (merged `10a9f2e`) | [folder](changes/CH-13-is-it-covered/) | CH-09 |
+| CH-14 | P1 · My medicines nearby: real pharmacies, demo stock, prices, send ahead | **Must** | **Done** (merged `c432a4c`) | [folder](changes/CH-14-medicines-nearby/) | CH-09 |
+| CH-15 | P5 · Patients like this one: similarity, masking, k-check, synthetic cohort | **Must** | **Done** (merged `b3c1e77`) | [folder](changes/CH-15-patients-like-me/) | CH-09 |
+| CH-16 | The knee journey: full seed, tour, end-to-end test, runbook | **Must** | **Done** (11 Dec, T1–T12 on `feat/ch16`; merge into `feat/platform` pending) | [folder](changes/CH-16-knee-journey/) | All of the above |
 
 Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`, `Parked`, `Re-scoped`).
 

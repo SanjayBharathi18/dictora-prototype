@@ -18,6 +18,7 @@ import { p2AssistantRoutes } from "./routes/p2-assistant.ts";
 import { p3CoverRoutes } from "./routes/p3-cover.ts";
 import { p1NearbyRoutes } from "./routes/p1-nearby.ts";
 import { p5SimilarRoutes } from "./routes/p5-similar.ts";
+import { demoJourneyRoutes } from "./routes/demo-journey.ts";
 import { doctorSession } from "./auth/guard.ts";
 import { ensureDefaults } from "./platform/hospitals.ts";
 import { prepareTour, resetDemo } from "./db/seed.ts";
@@ -191,6 +192,11 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   api.route("/", p3CoverRoutes(d, limits));
   api.route("/", p1NearbyRoutes(d, limits));
   api.route("/", p5SimilarRoutes(d, limits));
+  // The knee journey's demo steps (CH-16): demo mode only; hosted, the reset's admin code.
+  api.route(
+    "/",
+    demoJourneyRoutes(d, (sent) => isDemoAdmin(sent, d.cfg.DEMO_ADMIN_CODE)),
+  );
   api.all("*", () => {
     throw new ApiError(404, "not_found", "No such API route.", "Check the URL.");
   });

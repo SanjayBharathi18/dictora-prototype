@@ -9,7 +9,10 @@ owns: page list, per-screen content, primary actions, empty/error states
 
 Every page: header (clinic · OPD · doctor · mode badges · **"Patients speak" language
 picker** · earcon toggle · Large text toggle), banner ([design.md](design.md) §5), and one
-primary action.
+primary action. The doctor pages' header links to Queue, Pharmacy, Nursing and **Shared record** (`/record/`);
+a signed-in doctor also gets **Inbox** with the count of open items (CH-12). In demo mode it has the
+**Demo sign-in** picker. When it does not fit one row (1280 px with the demo picker) it wraps to a second row,
+so the badges stay on screen (BUG-128).
 
 Mode badges: "Demo data", "Live AI" (tooltip "Gemini structures what was said"),
 "Rules mode" or "Scripted", "Cloud speech" or "Browser mic". The "Patients speak" picker
@@ -29,6 +32,9 @@ open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (�
 | Pharmacy | `/pharmacy/` | Pharmacist | Mark dispensed |
 | Nursing board | `/nursing/` | Nurse | Mark done |
 | Intake kiosk (Tier 2, not built) | `/intake/?token=` | Patient | Answer by voice |
+| Patient app (CH-09 on) | `/me/#/<view>` | Patient, her family | Today's doses: "Did you take it?" (§10) |
+| Shared record | `/record/` (`?t=` from her QR) | The next doctor | Ask her to share, then read the brief (§11) |
+| Doctor inbox | `/inbox/` | Signed-in doctor | Reply, after the preview (§12) |
 
 `doc=all` prints every sheet the visit has, one per page; an unknown `doc` prints the Rx
 (BUG-053; sheets in [documents.md](documents.md)).
@@ -340,3 +346,46 @@ message.
 | Confirm blocked | List of blocking items as links (§2.5) |
 | Print before confirm | Print buttons hidden; "Confirm the consultation first, then print." |
 | Any other failure without its own message | Toast with the server's message and hint, or "Something went wrong. Try again."; the same message at most once every 4 s; a cancel stays quiet |
+
+## 10. Patient app `/me/` (CH-09; features CH-10 to CH-15)
+
+Phone first and installable (`me.webmanifest`). One page, hash-routed (`#/<view>?a=b`), every view in the
+account's app language (7 languages; Settings → "Language of the app, for me") and spoken in her language (the
+profile's). Every line of her record carries one source label (C19) and a **Demo** chip on demo data; clinical
+views show the banner. Strings live in `shared/i18n/ui/` (`me.*`, then one prefix per feature).
+
+| View | What she sees and does |
+|---|---|
+| Sign-in | "Mobile number" → **Get code** → "6-digit code" → **Sign in**. Demo mode shows and fills the "Demo code" (no SMS) and lists the demo numbers (9000000021 Meenakshi, 9000000022 Karthik) |
+| Profiles | "Whose record?": her own and those shared with her as family; "Create my profile". One profile opens at once |
+| `#/home` | "Medicines for {name} today": each dose due with **Taken** / **Not taken** / **Not sure**; the spoken round "Did you take it?" (her yes or no by voice, else a tap; once a day); "Coming up" follow-ups; the tiles below. "Dr X replied" under the title while a doctor's reply is unseen (to `#/talk`). Demo mode: the **Demo steps** box (CH-16: After surgery on Meenakshi's profile, "Set the demo clock to 8 PM", the runbook) |
+| `#/record`, `#/visit?id=` | "My record": visits at every hospital and her record items, newest first, each with its label; a visit's plan, transcript (original and English) and "Instructions in your language" (Play). She may hide a visit or item from doctors she shares with |
+| `#/family`, `#/settings` | Family invites (her recorded yes first; only she invites or removes); app language, her language |
+| `#/share` (CH-10) | **Show my code**: QR, 6-digit code, "Valid until". A doctor's claim is asked once in her language (spoken yes or a tap); active shares with **Stop sharing** and "Who opened it"; past shares; hidden visits stay hidden |
+| `#/upload` (CH-11) | **Add a report**: take a photo or choose a photo or PDF → reading with AI → read, "Not read: AI reading needs a key", or failed (Try again). "Try a demo file", ABHA (demo), her uploads; `#/upload?item=` opens one item (label, lines with page, file, transcript, Hide) |
+| `#/record-visit` (CH-11) | **Record a visit**: "The doctor said yes" (tap) → her yes → recording (level, live text, "N lines saved") → Stop → a summary (with a key) or the transcript. No mic: the reason and a typed-line box |
+| `#/talk` (CH-12) | **Ask about my medicines** ("Talk to my prescription"): her doctors' new replies first ("Dr X replied", said once), the daily "How is your knee today? Better, same or worse?" (three taps or the mic), the ask box (big mic in her language, or type; Wispr Flow works), then the thread, oldest first. Chips: green "From your record" with source labels and "Rules mode" when not live; red emergency reply with **Call 108** (and 14416 for self-harm); amber "Sent to Dr X" with the quoted lines; blue "General information · not from your doctor" with the MedlinePlus credit and "saved copy"; grey Demo on the seeded rows. A general question asks "Search trusted health sites?" (**Yes, search** / **No**) first; nothing found offers **Send to my doctor**. Each answer has Play. States: idle, listening, "Thinking…", heard, unclear, no mic, sending, error with Retry |
+| `#/nearby` (CH-14) | **My medicines nearby**: home pincode (typed, or said and read back digit by digit), a prescription with its label, the PM-JAY note, "Hear the best match", "Have all N" and "Have some" (distance, Demo stock, each item with price and source, the nearest place for what is missing), Call, Directions, **Send prescription ahead** |
+| `#/cover` (CH-13) | **Is it covered by PM-JAY?**: hospital, operation (her planned one with its label), card (photo, **Use the demo card**, say it, or tap and last 4) → four answers, eligibility, checklist, the desk's draft (Print, Copy), sources; "Indicative only; the scheme decides." "Ask by voice, step by step" runs the missing steps |
+| `#/similar` (CH-15) | **People like me**: the notice first ("Before we compare": what is compared, no names, groups of 5 or more, no medicines; **Hear it and answer**; family reads or plays it to her). After her yes: summary, Play, her compared details with labels, up to 8 de-identified cases (% similar, progress), "Stop comparing my record". Demo and de-identified chips on every state |
+
+## 11. Shared record `/record/` (CH-10, for the next doctor)
+
+Claim: a signed-in Dictora doctor types her 6-digit code (or opens her QR's `?t=` link) → **Ask her to share**;
+anyone else also gives a name and hospital (guest). "Waiting for approval" polls until she answers. After her
+yes: header (name, age, sex, until when; "Some visits are hidden"), the brief (problems, medicines, allergies,
+results, open loops, procedures, "Since her last visit") with a source button on each line (the quote, then the
+note, transcript or item), "Rules mode" or "AI-found" chips, **Ask her record** (typed, Wispr Flow or the in-app
+mic; quoted answers with sources), her timeline, the panels "Patients like this one" (CH-15) and "Is it covered
+here" (CH-13), and **Start a consult** (a Dictora doctor: a visit at their hospital, **See her today**) or **Add
+a note** (a guest). Any later 403 (she stopped sharing, 24 h over) replaces the page with its reason.
+
+## 12. Doctor inbox `/inbox/` (CH-12)
+
+Without a doctor session: a hint to use **Demo sign-in**. Signed in: new emergency alerts first ("Emergency
+alert", red, her words, **Mark as seen**), then questions ("Waiting for your reply"), then the rest. Each question shows her words, the English (or "not
+translated"), who asked (her, or family such as "son") and the quoted lines of her record with their labels.
+The reply is in English: the mic (cloud dictation, else the browser), Wispr Flow into the box, or typing →
+**Preview** shows "She will read" in her language and "Back to English (machine)" (zero keys: "No translation key
+on this server: she will see your English, with a note in Tamil that it is in English.") →
+**Send** (only with an up-to-date preview). The header's Inbox count drops as items are answered or seen.

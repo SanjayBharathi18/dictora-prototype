@@ -264,6 +264,8 @@ export async function render(ctx: ViewCtx, opts: { sayNow?: boolean } = {}): Pro
     ),
     today.demoClock && ctx.cfg.demo ? demoClock() : null,
   );
+  if (ctx.cfg.demo) void import("./demo-steps.ts").then((m) => m.mountDemoSteps(ctx, render)); // CH-16
+  void import("./replies-chip.ts").then((m) => m.mountRepliesChip(ctx)); // CH-16: "Dr X replied"
 
   if (!(await canSpeak(lang))) note.textContent = t("me.noVoice");
 
