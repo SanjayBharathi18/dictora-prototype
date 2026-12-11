@@ -1,6 +1,7 @@
 import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import type { z } from "zod";
+import { LangCode } from "../shared/schemas/api.ts";
 import type { Config } from "./config.ts";
 import type { Db } from "./db/connection.ts";
 import type { Repos } from "./db/repos.ts";
@@ -58,6 +59,16 @@ export async function body<S extends z.ZodType>(c: Context, schema: S): Promise<
     );
   }
   return r.data;
+}
+
+/** `?lang=`: a known language, else 400. When it is missing or empty, the fallback if there is one. */
+export function queryLang(c: Context, fallback?: () => LangCode): LangCode {
+  const q = c.req.query("lang");
+  if (!q && fallback) return fallback();
+  const lang = LangCode.safeParse(q);
+  if (!lang.success)
+    throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
+  return lang.data;
 }
 
 /**

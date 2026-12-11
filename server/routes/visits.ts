@@ -6,12 +6,11 @@ import {
   ConsentInput,
   CreateVisitInput,
   InstructionsInput,
-  LangCode,
   NotePut,
   SegmentInput,
   StructureInput,
 } from "../../shared/schemas/api.ts";
-import { ApiError, body, deadline, notFound, type Deps } from "../http.ts";
+import { ApiError, body, deadline, notFound, queryLang, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
 import { nowIso } from "../db/repos.ts";
 import { istDay } from "../../shared/time/days.ts";
@@ -408,9 +407,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
 
   r.get("/share/:code/instructions", async (c) => {
     limits.ai(c);
-    const lang = LangCode.safeParse(c.req.query("lang"));
-    if (!lang.success)
-      throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
+    const lang = queryLang(c);
     const v = shareVisit(c.req.param("code"));
     if (!d.repos.notes.get(v.id)?.locked)
       throw new ApiError(
@@ -419,7 +416,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
         "These instructions are not final yet.",
         "Ask the doctor or the pharmacist.",
       );
-    const out = await visitInstructions(d, v, lang.data, instructionsDeadline(c));
+    const out = await visitInstructions(d, v, lang, instructionsDeadline(c));
     return c.json({ text: out.text, cached: out.mode === "cached" });
   });
 

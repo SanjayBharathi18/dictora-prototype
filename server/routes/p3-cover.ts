@@ -1,14 +1,12 @@
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import { z } from "zod";
 import { ApiError, body, deadline, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
-import { requireAccess } from "../auth/guard.ts";
-import { createAccounts } from "../platform/accounts.ts";
+import { readerLang, requireProfile } from "../auth/guard.ts";
 import { createCover } from "../cover/pmjay.ts";
 import { parseCoverLlm, readCard } from "../cover/read-card.ts";
 import { log } from "../log.ts";
 import { parseCover } from "../../shared/cover/parse-cover.ts";
-import { LangCode } from "../../shared/schemas/api.ts";
 import { CardImage, CardInput, ParseInput, type ParseResult } from "../../shared/schemas/cover.ts";
 
 /**
@@ -37,37 +35,15 @@ const AnswerQuery = z.object({
 export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
   const cover = createCover(d);
-  const accounts = createAccounts(d.db);
-
-  const access = (c: Context): { accountId: string; patientId: string } => {
-    const patientId = c.req.param("pid") ?? "";
-    const { accountId } = requireAccess(c, d, patientId);
-    return { accountId, patientId };
-  };
-
-  /** `?lang=` when given (400 if unknown), else the account's own language, else hers. */
-  const langOf = (c: Context, accountId: string, patientId: string): LangCode => {
-    const q = c.req.query("lang");
-    if (q) {
-      const l = LangCode.safeParse(q);
-      if (!l.success)
-        throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
-      return l.data;
-    }
-    const a = accounts.get(accountId);
-    return (
-      (a ? accounts.out(a).uiLanguage : null) ?? accounts.profile(accountId, patientId)?.language ?? "en-IN"
-    );
-  };
 
   r.get("/me/patients/:pid/cover/start", (c) => {
-    const { accountId, patientId } = access(c);
-    return c.json(cover.start(patientId, langOf(c, accountId, patientId), accountId));
+    const { accountId, profile } = requireProfile(c, d);
+    return c.json(cover.start(profile.patientId, readerLang(c, d, accountId, profile), accountId));
   });
 
   r.get("/me/patients/:pid/cover", (c) => {
-    const { accountId, patientId } = access(c);
-    const lang = langOf(c, accountId, patientId);
+    const { accountId, profile } = requireProfile(c, d);
+    const lang = readerLang(c, d, accountId, profile);
     const q = AnswerQuery.safeParse({
       hospital: c.req.query("hospital"),
       procedure: c.req.query("procedure"),
@@ -78,7 +54,7 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
       throw new ApiError(404, "not_found", "Hospital not found.", "Pick a hospital from the list.");
     return c.json(
       cover.answer({
-        patientId,
+        patientId: profile.patientId,
         hospitalId: q.data.hospital ?? null,
         asked: q.data.procedure ?? null,
         audience: "patient",
@@ -90,7 +66,7 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
 
   // Her words: the rules at once; the LLM only when they found nothing and a key exists (R2.3).
   r.post("/me/patients/:pid/cover/parse", async (c) => {
-    access(c);
+    requireProfile(c, d);
     const input = await body(c, ParseInput);
     const rules = parseCover(input.text);
     let out: ParseResult = { ...rules, mode: rules.scheme ? "rules" : "none" };
@@ -105,7 +81,7 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
 
   // A photo of her card (R2.1): read by the LLM, the number cut to its last 4, the photo dropped.
   r.post("/me/patients/:pid/cover/card/read", async (c) => {
-    access(c);
+    requireProfile(c, d);
     const image = await body(c, CardImage);
     if (d.llm) limits.ai(c);
     const read = await readCard(d, image, deadline(c, d.cfg.LLM_TIMEOUT_MS + 2000));
@@ -115,7 +91,8 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
 
   // Saved only after her yes, said or tapped (R2.4), by her or her family (R2.5).
   r.put("/me/patients/:pid/cover/card", async (c) => {
-    const { accountId, patientId } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
+    const { patientId } = profile;
     const input = await body(c, CardInput);
     const card = cover.saveCard(patientId, input, accountId);
     d.repos.audit.add(
@@ -128,7 +105,8 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
   });
 
   r.post("/me/patients/:pid/cover/card/remove", (c) => {
-    const { accountId, patientId } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
+    const { patientId } = profile;
     if (cover.removeCard(patientId))
       d.repos.audit.add(null, "cover_card_removed", { patientId }, `account:${accountId}`);
     return c.json({ ok: true });

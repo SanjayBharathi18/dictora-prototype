@@ -1,15 +1,18 @@
 import type { Context } from "hono";
-import { ApiError, type Deps } from "../http.ts";
+import { ApiError, queryLang, type Deps } from "../http.ts";
 import { createSessions, sessionToken } from "./sessions.ts";
 import { createHospitals, DEFAULT_HOSPITAL_ID } from "../platform/hospitals.ts";
 import { createAccounts } from "../platform/accounts.ts";
-import type { Doctor, Hospital, Role } from "../../shared/schemas/platform.ts";
+import type { LangCode } from "../../shared/schemas/api.ts";
+import type { Doctor, Hospital, Profile, Role } from "../../shared/schemas/platform.ts";
 
 /**
  * Who is calling (CH-09). Routes ask here; nothing else reads the session cookies.
  *
  *   patientSession  the phone account signed in at this browser, or null
  *   requireAccess   that account's live access to a patient: 401 if nobody is signed in, then 403
+ *   requireProfile  the same for the profile behind `:pid`, with the profile as that account reaches it
+ *   readerLang      the language the caller reads that profile in
  *   doctorSession   the demo doctor signed in at this browser, with their hospital, or null
  *   scopeHospitalId the hospital a doctor-side route works in: the signed-in doctor's, else h-default
  */
@@ -43,6 +46,18 @@ export function requireAccess(c: Context, d: Deps, pid: string): { accountId: st
       "She can add your number as family from her own phone.",
     );
   return { accountId, role: access.role };
+}
+
+/** `requireAccess` for the profile behind `:pid`: the account, and the profile as that account reaches it. */
+export function requireProfile(c: Context, d: Deps): { accountId: string; profile: Profile } {
+  const pid = c.req.param("pid") ?? "";
+  const { accountId } = requireAccess(c, d, pid);
+  return { accountId, profile: createAccounts(d.db).profile(accountId, pid)! };
+}
+
+/** The language the caller reads a profile in: `?lang=` (400 if unknown), else the account's, else hers. */
+export function readerLang(c: Context, d: Deps, accountId: string, profile: Profile): LangCode {
+  return queryLang(c, () => createAccounts(d.db).language(accountId, profile));
 }
 
 export function doctorSession(c: Context, d: Deps): { doctor: Doctor; hospital: Hospital } | null {

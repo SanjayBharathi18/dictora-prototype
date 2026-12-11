@@ -2,8 +2,7 @@ import { Hono, type Context } from "hono";
 import { randomUUID } from "node:crypto";
 import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.ts";
 import { clientIp, type Limits } from "../guard.ts";
-import { requireAccess } from "../auth/guard.ts";
-import { createAccounts } from "../platform/accounts.ts";
+import { readerLang, requireProfile } from "../auth/guard.ts";
 import { istDay } from "../../shared/time/days.ts";
 import { log } from "../log.ts";
 import {
@@ -72,7 +71,6 @@ export const MAX_TRANSCRIPT_CHARS = 200_000;
  */
 export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
-  const accounts = createAccounts(d.db);
   const items = createItems(d.db);
   const root = dataRootOf(d.db);
 
@@ -92,26 +90,6 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const recordingLimit = perClient(20, 10 * 60_000, "recordings");
   const linesLimit = perClient(600, 10 * 60_000, "recording updates");
 
-  /** The profile behind `:pid`, after the access check (401, then 403). */
-  const access = (c: Context): { accountId: string; profile: Profile } => {
-    const pid = c.req.param("pid") ?? "";
-    const { accountId } = requireAccess(c, d, pid);
-    return { accountId, profile: accounts.profile(accountId, pid)! };
-  };
-
-  /** `?lang=` when given (400 if unknown), else the account's own language, else hers (as CH-09). */
-  const langOf = (c: Context, accountId: string, p: Profile): LangCode => {
-    const q = c.req.query("lang");
-    if (q) {
-      const l = LangCode.safeParse(q);
-      if (!l.success)
-        throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
-      return l.data;
-    }
-    const a = accounts.get(accountId);
-    return (a ? accounts.out(a).uiLanguage : null) ?? p.language;
-  };
-
   const itemNotFound = () =>
     new ApiError(404, "not_found", "Record item not found.", "Go back to the record and open it again.");
 
@@ -129,7 +107,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R1.2: the file is checked by its bytes, stored under DATA_DIR and kept "not read" until it is read.
   r.post("/me/patients/:pid/uploads", async (c) => {
-    const { accountId, profile } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
     uploadLimit(c);
     const tooLarge = () =>
       new ApiError(
@@ -208,13 +186,13 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       `account:${accountId}`,
     );
     log("info", "upload_stored", { mime, pages, bytes: bytes.length });
-    return c.json({ item: view(row, langOf(c, accountId, profile)) }, 201);
+    return c.json({ item: view(row, readerLang(c, d, accountId, profile)) }, 201);
   });
 
   // R5.1: her items (uploads, ABHA records, recordings, guest notes), newest first, without their lines.
   r.get("/me/patients/:pid/items", (c) => {
-    const { accountId, profile } = access(c);
-    const lang = langOf(c, accountId, profile);
+    const { accountId, profile } = requireProfile(c, d);
+    const lang = readerLang(c, d, accountId, profile);
     const list = items.list(profile.patientId).flatMap((row) => {
       const s = itemSummary(row, { lang, serverCanRead: serverCanRead(), session: items.session(row.id) });
       return s ? [s] : [];
@@ -224,13 +202,13 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R5.2: one item, with what was read from it and its source label.
   r.get("/me/patients/:pid/items/:iid", (c) => {
-    const { accountId, profile } = access(c);
-    return c.json(view(item(profile, c.req.param("iid")), langOf(c, accountId, profile)));
+    const { accountId, profile } = requireProfile(c, d);
+    return c.json(view(item(profile, c.req.param("iid")), readerLang(c, d, accountId, profile)));
   });
 
   // R1.6: the file itself, only to a session that can see the item.
   r.get("/me/patients/:pid/items/:iid/file", (c) => {
-    const { profile } = access(c);
+    const { profile } = requireProfile(c, d);
     const row = item(profile, c.req.param("iid"));
     if (!row.file_path) throw itemNotFound();
     let bytes = readItemFile(root, row.file_path);
@@ -266,7 +244,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R2.2: "Try a demo file": a fictional paper, already read, marked demo (demo mode only).
   r.post("/me/patients/:pid/demo-files", async (c) => {
-    const { accountId, profile } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
     if (!d.cfg.DEMO_MODE)
       throw new ApiError(404, "not_found", "Demo files are off.", "Set DEMO_MODE=on to try them.");
     demoLimit(c);
@@ -278,7 +256,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
         "That is not one of the demo files to try.",
         "Pick one from the list.",
       );
-    const lang = langOf(c, accountId, profile);
+    const lang = readerLang(c, d, accountId, profile);
     // One of each: trying the same file again opens the one she has.
     const have = items
       .list(profile.patientId)
@@ -307,12 +285,12 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R3: ABHA (demo). Never a real ABDM connection: demo mode only, every record labelled demo.
   r.get("/me/patients/:pid/abha", (c) => {
-    const { profile } = access(c);
+    const { profile } = requireProfile(c, d);
     return c.json(abhaStatus(d.db, profile.patientId, d.cfg.DEMO_MODE));
   });
 
   r.post("/me/patients/:pid/abha", async (c) => {
-    const { accountId, profile } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
     if (!d.cfg.DEMO_MODE)
       throw new ApiError(
         503,
@@ -331,7 +309,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       );
     const patient = d.repos.patients.get(profile.patientId);
     if (!patient) throw itemNotFound();
-    const lang = langOf(c, accountId, profile);
+    const lang = readerLang(c, d, accountId, profile);
     const { imported, items: rows } = linkAbha(d.db, root, {
       patientId: profile.patientId,
       patient,
@@ -524,10 +502,10 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R1.3, R1.5, R4.4: read her upload, or summarise her finished recording, again after a failure.
   r.post("/me/patients/:pid/items/:iid/read", async (c) => {
-    const { accountId, profile } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
     const row = item(profile, c.req.param("iid"));
     readGate(row);
-    const lang = langOf(c, accountId, profile);
+    const lang = readerLang(c, d, accountId, profile);
     const session = items.session(row.id);
     if (row.kind === "recording" && session) {
       const out = await summarise(c, accountId, profile.patientId, row, session);
@@ -561,7 +539,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R4.1: the doctor's yes (her tap) and her own yes come first (C4); then the recording item opens.
   r.post("/me/patients/:pid/recordings", async (c) => {
-    const { accountId, profile } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
     recordingLimit(c);
     const input = await body(c, RecordingStart);
     if (!input.consent.doctorAgreed || !input.consent.given)
@@ -618,12 +596,12 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       `account:${accountId}`,
     );
     log("info", "recording_started", { stt: input.stt, consent: input.consent.method });
-    return c.json({ item: view(row, langOf(c, accountId, profile)) }, 201);
+    return c.json({ item: view(row, readerLang(c, d, accountId, profile)) }, 201);
   });
 
   // R4.3: her words arrive in numbered batches while she records; a batch sent twice is kept once.
   r.post("/me/patients/:pid/recordings/:iid/lines", async (c) => {
-    const { profile } = access(c);
+    const { profile } = requireProfile(c, d);
     linesLimit(c);
     const input = await body(c, RecordingLines);
     const { row, session } = recording(profile, c.req.param("iid"));
@@ -646,10 +624,10 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   // R4.3, R4.4: she stops. No words: nothing is kept. Else it is summarised, or kept as words only.
   r.post("/me/patients/:pid/recordings/:iid/finish", async (c) => {
-    const { accountId, profile } = access(c);
+    const { accountId, profile } = requireProfile(c, d);
     const { durationSec } = await body(c, RecordingFinish);
     const { row, session } = recording(profile, c.req.param("iid"));
-    const lang = langOf(c, accountId, profile);
+    const lang = readerLang(c, d, accountId, profile);
     const pid = profile.patientId;
     if (session.status === "done") return c.json({ item: view(row, lang), discarded: false, reason: null });
     if (session.line_count === 0 || !row.text?.trim()) {
