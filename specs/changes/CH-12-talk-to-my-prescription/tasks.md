@@ -57,7 +57,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: a signed-in doctor sees alerts and questions, replies by mic, Flow or typing after the preview.
   - Satisfies: R6.1–R6.3, R6.5
 
-- [ ] **T10 — Smoke test and close-out**
+- [x] **T10 — Smoke test and close-out**
   - Files: this folder
   - Done when: the five demo checks pass on a zero-key server (port 8112). · Satisfies: all
 
@@ -110,3 +110,11 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   English by the mic (cloud, else browser), Wispr Flow or typing; Preview shows her language and the
   back-translation (zero keys: the English-with-a-note line), Send needs an up-to-date preview; Mark as seen for
   alerts. The header shows Inbox with the open count for a signed-in doctor (the one allowed `shell.ts` change).
+- 2026-12-11 — T10 done: zero-key server on port 8112 (`DEMO_MODE=on`, Rules mode, browser mic), the test
+  apixaban discharge added for Meenakshi. (1) "இரத்தம் உறைதல் மாத்திரை எப்போது?" → rules answer in Tamil from Dr
+  Vikram's prescription, labelled and quoted; (2) "Can I take my old pain tablet?" → sent to Dr Ananya Rao with the
+  diclofenac stop and the paracetamol line; (3) Dr Ananya previews (English only, with the note) and replies by
+  typing; Meenakshi's thread shows 1 new reply, seen → 0; (4) "What is DVT?" → offer → yes → the warned saved copy
+  with the Tamil title and the MedlinePlus credit; (5) "நெஞ்சு வலிக்குது" → the fixed 108 reply, alerts in Dr
+  Ananya's and Dr Vikram's inboxes, count 2 → 0 after reply and seen. Karthik's question is marked "son". The log
+  has no words, numbers or codes. Fix from the run: the inbox shows the English once when she typed English.

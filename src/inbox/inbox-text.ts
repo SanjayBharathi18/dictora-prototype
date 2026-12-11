@@ -52,7 +52,7 @@ export function askedByLine(i: InboxItem): string | null {
 
 /** The English of her words: shown under them, or why there is none (zero keys: not translated). */
 export function englishLine(i: InboxItem): string | null {
-  if (i.lang === "en-IN") return null;
+  if (i.lang === "en-IN" || (i.english && i.english.trim() === i.text.trim())) return null;
   if (i.english) return `In English: ${i.english}`;
   return "Not translated: this server has no translation key. Her words are as she said them.";
 }

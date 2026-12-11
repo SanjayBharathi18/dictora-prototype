@@ -63,6 +63,11 @@ test("CH-12.T9 her words come with the English, or say they are not translated (
     "In English: Can I take my old pain tablet?",
   );
   assert.equal(englishLine(item({ lang: "en-IN", text: "Can I take it?" })), null);
+  assert.equal(
+    englishLine(item({ text: "Can I take it?", english: "Can I take it?" })),
+    null,
+    "typed in English",
+  );
   const [q] = quoteLines(item());
   assert.match(q!.label, /Dr Ananya Rao/);
   assert.equal(q!.quote, "Please stop the diclofenac; it is causing the stomach burning");
