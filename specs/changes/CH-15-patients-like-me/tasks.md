@@ -21,7 +21,7 @@ and `npm run format:check`.
   - Done when: KL, HbA1c, BMI, ICD group, side and comorbidities are read with sources; medicines are never read;
     unknown stays unknown; doctors don't get hidden visits or items.
   - Satisfies: R1.1–R1.5, R2.1
-- [ ] **T4 — Schema and synthetic cohort**
+- [x] **T4 — Schema and synthetic cohort**
   - Files: `server/db/migrations/p5.ts`, `server/db/seed-p5.ts`, `server/similar.test.ts` (seed tests).
   - Done when: ~150 cases at Banyan Tree, identical on every run, with the stated distributions; reset-safe.
   - Satisfies: R7.1
@@ -62,3 +62,7 @@ and `npm run format:check`.
 - 2026-12-11: T3 done. Her features with sources from profile, confirmed notes and read record items (KL,
   HbA1c, BMI, ICD group, side, diabetes, BP; negation and doubt; never medicines); the loader leaves out what
   she hid for doctors. 13 tests.
+- 2026-12-11: T4 done. `outcome_case` and `p5_notice`; 150 synthetic TKR cases at Banyan Tree (10 recent, 7 RA,
+  3 sensitive) and 4 at City District, the same every run. Calibrated on Meenakshi: 25 similar at Banyan Tree,
+  "18 walked with a stick or better by 6 weeks", some hidden; City District too few. Cases shown pick the best
+  of each kind first (match.ts) so the screen isn't eight alike. 6 tests.

@@ -83,7 +83,8 @@ hospital who opted in**, after the same procedure, masked by every rule in
 ### CH-15.R7 Synthetic cohort [P5.6]
 - **R7.1** The seed SHALL write about 150 TKR cases at Banyan Tree from a seeded pseudo-random generator (same
   rows every run): ages mostly 60–69 and 70+, mostly women, KL III–IV, diabetes ~30 %, hypertension ~50 %,
-  progress improving over time with some slow recoveries; all `demo` and consented.
+  progress improving over time with some slow recoveries; all `demo` and consented. It SHALL also write 4 cases
+  at City District, so a hospital with too few cases is part of the demo.
 
 ## Voice path, fallback and states (C10, C11)
 

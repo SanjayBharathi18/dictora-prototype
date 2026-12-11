@@ -31,7 +31,7 @@ outcome_case (same hospital, procedure, eligible) ─▶ mask (pool-wide k-check
 | Service | `server/similar/similar.ts` | Procedure, hospital, notice, pool, audit → `SimilarResult` |
 | Doctor panel | `server/similar/panel.ts`, `src/record/panel-similar.ts` | `similarPanel(d, input)`; English panel with a procedure picker |
 | Routes | `server/routes/p5-similar.ts` | The two patient routes |
-| Data | `server/db/migrations/p5.ts`, `server/db/seed-p5.ts` | Tables; ~150 synthetic TKR cases (mulberry32, fixed seed) |
+| Data | `server/db/migrations/p5.ts`, `server/db/seed-p5.ts` | Tables; 150 synthetic TKR cases at Banyan Tree and 4 at City District (mulberry32, fixed seed) |
 | Strings, view | `shared/i18n/ui/p5.ts`, `src/me/views/similar.ts` | 7 languages; `#/similar` |
 | Config | `server/config.ts`, `.env.example` | `P5_PATIENT_VIEW` (`cases` \| `summary`, default `cases`) |
 
@@ -59,8 +59,9 @@ procedure (`PROCEDURES`), default the planned one; a guest (no hospital) gets `n
 and the language. Both audiences need a stored yes (version 1).
 
 **Decisions made inside the brief**
-1. "Similar" = shown % (rounded to 5) ≥ 80; at most 8 cases shown, ordered by shown % then case id (never
-   shown). The summary counts every similar shown case; hidden cases count nowhere.
+1. "Similar" = shown % (rounded to 5) ≥ 80; at most 8 cases shown: the best of each shown combination before a
+   second of any (so the screen shows the different kinds of patients like her, not eight alike), ordered by
+   shown %, ties by case id (never shown). The summary counts every similar shown case; hidden ones count nowhere.
 2. The doctor panel also waits for her yes: C4 says before her record is matched, by anyone.
 3. Doctors never see features from hidden visits or items; her own view uses them (as the ask engine does).
 4. A guest doctor (no hospital) gets `no_hospital`: P5 compares within the viewer's hospital only.

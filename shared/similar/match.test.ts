@@ -95,7 +95,7 @@ test("cases under the threshold aren't similar", () => {
   assert.equal(men.status === "ok" && men.cases[0]!.similarity, 85);
 });
 
-test("the top 8, numbered from 1, ordered by the shown %; the summary counts them all", () => {
+test("8 cases, numbered from 1, ordered by the shown %, each kind shown; the summary counts them all", () => {
   const far = { side: "left", diabetes: false, hypertension: false } as const;
   const pool = [...many(12), ...many(6, { side: "left" }), ...many(5, far)];
   const r = matchCases(her, pool, opts);
@@ -110,7 +110,11 @@ test("the top 8, numbered from 1, ordered by the shown %; the summary counts the
     pcts,
     [...pcts].sort((a, b) => b - a),
   );
-  assert.equal(pcts[0], 100);
+  assert.deepEqual(pcts, [100, 100, 100, 100, 95, 95, 95, 95], "the left knees too, not 8 alike");
+  assert.deepEqual(
+    r.cases.map((c) => c.features.side),
+    ["right", "right", "right", "right", "left", "left", "left", "left"],
+  );
   assert.equal(r.summary.n, 18, "12 alike and 6 on the left knee; not the 5 that also lack diabetes and BP");
   for (const c of r.cases) assert.ok(c.similarity >= THRESHOLD);
 });
