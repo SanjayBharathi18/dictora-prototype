@@ -58,6 +58,8 @@ const Env = z.object({
   DOCTOR_REG_NO: z.string().default("KMC 12345"),
   DOCTOR_SPECIALTY: z.string().default("General Medicine"),
   BASELINE_CONSULT_SEC: z.coerce.number().int().default(240),
+  // P5 (CH-15): "summary" = the patient app shows similar patients as a summary only; doctors always see cases.
+  P5_PATIENT_VIEW: lower(z.enum(["cases", "summary"]).default("cases")),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
