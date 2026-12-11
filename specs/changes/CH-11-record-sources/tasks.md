@@ -1,0 +1,56 @@
+---
+change: CH-11
+title: Record sources — Tasks
+---
+
+# CH-11 · Record sources — Tasks
+
+Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `npm run check`, `npm test` and
+`npm run format:check`.
+
+- [ ] **T1 — Shapes, pure helpers, demo documents**
+  - Files: `shared/schemas/sources.ts`, `shared/record/sources.ts` (+test), `shared/record/demo-files.ts`
+    (+test), `src/public/demo-docs/*.svg`.
+  - Done when: every demo extract parses, every line is on its printed page, the helpers are tested.
+  - Satisfies: R1.2, R2.1, R2.3, R3.1, R4.4
+- [ ] **T2 — Store, list, view and serve uploads**
+  - Files: `server/db/migrations/p4sources.ts`, `server/record/items.ts`, `server/routes/p4-sources.ts`,
+    `server/hardening.ts`, `server/p4sources.test.ts`.
+  - Done when: a zero-key upload is stored, "not read", in the timeline, its file served only with access.
+  - Satisfies: R1.2, R1.4, R1.6, R1.7, R5.1
+- [ ] **T3 — AI reading of uploads**
+  - Files: `server/record/read-upload.ts` (+test), `prompts/runtime/platform/read-upload.md`, routes, tests.
+  - Done when: a fake LLM's extract is stored `live`; a failure is stored `failed` and can be read again.
+  - Satisfies: R1.3, R1.5
+- [ ] **T4 — Demo files, ABHA (demo), seed**
+  - Files: `server/record/abha-demo.ts`, `server/db/seed-p4sources.ts`, routes, tests.
+  - Done when: Meenakshi has the X-ray, the old prescription and two ABHA records with the right labels; a new
+    profile links ABHA once; the picker adds a demo file.
+  - Satisfies: R2.1, R2.2, R3.1–R3.3, R5.1
+- [ ] **T5 — Her recording: consent, lines, finish, grounded summary**
+  - Files: `server/record/summarise-recording.ts` (+test), `prompts/runtime/platform/summarise-recording.md`,
+    routes, migration, tests.
+  - Done when: no consent → 400; lines dedupe by `seq`; a fake summary keeps only grounded lines.
+  - Satisfies: R4.1, R4.3, R4.4
+- [ ] **T6 — Patient app: upload, demo picker, ABHA, item view**
+  - Files: `shared/i18n/ui/p4sources.ts`, `src/me/views/upload.ts`, `src/me/sources/*`.
+  - Done when: the demo checks 1–3 pass in the browser as Karthik.
+  - Satisfies: R1.1, R1.4, R1.5, R2.2, R3.2, R5.2
+- [ ] **T7 — Patient app: record a visit**
+  - Files: `src/me/views/record-visit.ts`, `src/me/sources/recorder.ts`, strings.
+  - Done when: demo check 4 passes with the browser mic; typed lines work without a mic.
+  - Satisfies: R4.1, R4.2, R4.5
+- [ ] **T8 — Smoke test and log**
+  - Do: build, run on port 8111 with zero keys, walk the four demo checks with curl; tick the tasks.
+
+## Coverage check
+
+| Requirement | Tasks |
+|---|---|
+| R1 | T1, T2, T3, T6 |
+| R2 | T1, T4, T6 |
+| R3 | T1, T4, T6 |
+| R4 | T1, T5, T7 |
+| R5 | T2, T4, T6 |
+
+## Log
