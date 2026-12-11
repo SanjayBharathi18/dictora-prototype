@@ -49,12 +49,12 @@ hospital who opted in**, after the same procedure, masked by every rule in
   (panel) or one planned in her visible notes (`plannedProcedures`); never one inferred from a diagnosis (C1).
 - **R2.2** THE SYSTEM SHALL compare only with cases at the **same hospital** (the viewing doctor's; for her, the
   one she picks, else the planning visit's, else the one holding cases for that procedure) that **opted in**.
-- **R2.3** THE SYSTEM SHALL score similarity with fixed weights over the R1.1 features and show it rounded to
-  the nearest 5 %. A case is "similar" at a score of 80 or more.
+- **R2.3** THE SYSTEM SHALL score similarity with fixed weights over the R1.1 features, using only what the
+  case shows after masking, and show it rounded to the nearest 5 %. A case is "similar" at 80 % or more.
 
 ### CH-15.R3 Masking (C20, p5-privacy-law.md §1)
-- **R3.1** Every shown combination SHALL be shared by at least k − 1 other eligible cases at that hospital
-  (k = 5), else generalised in order (drop HbA1c, drop BMI, widen age, merge right/left, band KL, coarsen time,
+- **R3.1** Every shown combination SHALL be shown for at least k eligible cases at that hospital (k = 5),
+  else generalised in order (drop HbA1c, drop BMI, widen age, merge right/left, band KL, coarsen time,
   drop comorbidities) or hidden.
 - **R3.2** IF fewer than 5 similar cases remain THEN THE SYSTEM SHALL show nothing but the reason (not the count).
 - **R3.3** THE SYSTEM SHALL show no dates (time since surgery in buckets only), names, ids, tokens, doctors or

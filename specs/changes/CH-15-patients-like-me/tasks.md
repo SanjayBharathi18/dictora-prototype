@@ -10,7 +10,7 @@ and `npm run format:check`.
 
 - [x] **T1 — Requirements, design, tasks** (`docs(CH-15)`)
   - Files: `specs/changes/CH-15-patients-like-me/*.md`.
-- [ ] **T2 — Similarity, masking, explain, pipeline (pure)**
+- [x] **T2 — Similarity, masking, explain, pipeline (pure)**
   - Files: `shared/similar/{similarity,masking,explain,match}.ts` (+ tests), `shared/schemas/similar.ts`,
     `shared/i18n/ui/p5.ts` (the phrase strings).
   - Done when: unit tests prove the k-check boundary, every ladder step, hiding, pool-wide masking, banded
@@ -56,3 +56,6 @@ and `npm run format:check`.
 ## Log
 - 2026-12-11: T1 done. Requirements (R1–R7, EARS), design (pipeline, weights, pool-wide masking ladder, API,
   tables, states, decisions, exact `docs/system.md` additions) and tasks.
+- 2026-12-11: T2 done. Bands, weights and score; pool-wide k-check where every shown combination is shown for at
+  least 5 cases (a rare case is never shown alone); similar cases picked, scored and explained from shown fields
+  only; banded summary counts; phrase strings in 7 languages. 41 unit tests.

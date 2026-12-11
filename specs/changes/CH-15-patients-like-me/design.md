@@ -14,7 +14,7 @@ phrase keys that the patient view (her language, spoken) and the doctor panel (E
 
 ```
 her record ─▶ features (R1) ─┐
-outcome_case (same hospital, procedure, opted in, eligible) ─▶ score ≥ 80 ─▶ ≥ 5? ─▶ mask (pool-wide) ─▶ top 8 + summary
+outcome_case (same hospital, procedure, eligible) ─▶ mask (pool-wide k-check) ─▶ shown % ≥ 80 ─▶ ≥ 5? ─▶ top 8 + summary
 ```
 
 ## Components
@@ -23,9 +23,9 @@ outcome_case (same hospital, procedure, opted in, eligible) ─▶ score ≥ 80 
 |---|---|---|
 | Bands, weights, score | `shared/similar/similarity.ts` | Age/BMI/HbA1c bands, display text, weighted score, `round5` |
 | Masking | `shared/similar/masking.ts` | `eligible`, sensitive ICD groups, generalisation ladder, `maskPool` (k-check), `maskCount` |
-| Explain | `shared/similar/explain.ts` | Matches/differs phrase keys from shown fields only; summary phrase; spoken text |
+| Explain | `shared/similar/explain.ts` | "Like you" / "different" phrases from shown fields only; summary phrase; spoken text |
 | Her features | `shared/similar/features.ts` | Pure: features + source from profile, confirmed notes, record-item extracts (never medicines) |
-| Pipeline | `shared/similar/match.ts` | eligible → score → threshold → k → mask → top 8 → summary |
+| Pipeline | `shared/similar/match.ts` | eligible → mask → shown % → threshold → k → top 8 → summary |
 | Shapes | `shared/schemas/similar.ts` | Query, notice body, result (zod) |
 | Record loader | `server/similar/features.ts` | Her visible visits, notes, items, planned procedures |
 | Service | `server/similar/similar.ts` | Procedure, hospital, notice, pool, audit → `SimilarResult` |
@@ -37,15 +37,18 @@ outcome_case (same hospital, procedure, opted in, eligible) ─▶ score ≥ 80 
 
 **Weights** (sum 100): diagnosis group 20, age 15, KL 15, sex 10, side 10, diabetes 10, BMI 10, hypertension 5,
 HbA1c 5. Equal = 1; her value inside a generalised one = 0.75; adjacent band or grade, or the other single side =
-0.5. Score = Σ w·f / Σ w over features known on both sides. Selection uses the case's exact features; the shown
-% and phrases use only its **shown** (masked) fields, so nothing hidden leaks.
+0.5. Score = Σ w·f / Σ w over features known on both sides. Which cases are similar, their %, their order and
+their phrases all use only the **shown** (masked) fields, so nothing hidden leaks (picking cases on their exact
+fields would let a viewer infer a generalised value from the fact that a case was picked).
 
 **Masking.** Pool = eligible cases at that hospital for that procedure (consented, adult, not sensitive, ≥ 6
-months since surgery). Per case, the first ladder level at which ≥ 5 pool cases share its shown combination
-(age, sex, diagnosis group, side, KL, diabetes, hypertension, BMI, HbA1c, time bucket): exact → drop HbA1c → drop
-BMI → widen age (18–39/40–59/60+) → right/left → "one side" → KL → 0–II/III–IV → time → "6 months+" (1-year
-progress hidden) → drop comorbidities → hidden. Counting over the pool, not the query's matches, makes a case's
-masking the same for every query, so repeated queries can't be intersected.
+months since surgery). Shown combination = age, sex, diagnosis group, side, KL, diabetes, hypertension, BMI,
+HbA1c, time bucket. Ladder: exact → drop HbA1c → drop BMI → widen age (18–39/40–59/60+) → right/left → "one side"
+→ KL → 0–2/3–4 → time → "6 months+" (1-year progress hidden) → drop comorbidities → hidden. Walking up the
+ladder, the cases not yet placed are grouped by what they would show; a group is placed at that level when it,
+plus the cases already shown exactly that way, makes ≥ 5. So every shown combination is shown for ≥ 5 cases: a
+rare case is never shown in a combination of its own. Counting over the pool, not the query's matches, makes a
+case's masking the same for every query and viewer, so repeated queries can't be intersected.
 
 **Hospital for her:** `?hospitalId=`, else the planning visit's hospital if it holds cases, else the hospital with
 the most eligible cases for that procedure. `hospitals` lists the planning visit's hospital and those with cases
@@ -56,7 +59,8 @@ procedure (`PROCEDURES`), default the planned one; a guest (no hospital) gets `n
 and the language. Both audiences need a stored yes (version 1).
 
 **Decisions made inside the brief**
-1. "Similar" = exact score ≥ 80; at most 8 cases shown, ordered by shown % then a feature-free key.
+1. "Similar" = shown % (rounded to 5) ≥ 80; at most 8 cases shown, ordered by shown % then case id (never
+   shown). The summary counts every similar shown case; hidden cases count nowhere.
 2. The doctor panel also waits for her yes: C4 says before her record is matched, by anyone.
 3. Doctors never see features from hidden visits or items; her own view uses them (as the ask engine does).
 4. A guest doctor (no hospital) gets `no_hospital`: P5 compares within the viewer's hospital only.
@@ -65,6 +69,11 @@ and the language. Both audiences need a stored yes (version 1).
    `plannedProcedures`, which reads referrals. Its side comes from the knee-OA diagnosis.
 7. Summary counts of 1–4 (or a remainder of 1–4) are banded, as the CMS small-cell rule does.
 8. Cases less than 6 months after surgery are stored (realistic) but never shown.
+9. Phrases are plain descriptions of what the case shows ("age 60+", "right knee", "no diabetes"), listed under
+   "Like you" (match ≥ 0.75) or "Different"; a detail unknown on either side is in neither. The KL grade is said
+   in digits so every voice reads it.
+10. `someHidden` is about the pool (some eligible case at that hospital for that procedure is hidden), so it says
+    nothing about her or about any one case.
 
 ## API contract
 
@@ -76,7 +85,8 @@ and the language. Both audiences need a stored yes (version 1).
 
 `SimilarResult = { status, audience, view: cases|summary, k, procedure: { id, side, from: doctor|record,
 sourceText, label } | null, procedures: { id, planned }[], hospital: { id, name, demo, from } | null, hospitals,
-notice: { version, answer }, features: { feature, value, source: { kind: profile|record, label, quote } | null }[],
+notice: { version, answer }, features: { feature, value, phrase, source: { kind: profile|record, label, quote } |
+null }[],
 summary: { n, measure, count: exact{x}|fewer{k}|most{m}|all|none } | null, cases: { n, similarity, features,
 since: 6m|1y|6m+, progress: { at, walking, pain, stairs, daily }[], matches, differs }[], someHidden, labels }`.
 `status`: `ok`, `notice_required` (her), `notice_pending` (doctor), `declined`, `no_procedure`, `no_hospital`,
@@ -156,5 +166,8 @@ Gap: differencing across many queries is limited only by the rate limit and by s
 ## Alternatives considered
 
 - Masking within the query's matches: stricter per reply, but query-dependent, so replies could be intersected.
+- Counting k over the whole pool at each level: fewer cases hidden, but a rare case could be shown in a
+  combination of its own (one that generalises a big group's), which singles it out.
+- Picking similar cases on exact fields and showing masked ones: truer scores, but the pick leaks.
 - One global generalisation level for all shown cases: simpler, but one rare case blurs everyone.
 - Server-rendered sentences: simpler client, but Play and the screen would need two renderings; keys keep one.
