@@ -76,7 +76,9 @@ Commit messages carry the ID: `feat(CH-02.T5): kiosk question audio cache`, `fix
 > [product/platform.md](product/platform.md)):
 > - CH-09 to CH-16, built in the order below on `feat/platform`, one commit per task.
 > - Nothing is cut (A5). Very basic, testable UI until everything works; the redesign comes after (A4).
-> - CH-02, CH-03, CH-05 and CH-07 are parked; CH-06 and CH-08 are retargeted to the knee journey (A8).
+> - CH-02, CH-03, CH-05 and CH-07 are parked; CH-08 is retargeted to the knee journey (A8). CH-06, the stage
+>   demo and its tour engine, is dropped, with the judge tour (A9). Where a parked or re-scoped change mentions the
+>   tour or CH-06, that part is void.
 >
 > Decision IDs (A5, B1, P4.2, …) refer to [product/platform-discovery.md](product/platform-discovery.md) §5.
 
@@ -89,7 +91,7 @@ The build order and the reasoning are in [product/finale-prd.md](product/finale-
 | CH-03 | Interpreter mode: doctor and patient talk across languages with push-to-talk | Could | **Parked** (A8) | [req](changes/CH-03-interpreter-mode/requirements.md) · [design](changes/CH-03-interpreter-mode/design.md) · [tasks](changes/CH-03-interpreter-mode/tasks.md) | CH-01, CH-02.T5 |
 | CH-04 | Fix batch from discovery: safety, privacy, rules parser, voice lifecycle, data integrity | **Must** | **Done** (`adbf91a`) | [req](changes/CH-04-fix-batch/requirements.md) · [design](changes/CH-04-fix-batch/design.md) · [tasks](changes/CH-04-fix-batch/tasks.md) | — |
 | CH-05 | Voice edits: "Dictora, change cetirizine to 5 days" | Could | **Parked** (A8) | [req](changes/CH-05-voice-edit/requirements.md) · [design](changes/CH-05-voice-edit/design.md) · [tasks](changes/CH-05-voice-edit/tasks.md) | — |
-| CH-06 | Stage demo: hardened tour engine, presenter mode, impact meter | Should | **Re-scoped** (A8): its tour engine is reused for the knee journey in CH-16 | [req](changes/CH-06-stage-demo/requirements.md) · [design](changes/CH-06-stage-demo/design.md) · [tasks](changes/CH-06-stage-demo/tasks.md) | — |
+| CH-06 | Stage demo: hardened tour engine, presenter mode, impact meter | Should | **Dropped (A9)** | — | — |
 | CH-07 | Speech cost and latency: usage ledger, phrase cache, one STT call per chunk | Could | **Parked** (A8) | [req](changes/CH-07-speech-cost/requirements.md) · [design](changes/CH-07-speech-cost/design.md) · [tasks](changes/CH-07-speech-cost/tasks.md) | CH-01 |
 | CH-08 | End-to-end regression with Playwright | Should | **Re-scoped** (A8): CH-16 adds Playwright with one browser path of the knee journey (`npm run test:e2e`) | [req](changes/CH-08-e2e-regression/requirements.md) · [design](changes/CH-08-e2e-regression/design.md) · [tasks](changes/CH-08-e2e-regression/tasks.md) | — |
 | CH-09 | Accounts, hospitals and the record: phone + OTP, profiles and family, hospitals and doctors, the patient app shell, the timeline with labels and hiding, UI text in 7 languages, reminders | **Must** | **Done** (11 Dec) | [folder](changes/CH-09-accounts-and-record/) | — |
@@ -102,7 +104,7 @@ The build order and the reasoning are in [product/finale-prd.md](product/finale-
 | CH-16 | The knee journey: full seed, end-to-end test, runbook | **Must** | **Done** (merged `52ba734`, strings registered `239f5e6`; final gate passed on the merged branch) | [folder](changes/CH-16-knee-journey/) | All of the above |
 | CH-17 | Clean and harden: no judge tour or reset button, lint, dead-code check, CI, one helper per fact, module splits (A9–A11) | **Must** | **In progress** | [folder](changes/CH-17-clean-and-harden/) | CH-16 |
 
-Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`, `Parked`, `Re-scoped`).
+Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`, `Parked`, `Re-scoped`, `Dropped`).
 
 ## 4. How an AI coding agent uses this folder
 

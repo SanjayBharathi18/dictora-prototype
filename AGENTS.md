@@ -45,8 +45,6 @@ file that **owns** the fact wins, and you fix the other file.
 | Printed and shared documents (Rx, lab slip, nursing sheet, patient sheet) | [docs/documents.md](docs/documents.md) |
 | Build order, tiers, acceptance tests | [docs/plan.md](docs/plan.md) |
 | Seed patients, the scripted demo consultation, judge tour, video script | [docs/demo.md](docs/demo.md) |
-| Kick-off prompt for building the whole prototype | [prompts/build-prompt.md](prompts/build-prompt.md) |
-| Detailed instruction prompt for the backend core | [prompts/backend-core-prompt.md](prompts/backend-core-prompt.md) |
 | Set up Wispr Flow (humans) | [guides/wispr-flow-setup.md](guides/wispr-flow-setup.md) |
 | Set up Docker, run locally, deploy the live link (humans) | [guides/docker-setup.md](guides/docker-setup.md) |
 | Prerequisites and accounts checklist (humans) | [guides/setup-checklist.md](guides/setup-checklist.md) |

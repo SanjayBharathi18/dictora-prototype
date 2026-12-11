@@ -127,7 +127,6 @@ New files that the change designs create. Put new code here, so parallel work do
 | CH-03 | `server/interpret.ts` + the interpret route in `server/routes/speech.ts`, `shared/clinical/term-guard.ts`, `src/consult/interpreter.ts`, `src/consult/voice-session.ts` (minimal arbiter) |
 | CH-04 | `shared/clinical/verify.ts`, `shared/clinical/allergy.ts`, `server/consent.ts`, `server/hardening.ts`, `src/consult/structure-queue.ts`, `src/consult/last-added.ts`, `src/voice/level.ts`, `src/lib/boot.ts`, `scripts/juror-probe.ts` |
 | CH-05 | `shared/parse/edit-rules.ts`, `shared/clinical/edit-ops.ts`, `server/ai/edit-runner.ts`, `src/consult/edit-diff.ts` |
-| CH-06 | `src/tour/` (`types.ts`, `runner.ts`, `context.ts`, `hotkeys.ts`, `scripts/hi-ramesh.ts`, `scripts/ta-lakshmi.ts`), `shared/demo/index.ts`, `src/lib/presenter.ts`, `src/lib/caption.ts`, `src/consult/impact.ts`, `scripts/gen-tour-audio.ts` |
 | CH-07 | `server/usage.ts`, `server/pricing.ts`, `server/tts-cache.ts`, `shared/i18n/phrases.ts`, `src/voice/trim.ts` |
 | CH-08 | `e2e/` (Playwright config, `support/fixtures.ts`, `support/mocks.ts`, `fixtures/tone-1s.wav`, specs) |
 | CH-09 (built) | `server/auth/`, `server/platform/`, `server/routes/{auth,me}.ts`, `server/db/seed-platform.ts`, `shared/patient/`, `shared/record/provenance.ts`, `shared/i18n/t.ts` + `ui/core.ts`, `shared/schemas/platform.ts`, `shared/demo/meenakshi.ts`, `src/me/`; plus the **scaffold** below |
@@ -153,7 +152,6 @@ CH-09, so parallel builds never edit the same file:
 | Doctor panels | `src/record/panel-{similar,cover}.ts`, `server/{similar,cover}/panel.ts` | The CH-10 page and routes |
 
 **Shared by two changes (coordinate):**
-- `shared/demo/lakshmi.ts`: CH-02 and CH-06.
 - `shared/clinical/term-guard.ts`: CH-03 creates it, and CH-07 reuses it.
 - `src/voice/cloud.ts`: CH-02.T5 recorder first, then CH-04.T12, then CH-07.
 

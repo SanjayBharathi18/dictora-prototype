@@ -56,7 +56,7 @@ Tagline (unchanged; it now covers the whole visit): **"The doctor talks. Dictora
 
 ### 2.2 The hero: "Lakshmi's visit" (3-minute live demo)
 
-The run sheet lives in [CH-06](../changes/CH-06-stage-demo/requirements.md) and the private pitch notes.
+The run sheet lives in the private pitch notes. (CH-06, the stage demo, is dropped: A9.)
 
 1. **0:00 · Hook.** "Lakshmi is 62. She speaks only Tamil. Her doctor speaks Hindi and English."
 2. **0:15 · Intake (live, on a phone).** Lakshmi scans the QR on her token slip and answers in Tamil. *The queue on the big screen shows "Intake ✓" for token 15.* Offer the QR to the judges: "Try it in your language."
@@ -79,7 +79,6 @@ Priorities and cut lines are in [finale-prd.md](finale-prd.md).
 | **CH-02** Voice intake on the patient's phone | The organizers' own healthcare example. Interactive: judges try it on their phones. Uses waiting time, so consults get shorter | Medium (phone mic on venue Wi-Fi) | Hotspot; scripted intake in the tour |
 | **CH-03** Interpreter mode | The emotional peak of the demo: two languages, one conversation. Push-to-talk also fixes speaker labels | Medium-high (latency, hall noise) | Close-talk mics; cut to the tour's scripted interpreter if a turn takes over 5 s in rehearsal |
 | **CH-04** Fix batch | Demo-breaking bugs and safety gaps found in discovery | Low | — |
-| **CH-06** Stage demo | The tour tells the new story; presenter mode makes it readable from the jury table; a live impact meter shows minutes and rupees | Low | — |
 | **CH-07** Speech cost | Turns the unit-economics question into a strength: "₹ per consult" on screen | Low-medium | Show the cost model slide only |
 | **CH-05** Voice edit | Nice "wow", but the demo already fixes rows by re-dictation | Medium | Re-dictate (works today) |
 | **CH-08** E2E regression | Lets three people change code fast without breaking the tour | Low | Manual tour run before each merge |
