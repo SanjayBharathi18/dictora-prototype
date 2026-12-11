@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { LangCode } from "./api.ts";
-import { Role } from "./platform.ts";
+import { ConsultationNote, DiagnosisItem, Mentioned, Plan } from "./note.ts";
+import { RecordItemKind, Role, SourceLabel, TimelineEntry, TranscriptLine } from "./platform.ts";
+import { ExtractMode, RecordExtract } from "./record-extract.ts";
 
 /**
  * Shapes of P4 · share and the next-doctor brief (CH-10). Her app shares her record with a QR or a 6-digit
@@ -145,3 +147,47 @@ export const AccessStatus = z.object({
   canNote: z.boolean(),
 });
 export type AccessStatus = z.infer<typeof AccessStatus>;
+
+/** `GET /api/record-access/:accessId/timeline`: what she didn't hide, and how many entries she did (R2.1, R2.2). */
+export const SharedTimeline = z.object({ entries: z.array(TimelineEntry), hiddenCount: z.number().int() });
+export type SharedTimeline = z.infer<typeof SharedTimeline>;
+
+/** `GET …/visits/:vid`: one visit as its doctor confirmed it, with the transcript (English and as said). */
+export const SharedVisit = z.object({
+  id: z.string(),
+  date: z.string(),
+  hospital: z.string().nullable(),
+  department: z.string().nullable(),
+  doctor: z.string().nullable(),
+  specialty: z.string().nullable(),
+  label: SourceLabel,
+  transcriptLabel: SourceLabel,
+  demo: z.boolean(),
+  chiefComplaint: z.string().nullable(),
+  findings: ConsultationNote.shape.findings,
+  diagnosis: z.array(DiagnosisItem),
+  plan: Plan,
+  mentioned: Mentioned,
+  transcript: z.array(TranscriptLine),
+});
+export type SharedVisit = z.infer<typeof SharedVisit>;
+
+/** `GET …/items/:iid`: one record item, its extracted lines, and whether it has a file to open. */
+export const SharedItem = z.object({
+  id: z.string(),
+  kind: RecordItemKind,
+  title: z.string(),
+  date: z.string().nullable(),
+  source: z.string(),
+  author: z.string().nullable(),
+  label: SourceLabel,
+  text: z.string().nullable(),
+  extract: RecordExtract.nullable(),
+  extractMode: ExtractMode.nullable(),
+  /** `inline`: an image or PDF the browser shows; anything else downloads. */
+  file: z
+    .object({ mime: z.string().nullable(), pages: z.number().nullable(), inline: z.boolean() })
+    .nullable(),
+  demo: z.boolean(),
+});
+export type SharedItem = z.infer<typeof SharedItem>;

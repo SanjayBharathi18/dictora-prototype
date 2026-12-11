@@ -1,5 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { loadConfig } from "./config.ts";
 import { openDb } from "./db/connection.ts";
 import { createRepos } from "./db/repos.ts";
@@ -75,6 +78,46 @@ async function doctorSignIn(b: Browser, doctorId: string) {
 }
 
 const shares = (pid = MEENAKSHI.pid) => `/api/me/patients/${pid}/shares`;
+
+type ItemPart = {
+  id: string;
+  kind?: string;
+  title?: string;
+  date?: string | null;
+  source?: string;
+  author?: string | null;
+  filePath?: string | null;
+  mime?: string | null;
+  text?: string | null;
+  extract?: unknown;
+  hidden?: boolean;
+};
+
+/** A record item, as CH-11 would store it. */
+function addItem(s: Setup, p: ItemPart, pid = MEENAKSHI.pid) {
+  s.db
+    .prepare(
+      `INSERT INTO record_item (id, patient_id, kind, title, item_date, source, author, file_path, mime, pages, text,
+         extract_json, extract_mode, hidden, demo, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, 1, ?)`,
+    )
+    .run(
+      p.id,
+      pid,
+      p.kind ?? "upload",
+      p.title ?? "Report",
+      p.date === undefined ? "2026-12-01" : p.date,
+      p.source ?? "Jayanagar Diagnostics",
+      p.author ?? null,
+      p.filePath ?? null,
+      p.mime ?? null,
+      p.text ?? null,
+      p.extract === undefined ? null : JSON.stringify(p.extract),
+      p.extract === undefined ? "none" : "demo",
+      p.hidden ? 1 : 0,
+      new Date().toISOString(),
+    );
+}
 
 /** She shows a code; Dr Vikram (signed in) types it. */
 async function claimed(s: Setup) {
@@ -397,6 +440,107 @@ test("CH-10 family shares for her; strangers can't; new codes are rate-limited",
   let last = 0;
   for (let i = 0; i < 10; i++) last = (await son.call("POST", shares(), {})).status;
   assert.equal(last, 429, "10 new codes per account in 10 minutes (one was made above)");
+});
+
+test("CH-10 the visible record: hidden visits and items never reach the doctor", async () => {
+  const s = setup();
+  addItem(s, { id: "item-xray", title: "X-ray report, both knees", text: "Severe OA right knee." });
+  addItem(s, {
+    id: "item-private",
+    title: "Private note",
+    text: "Something she keeps to herself.",
+    hidden: true,
+  });
+  const { her, doc, access, sid } = await approved(s);
+  const hide = await her.call("PATCH", "/api/me/patients/p-meenakshi/visits/v-meenakshi-1", { hidden: true });
+  assert.equal(hide.status, 200);
+
+  const tl = await doc.call("GET", `${access}/timeline`);
+  assert.equal(tl.status, 200);
+  assert.equal(tl.json.hiddenCount, 2);
+  const ids = tl.json.entries.map((e: any) => e.id);
+  assert.deepEqual(ids.sort(), ["item-xray", "v-meenakshi-2", "v-meenakshi-3"]);
+  assert.ok(tl.json.entries.every((e: any) => e.hidden === false && e.label.text));
+  assert.ok(!JSON.stringify(tl.json).includes("Something she keeps"));
+
+  // A hidden visit or item can't be opened by id either.
+  assert.equal((await doc.call("GET", `${access}/visits/v-meenakshi-1`)).status, 404);
+  assert.equal((await doc.call("GET", `${access}/items/item-private`)).status, 404);
+  assert.equal((await doc.call("GET", `${access}/visits/v-unknown`)).status, 404);
+
+  // A visible visit: the note as confirmed, and the transcript in English with the words as said.
+  const v = await doc.call("GET", `${access}/visits/v-meenakshi-3`);
+  assert.equal(v.status, 200);
+  assert.equal(v.json.label.key, "doctor_confirmed");
+  assert.equal(v.json.transcriptLabel.key, "transcript");
+  assert.equal(
+    v.json.findings.notes,
+    "X-ray of both knees, standing: severe osteoarthritis of the right knee.",
+  );
+  assert.equal(v.json.plan.referral.to, "Orthopaedics");
+  const patientLine = v.json.transcript.find((l: any) => l.speaker === "patient");
+  assert.equal(patientLine.lang, "ta-IN");
+  assert.ok(patientLine.english);
+  const item = await doc.call("GET", `${access}/items/item-xray`);
+  assert.equal(item.status, 200);
+  assert.equal(item.json.label.key, "ai_read_upload");
+  assert.equal(item.json.file, null);
+
+  // Her log names what was opened, with the visit's date.
+  const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
+  assert.deepEqual(
+    views.slice(0, 3).map((x: any) => x.what),
+    ["item", "visit", "timeline"],
+  );
+  assert.equal(views[1].date, s.repos.visits.get("v-meenakshi-3")!.visitDate);
+
+  // Showing it again brings it back.
+  await her.call("PATCH", "/api/me/patients/p-meenakshi/visits/v-meenakshi-1", { hidden: false });
+  assert.equal((await doc.call("GET", `${access}/timeline`)).json.hiddenCount, 1);
+  assert.equal((await doc.call("GET", `${access}/visits/v-meenakshi-1`)).status, 200);
+});
+
+test("CH-10 an item's file is read under DATA_DIR only", async () => {
+  const root = mkdtempSync(join(tmpdir(), "ch10-files-"));
+  try {
+    const dataDir = join(root, "data");
+    mkdirSync(join(dataDir, "uploads"), { recursive: true });
+    writeFileSync(join(dataDir, "uploads", "scan.png"), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    writeFileSync(join(dataDir, "uploads", "notes.html"), "<script>alert(1)</script>");
+    writeFileSync(join(root, "secret.txt"), "outside");
+    symlinkSync(join(root, "secret.txt"), join(dataDir, "uploads", "link.png"));
+    const s = setup({ DATA_DIR: dataDir });
+    addItem(s, { id: "item-scan", filePath: "uploads/scan.png", mime: "image/png" });
+    addItem(s, { id: "item-html", filePath: "uploads/notes.html", mime: "text/html" });
+    addItem(s, { id: "item-up", filePath: "../secret.txt", mime: "text/plain" });
+    addItem(s, { id: "item-abs", filePath: join(root, "secret.txt"), mime: "text/plain" });
+    addItem(s, { id: "item-link", filePath: "uploads/link.png", mime: "image/png" });
+    addItem(s, { id: "item-gone", filePath: "uploads/missing.png", mime: "image/png" });
+    const { doc, access } = await approved(s);
+
+    const ok = await doc.call("GET", `${access}/items/item-scan/file`);
+    assert.equal(ok.status, 200);
+    assert.equal(ok.res.headers.get("content-type"), "image/png");
+    assert.match(ok.res.headers.get("content-disposition")!, /^inline; filename="item-scan\.png"$/);
+    assert.equal(ok.res.headers.get("cache-control"), "no-store");
+    assert.deepEqual([...new Uint8Array(await ok.res.arrayBuffer())], [0x89, 0x50, 0x4e, 0x47]);
+    assert.equal((await doc.call("GET", `${access}/items/item-scan`)).json.file.inline, true);
+
+    const html = await doc.call("GET", `${access}/items/item-html/file`);
+    assert.equal(html.status, 200);
+    assert.equal(html.res.headers.get("content-type"), "application/octet-stream");
+    assert.match(html.res.headers.get("content-disposition")!, /^attachment;/);
+
+    for (const id of ["item-up", "item-abs", "item-link", "item-gone"]) {
+      const r = await doc.call("GET", `${access}/items/${id}/file`);
+      assert.equal(r.status, 404, id);
+    }
+    // Without the share, nothing.
+    const stranger = s.browser("203.0.113.99");
+    assert.equal((await stranger.call("GET", `${access}/items/item-scan/file`)).status, 403);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
 
 test("CH-10 helpers: codes as read out, wrong tries in a window", () => {

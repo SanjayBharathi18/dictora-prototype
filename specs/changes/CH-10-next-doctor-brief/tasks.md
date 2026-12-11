@@ -17,7 +17,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
     `server/record/share.ts`, `server/routes/p4-share.ts`, `server/p4share.test.ts`.
   - Done when: create → claim → 403 `share_pending` → decide → 200 → revoke → 403, expiry 403, tries and limits.
   - Satisfies: R1.1–R1.8
-- [ ] **T3 — Visible record, chunks; timeline, visit, item and file routes**
+- [x] **T3 — Visible record, chunks; timeline, visit, item and file routes**
   - Files: `shared/record/view.ts`, `shared/record/chunks.ts` (+ test), `server/record/record.ts`, routes, tests.
   - Done when: hidden entries never reach the doctor, the hidden note shows, a file outside `DATA_DIR` is refused.
   - Satisfies: R2.1–R2.3
@@ -68,3 +68,6 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   claim (doctor or guest), her answer with consent, revoke, view log, R1.8 binding and limits. The timeline
   route came forward from T3 so the 403s had a record route to test against. One addition: the same signed-in
   doctor may re-claim (a new tab), which rotates the access id.
+- 2026-12-11 — T3 done: `loadRecord` (one place for the hidden rule), `RecordView`, chunks, the timeline built from
+  it, visit, item and file routes; files resolved under `realpath(DATA_DIR)`, symlinks out refused, only images
+  and PDFs inline. `shared/record/demo-record.ts` gives the unit tests Meenakshi's record.

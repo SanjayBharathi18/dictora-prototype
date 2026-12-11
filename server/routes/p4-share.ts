@@ -1,10 +1,19 @@
+import { readFileSync } from "node:fs";
 import { Hono, type Context } from "hono";
 import { z } from "zod";
 import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
 import { clientIp, type Limits } from "../guard.ts";
 import { doctorSession, requireAccess } from "../auth/guard.ts";
 import { log } from "../log.ts";
-import { createRecord } from "../platform/record.ts";
+import {
+  inlineType,
+  itemFileRow,
+  loadRecord,
+  resolveDataFile,
+  sharedItem,
+  sharedVisit,
+  timelineOf,
+} from "../record/record.ts";
 import {
   ANSWER_MS,
   createShares,
@@ -14,16 +23,26 @@ import {
   shareNotFound,
   type Claimant,
   type ClaimOutcome,
+  type ShareRow,
 } from "../record/share.ts";
+import type { RecordView } from "../../shared/record/view.ts";
 import {
   ShareClaim,
   ShareDecision,
   type AccessStatus,
   type ClaimResult,
   type ShareCreated,
+  type SharedTimeline,
 } from "../../shared/schemas/record.ts";
 
 const TEN_MIN = 10 * 60_000;
+const FILE_EXT: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "application/pdf": ".pdf",
+};
 const FIFTEEN_MIN = 15 * 60_000;
 
 /**
@@ -40,7 +59,6 @@ const FIFTEEN_MIN = 15 * 60_000;
 export function p4ShareRoutes(d: Deps, _limits: Limits): Hono {
   const r = new Hono();
   const shares = createShares(d);
-  const record = createRecord(d);
   // R1.7: new codes per account; claims per client; wrong codes per client and in all.
   const createPerAccount = createRateLimiter(10, TEN_MIN);
   const claimPerClient = createRateLimiter(20, TEN_MIN);
@@ -232,13 +250,58 @@ export function p4ShareRoutes(d: Deps, _limits: Limits): Hono {
     return c.json(res);
   });
 
+  /** Her record as this doctor may see it: hidden visits and items left out, and counted (R2.1). */
+  const visible = (s: ShareRow): RecordView => {
+    const rec = loadRecord(d, s.patient_id, "doctor");
+    if (!rec) throw shareNotFound();
+    return rec;
+  };
+  const notInRecord = (what: string) =>
+    new ApiError(404, "not_found", `${what} not found.`, "Go back to her record and open it again.");
+
   /** Her timeline without what she hid (R2.1, R2.2): the doctor learns only how many entries are hidden. */
   r.get("/record-access/:accessId/timeline", (c) => {
     const s = shareFor(c, d, shares, { approved: true });
-    const all = record.timeline(s.patient_id, "en-IN");
-    const entries = all.filter((e) => !e.hidden);
+    const rec = visible(s);
     shares.logView(s.id, "timeline");
-    return c.json({ entries, hiddenCount: all.length - entries.length });
+    const res: SharedTimeline = { entries: timelineOf(rec), hiddenCount: rec.hiddenCount };
+    return c.json(res);
+  });
+
+  r.get("/record-access/:accessId/visits/:vid", (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const v = sharedVisit(visible(s), c.req.param("vid"));
+    if (!v) throw notInRecord("Visit");
+    shares.logView(s.id, "visit", v.id);
+    return c.json(v);
+  });
+
+  r.get("/record-access/:accessId/items/:iid", (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const it = sharedItem(visible(s), c.req.param("iid"));
+    if (!it) throw notInRecord("Record item");
+    shares.logView(s.id, "item", it.id);
+    return c.json(it);
+  });
+
+  /** The item's file, read under DATA_DIR only (contracts.md): images and PDFs inline, the rest downloads. */
+  r.get("/record-access/:accessId/items/:iid/file", (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const it = visible(s).items.find((x) => x.id === c.req.param("iid"));
+    const row = it?.hasFile ? itemFileRow(d, s.patient_id, it.id) : null;
+    const path = row ? resolveDataFile(d.cfg.DATA_DIR, row.path) : null;
+    if (!it || !row || !path) {
+      if (row) log("warn", "record_file_refused", { itemId: it?.id });
+      throw notInRecord("File");
+    }
+    const type = inlineType(row.mime);
+    const bytes = new Uint8Array(readFileSync(path));
+    shares.logView(s.id, "file", it.id);
+    return c.body(bytes, 200, {
+      "content-type": type ?? "application/octet-stream",
+      "content-disposition": `${type ? "inline" : "attachment"}; filename="${it.id}${FILE_EXT[type ?? ""] ?? ".bin"}"`,
+      "cache-control": "no-store",
+    });
   });
 
   return r;
