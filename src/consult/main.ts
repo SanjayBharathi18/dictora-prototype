@@ -6,39 +6,31 @@ import { boot } from "../lib/boot.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { $, param } from "../lib/dom.ts";
 import { toast } from "../lib/toast.ts";
-import { getCount, setPref } from "../lib/prefs.ts";
-import type { DictationSource } from "../voice/dictation-box.ts";
 import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
 import { canSpeak, speak, stopSpeaking } from "../voice/speak.ts";
 import { listenOnceCloud } from "../voice/cloud.ts";
 import { earcon } from "../voice/earcons.ts";
-import { createStore, type Segment } from "./store.ts";
+import { createStore } from "./store.ts";
 import { adjacentStage, stepTo, type Stage } from "./stages.ts";
-import { initialState, openVisit } from "./load.ts";
+import { initialState, keepWrittenUp, openVisit, restoreTranscript } from "./load.ts";
 import { createAudit } from "./audit.ts";
 import { createEdits } from "./edits.ts";
 import { createSafety } from "./safety.ts";
 import { createLastVisit } from "./last-visit.ts";
+import { createFiling } from "./filing.ts";
+import { createConversation } from "./conversation.ts";
 import { createAddedLog, TAB_SECTIONS } from "./last-added.ts";
 import type { Handlers } from "./handlers.ts";
-import { createDictationBoxes, isDictationStage, type DictStage } from "./dictation.ts";
+import { createDictationBoxes, isDictationStage } from "./dictation.ts";
 import { createDock } from "./dock.ts";
 import { createRenderer } from "./render.ts";
 import { createVoice } from "./voice.ts";
-import { parseCommand, parseYesNo, type CommandIntent } from "../../shared/parse/commands.ts";
-import { parsePlan } from "../../shared/parse/plan-router.ts";
-import { parseFindings } from "../../shared/parse/findings.ts";
-import { parseDiagnosis } from "../../shared/parse/diagnosis.ts";
-import { splitFindingsAndDiagnosis } from "../../shared/parse/diagnose-split.ts";
+import { parseYesNo, type CommandIntent } from "../../shared/parse/commands.ts";
 import { normalizeMobile, sendLink, shareMessage } from "../../shared/clinical/share-message.ts";
-import { applyPatch, toPatch, type StageResponse } from "../../shared/clinical/stage-patch.ts";
-import { createStructureQueue, removeIds, transcriptWindows } from "./structure-queue.ts";
 import { readBackText, rxDisplayName } from "../../shared/clinical/readback.ts";
 import { blockingIssues } from "../../shared/clinical/gates.ts";
 import { CONSENT_TEXT, languageName } from "../../shared/i18n/languages.ts";
-import { renderTranscript } from "../../shared/demo/script.ts";
-import type { Patient, Visit, LangCode, SegmentOut } from "../../shared/schemas/api.ts";
-import type { StageName } from "../../shared/schemas/llm.ts";
+import type { Patient, Visit, LangCode } from "../../shared/schemas/api.ts";
 
 const cfg = await boot(() => initShell("consult"));
 const visitId = param("visit");
@@ -58,52 +50,18 @@ const patientLang = (): LangCode => patientLangCode;
 const picker = document.getElementById("patient-lang") as HTMLSelectElement | null;
 if (picker) picker.value = patientLang();
 
-/*
- * The transcript survives a reload (BUG-022): the stored lines come back, and lines already written
- * up stay written up. That count is kept per visit on this device. Without it, every line counts as
- * written up once the note has conversation or Q&A items, so nothing is written up twice.
- */
-const writtenUpKey = `talkWrittenUp.${visitId}`;
-const restored = await api<{ segments: SegmentOut[] }>("GET", `/visits/${visitId}/segments`).then(
-  (r) => r.segments,
-  () => [] as SegmentOut[], // the page still works; the transcript starts empty
-);
-function writtenUpCount(total: number): number {
-  const saved = getCount(writtenUpKey);
-  if (saved !== null) return Math.min(saved, total);
-  return loaded.note.conversation.length || loaded.note.qa.length ? total : 0;
-}
-
-const store = createStore(
-  initialState(loaded, {
-    segments: restored.map((x) => ({
-      speaker: x.speaker,
-      lang: x.lang,
-      text: x.text,
-      ...(x.english ? { english: x.english } : {}),
-      at: x.at,
-      source: x.source,
-    })),
-    processedSegments: writtenUpCount(restored.length),
-  }),
-  { notice: (m) => toast(m, { tone: "warn" }) },
-);
+const store = createStore(initialState(loaded, await restoreTranscript(visitId, loaded.note)), {
+  notice: (m) => toast(m, { tone: "warn" }),
+});
 const audit = createAudit(store);
 /** Filing order, so "Dictora delete last" removes the newest item on the current tab (BUG-035). */
 const addedLog = createAddedLog();
 const edits = createEdits({ store, audit });
 const safety = createSafety({ store, audit, edits });
 
-/** The Diagnosis tab files one dictation into both findings and diagnosis. */
-const STAGE_TO_LLM: Record<DictStage, StageName[]> = {
-  diagnose: ["findings", "diagnosis"],
-  plan: ["plan"],
-  review: ["plan"],
-};
-
 const boxes = createDictationBoxes({
-  talk: (t, src) => onTalkText(t, src),
-  dictate: (stage, t, src) => onDictation(stage, t, src),
+  talk: (t, src) => conversation.onText(t, src),
+  dictate: (stage, t, src) => filing.dictate(stage, t, src),
 });
 const dock = createDock({ onToggle: () => void micToggle(), lang: patientLang });
 const voice = createVoice({
@@ -113,11 +71,30 @@ const voice = createVoice({
   boxes,
   patientLang,
   command: (cmd) => void runCommand(cmd),
-  heard: (seg, confidence) => addSegment(seg, confidence),
-  writeUp: () => void processTalk(),
+  heard: (seg, confidence) => conversation.add(seg, confidence),
+  writeUp: () => void conversation.writeUp(),
   needConsent: () => needConsent(),
 });
 const lastVisit = createLastVisit({ store, edits, addedLog, voice, goto });
+const filing = createFiling({
+  cfg,
+  store,
+  dock,
+  voice,
+  edits,
+  addedLog,
+  command: runCommand,
+  needConsent,
+});
+const conversation = createConversation({
+  cfg,
+  store,
+  boxes,
+  patientLang,
+  command: runCommand,
+  needConsent,
+  structure: filing.structure,
+});
 
 let pendingAnswer: ((a: "yes" | "no") => void) | null = null;
 let readingBack = false;
@@ -139,7 +116,7 @@ const handlers: Handlers = {
   flagAction: (rxId, flag, option) => void safety.flagAction(rxId, flag, option),
   addAllergy: (a) => void safety.addAllergy(a),
   setSpeaker: (sp) => store.set({ speaker: sp }),
-  processTalk: () => void processTalk(),
+  processTalk: () => void conversation.writeUp(),
   readBack: () => void runReadBack(),
   answer: (a) => pendingAnswer?.(a),
   skipReadBack: () => skipReadBack(),
@@ -155,14 +132,9 @@ const handlers: Handlers = {
 
 const render = createRenderer({ boxes, dock, handlers, qr: () => qrDataUrl });
 
-$("#talk-process").addEventListener("click", () => void processTalk());
+$("#talk-process").addEventListener("click", () => void conversation.writeUp());
 store.subscribe(render);
-let savedWrittenUp = store.get().processedSegments;
-store.subscribe((s) => {
-  if (s.processedSegments === savedWrittenUp) return;
-  savedWrittenUp = s.processedSegments;
-  setPref(writtenUpKey, String(savedWrittenUp)); // storage blocked: a reload falls back to the note
-});
+keepWrittenUp(store, visitId);
 render(store.get());
 document.getElementById("consult")?.setAttribute("aria-busy", "false");
 goto(store.get().stage);
@@ -274,244 +246,13 @@ function cancelReadBack(): void {
   stopSpeaking();
 }
 
-function addSegment(seg: Segment, confidence: number | null = null): void {
-  const s = store.get();
-  store.set({ segments: [...s.segments, seg] });
-  void api("POST", `/visits/${s.visit.id}/segments`, [
-    {
-      stage: "talk",
-      speaker: seg.speaker,
-      lang: seg.lang,
-      text: seg.text,
-      english: seg.english ?? null, // kept, so a reload shows it again (BUG-022)
-      source:
-        seg.source === "scripted" ||
-        seg.source === "wispr" ||
-        seg.source === "typed" ||
-        seg.source === "cloud"
-          ? seg.source
-          : "webspeech",
-      confidence,
-      at: seg.at,
-    },
-  ]).catch(() => undefined);
-  const list = document.getElementById("transcript");
-  list?.lastElementChild?.scrollIntoView({ block: "nearest" });
-}
-
-function onTalkText(text: string, source: DictationSource): void {
-  const cmd = parseCommand(text, "conversation");
-  if (cmd) return void runCommand(cmd);
-  if (!store.get().visit.consent?.given) {
-    boxes.talk.textarea.value = text; // keep what was typed
-    needConsent();
-    return;
-  }
-  for (const line of text
-    .split(/\n+/)
-    .map((l) => l.trim())
-    .filter(Boolean)) {
-    const m = /^(dr|doctor|pt|patient)\s*[:-]\s*(.*)$/i.exec(line);
-    addSegment({
-      speaker: m ? (/^d/i.test(m[1]!) ? "doctor" : "patient") : store.get().speaker,
-      lang: patientLang(),
-      text: m ? m[2]! : line,
-      at: new Date().toISOString(),
-      source,
-    });
-  }
-}
-
-async function processTalk(): Promise<void> {
-  const s = store.get();
-  const from = s.processedSegments;
-  const upTo = s.segments.length;
-  const fresh = s.segments.slice(from, upTo);
-  if (!fresh.length) {
-    toast("Nothing new to write up yet — record or dictate the conversation first.");
-    return;
-  }
-  // Marked as written up at once, so a second tap can't send the same lines twice. A failed
-  // write-up gives its lines back, so "Write it up now" can retry them (BUG-021).
-  store.set({ processedSegments: upTo });
-  const blocks = fresh.map((x) =>
-    renderTranscript([{ speaker: x.speaker, lang: x.lang, text: x.text, english: x.english }]),
-  );
-  const source = cfg.sttProvider === "cloud" ? "cloud" : "webspeech";
-  let done = from;
-  for (const w of transcriptWindows(blocks)) {
-    if (!(await structure("qa", w.text, source))) break;
-    done = from + w.end;
-  }
-  if (done < upTo && store.get().processedSegments === upTo) store.set({ processedSegments: done });
-}
-
-async function onDictation(stage: DictStage, text: string, source: DictationSource): Promise<void> {
-  const cmd = parseCommand(text, "dictation");
-  if (cmd) {
-    await runCommand(cmd);
-    return;
-  }
-  let targets: StageName[] = STAGE_TO_LLM[stage];
-  let body = text;
-  const prefix =
-    /^\s*(findings?|examination|o\/e|diagnosis|dx|rx|plan|test|tests|nurse|advice|follow[- ]?up)\s*[:-]\s*/i.exec(
-      text,
-    );
-  if (prefix) {
-    const p = prefix[1]!.toLowerCase();
-    if (/^(finding|examination|o\/e)/.test(p)) {
-      targets = ["findings"];
-      body = text.slice(prefix[0].length);
-    } else if (/^(diagnosis|dx)/.test(p)) {
-      targets = ["diagnosis"];
-      body = text.slice(prefix[0].length);
-    } else targets = ["plan"];
-  }
-  await structureMany(targets, body, source);
-}
-
-function quickRules(stage: StageName, text: string) {
-  if (stage === "plan") return parsePlan(text);
-  if (stage === "findings") return parseFindings(splitFindingsAndDiagnosis(text).findings);
-  return parseDiagnosis(splitFindingsAndDiagnosis(text).diagnosis);
-}
-
-function structure(stage: StageName, text: string, source: DictationSource | "webspeech"): Promise<boolean> {
-  return structureMany([stage], text, source);
-}
-
-const structureQueue = createStructureQueue();
-let structuring = 0;
-
-/**
- * Sends one dictation to one or more stages in parallel. Results are applied in the order the
- * dictations were given, onto the note as it is then (BUG-020). Resolves true when filed.
- */
-async function structureMany(
-  stages: StageName[],
-  text: string,
-  source: DictationSource | "webspeech",
-): Promise<boolean> {
-  if (!edits.editable()) return false;
-  const s = store.get();
-  const patient = { allergies: s.patient.allergies };
-  // Live mode shows the quick rules drafts at once. Their ids are kept, so the real result (or an
-  // error) takes back exactly these drafts and nothing else.
-  const quickIds = new Set<string>();
-  if (cfg.llmMode === "live" && !stages.includes("qa")) {
-    let quick = s.note;
-    for (const st of stages) {
-      const patch = toPatch(st, quickRules(st, text), "rules", () => crypto.randomUUID(), patient, quick);
-      // Vitals have no id to take back, so they wait for the real result.
-      if (patch.stage === "findings") patch.vitals = {};
-      const r = applyPatch(quick, patch, patient);
-      quick = r.note;
-      for (const a of r.added) quickIds.add(a.id);
-    }
-    store.setNote(quick, { save: false });
-  }
-  structuring++;
-  dock.setState(
-    "processing",
-    stages.includes("qa") ? "Writing up the conversation…" : "Filing what you said…",
-    "",
-  );
-  const request = Promise.all(
-    stages.map((stage) =>
-      api<StageResponse>(
-        "POST",
-        "/ai/structure",
-        { visitId: s.visit.id, stage, text, source },
-        { timeoutMs: AI_TIMEOUT_MS },
-      ),
-    ),
-  );
-  try {
-    return await structureQueue.run(
-      request,
-      (results) => applyResults(results, quickIds, patient),
-      (err) => {
-        if (quickIds.size) store.setNote(removeIds(store.get().note, quickIds));
-        if (err instanceof ApiErr && err.code === "consent_required") needConsent();
-        else
-          toast(err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not process that. Try again.", {
-            tone: "danger",
-          });
-      },
-    );
-  } finally {
-    structuring--;
-    if (!structuring)
-      dock.setState(voice.micOpen() ? "listening" : "idle", dock.label(store.get().stage), "");
-  }
-}
-
-function applyResults(
-  results: StageResponse[],
-  quickIds: Set<string>,
-  patient: { allergies: string[] },
-): void {
-  if (store.get().locked) {
-    toast("This consultation was confirmed, so that dictation was not filed.", { tone: "warn" });
-    return;
-  }
-  const base = removeIds(store.get().note, quickIds);
-  let note = base;
-  const added: { section: string; id: string }[] = [];
-  const updated: string[] = [];
-  for (const res of results) {
-    const r = applyPatch(note, res.patch, patient);
-    note = r.note;
-    added.push(...r.added);
-    updated.push(...r.updated);
-  }
-  edits.rememberUndo(base);
-  store.setNote(note);
-  for (const a of added) addedLog.push(a.section, a.id);
-  store.ui({ highlight: new Set([...added.map((a) => a.id), ...updated]) });
-  const sections = [...new Set(added.map((a) => sectionLabel(a.section)))];
-  const warnings = [...new Set(results.flatMap((r) => r.warnings))];
-  const msg =
-    updated.length && !added.length
-      ? "Updated the existing medicine row"
-      : sections.length
-        ? `Filed under ${sections.join(" · ")}`
-        : "Nothing new recognised — check the wording.";
-  toast(
-    `${msg}${results.some((r) => r.mode === "rules") ? " (Rules mode)" : ""}${warnings.length ? ` · ${warnings.join("; ")}` : ""}`,
-    {
-      tone: sections.length || updated.length ? "info" : "warn",
-      action: sections.length ? { label: "Undo", run: () => edits.undo() } : undefined,
-    },
-  );
-}
-
-function sectionLabel(section: string): string {
-  return (
-    {
-      conversation: "Conversation",
-      qa: "Q&A summary",
-      vitals: "Vitals",
-      exam: "Examination",
-      diagnosis: "Diagnosis",
-      rx: "Prescription",
-      investigations: "Investigations",
-      nursing: "Nursing",
-      advice: "Advice",
-      followUp: "Follow-up",
-      referral: "Referral",
-    }[section] ?? section
-  );
-}
-
 async function runCommand(cmd: CommandIntent): Promise<void> {
   const s = store.get();
   audit("command", { intent: cmd.intent });
   switch (cmd.intent) {
     case "next": {
       const next = adjacentStage(s.stage, 1); // the tab the doctor was on, before the write-up
-      if (s.stage === "talk" && s.segments.length > s.processedSegments) await processTalk();
+      if (s.stage === "talk" && s.segments.length > s.processedSegments) await conversation.writeUp();
       if (next) goto(next);
       break;
     }
@@ -801,7 +542,7 @@ async function runReadBack(): Promise<void> {
         dock.setState("idle", dock.label("review"), "");
         if (signal.aborted) return;
         if (said) {
-          await structure("plan", `${rx.generic ?? rx.drugSpoken} ${said}`, "webspeech");
+          await filing.structure("plan", `${rx.generic ?? rx.drugSpoken} ${said}`, "webspeech");
           continue;
         }
         store.ui({
