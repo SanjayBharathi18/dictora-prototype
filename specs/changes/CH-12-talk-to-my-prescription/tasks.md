@@ -42,7 +42,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: offer → yes → warned saved copy (zero keys); live path with fake fetch + LLM keeps only grounded
     sentences and sends only the term. · Satisfies: R5.1–R5.4
 
-- [ ] **T7 — Doctor inbox API**
+- [x] **T7 — Doctor inbox API**
   - Files: `server/patient/inbox.ts`, routes, tests
   - Done when: list, count, preview (zero keys: note; keys: translation + back-translation), reply with token,
     seen; 401 without a doctor; 404 for another doctor's item. · Satisfies: R6.1–R6.3
@@ -97,3 +97,6 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   (5 s timeout, cached a day), an LLM summary kept sentence by sentence against the fetched text, then translated
   under the checks; zero keys or MedlinePlus down: the saved copy with the fixed title in her language, the English
   text with a note, and the credit in the text and the source.
+- 2026-12-11 — T7 done: the inbox API (new alerts, open questions, the rest), count, preview (translation and
+  back-translation with keys; English only with zero keys) with an HMAC token, reply (409 `preview_stale` when the
+  text or translation changed; English alone needs no token), seen; 401 without a doctor, 404 for another's row.

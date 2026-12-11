@@ -1,16 +1,20 @@
 import { Hono, type Context } from "hono";
 import { ApiError, body, deadline, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
-import { requireAccess } from "../auth/guard.ts";
+import { requireAccess, requireDoctor } from "../auth/guard.ts";
 import { createAccounts } from "../platform/accounts.ts";
 import { createAssistant, type Asker } from "../patient/assistant.ts";
 import { createEducation } from "../patient/education.ts";
+import { createInbox } from "../patient/inbox.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import {
   AskInput,
   EducationInput,
   FeelingInput,
+  ReplyInput,
+  ReplyPreviewInput,
   type AskReply,
+  type InboxResponse,
   type RepliesResponse,
   type ThreadResponse,
 } from "../../shared/schemas/patient.ts";
@@ -19,6 +23,8 @@ import {
 const ASK_MS = 45_000;
 /** MedlinePlus (5 s), the summary and its translation. */
 const EDUCATION_MS = 35_000;
+/** A translation and its back-translation. */
+const PREVIEW_MS = 30_000;
 
 /**
  * CH-12 (P2 · talk to my prescription): her questions to the assistant, and the doctor inbox. Every
@@ -29,6 +35,7 @@ export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {
   const accounts = createAccounts(d.db);
   const assistant = createAssistant(d);
   const education = createEducation(d);
+  const inbox = createInbox(d);
 
   /** Who asks, for whom, and the language she reads: `?lang=`, else the account's, else her own. */
   const asker = (c: Context, signal: AbortSignal = c.req.raw.signal): Asker => {
@@ -87,6 +94,37 @@ export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {
     const who = asker(c);
     const input = await body(c, FeelingInput);
     return c.json({ ok: true, id: assistant.feeling(who, input) });
+  });
+
+  // ── The doctor inbox: the signed-in demo doctor's forwards and alerts (401 without one) ──
+  r.get("/doctor/inbox", (c) => {
+    const { doctor } = requireDoctor(c, d);
+    const out: InboxResponse = { items: inbox.list(doctor) };
+    return c.json(out);
+  });
+
+  r.get("/doctor/inbox/count", (c) => {
+    const { doctor } = requireDoctor(c, d);
+    return c.json({ open: inbox.count(doctor) });
+  });
+
+  r.post("/doctor/inbox/:id/preview", async (c) => {
+    const { doctor } = requireDoctor(c, d);
+    const input = await body(c, ReplyPreviewInput);
+    limits.ai(c);
+    return c.json(await inbox.preview(doctor, c.req.param("id"), input.text, deadline(c, PREVIEW_MS)));
+  });
+
+  r.post("/doctor/inbox/:id/reply", async (c) => {
+    const { doctor } = requireDoctor(c, d);
+    const input = await body(c, ReplyInput);
+    return c.json({ item: inbox.reply(doctor, c.req.param("id"), input) });
+  });
+
+  r.post("/doctor/inbox/:id/seen", (c) => {
+    const { doctor } = requireDoctor(c, d);
+    inbox.seen(doctor, c.req.param("id"));
+    return c.json({ ok: true });
   });
 
   return r;

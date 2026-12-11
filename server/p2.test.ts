@@ -635,3 +635,168 @@ test("CH-12.T6 MedlinePlus slow or down: the saved copy, labelled saved", async 
   assert.ok(out[0]!.text.includes("Deep vein thrombosis, or DVT, is a blood clot"));
   assert.ok(!out[0]!.text.includes(t("p2.say.inEnglish", "en-IN")), "no 'in English' note for English");
 });
+
+async function doctor(s: Setup, doctorId: string): Promise<Browser> {
+  const b = s.browser();
+  const res = await b.call("POST", "/api/auth/doctor", { doctorId });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  return b;
+}
+
+test("CH-12.T7 the inbox needs a signed-in doctor (401), and shows only rows addressed to them (404)", async () => {
+  const s = setup();
+  const anon = s.browser();
+  assert.equal((await anon.call("GET", "/api/doctor/inbox")).status, 401);
+  assert.equal((await anon.call("GET", "/api/doctor/inbox/count")).status, 401);
+  assert.equal((await anon.call("POST", "/api/doctor/inbox/x/preview", { text: "hi" })).status, 401);
+  const b = await meenakshi(s);
+  const asked = await b.call("POST", `${ASK}?lang=en-IN`, {
+    text: "Can I take my old pain tablet?",
+    method: "typed",
+  });
+  const fwd = createThread(s.db).children(asked.json.question.id, "forward")[0]!;
+  const vikram = await doctor(s, VIKRAM.id);
+  assert.deepEqual((await vikram.call("GET", "/api/doctor/inbox")).json.items, []);
+  assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 0);
+  assert.equal(
+    (await vikram.call("POST", `/api/doctor/inbox/${fwd.id}/preview`, { text: "No." })).status,
+    404,
+  );
+  const reply = { text: "No.", source: "typed", translated: null, backTranslation: null, token: null };
+  assert.equal((await vikram.call("POST", `/api/doctor/inbox/${fwd.id}/reply`, reply)).status, 404);
+  assert.equal(
+    (await vikram.call("POST", `/api/doctor/inbox/${asked.json.question.id}/seen`, {})).status,
+    404,
+  );
+});
+
+test("CH-12.T7 demo checks 2 and 3: the forward in Dr Ananya's inbox; she replies by typing; Meenakshi sees it", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  await b.call("POST", `${ASK}?lang=en-IN`, { text: "Can I take my old pain tablet?", method: "typed" });
+  const ananya = await doctor(s, "d-default");
+  assert.equal((await ananya.call("GET", "/api/doctor/inbox/count")).json.open, 1);
+  const { items } = (await ananya.call("GET", "/api/doctor/inbox")).json;
+  assert.equal(items.length, 1);
+  const item = items[0];
+  assert.equal(item.kind, "forward");
+  assert.equal(item.status, "open");
+  assert.equal(item.patient.name, "Meenakshi Sundaram");
+  assert.equal(item.patient.language, "ta-IN");
+  assert.equal(item.askedBy, null);
+  assert.equal(item.text, "Can I take my old pain tablet?");
+  assert.equal(item.english, "Can I take my old pain tablet?");
+  assert.equal(item.quotes[0].itemId, "m1-advice-diclofenac");
+  assert.equal(item.quotes[0].quote, "Please stop the diclofenac; it is causing the stomach burning");
+
+  const text = "Please do not take diclofenac. Take paracetamol 650 only when the pain is bad.";
+  const preview = await ananya.call("POST", `/api/doctor/inbox/${item.id}/preview`, { text });
+  assert.equal(preview.status, 200);
+  assert.deepEqual(
+    { ...preview.json, token: typeof preview.json.token },
+    { lang: "ta-IN", translated: null, backTranslation: null, mode: "none", token: "string" },
+    "zero keys: English only",
+  );
+  const sent = await ananya.call("POST", `/api/doctor/inbox/${item.id}/reply`, {
+    text,
+    source: "typed",
+    translated: null,
+    backTranslation: null,
+    token: preview.json.token,
+  });
+  assert.equal(sent.status, 200, JSON.stringify(sent.json));
+  assert.equal(sent.json.item.status, "replied");
+  assert.equal(sent.json.item.replies[0].text, text);
+  assert.equal(sent.json.item.replies[0].mode, "none");
+  assert.equal((await ananya.call("GET", "/api/doctor/inbox/count")).json.open, 0);
+  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_reply'"), 1);
+
+  const mine = await b.call("GET", `/api/me/patients/${PID}/thread`);
+  assert.equal(mine.json.unseenReplies, 1);
+  const r = mine.json.messages.find((m: { kind: string }) => m.kind === "reply");
+  assert.equal(r.text, text);
+  assert.equal(r.translated, null);
+  assert.equal(r.doctor.name, s.cfg.DOCTOR_NAME);
+  assert.equal(r.sources[0].type, "doctor");
+  assert.equal((await b.call("POST", `/api/me/patients/${PID}/thread/${r.id}/seen`, {})).status, 200);
+  assert.equal((await b.call("GET", `/api/me/patients/${PID}/thread`)).json.unseenReplies, 0);
+  assert.equal((await b.call("POST", `/api/me/patients/${PID}/thread/${item.id}/seen`, {})).status, 404);
+});
+
+test("CH-12.T7 with keys: translation and back-translation in the preview; she gets exactly what was previewed", async () => {
+  const f = fakes({
+    translate: (text, from, to) =>
+      from === "en-IN" && to === "ta-IN"
+        ? "diclofenac வேண்டாம். வலி அதிகமாக இருந்தால் மட்டும் paracetamol 650 எடுங்கள்."
+        : from === "ta-IN" && to === "en-IN"
+          ? "Don't take diclofenac. Take paracetamol 650 only if the pain is severe."
+          : text,
+  });
+  const s = setup({ speech: f.speech });
+  const b = await meenakshi(s);
+  await b.call("POST", `${ASK}?lang=en-IN`, { text: "Can I take my old pain tablet?", method: "typed" });
+  const ananya = await doctor(s, "d-default");
+  const [item] = (await ananya.call("GET", "/api/doctor/inbox")).json.items;
+  const text = "Please do not take diclofenac. Take paracetamol 650 only when the pain is bad.";
+  const p = (await ananya.call("POST", `/api/doctor/inbox/${item.id}/preview`, { text })).json;
+  assert.equal(p.mode, "live");
+  assert.match(p.translated, /paracetamol 650/);
+  assert.equal(p.backTranslation, "Don't take diclofenac. Take paracetamol 650 only if the pain is severe.");
+  const base = { text, source: "wispr", translated: p.translated, backTranslation: p.backTranslation };
+  const stale = await ananya.call("POST", `/api/doctor/inbox/${item.id}/reply`, {
+    ...base,
+    translated: p.translated.replace("650", "1000"),
+    token: p.token,
+  });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.json.error.code, "preview_stale");
+  const changed = await ananya.call("POST", `/api/doctor/inbox/${item.id}/reply`, {
+    ...base,
+    text: `${text} Rest.`,
+    token: p.token,
+  });
+  assert.equal(changed.status, 409, "the English changed after the preview");
+  const noToken = await ananya.call("POST", `/api/doctor/inbox/${item.id}/reply`, { ...base, token: null });
+  assert.equal(noToken.status, 409);
+  const ok = await ananya.call("POST", `/api/doctor/inbox/${item.id}/reply`, { ...base, token: p.token });
+  assert.equal(ok.status, 200);
+  const reply = (await b.call("GET", `/api/me/patients/${PID}/thread`)).json.messages.find(
+    (m: { kind: string }) => m.kind === "reply",
+  );
+  assert.equal(reply.translated, p.translated);
+  assert.equal(reply.mode, "live");
+  assert.equal(reply.lang, "ta-IN");
+});
+
+test("CH-12.T7 alerts come first, are marked seen, and say who asked", async () => {
+  const s = setup();
+  const k = s.browser();
+  await signIn(k, KARTHIK.phone);
+  await k.call("POST", ASK, { text: "When is her next visit?", method: "typed" });
+  await k.call("POST", ASK, { text: "Can she stop the BP tablet?", method: "typed" });
+  const b = await meenakshi(s);
+  await b.call("POST", ASK, { text: "நெஞ்சு வலிக்குது", method: "voice" });
+  const ananya = await doctor(s, "d-default");
+  const { items } = (await ananya.call("GET", "/api/doctor/inbox")).json;
+  assert.deepEqual(
+    items.map((i: { kind: string; status: string }) => [i.kind, i.status]),
+    [
+      ["alert", "new"],
+      ["forward", "open"],
+    ],
+  );
+  assert.equal(items[0].emergency, "chest_pain");
+  assert.equal(items[0].english, null, "zero keys: not translated");
+  assert.equal(items[1].askedBy, "son");
+  assert.equal((await ananya.call("GET", "/api/doctor/inbox/count")).json.open, 2);
+  assert.equal((await ananya.call("POST", `/api/doctor/inbox/${items[0].id}/seen`, {})).status, 200);
+  assert.equal((await ananya.call("GET", "/api/doctor/inbox/count")).json.open, 1);
+  const again = (await ananya.call("GET", "/api/doctor/inbox")).json.items;
+  assert.deepEqual(
+    again.map((i: { kind: string; status: string }) => [i.kind, i.status]),
+    [
+      ["forward", "open"],
+      ["alert", "seen"],
+    ],
+  );
+});
