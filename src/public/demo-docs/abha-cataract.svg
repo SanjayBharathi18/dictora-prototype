@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="490" viewBox="0 0 760 490" font-family="Arial, Helvetica, sans-serif" fill="black">
+<title>Discharge summary: cataract surgery, right eye (demo)</title>
+<rect width="760" height="490" fill="white" stroke="lightgray"/>
+<text x="40" y="56" font-size="24" font-weight="bold">Thamarai Eye Hospital, Chennai</text>
+<text x="720" y="40" font-size="14" font-weight="bold" fill="firebrick" text-anchor="end">DEMO · fictional</text>
+<text x="40" y="80" font-size="14" fill="dimgray">Anna Nagar, Chennai (fictional)</text>
+<text x="40" y="114" font-size="18" font-weight="bold" letter-spacing="2">DISCHARGE SUMMARY</text>
+<line x1="40" y1="128" x2="720" y2="128" stroke="dimgray" stroke-width="1"/>
+<text x="40" y="158" font-size="15">Patient: Meenakshi Sundaram, 65 F</text>
+<text x="40" y="180" font-size="15">Date: 15 Mar 2019</text>
+<text x="40" y="228" font-size="15">Admitted: 14 Mar 2019 · Discharged: 15 Mar 2019</text>
+<text x="40" y="260" font-size="15">Diagnosis: Age-related cataract, right eye</text>
+<text x="40" y="292" font-size="15">Procedure: Phacoemulsification with foldable IOL implantation, right eye, on 14 Mar</text>
+<text x="40" y="314" font-size="15">2019</text>
+<text x="40" y="346" font-size="15">Anaesthesia: topical</text>
+<text x="40" y="378" font-size="15">Condition at discharge: stable, right eye quiet</text>
+<text x="40" y="424" font-size="15" font-style="italic">Dr R. Venkatesan, MS (Ophthalmology)</text>
+<text x="40" y="460" font-size="12" fill="firebrick">Fictional document made for the Dictora demo. Not a real report.</text>
+</svg>

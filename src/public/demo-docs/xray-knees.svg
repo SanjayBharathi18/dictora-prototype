@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="640" viewBox="0 0 760 640" font-family="Arial, Helvetica, sans-serif" fill="black">
+<title>X-ray report, both knees (demo)</title>
+<rect width="760" height="640" fill="white" stroke="lightgray"/>
+<text x="40" y="56" font-size="24" font-weight="bold">Tulasi Imaging Centre</text>
+<text x="720" y="40" font-size="14" font-weight="bold" fill="firebrick" text-anchor="end">DEMO · fictional</text>
+<text x="40" y="80" font-size="14" fill="dimgray">11th Main Road, Jayanagar, Bengaluru (fictional)</text>
+<text x="40" y="114" font-size="18" font-weight="bold" letter-spacing="2">RADIOLOGY REPORT</text>
+<line x1="40" y1="128" x2="720" y2="128" stroke="dimgray" stroke-width="1"/>
+<text x="40" y="158" font-size="15">Patient: Meenakshi Sundaram, 72 F</text>
+<text x="40" y="180" font-size="15">Date: 17 Sep 2026</text>
+<text x="40" y="228" font-size="15">Study: X-ray both knees, standing AP and lateral views</text>
+<text x="40" y="260" font-size="15">Referred by: Dr Ananya Rao, City District Hospital</text>
+<text x="40" y="292" font-size="15" font-weight="bold">FINDINGS</text>
+<text x="40" y="324" font-size="15">Right knee: marked narrowing of the medial, lateral and patellofemoral joint spaces,</text>
+<text x="40" y="346" font-size="15">with large osteophytes and subchondral sclerosis. Varus alignment.</text>
+<text x="40" y="378" font-size="15">Left knee: moderate narrowing of the medial joint space with osteophytes. Lateral</text>
+<text x="40" y="400" font-size="15">and patellofemoral compartments relatively preserved.</text>
+<text x="40" y="432" font-size="15">No fracture or dislocation. Soft tissues unremarkable.</text>
+<text x="40" y="464" font-size="15" font-weight="bold">IMPRESSION</text>
+<text x="40" y="496" font-size="15">1. Severe tricompartmental osteoarthritis, right knee (Kellgren-Lawrence grade IV).</text>
+<text x="40" y="528" font-size="15">2. Moderate osteoarthritis, left knee (KL grade II-III).</text>
+<text x="40" y="574" font-size="15" font-style="italic">Dr Priya Iyer, MD (Radiodiagnosis)</text>
+<text x="40" y="610" font-size="12" fill="firebrick">Fictional document made for the Dictora demo. Not a real report.</text>
+</svg>

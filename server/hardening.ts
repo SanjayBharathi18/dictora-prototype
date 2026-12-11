@@ -16,6 +16,8 @@ export function bodyLimitFor(method: string, path: string): number | null {
   if (path === AUDIO_PATH) return 2_000_000; // the same as MAX_AUDIO_BYTES in routes/speech.ts
   if (method === "PUT" && /^\/api\/visits\/[^/]+\/note$/.test(path)) return 512 * KB;
   if (path.startsWith("/api/ai/") || /^\/api\/visits\/[^/]+\/segments$/.test(path)) return 256 * KB;
+  // CH-11: a 6 MB photo or PDF as base64 in JSON (MAX_UPLOAD_BASE64 in shared/schemas/sources.ts).
+  if (method === "POST" && /^\/api\/me\/patients\/[^/]+\/uploads$/.test(path)) return 8 * 1024 * KB;
   return 64 * KB;
 }
 

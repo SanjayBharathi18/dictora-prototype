@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="468" viewBox="0 0 760 468" font-family="Arial, Helvetica, sans-serif" fill="black">
+<title>Prescription, Sri Lakshmi Clinic (demo)</title>
+<rect width="760" height="468" fill="white" stroke="lightgray"/>
+<text x="40" y="56" font-size="24" font-weight="bold">Sri Lakshmi Clinic</text>
+<text x="720" y="40" font-size="14" font-weight="bold" fill="firebrick" text-anchor="end">DEMO · fictional</text>
+<text x="40" y="80" font-size="14" fill="dimgray">Gandhi Bazaar, Basavanagudi, Bengaluru (fictional)</text>
+<text x="40" y="114" font-size="18" font-weight="bold" letter-spacing="2">PRESCRIPTION</text>
+<line x1="40" y1="128" x2="720" y2="128" stroke="dimgray" stroke-width="1"/>
+<text x="40" y="158" font-size="15">Patient: Meenakshi Sundaram, 71 F</text>
+<text x="40" y="180" font-size="15">Date: 14 Jun 2025</text>
+<text x="40" y="228" font-size="15">C/o: pain in both knees, 3 weeks</text>
+<text x="40" y="260" font-size="15" font-weight="bold">RX</text>
+<text x="40" y="292" font-size="15">1. Tab. Diclofenac 50 mg, 1 tablet twice a day (BD) after food, for 10 days</text>
+<text x="40" y="324" font-size="15">Advice: hot fomentation to both knees</text>
+<text x="40" y="356" font-size="15">Review if the pain continues.</text>
+<text x="40" y="402" font-size="15" font-style="italic">Dr S. Raghavan, MBBS</text>
+<text x="40" y="438" font-size="12" fill="firebrick">Fictional document made for the Dictora demo. Not a real report.</text>
+</svg>
