@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { emptyNote, type ConsultationNote, type DiagnosisItem, type RxItem } from "../schemas/note.ts";
+import type { ConsultationNote, RxItem } from "../schemas/note.ts";
 import type { LangCode } from "../schemas/api.ts";
-import type { DemoLine } from "./meenakshi.ts";
+import { dx, lines, note, said, type DemoLine } from "./notes.ts";
 
 /**
  * The knee journey after the GP visits (CH-16, platform.md §5): the "After surgery" demo step adds Dr Vikram
@@ -69,24 +69,11 @@ export type JourneyVisit = {
   transcript: DemoLine[];
 };
 
-const base = (id: string, sourceText: string) => ({
-  id,
-  sourceText,
-  provenance: "doctor" as const,
-  flags: [],
-});
-
-const dx = (id: string, sourceText: string, text: string, kind: DiagnosisItem["kind"]): DiagnosisItem => ({
-  ...base(id, sourceText),
-  text,
-  kind,
-});
-
 type RxFields = Pick<RxItem, "generic" | "formularyId" | "strength" | "frequency" | "pattern" | "timing"> &
   Partial<Pick<RxItem, "durationValue" | "durationUnit" | "instructions" | "overrides">>;
 
 const rx = (id: string, sourceText: string, f: RxFields): RxItem => ({
-  ...base(id, sourceText),
+  ...said(id, sourceText),
   drugSpoken: f.generic!,
   brand: null,
   form: "tablet",
@@ -99,31 +86,6 @@ const rx = (id: string, sourceText: string, f: RxFields): RxItem => ({
   overrides: [],
   ...f,
 });
-
-const lines = (...l: [DemoLine["stage"], DemoLine["speaker"], string, string?][]): DemoLine[] =>
-  l.map(([stage, speaker, text, english], i) => ({
-    stage,
-    speaker,
-    lang: speaker === "patient" ? "ta-IN" : "en-IN",
-    text,
-    english: english ?? null,
-    atSec: 20 + i * 45,
-  }));
-
-function note(id: string, l: DemoLine[], fill: (n: ConsultationNote) => void): ConsultationNote {
-  const n = emptyNote();
-  n.conversation = l
-    .filter((x) => x.stage === "qa")
-    .map((x, i) => ({
-      ...base(`${id}-turn-${i + 1}`, x.text),
-      speaker: x.speaker,
-      english: x.english ?? x.text,
-      original: x.text,
-      originalLang: x.lang,
-    }));
-  fill(n);
-  return n;
-}
 
 const TAMIL_YES = { language: "ta-IN" as const, transcript: "ஆமாம்" };
 
@@ -182,16 +144,16 @@ export const PLANNING_VISIT: JourneyVisit = {
     ];
     n.plan.advice = [
       {
-        ...base("j-plan-advice-tkr", "I advise a right total knee replacement"),
+        ...said("j-plan-advice-tkr", "I advise a right total knee replacement"),
         text: "Right total knee replacement",
       },
       {
-        ...base("j-plan-advice-physio", "Physiotherapy before surgery"),
+        ...said("j-plan-advice-physio", "Physiotherapy before surgery"),
         text: "Physiotherapy before surgery",
       },
     ];
     n.plan.followUp = {
-      ...base("j-plan-followup", "We will admit you next week"),
+      ...said("j-plan-followup", "We will admit you next week"),
       afterValue: 1,
       afterUnit: "weeks",
       condition: "Admission for the knee replacement",
@@ -342,11 +304,11 @@ export const DISCHARGE_VISIT: JourneyVisit = {
     ];
     n.plan.advice = [
       {
-        ...base("j-dis-advice-physio", "Physiotherapy every day, and walk with the walker"),
+        ...said("j-dis-advice-physio", "Physiotherapy every day, and walk with the walker"),
         text: "Physiotherapy and walking with a walker every day.",
       },
       {
-        ...base(
+        ...said(
           "j-dis-advice-watch",
           "If your calf swells or you feel breathless, come to the hospital at once",
         ),
@@ -354,7 +316,7 @@ export const DISCHARGE_VISIT: JourneyVisit = {
       },
     ];
     n.plan.followUp = {
-      ...base("j-dis-followup", "See me after 2 weeks"),
+      ...said("j-dis-followup", "See me after 2 weeks"),
       afterValue: 2,
       afterUnit: "weeks",
       condition: null,

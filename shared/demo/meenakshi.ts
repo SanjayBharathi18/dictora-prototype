@@ -1,5 +1,6 @@
-import { emptyNote, type ConsultationNote, type DiagnosisItem, type RxItem } from "../schemas/note.ts";
+import type { ConsultationNote, RxItem } from "../schemas/note.ts";
 import type { LangCode, PatientInput } from "../schemas/api.ts";
+import { dx, lines, note, said, type DemoLine } from "./notes.ts";
 
 /**
  * The platform demo story (CH-09.R7, platform.md §5): Meenakshi Sundaram, 72, speaks Tamil and lives in
@@ -84,17 +85,6 @@ export const KARTHIK: {
   consent: { given: true, method: "voice", transcript: "ஆமாம்", language: "ta-IN" },
 };
 
-/** One line of a visit's conversation; `atSec` counts from the start of the visit. */
-export type DemoLine = {
-  stage: "qa" | "findings" | "diagnosis" | "plan";
-  speaker: "doctor" | "patient";
-  lang: LangCode;
-  text: string;
-  /** The English of a line said in Tamil. */
-  english: string | null;
-  atSec: number;
-};
-
 export type DemoVisit = {
   id: string;
   /** Before the day the seed runs: about 120, 90 and 60 days (August, September, October 2026). */
@@ -106,24 +96,11 @@ export type DemoVisit = {
   transcript: DemoLine[];
 };
 
-const base = (id: string, sourceText: string) => ({
-  id,
-  sourceText,
-  provenance: "doctor" as const,
-  flags: [],
-});
-
-const dx = (id: string, sourceText: string, text: string, kind: DiagnosisItem["kind"]): DiagnosisItem => ({
-  ...base(id, sourceText),
-  text,
-  kind,
-});
-
 type RxFields = Pick<RxItem, "generic" | "strength" | "frequency" | "pattern" | "timing"> &
   Partial<Pick<RxItem, "dose" | "durationValue" | "durationUnit" | "instructions">>;
 
 const rx = (id: string, sourceText: string, f: RxFields): RxItem => ({
-  ...base(id, sourceText),
+  ...said(id, sourceText),
   drugSpoken: f.generic!,
   brand: null,
   formularyId: f.generic!.toLowerCase(),
@@ -137,35 +114,6 @@ const rx = (id: string, sourceText: string, f: RxFields): RxItem => ({
   overrides: [],
   ...f,
 });
-
-const lines = (...l: [DemoLine["stage"], DemoLine["speaker"], string, string?][]): DemoLine[] =>
-  l.map(([stage, speaker, text, english], i) => ({
-    stage,
-    speaker,
-    lang: speaker === "patient" ? "ta-IN" : "en-IN",
-    text,
-    english: english ?? null,
-    atSec: 20 + i * 45,
-  }));
-
-/** The conversation turns of a note, from the visit's lines (stage `qa`). */
-const conversation = (id: string, l: DemoLine[]): ConsultationNote["conversation"] =>
-  l
-    .filter((x) => x.stage === "qa")
-    .map((x, i) => ({
-      ...base(`${id}-turn-${i + 1}`, x.text),
-      speaker: x.speaker,
-      english: x.english ?? x.text,
-      original: x.text,
-      originalLang: x.lang,
-    }));
-
-function note(id: string, l: DemoLine[], fill: (n: ConsultationNote) => void): ConsultationNote {
-  const n = emptyNote();
-  n.conversation = conversation(id, l);
-  fill(n);
-  return n;
-}
 
 // --- Visit 1, August: the knee, and the stomach burning from diclofenac
 const v1Lines = lines(
@@ -305,16 +253,16 @@ export const MEENAKSHI_VISITS: readonly DemoVisit[] = [
       ];
       n.plan.advice = [
         {
-          ...base("m1-advice-diclofenac", "Please stop the diclofenac; it is causing the stomach burning"),
+          ...said("m1-advice-diclofenac", "Please stop the diclofenac; it is causing the stomach burning"),
           text: "Stop diclofenac: it caused the stomach burning.",
         },
         {
-          ...base("m1-advice-exercise", "Do quadriceps exercises twice a day"),
+          ...said("m1-advice-exercise", "Do quadriceps exercises twice a day"),
           text: "Quadriceps exercises twice a day.",
         },
       ];
       n.plan.followUp = {
-        ...base("m1-followup", "come back in 4 weeks"),
+        ...said("m1-followup", "come back in 4 weeks"),
         afterValue: 4,
         afterUnit: "weeks",
         condition: null,
@@ -364,13 +312,13 @@ export const MEENAKSHI_VISITS: readonly DemoVisit[] = [
       ];
       n.plan.advice = [
         {
-          ...base("m2-advice-ankles", "If your ankles swell, tell me"),
+          ...said("m2-advice-ankles", "If your ankles swell, tell me"),
           text: "If your ankles swell, tell the doctor.",
         },
       ];
       n.plan.investigations = [
         {
-          ...base("m2-inv-xray", "Get an X-ray of both knees, standing"),
+          ...said("m2-inv-xray", "Get an X-ray of both knees, standing"),
           name: "X-ray of both knees",
           category: "imaging",
           specifics: "standing",
@@ -378,7 +326,7 @@ export const MEENAKSHI_VISITS: readonly DemoVisit[] = [
         },
       ];
       n.plan.followUp = {
-        ...base("m2-followup", "come back in 4 weeks with the report"),
+        ...said("m2-followup", "come back in 4 weeks with the report"),
         afterValue: 4,
         afterUnit: "weeks",
         condition: null,
@@ -435,7 +383,7 @@ export const MEENAKSHI_VISITS: readonly DemoVisit[] = [
       ];
       n.plan.investigations = [
         {
-          ...base("m3-inv-hba1c", "Get an HbA1c done"),
+          ...said("m3-inv-hba1c", "Get an HbA1c done"),
           name: "HbA1c",
           category: "lab",
           specifics: null,
@@ -443,12 +391,12 @@ export const MEENAKSHI_VISITS: readonly DemoVisit[] = [
         },
       ];
       n.plan.referral = {
-        ...base("m3-referral", "I am referring you to Orthopaedics for an opinion on knee replacement"),
+        ...said("m3-referral", "I am referring you to Orthopaedics for an opinion on knee replacement"),
         to: "Orthopaedics",
         reason: "for opinion on knee replacement",
       };
       n.plan.followUp = {
-        ...base("m3-followup", "See me again after the orthopaedic opinion"),
+        ...said("m3-followup", "See me again after the orthopaedic opinion"),
         afterValue: null,
         afterUnit: null,
         condition: "after the orthopaedic opinion",
