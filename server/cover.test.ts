@@ -341,7 +341,7 @@ test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers w
       ["aadhaar", "missing"],
       ["referral", "have"],
       ["doctor_note", "missing"],
-      ["xray", "missing"],
+      ["xray", "have"], // CH-11 seeds her X-ray report (demo), so the checklist finds it
     ],
   );
   assert.match(res.draft.plain, /Ayushman Vay Vandana card \(PM-JAY, 70\+\), ending 4821 \(demo card\)/);
