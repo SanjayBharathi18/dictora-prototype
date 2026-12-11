@@ -25,6 +25,7 @@ export type ChunkKind =
   | "referral"
   | "follow_up"
   | "mentioned"
+  | "file"
   | "transcript"
   | "item_text"
   | "item_line";
@@ -44,7 +45,8 @@ export type Chunk = {
 };
 
 /** A visit chunk's id: `part` is `cc`, `dx:<id>`, `vitals`, `exam:<id>`, `findings`, `rx:<id>`, `inv:<id>`,
- * `adv:<id>`, `ref`, `fu`, `mentioned`, or `t:<n>` for the n-th transcript line (from 1). */
+ * `adv:<id>`, `ref`, `fu`, `mentioned`, `file` (her file, on her latest visit), or `t:<n>` for the n-th
+ * transcript line (from 1). */
 export const visitChunkId = (visitId: string, part: string): string => `v:${visitId}:${part}`;
 /** An item chunk's id: `part` is `title`, `text:<n>`, or an extracted line's id. */
 export const itemChunkId = (itemId: string, part: string): string => `i:${itemId}:${part}`;
@@ -219,9 +221,36 @@ function itemChunks(it: RecordItem, lang: LangCode): Chunk[] {
   return out;
 }
 
-/** Every chunk of the record, visits (newest first) then items; labels in `lang` (English for the engine). */
+/**
+ * Her file (allergies, long-term conditions), as checked with her latest visible visit: the brief shows it
+ * with that visit, so the ask engine cites it the same way.
+ */
+function fileChunks(record: RecordView, lang: LangCode): Chunk[] {
+  const v = record.visits[0];
+  const p = record.patient;
+  const parts = [
+    p.allergies.length ? `allergies: ${p.allergies.join(", ")}` : "",
+    p.chronic.length ? `long-term conditions: ${p.chronic.join(", ")}` : "",
+  ].filter(Boolean);
+  if (!v || !parts.length) return [];
+  return [
+    {
+      id: visitChunkId(v.id, "file"),
+      sourceKey: "doctor_confirmed",
+      label: sourceLabel("doctor_confirmed", { doctor: v.doctor, date: v.date }, lang).text,
+      date: v.date,
+      doctor: v.doctor,
+      visitId: v.id,
+      kind: "file",
+      text: `On her file: ${parts.join("; ")}.`,
+    },
+  ];
+}
+
+/** Every chunk of the record: her file, visits (newest first), then items; labels in `lang` (English for the engine). */
 export function chunksFor(record: RecordView, lang: LangCode = "en-IN"): Chunk[] {
   return [
+    ...fileChunks(record, lang),
     ...record.visits.flatMap((v) => visitChunks(v, lang)),
     ...record.items.flatMap((i) => itemChunks(i, lang)),
   ];

@@ -8,6 +8,7 @@ import { log } from "../log.ts";
 import { todayIst } from "../db/repos.ts";
 import { EXTRACT_MS, liveLoops } from "../record/extract.ts";
 import { briefSince } from "../record/since.ts";
+import { ASK_MS, askRecord } from "../record/ask.ts";
 import { buildBrief } from "../../shared/record/brief.ts";
 import {
   inlineType,
@@ -30,7 +31,9 @@ import {
   type ShareRow,
 } from "../record/share.ts";
 import type { RecordView } from "../../shared/record/view.ts";
+import type { AskResult } from "../../shared/schemas/ask.ts";
 import {
+  AskQuestion,
   ShareClaim,
   ShareDecision,
   type AccessStatus,
@@ -314,6 +317,27 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     if (!it) throw notInRecord("Record item");
     shares.logView(s.id, "item", it.id);
     return c.json(it);
+  });
+
+  /**
+   * Ask the record (R5): the passages of her visible record that match the question; with an LLM key, an
+   * English answer from those passages only, each sentence with its source, the rest dropped by the
+   * verifier. One AI unit per question (also in Rules mode: it bounds the work per client). The question
+   * is never logged.
+   */
+  r.post("/record-access/:accessId/ask", async (c) => {
+    const s = shareFor(c, d, shares, { approved: true });
+    const q = await body(c, AskQuestion);
+    limits.ai(c);
+    const res: AskResult = await askRecord(d, {
+      patientId: s.patient_id,
+      question: q.question,
+      audience: "doctor",
+      lang: q.lang ?? "en-IN",
+      signal: deadline(c, ASK_MS),
+    });
+    shares.logView(s.id, "ask");
+    return c.json(res);
   });
 
   /** The item's file, read under DATA_DIR only (contracts.md): images and PDFs inline, the rest downloads. */

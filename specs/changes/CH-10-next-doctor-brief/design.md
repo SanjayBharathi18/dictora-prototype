@@ -96,6 +96,22 @@ CREATE TABLE visit_extract (visit_id TEXT NOT NULL REFERENCES visit(id) ON DELET
   a drug suffix, reason after `because|as|due to|:` …) and watch-fors (`if … tell|come back|…`, `watch for`, `come
   back if` …) from note advice and doctor transcript lines only. Live items are merged in, deduped.
 
+## Ask the record (`askRecord`, R5)
+
+- **Chunks:** every note field, prescription row, transcript line and item line of the record the audience may see,
+  plus one "on her file" chunk (allergies, long-term conditions) sourced to her latest visible visit.
+- **Retrieve** (`shared/record/retrieve.ts`, no external service): BM25 over stemmed words; the question's words
+  weigh 1, their concept cluster (English, romanised Hindi and Tamil, Indic script) and drug-class members 0.7, a
+  brand's generic 1; per concept the best term counts, times a coordination factor, ×1.15 for doctor-confirmed
+  chunks. Indic words match on a shared prefix of 3+ letters. Top 6; none when nothing matches.
+- **Live:** the model gets the question and the 6 passages as S1…S6 (`ask.md`) and returns sentences citing
+  `{id, quote}`. **Verify** (`shared/record/verify-answer.ts`): a citation counts only with a given id and a quote
+  grounded in that chunk; a sentence goes without one, or with a number or a drug name its cited chunks don't hold
+  (formulary, her record's drug names, drug endings, and a list of common drugs the formulary lacks). Each kept
+  sentence ends "[doctor, date]" from its first citation. Nothing kept → Rules mode.
+- **Rules mode:** the lead-in "Rules mode: no AI answer. These passages from the record match the question, best
+  first." and the passages, each with its label. Same when the model fails or the 8 s deadline passes.
+
 ## UI and states
 
 - **Her `#/share`:** "Show my code" → QR (SVG data URL) + code + "Valid until" + Cancel. Polls every 3 s while
@@ -147,6 +163,12 @@ CREATE TABLE visit_extract (visit_id TEXT NOT NULL REFERENCES visit(id) ON DELET
 - Status checks while she hasn't answered return nothing of hers and are not logged; from her yes on, every read,
   status included, writes a `share_view` row.
 - A doctor's claim is bound to the doctor id (R1.8): another doctor, or no sign-in, gets 403 `share_other_doctor`.
+
+- Her allergies and long-term conditions become one "on her file" chunk, sourced to her latest visible visit (the
+  doctor who last confirmed her file): the brief's allergy lines and the ask cite the same chunk.
+- The model sees passage ids S1…S6, never chunk ids or visit ids; its own brackets are removed, and the server
+  writes each sentence's "[doctor, date]" from the cited chunk, so a source can't be invented in the text.
+- A question costs one AI unit in both modes (40 per client per minute): it also bounds retrieval work.
 
 ## Docs touched (fold in at merge)
 

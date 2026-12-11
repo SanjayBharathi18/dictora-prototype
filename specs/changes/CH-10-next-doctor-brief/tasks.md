@@ -27,7 +27,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Done when: Meenakshi's brief shows T2DM, HTN, knee OA, amlodipine and metformin, the sulfa allergy, HbA1c
     pending, diclofenac stopped with its reason, the ankle watch, the referral; an upload closes HbA1c.
   - Satisfies: R3.1, R3.2, R4.1–R4.3, R7.2
-- [ ] **T5 — Ask the record**
+- [x] **T5 — Ask the record**
   - Files: `shared/record/retrieve.ts`, `verify-answer.ts` (+ tests), `server/record/ask.ts`,
     `prompts/runtime/platform/ask.md`, route, tests.
   - Done when: "any GI bleed history?" returns the gastritis passages in Rules mode, and a fake LLM's invented
@@ -75,3 +75,7 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   follow-ups; regex for stops and watch-fors; live finds merged), the brief, since last visit, live extraction
   grounded and cached per note version (8 s, AI limit asked first, failures cached 10 min), the brief route.
   A stopped drug's line shows that visit's diagnoses beside it (facts side by side, no inference).
+- 2026-12-11 — T5 done: retrieval (BM25 with concept clusters in English, romanised and Indic script, drug classes
+  and brands), the answer verifier (ids, grounded quotes, numbers, drug names), `askRecord` (S-ids for the model,
+  brackets by the server, 8 s, Rules mode on any failure), `ask.md`, `POST …/ask` (one AI unit, logged as a view,
+  the question never logged). Her allergies and conditions became one cited "on her file" chunk.

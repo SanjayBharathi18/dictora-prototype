@@ -52,7 +52,7 @@ const line = (
 /** Her file (allergies, long-term conditions) is shown with her latest visible visit, where it was checked. */
 function fileSource(record: RecordView, quote: string): BriefSource {
   const v = record.visits[0];
-  if (v) return visitSource(v, quote, null);
+  if (v) return visitSource(v, quote, visitChunkId(v.id, "file"));
   return {
     sourceKey: "doctor_confirmed",
     label: sourceLabel("doctor_confirmed").text,
@@ -148,8 +148,7 @@ function problems(record: RecordView): BriefLine[] {
   for (const it of record.items)
     for (const l of it.extract?.lines ?? [])
       if (l.kind === "diagnosis") add(l.text, itemSource(it, l.text, itemChunkId(it.id, l.id)));
-  for (const c of record.patient.chronic)
-    add(c, fileSource(record, `Long-term condition on her file: ${c}`), { onFile: true });
+  for (const c of record.patient.chronic) add(c, fileSource(record, c), { onFile: true });
 
   return list.map((p, i) => {
     const dates = [...new Set(p.dates)].sort();
@@ -251,8 +250,7 @@ function allergies(record: RecordView): BriefLine[] {
     }
     out.push({ words, line: line(`allergy:${out.length + 1}`, text, source, { detail }) });
   };
-  for (const a of record.patient.allergies)
-    add(a, fileSource(record, `Allergy on her file: ${a}`), "On her file");
+  for (const a of record.patient.allergies) add(a, fileSource(record, a), "On her file");
   for (const v of record.visits)
     for (const a of v.note.mentioned.allergies)
       add(a, visitSource(v, a, visitChunkId(v.id, "mentioned")), `Mentioned ${labelDate(v.date)}`);

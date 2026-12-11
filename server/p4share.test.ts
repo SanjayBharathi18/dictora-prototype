@@ -13,6 +13,8 @@ import { createTries, normalizeCode } from "./record/share.ts";
 import { LlmUnusable } from "./ai/llm.ts";
 import { addDoneVisit, daysAgo } from "./db/seed-helpers.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
+import { askRecord, RULES_LEAD_IN } from "./record/ask.ts";
+import { labelDate } from "../shared/record/provenance.ts";
 
 /** CH-10: sharing her record, the doctor's side and the brief, through the API. */
 
@@ -784,4 +786,213 @@ test("CH-10 helpers: codes as read out, wrong tries in a window", () => {
   now = 1000;
   assert.equal(tries.left("a"), 2, "the window slid");
   assert.equal(tries.size(), 0, "quiet keys are swept");
+});
+
+/** Runs `fn` with console output captured, so a test can check what was logged. */
+async function logged<T>(fn: () => Promise<T>): Promise<{ out: T; text: string }> {
+  const lines: string[] = [];
+  const keep = { log: console.log, error: console.error };
+  console.log = (...a: unknown[]) => void lines.push(a.join(" "));
+  console.error = console.log;
+  try {
+    return { out: await fn(), text: lines.join("\n") };
+  } finally {
+    console.log = keep.log;
+    console.error = keep.error;
+  }
+}
+
+test("CH-10 ask the record in Rules mode: the passages that match, best first, each with its source", async () => {
+  const s = setup();
+  const { her, doc, access, sid } = await approved(s);
+  const { out: a, text } = await logged(() =>
+    doc.call("POST", `${access}/ask`, { question: "any GI bleed history?", lang: "en-IN" }),
+  );
+  assert.equal(a.status, 200, JSON.stringify(a.json));
+  assert.equal(a.json.mode, "rules");
+  assert.equal(a.json.unanswerable, false);
+  assert.equal(a.json.answer, RULES_LEAD_IN);
+  assert.deepEqual(a.json.citations, []);
+  assert.equal(a.json.passages[0].chunkId, "v:v-meenakshi-1:dx:m1-dx-gastritis");
+  assert.equal(a.json.passages[0].text, "Diagnosis (provisional): NSAID-related gastritis.");
+  assert.ok(a.json.passages.some((p: any) => p.text.startsWith("Advice: Stop diclofenac")));
+  assert.ok(a.json.passages.length <= 6);
+  assert.ok(
+    a.json.passages.every(
+      (p: any) => p.label.includes("Dr Ananya Rao") && p.date && p.visitId && p.sourceKey,
+    ),
+  );
+  assert.ok(!text.includes("GI bleed"), "the question is never logged");
+
+  // In Tamil, by voice: the same passages.
+  const ta = await doc.call("POST", `${access}/ask`, {
+    question: "வயிற்றில் ரத்தம் வந்ததா?",
+    lang: "ta-IN",
+  });
+  assert.equal(ta.json.passages[0].chunkId, "v:v-meenakshi-1:dx:m1-dx-gastritis");
+
+  // Nothing in her record speaks to it: unanswerable, no passages.
+  const none = await doc.call("POST", `${access}/ask`, { question: "is she on a blood thinner?" });
+  assert.equal(none.status, 200);
+  assert.equal(none.json.unanswerable, true);
+  assert.deepEqual(none.json.passages, []);
+
+  assert.equal((await doc.call("POST", `${access}/ask`, { question: " ? " })).status, 400);
+  assert.equal((await doc.call("POST", `${access}/ask`, { question: "x".repeat(501) })).status, 400);
+  assert.equal((await doc.call("POST", `${access}/ask`, { question: "knee", lang: "xx" })).status, 400);
+
+  // Every question is in her log (never its words).
+  const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
+  assert.deepEqual(
+    views.slice(0, 3).map((x: any) => x.what),
+    ["ask", "ask", "ask"],
+  );
+  assert.ok(!JSON.stringify(views).includes("blood thinner"));
+
+  // She stops sharing: the next question is refused.
+  await her.call("POST", `${shares()}/${sid}/revoke`, {});
+  const after = await doc.call("POST", `${access}/ask`, { question: "any GI bleed history?" });
+  assert.equal(after.status, 403);
+  assert.equal(after.json.error.code, "share_revoked");
+
+  // Before her yes, nothing either.
+  const t = setup();
+  const w = await claimed(t);
+  const early = await w.doc.call("POST", `${w.access}/ask`, { question: "any GI bleed history?" });
+  assert.equal(early.status, 403);
+  assert.equal(early.json.error.code, "share_pending");
+});
+
+test("CH-10 ask the record with an LLM: a cited answer; invented drugs, numbers, ids and quotes dropped", async () => {
+  type AskArgs = { label: string; user: string; system: string; signal?: AbortSignal };
+  let reply: (ps: { id: string; text: string }[]) => unknown = () => ({ unanswerable: true, sentences: [] });
+  let calls = 0;
+  const llm = (async (args: AskArgs) => {
+    assert.equal(args.label, "ask_record");
+    assert.ok(args.signal, "every call has a signal");
+    assert.match(args.system, /from the numbered passages only/);
+    calls++;
+    const input = JSON.parse(args.user) as {
+      question: string;
+      audience: string;
+      passages: { id: string; source: string; date: string; text: string }[];
+    };
+    assert.equal(input.audience, "doctor");
+    assert.ok(input.passages.every((p, i) => p.id === `S${i + 1}`));
+    return reply(input.passages);
+  }) as unknown as FakeLlm;
+  const s = setup({ LLM_MODE: "live" }, llm);
+  const { doc, access } = await approved(s);
+  const idOf = (ps: { id: string; text: string }[], start: string) =>
+    ps.find((p) => p.text.startsWith(start))!.id;
+  const QUOTE = "Stop diclofenac: it caused the stomach burning";
+
+  reply = (ps) => {
+    const adv = idOf(ps, "Advice: Stop diclofenac");
+    const dx = idOf(ps, "Diagnosis (provisional): NSAID-related gastritis");
+    return {
+      unanswerable: false,
+      sentences: [
+        // Kept: grounded, cited.
+        {
+          text: "Diclofenac was stopped because it caused stomach burning.",
+          citations: [{ id: adv, quote: QUOTE }],
+        },
+        // Kept: a second source.
+        {
+          text: "The gastritis was noted as NSAID-related.",
+          citations: [{ id: dx, quote: "NSAID-related gastritis" }],
+        },
+        // Dropped: a drug no passage names.
+        { text: "Apixaban was started after the bleed.", citations: [{ id: adv, quote: QUOTE }] },
+        // Dropped: a number no passage holds.
+        { text: "Diclofenac 100 mg was stopped.", citations: [{ id: adv, quote: QUOTE }] },
+        // Dropped: an id that wasn't given.
+        { text: "She had a GI bleed.", citations: [{ id: "S9", quote: QUOTE }] },
+        // Dropped: a quote that isn't in the passage.
+        {
+          text: "She had melaena once.",
+          citations: [{ id: dx, quote: "black stools with melaena in 2025" }],
+        },
+      ],
+    };
+  };
+  const a = await doc.call("POST", `${access}/ask`, { question: "any GI bleed history?" });
+  assert.equal(a.status, 200, JSON.stringify(a.json));
+  assert.equal(a.json.mode, "live");
+  assert.equal(a.json.unanswerable, false);
+  const date = labelDate(s.repos.visits.get("v-meenakshi-1")!.visitDate);
+  assert.equal(
+    a.json.answer,
+    `Diclofenac was stopped because it caused stomach burning [Dr Ananya Rao, ${date}]. ` +
+      `The gastritis was noted as NSAID-related [Dr Ananya Rao, ${date}].`,
+  );
+  assert.deepEqual(
+    a.json.citations.map((c: any) => [c.chunkId, c.quote]),
+    [
+      ["v:v-meenakshi-1:adv:m1-advice-diclofenac", QUOTE],
+      ["v:v-meenakshi-1:dx:m1-dx-gastritis", "NSAID-related gastritis"],
+    ],
+  );
+  assert.ok(!/apixaban|100 mg|melaena/i.test(a.json.answer));
+  assert.ok(a.json.passages.length > 0, "the passages come with a live answer too");
+
+  // Nothing survives the check: Rules mode, the passages are the answer.
+  reply = (ps) => ({
+    unanswerable: false,
+    sentences: [
+      { text: "Warfarin was stopped.", citations: [{ id: idOf(ps, "Advice: Stop"), quote: QUOTE }] },
+    ],
+  });
+  const bad = (await doc.call("POST", `${access}/ask`, { question: "any GI bleed history?" })).json;
+  assert.equal(bad.mode, "rules");
+  assert.equal(bad.answer, RULES_LEAD_IN);
+  assert.ok(bad.passages.length > 0);
+
+  // The model says the passages don't answer it.
+  reply = () => ({ unanswerable: true, sentences: [] });
+  const un = (await doc.call("POST", `${access}/ask`, { question: "any knee surgery before?" })).json;
+  assert.equal(un.mode, "live");
+  assert.equal(un.unanswerable, true);
+  assert.equal(un.answer, "");
+
+  // The model fails: Rules mode.
+  reply = () => {
+    throw new LlmUnusable("no model");
+  };
+  const fail = (await doc.call("POST", `${access}/ask`, { question: "any GI bleed history?" })).json;
+  assert.equal(fail.mode, "rules");
+  assert.equal(fail.passages[0].chunkId, "v:v-meenakshi-1:dx:m1-dx-gastritis");
+
+  // No passages: no call at all.
+  const before = calls;
+  const none = (await doc.call("POST", `${access}/ask`, { question: "is she on a blood thinner?" })).json;
+  assert.equal(none.unanswerable, true);
+  assert.equal(calls, before);
+});
+
+test("CH-10 ask: the doctor's audience leaves out what she hid; her own includes it", async () => {
+  const s = setup();
+  const { her, doc, access } = await approved(s);
+  await her.call("PATCH", "/api/me/patients/p-meenakshi/visits/v-meenakshi-1", { hidden: true });
+  const a = (await doc.call("POST", `${access}/ask`, { question: "any GI bleed history?" })).json;
+  assert.ok(a.passages.every((p: any) => p.visitId !== "v-meenakshi-1"));
+  assert.ok(!JSON.stringify(a).includes("gastritis"));
+
+  const deps = { cfg: s.cfg, db: s.db, repos: s.repos, llm: null, speech: null, prompts: loadPrompts() };
+  const mine = await askRecord(deps, {
+    patientId: MEENAKSHI.pid,
+    question: "any GI bleed history?",
+    audience: "patient",
+    lang: "ta-IN",
+  });
+  assert.equal(mine.mode, "rules");
+  assert.equal(mine.passages[0]!.chunkId, "v:v-meenakshi-1:dx:m1-dx-gastritis");
+  const nobody = await askRecord(deps, {
+    patientId: "p-nobody",
+    question: "any GI bleed history?",
+    audience: "patient",
+    lang: "en-IN",
+  });
+  assert.deepEqual(nobody, { answer: "", citations: [], mode: "rules", unanswerable: true, passages: [] });
 });

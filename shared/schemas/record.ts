@@ -276,3 +276,11 @@ export const Brief = z.object({
   demo: z.boolean(),
 });
 export type Brief = z.infer<typeof Brief>;
+
+/** `POST /api/record-access/:accessId/ask`: the doctor's question, typed, dictated or spoken (R5). */
+export const AskQuestion = z.object({
+  question: z.string().trim().min(2).max(500),
+  /** The language it was asked in. The answer is English either way (platform.md §6.4). */
+  lang: LangCode.optional(),
+});
+export type AskQuestion = z.infer<typeof AskQuestion>;
