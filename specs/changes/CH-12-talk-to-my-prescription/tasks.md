@@ -1,0 +1,76 @@
+---
+change: CH-12
+title: P2 · Talk to my prescription — Tasks
+---
+
+# CH-12 · Talk to my prescription — Tasks
+
+Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`, `npm test` and
+`npm run format:check` pass before each commit.
+
+- [ ] **T1 — Thread data and shapes**
+  - Files: `server/db/migrations/p2.ts`, `shared/schemas/patient.ts`, `server/patient/thread.ts`, `server/db/seed-p2.ts`
+  - Done when: `thread_message` migrates; the seed clears its rows and adds one labelled demo thread, twice
+    without change. · Satisfies: R8.1, R8.3
+
+- [ ] **T2 — Emergency rules**
+  - Files: `shared/patient/emergency.ts` (+ test), `shared/i18n/ui/p2.ts`
+  - Done when: every kind matches in 7 languages, native and romanised; known negations pass; unclear → emergency.
+  - Satisfies: R1.1, R1.2, R1.4
+
+- [ ] **T3 — Intent, drug classes, feeling**
+  - Files: `shared/patient/{intent,drug-classes,feeling}.ts` (+ tests)
+  - Done when: fixtures in 7 languages and Hinglish/Tanglish classify; the merge never lowers `treatment`.
+  - Satisfies: R2.1, R2.2, R7.1
+
+- [ ] **T4 — Record lines, templates, text checks**
+  - Files: `shared/patient/{record-lines,answer-templates,faithful-text}.ts` (+ tests), `shared/i18n/ui/p2.ts`
+  - Done when: "when do I take the blood thinner?" in Tamil gives the apixaban row with its source; next visit;
+    passages; nothing found; the diclofenac quote for "old pain tablet"; the forward target.
+  - Satisfies: R3.2, R3.3, R4.1, R4.2
+
+- [ ] **T5 — Pipeline and patient API**
+  - Files: `server/patient/{assistant,record-data,translate,since-thread}.ts`, `server/routes/p2-assistant.ts`,
+    `prompts/runtime/platform/{intent,answer}.md`, `server/p2.test.ts`
+  - Done when: ask covers emergency (alert, audit, no AI), record (live via a fake `askRecord`/LLM, templates),
+    forward, other; feelings; since-thread; 401/403.
+  - Satisfies: R1.3, R2.2, R3.1, R3.4, R4.1–R4.4, R7.1, R7.2, R8.1, R8.2
+
+- [ ] **T6 — Education, opt-in**
+  - Files: `server/patient/education.ts`, `server/patient/data/medlineplus.json`, `shared/patient/verify-summary.ts`
+    (+ test), `prompts/runtime/platform/education.md`, routes, tests
+  - Done when: offer → yes → warned saved copy (zero keys); live path with fake fetch + LLM keeps only grounded
+    sentences and sends only the term. · Satisfies: R5.1–R5.4
+
+- [ ] **T7 — Doctor inbox API**
+  - Files: `server/patient/inbox.ts`, routes, tests
+  - Done when: list, count, preview (zero keys: note; keys: translation + back-translation), reply with token,
+    seen; 401 without a doctor; 404 for another doctor's item. · Satisfies: R6.1–R6.3
+
+- [ ] **T8 — Talk view**
+  - Files: `src/me/views/talk.ts` (+ `talk-*.ts`, test), `shared/i18n/ui/p2.ts`
+  - Done when: ask by voice or text, every reply kind rendered and spoken, opt-in, forward, feeling, new replies.
+  - Satisfies: R1.2, R3.4, R4.3, R4.4, R5.1, R5.2, R6.4, R7.1, R8.3
+
+- [ ] **T9 — Inbox page and header badge**
+  - Files: `src/inbox/*`, `src/lib/shell.ts`
+  - Done when: a signed-in doctor sees alerts and questions, replies by mic, Flow or typing after the preview.
+  - Satisfies: R6.1–R6.3, R6.5
+
+- [ ] **T10 — Smoke test and close-out**
+  - Files: this folder
+  - Done when: the five demo checks pass on a zero-key server (port 8112). · Satisfies: all
+
+## Coverage check
+| Requirement | Tasks |
+|---|---|
+| R1 | T2, T5, T8 |
+| R2 | T3, T5 |
+| R3 | T4, T5, T8 |
+| R4 | T4, T5, T8 |
+| R5 | T6, T8 |
+| R6 | T7, T8, T9 |
+| R7 | T3, T5, T8 |
+| R8 | T1, T5, T8 |
+
+## Log
