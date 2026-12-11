@@ -1,5 +1,5 @@
 import { normalizeForRules, phraseRe } from "./phrases.ts";
-import type { DrugClassId } from "./drug-classes.ts";
+import type { DrugClassId } from "./drug-classes-data.ts";
 
 /**
  * Health topics she may ask about in general (CH-12.R5): the ten saved MedlinePlus topics
