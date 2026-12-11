@@ -50,8 +50,9 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
   - Satisfies: R6.1
 - [x] **T11 — Fold CH-12's docs; final runbook** (`docs(CH-16)`)
   - Satisfies: R6.1, R6.2
-- [ ] **T12 — Final gate**: `check`, `test`, `format:check`, `secrets:check`; a production-like start
-  (production packages only, fresh `DATA_DIR`) and the journey by curl.
+- [x] **T12 — Final gate**: `check`, `test`, `format:check`, `secrets:check`; a production-like start
+  (production packages only, fresh `DATA_DIR`) and the journey by curl. (`docs(CH-16)`)
+  - Files: this file, `specs/README.md`.
   - Satisfies: R7.1
 
 ## Coverage check
@@ -80,19 +81,29 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
 - 2026-12-11 · T6 `5049f04` · Playwright 1.66 (dev dependency), one browser path; passed once in Chromium 160
   with the browser's libraries unpacked in user space (runbook §3).
 - 2026-12-11 · T7 `2fc405b` · runbook draft.
-- 2026-12-11 · T8 · docs folded: system.md §2–§8, screens.md §10–§12, demo.md (cast, §3.1, BUG-127),
+- 2026-12-11 · T8 `940a270` · docs folded: system.md §2–§8, screens.md §10–§12, demo.md (cast, §3.1, BUG-127),
   ai-pipeline.md §10, README, codebase map, status board.
 - 2026-12-11 · merge `b560ca5` · `feat/platform` (CH-12) merged; one conflict, the backlog's last rows (BUG-126, then
   BUG-127). The strings test learnt the talk view's `tp("…")` helper (`p2.` keys).
-- 2026-12-11 · T9 · beats 7, 8 and 10 real: the Tamil blood-thinner question answered from his discharge row;
+- 2026-12-11 · T9 `fb0070e` · beats 7, 8 and 10 real: the Tamil blood-thinner question answered from his discharge row;
   "Can I take my old pain tablet?" forwarded to **Dr Vikram** (his discharge prescribes paracetamol and tramadol;
   before After surgery it goes to Dr Ananya), quoting her "stop the diclofenac"; his reply (zero keys: English with
   a note) seen; "What is DVT?" after her yes; "நெஞ்சு வலிக்குது" → 108 and alerts for both doctors; "Better" and her
   questions in his brief. No `todo` left.
-- 2026-12-11 · T10 · the doctor header's **Shared record** link (before CH-12's Inbox); "Dr X replied" on her home
+- 2026-12-11 · T10 `ab9b7ae` · the doctor header's **Shared record** link (before CH-12's Inbox); "Dr X replied" on her home
   (one chip per doctor with an unseen reply, to `#/talk`). The smoke test found BUG-128 (the demo header wider
   than 1280 px, badges off screen): logged, fixed in CSS, Playwright test; both e2e tests pass.
-- 2026-12-11 · T11 · CH-12 folded: system.md (layout, `thread_message`, the eleven routes, three codes, logging
+- 2026-12-11 · T11 `e0232b4` · CH-12 folded: system.md (layout, `thread_message`, the eleven routes, three codes, logging
   and limits), screens.md (`#/talk`, `/inbox/`, the header), voice-flows.md §13 (the patient app), ai-pipeline.md
   (intent, answer, education, emergencies first), demo.md, README, codebase map, status board. Runbook final:
   beats 7, 8 and 10 with exact words, who replies (Dr Vikram), zero keys versus keys. D5 settled.
+- 2026-12-11 · T12 · final gate passed on `e0232b4`: `check`, `format:check`, `secrets:check` (531 files) and
+  `test` (715 pass, 0 todo). Smoke: `npm run build`, then `npm start` on port 8116 in demo mode with a fresh
+  `DATA_DIR` and no `.env`; the journey by curl (36 checks: beats 1–10, revoke, the Hindi tour) passes.
+  Production-like start: a temp folder with `server`, `shared`, `prompts/runtime`, `dist` and `package.json`
+  (no `*.test.ts`, as `.dockerignore`) and only the production packages, layout kept: `@hono/node-server`,
+  `better-sqlite3`, `hono`, `zod` (what `npm ls --omit=dev --all --parseable` lists that it does not flag
+  extraneous; this checkout's `node_modules` is shared) and `node-addon-api` (better-sqlite3's dependency in the
+  lockfile). `NODE_ENV=production DEMO_MODE=on PORT=8116 node server/main.ts`: Rules mode, Browser mic, Demo data;
+  the same 36 checks pass, the three pages load their assets, SIGTERM shuts down cleanly. No dev-only import and
+  no missing file. Neither log has a phone number, a code, Tamil text or her words; access ids are masked.
