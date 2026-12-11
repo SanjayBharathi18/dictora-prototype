@@ -30,20 +30,18 @@ import { createSttFallback } from "../voice/stt-fallback.ts";
 import { micProblem } from "../voice/mic-errors.ts";
 import { createStore, STAGES, type Segment, type Stage, type State } from "./store.ts";
 import { createAddedLog, itemsIn, TAB_SECTIONS, type Section } from "./last-added.ts";
-import {
-  renderConsent,
-  renderDone,
-  renderDx,
-  renderExam,
-  renderPlan,
-  renderRail,
-  renderRx,
-  renderReadBack,
-  renderReview,
-  renderTabs,
-  renderTalk,
-  type Handlers,
-} from "./render.ts";
+import type { Handlers } from "./handlers.ts";
+import { renderRail } from "./views/rail.ts";
+import { renderTabs } from "./views/tabs.ts";
+import { renderConsent } from "./views/consent.ts";
+import { renderTalk } from "./views/talk.ts";
+import { renderDx, renderExam } from "./views/diagnosis.ts";
+import { renderPlan } from "./views/plan.ts";
+import { renderReadBack } from "./views/readback.ts";
+import { renderRx } from "./views/rx-table.ts";
+import { renderSummary } from "./views/summary.ts";
+import { renderConfirm } from "./views/confirm.ts";
+import { renderDone } from "./views/done.ts";
 import { parseCommand, parseYesNo, type CommandIntent } from "../../shared/parse/commands.ts";
 import { parsePlan } from "../../shared/parse/plan-router.ts";
 import { parseFindings } from "../../shared/parse/findings.ts";
@@ -381,7 +379,8 @@ function render(s: State): void {
     case "review":
       renderReadBack($("#readback"), s, handlers);
       renderRx($("#rx-body"), s, handlers);
-      renderReview($("#review-body"), $("#confirm-area"), s, handlers);
+      renderSummary($("#review-body"), s, handlers);
+      renderConfirm($("#confirm-area"), s, handlers);
       break;
     case "done":
       renderDone($("#done-body"), s, handlers, qrDataUrl);
