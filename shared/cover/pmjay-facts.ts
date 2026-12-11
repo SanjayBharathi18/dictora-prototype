@@ -13,7 +13,7 @@
  * checked online on 11 Dec 2026: the DHO report, the 97 hospitals and the NPPA extension.
  */
 
-export type FactTag = "P" | "N";
+type FactTag = "P" | "N";
 
 export type Fact = {
   id: string;

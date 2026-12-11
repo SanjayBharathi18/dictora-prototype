@@ -7,14 +7,14 @@ import { SourceLabel } from "./platform.ts";
  */
 
 /** An Indian pincode: 6 digits, not starting with 0. */
-export const Pincode = z.string().regex(/^[1-9]\d{5}$/, "A pincode is 6 digits and does not start with 0.");
+const Pincode = z.string().regex(/^[1-9]\d{5}$/, "A pincode is 6 digits and does not start with 0.");
 
 /** `PUT /api/me/patients/:pid/home`: her home pincode, typed or said. */
 export const HomeInput = z.object({ pincode: Pincode, method: z.enum(["voice", "typed"]) });
 export type HomeInput = z.infer<typeof HomeInput>;
 
-export const HomeMethod = z.enum(["voice", "typed", "seed"]);
-export type HomeMethod = z.infer<typeof HomeMethod>;
+const HomeMethod = z.enum(["voice", "typed", "seed"]);
+type HomeMethod = z.infer<typeof HomeMethod>;
 
 /** `GET /api/me/patients/:pid/home`. */
 export const Home = z.object({
@@ -33,8 +33,8 @@ export const PlaceKind = z.enum(["pharmacy", "jan_aushadhi", "hospital"]);
 export type PlaceKind = z.infer<typeof PlaceKind>;
 
 /** The kinds of row in the price list (server/nearby/data/prices.json). */
-export const PriceType = z.enum(["jan_aushadhi_mrp", "nppa_ceiling", "brand_mrp"]);
-export type PriceType = z.infer<typeof PriceType>;
+const PriceType = z.enum(["jan_aushadhi_mrp", "nppa_ceiling", "brand_mrp"]);
+type PriceType = z.infer<typeof PriceType>;
 
 /** Absent and null are the same in the research files. */
 const opt = z

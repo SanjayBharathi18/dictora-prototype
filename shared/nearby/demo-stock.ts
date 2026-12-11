@@ -3,8 +3,8 @@
  * the pharmacy and the item says in stock for about 75% of pairs. It is the same on every machine and every run,
  * and it is always labelled "Demo stock". In a pilot, partner pharmacies' daily stock replaces it.
  */
-export const DEMO_STOCK_SALT = "dictora-p1-demo-stock-v1";
-export const DEMO_STOCK_PERCENT = 75;
+const DEMO_STOCK_SALT = "dictora-p1-demo-stock-v1";
+const DEMO_STOCK_PERCENT = 75;
 
 /** FNV-1a, 32-bit, over UTF-16 code units. */
 export function fnv1a(text: string): number {

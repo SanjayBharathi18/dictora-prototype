@@ -4,7 +4,6 @@
  * speechSynthesis otherwise. Never call while a microphone is open.
  */
 let voicesReady: Promise<SpeechSynthesisVoice[]> | null = null;
-let speakingNow = false;
 let cloudTts = false;
 let current: HTMLAudioElement | null = null;
 let stopToken = 0;
@@ -13,7 +12,7 @@ export function configureVoice(opts: { cloudTts: boolean }): void {
   cloudTts = opts.cloudTts;
 }
 
-export function ttsAvailable(): boolean {
+function ttsAvailable(): boolean {
   return "speechSynthesis" in window;
 }
 
@@ -29,7 +28,7 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
   return voicesReady;
 }
 
-export async function voiceFor(lang: string): Promise<SpeechSynthesisVoice | null> {
+async function voiceFor(lang: string): Promise<SpeechSynthesisVoice | null> {
   const voices = await loadVoices();
   const exact = voices.filter((v) => v.lang.replace("_", "-").toLowerCase() === lang.toLowerCase());
   const prefer = (list: SpeechSynthesisVoice[]) =>
@@ -47,10 +46,6 @@ export async function canSpeak(lang: string): Promise<boolean> {
   return cloudTts || (await voiceFor(lang)) !== null;
 }
 
-export function isSpeaking(): boolean {
-  return speakingNow;
-}
-
 export type SpeakResult = {
   /** Some of it was heard (or the device gave no sign either way). */
   spoken: boolean;
@@ -66,7 +61,6 @@ export function stopSpeaking(): void {
   if (ttsAvailable()) speechSynthesis.cancel();
   current?.pause();
   current = null;
-  speakingNow = false;
 }
 
 function chunks(text: string): string[] {
@@ -95,39 +89,34 @@ export async function speak(
     if (stopped()) return { spoken: false, stopped: true };
   }
   if (!ttsAvailable() || !local) return { spoken: false };
-  speakingNow = true;
   let heard = false;
   let blocked = false;
-  try {
-    for (const part of chunks(text)) {
-      if (stopped() || blocked) break;
-      await new Promise<void>((resolve) => {
-        const u = new SpeechSynthesisUtterance(part);
-        u.voice = local;
-        u.lang = local.lang;
-        u.rate = opts.rate ?? 0.95;
-        const onAbort = () => {
-          speechSynthesis.cancel();
-          finish();
-        };
-        const finish = () => {
-          clearTimeout(timer);
-          opts.signal?.removeEventListener("abort", onAbort);
-          resolve();
-        };
-        const timer = setTimeout(finish, Math.max(4000, part.length * 140));
-        u.onstart = () => (heard = true);
-        u.onend = finish;
-        u.onerror = (e) => {
-          if (e.error === "not-allowed") blocked = true;
-          finish();
-        };
-        opts.signal?.addEventListener("abort", onAbort, { once: true });
-        speechSynthesis.speak(u);
-      });
-    }
-  } finally {
-    if (token === stopToken) speakingNow = false;
+  for (const part of chunks(text)) {
+    if (stopped() || blocked) break;
+    await new Promise<void>((resolve) => {
+      const u = new SpeechSynthesisUtterance(part);
+      u.voice = local;
+      u.lang = local.lang;
+      u.rate = opts.rate ?? 0.95;
+      const onAbort = () => {
+        speechSynthesis.cancel();
+        finish();
+      };
+      const finish = () => {
+        clearTimeout(timer);
+        opts.signal?.removeEventListener("abort", onAbort);
+        resolve();
+      };
+      const timer = setTimeout(finish, Math.max(4000, part.length * 140));
+      u.onstart = () => (heard = true);
+      u.onend = finish;
+      u.onerror = (e) => {
+        if (e.error === "not-allowed") blocked = true;
+        finish();
+      };
+      opts.signal?.addEventListener("abort", onAbort, { once: true });
+      speechSynthesis.speak(u);
+    });
   }
   return result(heard, blocked, stopped()) ?? { spoken: true };
 }
@@ -163,7 +152,6 @@ async function speakCloud(
   }
   if (!audios.length) return null;
   if (stopped()) return { spoken: false, stopped: true };
-  speakingNow = true;
   let heard = false;
   let blocked = false;
   try {
@@ -193,10 +181,7 @@ async function speakCloud(
       });
     }
   } finally {
-    if (token === stopToken) {
-      current = null;
-      speakingNow = false;
-    }
+    if (token === stopToken) current = null;
   }
   // Audio the browser could not play at all: let the browser voice try.
   return result(heard, blocked, stopped()) ?? (heard ? { spoken: true } : null);

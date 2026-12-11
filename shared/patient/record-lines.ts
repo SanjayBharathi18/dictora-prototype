@@ -39,7 +39,7 @@ export type RecordVisit = {
 };
 
 /** A line of a note with the doctor's own words. */
-export type Quotable = { id: string; text: string; sourceText: string };
+type Quotable = { id: string; text: string; sourceText: string };
 
 export type VisitMeta = Pick<
   RecordVisit,
@@ -86,7 +86,7 @@ export type RecordItemLine = {
 /** Visits newest first. */
 export type RecordData = { visits: RecordVisit[]; items: RecordItemLine[] };
 
-export type RecordLineKind =
+type RecordLineKind =
   "rx" | "advice" | "follow_up" | "referral" | "investigation" | "diagnosis" | "finding" | "item";
 
 export type RecordLine = {
@@ -111,7 +111,7 @@ const ITEM_KEY: Record<RecordItemKind, SourceKey> = {
 };
 
 /** "Come back after 4 weeks", "after the orthopaedic opinion", as written. */
-export function followUpText(fu: FollowUp): string {
+function followUpText(fu: FollowUp): string {
   const after =
     fu.afterValue != null && fu.afterUnit ? `Come back after ${fu.afterValue} ${fu.afterUnit}` : "";
   const cond = fu.condition?.trim() ?? "";
@@ -119,7 +119,7 @@ export function followUpText(fu: FollowUp): string {
 }
 
 const QUOTE_MAX = 240;
-export const clip = (s: string): string => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s);
+const clip = (s: string): string => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s);
 
 /** Every line of her record that can be quoted: visits newest first, then her items. */
 export function recordLines(data: RecordData): RecordLine[] {

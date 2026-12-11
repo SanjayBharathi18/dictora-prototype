@@ -14,7 +14,7 @@ import type {
 } from "../schemas/note.ts";
 import { computeRxFlags, normalizeRx, type PatientContext } from "./enrich.ts";
 
-export type StageMode = "live" | "rules" | "scripted";
+type StageMode = "live" | "rules" | "scripted";
 
 export type StagePatch =
   | {
@@ -59,7 +59,7 @@ const WHOLE_VITALS = new Set<string>(["bpSystolic", "bpDiastolic", "pulse", "spo
  * `spo2: 97.5`. One decimal there made every later autosave fail (BUG-079), so round here.
  * Temperature keeps one decimal.
  */
-export function cleanVitals(raw: LlmFindings["vitals"]): Partial<Vitals> {
+function cleanVitals(raw: LlmFindings["vitals"]): Partial<Vitals> {
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(raw)) {
     if (v == null) continue;

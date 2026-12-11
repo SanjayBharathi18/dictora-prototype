@@ -35,11 +35,11 @@ export const TEST_APIXABAN: RxItem = {
   overrides: [],
 };
 
-export function daysBefore(today: string, n: number): string {
+function daysBefore(today: string, n: number): string {
   return new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
 }
 
-export function gpVisits(today: string): RecordVisit[] {
+function gpVisits(today: string): RecordVisit[] {
   return [...MEENAKSHI_VISITS]
     .sort((a, b) => a.daysAgo - b.daysAgo)
     .map((v) =>
@@ -58,7 +58,7 @@ export function gpVisits(today: string): RecordVisit[] {
     );
 }
 
-export function dischargeVisit(today: string, hidden = false): RecordVisit {
+function dischargeVisit(today: string, hidden = false): RecordVisit {
   const note = emptyNote();
   note.diagnosis = [
     { ...base("t-dx-tkr", "Right total knee replacement"), text: "Right TKR", kind: "final" },

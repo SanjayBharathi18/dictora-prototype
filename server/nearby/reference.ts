@@ -43,12 +43,12 @@ export function readReference(): Reference {
 /** Meenakshi's demo home (P1.7): Jayanagar. */
 export const DEMO_PINCODE = "560011";
 /** The product the nearest place lacks. */
-export const MISSING_AT_NEAREST = "amlodipine|5 mg|tablet";
+const MISSING_AT_NEAREST = "amlodipine|5 mg|tablet";
 /** Within this, a place that has everything is "near" (briefs: "within about 2 km"). */
 const FULL_WITHIN_KM = 2;
 
 export const HOSPITAL_PHARMACY_ID = `hospital-pharmacy-${BANYAN_TREE.id}`;
-export const DEMO_SOURCE = "Dictora demo (fictional)";
+const DEMO_SOURCE = "Dictora demo (fictional)";
 
 /** True when the tables hold the reference data (an older database may not, until the first use loads it). */
 export function hasReference(db: Db): boolean {

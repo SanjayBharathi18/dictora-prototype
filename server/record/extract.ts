@@ -22,7 +22,7 @@ export const EXTRACT_MS = 8000;
 const RETRY_FAILED_MS = 10 * 60_000;
 
 /** What the LLM returns (prompts/runtime/platform/extract.md). */
-export const LlmLoops = z.object({
+const LlmLoops = z.object({
   items: z
     .array(
       z.object({
@@ -34,7 +34,7 @@ export const LlmLoops = z.object({
     )
     .max(20),
 });
-export type LlmLoops = z.infer<typeof LlmLoops>;
+type LlmLoops = z.infer<typeof LlmLoops>;
 
 const Cached = z.array(
   z.object({
@@ -47,7 +47,7 @@ const Cached = z.array(
 );
 
 /** The doctor's own words in a visit (advice, prescriptions as said, the doctor's transcript lines). */
-export function doctorText(v: RecordVisit): string {
+function doctorText(v: RecordVisit): string {
   const n = v.note;
   return [
     ...n.plan.advice.flatMap((a) => [a.text, a.sourceText]),
@@ -64,7 +64,7 @@ export function doctorText(v: RecordVisit): string {
  * named in that sourceText; a reason is grounded in it (else dropped). A watch-for is shown in the doctor's
  * own words (its sourceText), never in the model's.
  */
-export function groundLoops(items: LlmLoops["items"], said: string): LiveLoop[] {
+function groundLoops(items: LlmLoops["items"], said: string): LiveLoop[] {
   return items.flatMap((it): LiveLoop[] => {
     const sourceText = it.sourceText.trim();
     if (!isGrounded(sourceText, said)) return [];

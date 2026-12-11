@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConsultationNote, Override, Provenance } from "./note.ts";
+import { ConsultationNote, Override } from "./note.ts";
 import { StageName } from "./llm.ts";
 
 export const LangCode = z.enum(["hi-IN", "kn-IN", "ta-IN", "te-IN", "bn-IN", "mr-IN", "en-IN"]);
@@ -215,10 +215,6 @@ export const AppConfig = z.object({
     .nullable(),
 });
 export type AppConfig = z.infer<typeof AppConfig>;
-export type SignedInDoctor = NonNullable<AppConfig["signedInDoctor"]>;
 
 /** What `POST /api/demo/tour` returns: the demo patient and a free token for today. */
 export type TourStart = { patient: Patient; tokenNo: number };
-
-export type StageMode = "live" | "rules" | "scripted";
-export type ProvenanceT = z.infer<typeof Provenance>;

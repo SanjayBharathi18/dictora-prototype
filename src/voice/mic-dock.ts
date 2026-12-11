@@ -83,5 +83,3 @@ export function createMicDock(opts: { onToggle: () => void }) {
     },
   };
 }
-
-export type MicDock = ReturnType<typeof createMicDock>;

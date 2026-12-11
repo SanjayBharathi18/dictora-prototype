@@ -27,7 +27,7 @@ import {
  * and which lines of her record go with it (R4).
  */
 
-export type TemplateKind = "medicines" | "next_visit" | "lines" | "nothing";
+type TemplateKind = "medicines" | "next_visit" | "lines" | "nothing";
 
 export type TemplateAnswer = {
   kind: TemplateKind;
@@ -100,7 +100,7 @@ function courseLastDay(rx: RxItem, visitDate: string): string | null {
  * grouped by visit under "From Dr X's prescription, date:", with a note when the course has ended; then the
  * doctor's advice that names it ("Stop diclofenac…"), quoted. Null when her record has neither.
  */
-export function medicineAnswer(
+function medicineAnswer(
   terms: MedicineTerms,
   data: RecordData,
   lang: LangCode,
@@ -298,7 +298,7 @@ function lineSaid(line: RecordLine, lang: LangCode, today: string): Said {
  * The lines of her record that share words with the question (at most three), under "Here is what your record
  * says:". Uploads and recordings keep their "not checked by a doctor" label in the text itself.
  */
-export function linesAnswer(
+function linesAnswer(
   text: string,
   english: string | null,
   data: RecordData,
@@ -317,7 +317,7 @@ export function linesAnswer(
 }
 
 /** "I could not find this in your record. Shall I send your question to Dr X?" */
-export function nothingAnswer(lang: LangCode, doctor: string | null): TemplateAnswer {
+function nothingAnswer(lang: LangCode, doctor: string | null): TemplateAnswer {
   const said = [
     say("p2.say.notFound", lang),
     doctor ? say("p2.say.offerForward", lang, { doctor }) : say("p2.say.offerForwardNoDoctor", lang),

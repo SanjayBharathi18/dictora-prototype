@@ -4,7 +4,7 @@ import type { Brief, BriefLine, BriefSource, LineMode, OpenLoop } from "../../sh
 import type { OpenSource } from "./source.ts";
 
 /** "Rules mode" or "AI-found" beside a line found by the rules regex or the LLM (C7, C9); nothing for a note field. */
-export function modeChip(mode: LineMode): HTMLElement | null {
+function modeChip(mode: LineMode): HTMLElement | null {
   if (mode === "rules")
     return h(
       "span",

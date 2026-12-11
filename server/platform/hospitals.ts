@@ -206,5 +206,3 @@ export function createHospitals(db: Db) {
   };
   return hospitals;
 }
-
-export type Hospitals = ReturnType<typeof createHospitals>;

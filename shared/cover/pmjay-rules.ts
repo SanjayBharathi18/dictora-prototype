@@ -172,7 +172,7 @@ export function resolveProcedure(asked: string | null, planned: PlannedRef | nul
 type Found = { visit: CoverVisit; quote: string };
 
 /** The newest referral for the procedure or its speciality; a government hospital's first (R4.2). */
-export function findReferral(
+function findReferral(
   visits: readonly CoverVisit[],
   proc: Procedure,
 ): { visit: CoverVisit; quote: string; government: boolean } | null {
@@ -192,7 +192,7 @@ export function findReferral(
 }
 
 /** The newest visit naming the procedure outside a referral: the doctor's note for the checklist. */
-export function findDoctorNote(visits: readonly CoverVisit[], proc: Procedure): Found | null {
+function findDoctorNote(visits: readonly CoverVisit[], proc: Procedure): Found | null {
   for (const v of visits) {
     const hit = plannedProcedures({ ...v.note, plan: { ...v.note.plan, referral: null } }).find(
       (p) => p.id === proc.id,
@@ -206,10 +206,7 @@ export function findDoctorNote(visits: readonly CoverVisit[], proc: Procedure): 
  * The newest X-ray report of the procedure's joint among her record items. Only a report counts: a visit's
  * findings note ("X-ray of both knees…") is the doctor's reading, not the report the desk asks for.
  */
-export function findXray(
-  items: readonly CoverItem[],
-  proc: Procedure,
-): { item: CoverItem; quote: string } | null {
+function findXray(items: readonly CoverItem[], proc: Procedure): { item: CoverItem; quote: string } | null {
   for (const it of items) {
     const ex = it.extract;
     const texts = [it.title, ex?.title ?? "", ...(ex?.lines ?? []).map((l) => `${l.test ?? ""} ${l.text}`)];
@@ -222,7 +219,7 @@ export function findXray(
 }
 
 /** How a fact's date reads: its own date, or "checked 10 December 2026" when the source has none. */
-export function factOut(id: string, lang: LangCode): FactOut {
+function factOut(id: string, lang: LangCode): FactOut {
   const f = fact(id);
   const d = dateText(f.asOf, lang);
   return {

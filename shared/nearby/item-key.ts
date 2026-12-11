@@ -92,7 +92,7 @@ const STRENGTH_RE = new RegExp(
 );
 
 /** Lower case; "&", "and", "with" → "+"; vitamin spellings joined; other punctuation → space; salts dropped. */
-export function cleanName(text: string): string {
+function cleanName(text: string): string {
   return text
     .toLowerCase()
     .replace(/&/g, " + ")

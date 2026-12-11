@@ -80,7 +80,7 @@ const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1).
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Sentences of a line, as written. */
-export function sentences(text: string): string[] {
+function sentences(text: string): string[] {
   return text
     .split(/(?<=[.!?।])\s+/)
     .map((s) => s.trim())

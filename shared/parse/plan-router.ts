@@ -5,7 +5,7 @@ import { carriesOn } from "./carries-on.ts";
 import { capitalize, cleanSpaces, normalizeNumbers } from "./numbers.ts";
 import { FORM_WORD_RE, parseRxLine, unlistedDrug } from "./rx-line.ts";
 
-export type ClauseKind = "rx" | "investigation" | "nursing" | "advice" | "follow_up" | "referral";
+type ClauseKind = "rx" | "investigation" | "nursing" | "advice" | "follow_up" | "referral";
 
 const PREFIXES: [RegExp, ClauseKind][] = [
   [/^\s*(rx|medicine|medicines|prescription)\s*[:-]\s*/i, "rx"],
@@ -25,7 +25,7 @@ const FOLLOW_RE = /\b(review|follow[- ]?up|come back|revisit|dikhana|dikhaiye|se
 const REFER_RE = /\b(refer(red)?|consult(ation)? (with|to)|send to)\b/i;
 const INVEST_VERB_RE = /\b(get|do|send|advise|advised|test|tests|investigat\w*|check|order)\b/i;
 
-export function splitClauses(text: string): string[] {
+function splitClauses(text: string): string[] {
   const rough = text
     .split(/(?<=[.;!?\n])\s+|\s+then\s+|\n/i)
     .map((s) => s.replace(/[.;]+$/, "").trim())
@@ -88,7 +88,7 @@ function splitUnlisted(piece: string): string[] {
 }
 
 /** `fallback`: advice only because nothing else matched. */
-export function classifyClause(clause: string): { kind: ClauseKind; body: string; fallback?: true } {
+function classifyClause(clause: string): { kind: ClauseKind; body: string; fallback?: true } {
   for (const [re, kind] of PREFIXES) {
     if (re.test(clause)) return { kind, body: clause.replace(re, "") };
   }
@@ -106,7 +106,7 @@ export function classifyClause(clause: string): { kind: ClauseKind; body: string
   return { kind: "advice", body: clause, fallback: true };
 }
 
-export function matchTests(
+function matchTests(
   clause: string,
 ): { name: string; category: LlmPlan["investigations"][number]["category"]; text: string }[] {
   let rest = clause;

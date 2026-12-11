@@ -33,8 +33,8 @@ export type Feeling = z.infer<typeof Feeling>;
 export const FeelingAsk = z.enum(["knee", "hip", "general"]);
 export type FeelingAsk = z.infer<typeof FeelingAsk>;
 
-export const TapOrVoice = z.enum(["voice", "tap"]);
-export type TapOrVoice = z.infer<typeof TapOrVoice>;
+const TapOrVoice = z.enum(["voice", "tap"]);
+type TapOrVoice = z.infer<typeof TapOrVoice>;
 
 /** A line of her record quoted in an answer or a forward, with what its source label needs (C19). */
 export const RecordSource = z.object({
@@ -65,12 +65,12 @@ export const EducationSource = z.object({
 export type EducationSource = z.infer<typeof EducationSource>;
 
 /** A fixed, reviewed phrase (`p2.say.*`): the emergency reply, the forward note, the offers. */
-export const PhraseSource = z.object({ type: z.literal("phrase"), key: z.string() });
-export type PhraseSource = z.infer<typeof PhraseSource>;
+const PhraseSource = z.object({ type: z.literal("phrase"), key: z.string() });
+type PhraseSource = z.infer<typeof PhraseSource>;
 
 /** Her doctor's own reply. */
-export const DoctorSource = z.object({ type: z.literal("doctor"), doctorId: z.string(), doctor: z.string() });
-export type DoctorSource = z.infer<typeof DoctorSource>;
+const DoctorSource = z.object({ type: z.literal("doctor"), doctorId: z.string(), doctor: z.string() });
+type DoctorSource = z.infer<typeof DoctorSource>;
 
 export const ThreadSource = z.discriminatedUnion("type", [
   RecordSource,

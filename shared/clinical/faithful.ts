@@ -74,7 +74,7 @@ function rxNumbers(rx: RxItem): number[] {
 }
 
 /** Numbers a line that names no medicine may hold: any number in the confirmed plan. */
-export function allowedNumbers(note: ConsultationNote): Set<number> {
+function allowedNumbers(note: ConsultationNote): Set<number> {
   const fu = note.plan.followUp;
   return new Set([
     ...note.plan.rx.flatMap(rxNumbers),

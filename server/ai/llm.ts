@@ -5,7 +5,7 @@ import { log } from "../log.ts";
 export class LlmUnusable extends Error {}
 
 /** A file sent with the prompt (a photo or a PDF), for the stages that read documents. */
-export type LlmImage = { mime: string; base64: string };
+type LlmImage = { mime: string; base64: string };
 
 export type LlmCall = <S extends z.ZodType>(args: {
   system: string;
@@ -18,7 +18,7 @@ export type LlmCall = <S extends z.ZodType>(args: {
 }) => Promise<z.infer<S>>;
 
 /** The image and PDF types Gemini reads inline. Anything else is rejected before a call. */
-export const LLM_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
+const LLM_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "application/pdf"]);
 
 const API = "https://generativelanguage.googleapis.com/v1beta/models";
 
@@ -66,7 +66,7 @@ async function badRequestDetail(res: Response): Promise<Record<string, unknown>>
 }
 
 /** zod → the JSON Schema subset Gemini accepts for `responseJsonSchema`. */
-export function geminiSchema(schema: z.ZodType): unknown {
+function geminiSchema(schema: z.ZodType): unknown {
   const js = z.toJSONSchema(schema, { io: "output", unrepresentable: "any" }) as Record<string, unknown>;
   const strip = (v: unknown): unknown => {
     if (Array.isArray(v)) return v.map(strip);

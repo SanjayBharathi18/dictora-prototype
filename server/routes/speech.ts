@@ -32,7 +32,7 @@ const DEFAULT_RETRY_AFTER_SEC = 5;
  * What the browser hears when the provider fails (BUG-097): busy → 429 with Retry-After; a refused
  * key → 503, like "not set up"; a 5xx, timeout, connection failure or unreadable reply → 502.
  */
-export function speechError(err: SpeechError): ApiError {
+function speechError(err: SpeechError): ApiError {
   if (err.kind === "busy") {
     const wait = err.retryAfterSec ?? DEFAULT_RETRY_AFTER_SEC;
     return new ApiError(

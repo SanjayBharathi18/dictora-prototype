@@ -35,7 +35,7 @@ import type { LangCode } from "../../shared/schemas/api.ts";
  */
 
 /** The fictional demo card (R2.2): only in demo mode, always labelled demo (C9). */
-export const DEMO_CARD = { scheme: "vay_vandana", last4: "4821" } as const;
+const DEMO_CARD = { scheme: "vay_vandana", last4: "4821" } as const;
 
 type CoverRow = {
   patient_id: string;
@@ -299,5 +299,3 @@ export function createCover(d: Deps) {
   };
   return cover;
 }
-
-export type Cover = ReturnType<typeof createCover>;

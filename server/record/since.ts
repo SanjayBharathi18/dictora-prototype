@@ -41,7 +41,7 @@ function feelingWords(feeling: string): string {
  * felt, from `checkin` rows due at or after `sinceIso` and her daily feelings in the thread (CH-12); her
  * questions and alerts come from CH-12's `sinceThread`. Synchronous; nothing here is logged.
  */
-export function sinceLastVisit(d: Deps, patientId: string, sinceIso: string): SinceLastVisit {
+function sinceLastVisit(d: Deps, patientId: string, sinceIso: string): SinceLastVisit {
   const t = Date.parse(sinceIso);
   const since = Number.isNaN(t) ? sinceIso : new Date(t).toISOString();
   const rows = d.db

@@ -132,7 +132,7 @@ export function h<K extends keyof HTMLElementTagNameMap>(
   return el;
 }
 
-export function append(el: Element, children: (Child | Child[])[]): void {
+function append(el: Element, children: (Child | Child[])[]): void {
   for (const c of children.flat()) {
     if (c == null || c === false) continue;
     el.append(typeof c === "string" || typeof c === "number" ? String(c) : c);

@@ -173,5 +173,3 @@ export function createAccounts(db: Db) {
   };
   return accounts;
 }
-
-export type Accounts = ReturnType<typeof createAccounts>;

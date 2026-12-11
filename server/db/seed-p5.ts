@@ -42,7 +42,7 @@ export type DemoCase = {
 };
 
 /** Small, fast and good enough for demo data; the same seed gives the same numbers on every machine. */
-export function mulberry32(seed: number): () => number {
+function mulberry32(seed: number): () => number {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;

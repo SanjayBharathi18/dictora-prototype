@@ -8,7 +8,7 @@ import { asciiDigits } from "../parse/numbers.ts";
  */
 
 /** 6 digits, not starting with 0. */
-export const PINCODE_RE = /^[1-9]\d{5}$/;
+const PINCODE_RE = /^[1-9]\d{5}$/;
 
 /** Digit words in the seven languages (native script, and romanised Hindi), plus English said in Tamil script. */
 const DIGIT_WORDS: [string, string[]][] = [

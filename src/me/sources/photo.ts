@@ -2,8 +2,8 @@
  * A photo is made small on the phone before it is sent (CH-11.R1.1): its longer side at most 1600 px,
  * as JPEG, so a 12-megapixel photo of a report travels as a few hundred kilobytes. PDFs go as they are.
  */
-export const MAX_PHOTO_PX = 1600;
-export const JPEG_QUALITY = 0.85;
+const MAX_PHOTO_PX = 1600;
+const JPEG_QUALITY = 0.85;
 
 /** The size a photo is drawn at: its longer side at most `max`, never enlarged. */
 export function fitWithin(w: number, h: number, max = MAX_PHOTO_PX): { w: number; h: number } {

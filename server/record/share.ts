@@ -21,11 +21,11 @@ import {
  */
 
 /** The QR and code can be claimed for 15 minutes. */
-export const CLAIM_MS = 15 * 60_000;
+const CLAIM_MS = 15 * 60_000;
 /** A claim waits 30 minutes for her answer. */
 export const ANSWER_MS = 30 * 60_000;
 /** Her yes opens the record for 24 hours. */
-export const ACCESS_MS = 24 * 60 * 60_000;
+const ACCESS_MS = 24 * 60 * 60_000;
 /** A typed code is looked up among the last day's shares only: an older code means nothing now. */
 const CODE_LOOKBACK_MS = 24 * 60 * 60_000;
 

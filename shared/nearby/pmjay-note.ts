@@ -8,7 +8,7 @@ import type { ConsultationNote } from "../schemas/note.ts";
  * than 15 days old; it never says she is covered, only where to ask.
  */
 
-export const PMJAY_DAYS_AFTER = 15;
+const PMJAY_DAYS_AFTER = 15;
 export const PMJAY_SOURCE_URL = "https://www.pib.gov.in/PressNoteDetails.aspx?NoteId=153181&ModuleId=3";
 
 /** Whole calendar days from one `YYYY-MM-DD` date to another; null when either is not a date. */

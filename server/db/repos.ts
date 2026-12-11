@@ -98,7 +98,7 @@ function toVisit(r: VisitRow): Visit {
 }
 
 /** The all-days queue lists the latest visits only, so it stays quick as a shared demo fills up (BUG-101). */
-export const ALL_DAYS_MAX = 500;
+const ALL_DAYS_MAX = 500;
 
 export function createRepos(db: Db) {
   const patients = {

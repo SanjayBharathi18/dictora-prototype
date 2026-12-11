@@ -31,7 +31,7 @@ export function sttBadge(stt: string, ctx: ViewCtx, tt: TT): string {
 }
 
 /** The state of an item in her words: read, not read (and why), demo, a recording's summary. */
-export function stateText(v: ItemSummary | ItemView, tt: TT): { text: string; tone: string } | null {
+function stateText(v: ItemSummary | ItemView, tt: TT): { text: string; tone: string } | null {
   if (v.demo) return { text: tt("item.demo"), tone: "info" };
   if (v.kind === "recording") {
     if (v.recording?.status === "recording") return { text: tt("record.inProgress"), tone: "warn" };

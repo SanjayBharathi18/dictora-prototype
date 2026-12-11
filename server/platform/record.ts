@@ -238,8 +238,6 @@ export function createRecord(d: Deps) {
   return record;
 }
 
-export type PatientRecord = ReturnType<typeof createRecord>;
-
 /**
  * A confirmed visit's instructions in one language, from the confirmed note only (the faithful path,
  * C5), cached in the note. The take-home page and the patient app both use it.
