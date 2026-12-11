@@ -5,7 +5,14 @@ import type { BriefSource, LineMode, OpenLoop } from "../schemas/record.ts";
 import { visitChunkId } from "./chunks.ts";
 import { labelDate, sourceLabel } from "./provenance.ts";
 import { sameTest, testKey } from "./test-names.ts";
-import { ITEM_SOURCE, itemDay, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
+import {
+  ITEM_SOURCE,
+  itemDay,
+  itemLabel,
+  type RecordItem,
+  type RecordView,
+  type RecordVisit,
+} from "./view.ts";
 
 /**
  * Open loops (CH-10.R4, P4.4): only what earlier visits left open, never the AI's own ideas (C1).
@@ -52,7 +59,7 @@ export function visitSource(
 export function itemSource(it: RecordItem, quote: string, chunkId: string | null): BriefSource {
   return {
     sourceKey: ITEM_SOURCE[it.kind],
-    label: sourceLabel(ITEM_SOURCE[it.kind], { doctor: it.author, hospital: it.source, date: it.date }).text,
+    label: itemLabel(it).text,
     visitId: null,
     itemId: it.id,
     quote,

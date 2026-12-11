@@ -4,7 +4,14 @@ import type { SourceKey } from "../schemas/platform.ts";
 import type { ExtractLine } from "../schemas/record-extract.ts";
 import { amountText, frequencyLabel, timingLabel } from "../clinical/readback.ts";
 import { sourceLabel } from "./provenance.ts";
-import { ITEM_SOURCE, lineText, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
+import {
+  ITEM_SOURCE,
+  itemLabel,
+  lineText,
+  type RecordItem,
+  type RecordView,
+  type RecordVisit,
+} from "./view.ts";
 
 /**
  * Her record in small, citable pieces (platform.md §6.4, contracts.md): each note field, prescription row,
@@ -202,7 +209,7 @@ function visitChunks(v: RecordVisit, lang: LangCode): Chunk[] {
 
 function itemChunks(it: RecordItem, lang: LangCode): Chunk[] {
   const key = ITEM_SOURCE[it.kind];
-  const label = sourceLabel(key, { doctor: it.author, hospital: it.source, date: it.date }, lang).text;
+  const label = itemLabel(it, lang).text;
   const base = { sourceKey: key, label, date: it.date, doctor: it.author, itemId: it.id };
   const out: Chunk[] = [];
   const text = pieces(it.text ?? "");

@@ -394,7 +394,18 @@ function classMembers(word: string): string[] {
 export type QueryTerm = { term: string; weight: number; concept: string };
 
 /** The question's terms: its own words (weight 1), their synonyms, generics of brands, members of classes. */
+/**
+ * Drug-class phrases read as one word before splitting, so "blood thinner" asks about anticoagulants and
+ * never about bleeding ("blood" alone is in the bleeding cluster, and would match "Blood urea").
+ */
+const CLASS_PHRASES: readonly [RegExp, string][] = [
+  [/\bblood[\s-]*thinn\w*/giu, " thinner "],
+  [/\bkhoo?n\s+patl\w*/giu, " thinner "],
+  [/खून\s*(को\s*)?पतल\S*/gu, " thinner "],
+];
+
 export function queryTerms(question: string): QueryTerm[] {
+  for (const [re, word] of CLASS_PHRASES) question = question.replace(re, word);
   const out: QueryTerm[] = [];
   const add = (term: string, weight: number, concept: string) => {
     const same = out.find((t) => t.term === term && t.concept === concept);

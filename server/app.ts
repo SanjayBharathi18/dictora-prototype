@@ -52,8 +52,10 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
       log("info", "request", {
         reqId,
         method: c.req.method,
-        // A share code opens a patient's instructions: never log it (BUG-007).
-        path: c.req.path.replace(/^\/api\/share\/[^/]+/, "/api/share/***"),
+        // Share codes and record-access ids are bearer secrets: never log them (BUG-007, hard rule 9).
+        path: c.req.path
+          .replace(/^\/api\/share\/[^/]+/, "/api/share/***")
+          .replace(/^\/api\/record-access\/(?!claim$)[^/]+/, "/api/record-access/***"),
         status: c.res.status,
         ms: Math.round(performance.now() - started),
         llmMode: d.cfg.llmMode,

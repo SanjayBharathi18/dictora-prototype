@@ -5,8 +5,8 @@ import { createHospitals } from "../platform/hospitals.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import {
-  ITEM_SOURCE,
   itemDay,
+  itemLabel,
   type RecordItem,
   type RecordView,
   type RecordVisit,
@@ -154,11 +154,7 @@ export function timelineOf(record: RecordView, lang: LangCode = "en-IN"): Timeli
       title: it.title,
       hospital: it.kind === "upload" || it.kind === "recording" ? null : it.source,
       doctor: it.author,
-      label: sourceLabel(
-        ITEM_SOURCE[it.kind],
-        { doctor: it.author, hospital: it.source, date: it.date },
-        lang,
-      ),
+      label: itemLabel(it, lang),
       summary: text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text,
       hidden: it.hidden,
       demo: it.demo,
@@ -218,7 +214,7 @@ export function sharedItem(record: RecordView, itemId: string, lang: LangCode = 
     date: it.date,
     source: it.source,
     author: it.author,
-    label: sourceLabel(ITEM_SOURCE[it.kind], { doctor: it.author, hospital: it.source, date: it.date }, lang),
+    label: itemLabel(it, lang),
     text: it.text,
     extract: it.extract,
     extractMode: it.extractMode,

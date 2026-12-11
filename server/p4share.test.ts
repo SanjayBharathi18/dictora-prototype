@@ -467,7 +467,16 @@ test("CH-10 the visible record: hidden visits and items never reach the doctor",
   assert.equal(tl.status, 200);
   assert.equal(tl.json.hiddenCount, 2);
   const ids = tl.json.entries.map((e: any) => e.id);
-  assert.deepEqual(ids.sort(), ["item-xray", "v-meenakshi-2", "v-meenakshi-3"]);
+  // Her visible papers seeded by CH-11 (X-ray report, old prescription, two ABHA records) come too.
+  assert.deepEqual(ids.sort(), [
+    "abha-cataract-p-meenakshi",
+    "abha-renal-p-meenakshi",
+    "item-xray",
+    "ri-m-old-rx",
+    "ri-m-xray",
+    "v-meenakshi-2",
+    "v-meenakshi-3",
+  ]);
   assert.ok(tl.json.entries.every((e: any) => e.hidden === false && e.label.text));
   assert.ok(!JSON.stringify(tl.json).includes("Something she keeps"));
 
@@ -822,8 +831,10 @@ test("CH-10 ask the record in Rules mode: the passages that match, best first, e
   assert.ok(a.json.passages.length <= 6);
   assert.ok(
     a.json.passages.every(
-      (p: any) => p.label.includes("Dr Ananya Rao") && p.date && p.visitId && p.sourceKey,
+      (p: any) =>
+        p.date && p.sourceKey && (p.visitId ? p.label.includes("Dr Ananya Rao") : p.itemId && p.label),
     ),
+    "every passage names its source: a visit by Dr Ananya, or one of her papers",
   );
   assert.ok(!text.includes("GI bleed"), "the question is never logged");
 
@@ -1119,10 +1130,18 @@ test("CH-10 panels: similar and cover behind the share check, with the doctor's 
   const { her, doc, access, sid } = await approved(setup());
   const sim = await doc.call("GET", `${access}/similar`);
   assert.equal(sim.status, 200);
-  assert.deepEqual(sim.json, { status: "not_built" });
+  // CH-15: she hasn't answered the P5 notice yet, so the panel waits for her yes (C4).
+  assert.equal(sim.json.status, "notice_pending");
+  assert.equal(sim.json.audience, "doctor");
+  assert.equal(sim.json.hospital.id, "h-banyan");
   const cov = await doc.call("GET", `${access}/cover?procedure=tkr&lang=en-IN`);
   assert.equal(cov.status, 200);
-  assert.deepEqual(cov.json, { status: "not_built" });
+  // CH-13: the four answers for a knee replacement at the doctor's hospital.
+  assert.equal(cov.json.status, "ok");
+  assert.equal(cov.json.audience, "doctor");
+  assert.equal(cov.json.hospital.id, "h-banyan");
+  assert.equal(cov.json.procedure.id, "tkr");
+  assert.equal(cov.json.answers.length, 4);
   assert.equal((await doc.call("GET", `${access}/cover?lang=xx`)).status, 400);
   const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
   assert.deepEqual(
@@ -1154,4 +1173,16 @@ test("CH-10 panels: similar and cover behind the share check, with the doctor's 
     null,
     "never from a diagnosis",
   );
+});
+
+test("CH-10 the record-access id is a bearer secret: request logs show it only as ***", async () => {
+  const s = setup();
+  const { doc, access, claim } = await approved(s);
+  const aid = claim.json.accessId as string;
+  const { text } = await logged(async () => {
+    for (const p of ["status", "brief", "timeline"])
+      assert.equal((await doc.call("GET", `${access}/${p}`)).status, 200);
+  });
+  assert.ok(text.includes('"path":"/api/record-access/***/brief"'), "the route stays readable");
+  assert.ok(!text.includes(aid), "the access id never reaches a log line");
 });

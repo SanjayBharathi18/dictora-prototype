@@ -63,3 +63,22 @@ test("retrieve: the stemmer and the word splitter", () => {
   assert.deepEqual(words("Any X-rays of her knees?"), ["xray", "knee"]);
   assert.deepEqual(words("வயிற்றில் ரத்தம்"), ["வயிற்றில்", "ரத்தம்"]);
 });
+
+test("'blood thinner' asks about anticoagulants, never about bleeding or blood tests", () => {
+  for (const q of [
+    "is she on a blood thinner?",
+    "any blood-thinning tablets?",
+    "khoon patla karne ki dawai?",
+  ]) {
+    const terms = queryTerms(q);
+    assert.ok(!terms.some((t) => t.term === "blood"), q);
+    assert.ok(
+      terms.some((t) => t.term === "apixaban"),
+      q,
+    );
+  }
+  assert.ok(
+    queryTerms("any blood in the stool?").some((t) => t.term === "blood"),
+    "plain 'blood' still counts",
+  );
+});
