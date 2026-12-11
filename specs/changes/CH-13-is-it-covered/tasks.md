@@ -27,7 +27,7 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   - Files: `shared/cover/parse-cover.ts` (+ test), `server/cover/read-card.ts`,
     `prompts/runtime/platform/read-card.md`, `prompts/runtime/platform/parse-cover.md`, `server/cover.test.ts`.
   - Satisfies: R2.1, R2.3
-- [ ] **T5 — Service, routes and the doctor panel's server side**
+- [x] **T5 — Service, routes and the doctor panel's server side**
   - Files: `server/cover/pmjay.ts`, `server/cover/panel.ts`, `server/routes/p3-cover.ts`, `server/cover.test.ts`.
   - Done when: the API tests pass with zero keys and with a fake LLM; hidden visits stay out for doctors.
   - Satisfies: R2.1–R2.5, R3.1, R5.5, R6.2
@@ -70,3 +70,9 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   sure" is no answer); the last 4 of a spoken number in any script's digits. `server/cover/read-card.ts`:
   `readCard` (503 with no key, 502 when no model reads it, number masked to its last 4 at once) and
   `parseCoverLlm`; both prompts. 8 tests.
+- 2026-12-11: T5 done. `server/cover/pmjay.ts` (card store with who saved it, hospitals, her visits and items as
+  evidence, hidden ones left out for a doctor, `start` and `answer`), `server/routes/p3-cover.ts` (the six routes;
+  audit `cover_card_saved` / `cover_card_removed`; logs carry mode and found only), `coverPanel` (English for a
+  doctor). The demo card's values come from the server and exist only in demo mode. 6 API tests (Karthik's demo
+  check, Tamil, 401/403/404/400, rules then fake LLM, photo 503 and masking, nothing she said or no number logged,
+  the doctor panel and a hidden visit).
