@@ -646,13 +646,6 @@ ol.plain {
   .panel {
     padding-bottom: 180px;
   }
-  /* The judge tour's coach card sits bottom-left: room to scroll rows above it (BUG-057). */
-  body:has(.coach) .panel {
-    padding-bottom: 360px;
-  }
-  body:has(.coach) [data-rx] {
-    scroll-margin-bottom: 350px; /* the row and its flag line clear the card */
-  }
 }
 
 @media (max-width: 900px) {

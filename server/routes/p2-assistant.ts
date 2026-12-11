@@ -1,12 +1,10 @@
 import { Hono, type Context } from "hono";
-import { ApiError, body, deadline, type Deps } from "../http.ts";
+import { body, deadline, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
-import { requireAccess, requireDoctor } from "../auth/guard.ts";
-import { createAccounts } from "../platform/accounts.ts";
+import { readerLang, requireDoctor, requireProfile } from "../auth/guard.ts";
 import { createAssistant, type Asker } from "../patient/assistant.ts";
 import { createEducation } from "../patient/education.ts";
 import { createInbox } from "../patient/inbox.ts";
-import { LangCode } from "../../shared/schemas/api.ts";
 import {
   AskInput,
   EducationInput,
@@ -32,28 +30,15 @@ const PREVIEW_MS = 30_000;
  */
 export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
-  const accounts = createAccounts(d.db);
   const assistant = createAssistant(d);
   const education = createEducation(d);
   const inbox = createInbox(d);
 
   /** Who asks, for whom, and the language she reads: `?lang=`, else the account's, else her own. */
   const asker = (c: Context, signal: AbortSignal = c.req.raw.signal): Asker => {
-    const pid = c.req.param("pid") ?? "";
-    const { accountId } = requireAccess(c, d, pid);
-    const profile = accounts.profile(accountId, pid);
-    const q = c.req.query("lang");
-    let lang: LangCode;
-    if (q) {
-      const l = LangCode.safeParse(q);
-      if (!l.success)
-        throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
-      lang = l.data;
-    } else {
-      const a = accounts.get(accountId);
-      lang = (a ? accounts.out(a).uiLanguage : null) ?? profile?.language ?? d.cfg.DEFAULT_PATIENT_LANGUAGE;
-    }
-    return { patientId: pid, accountId, lang, signal, spend: () => limits.ai(c) };
+    const { accountId, profile } = requireProfile(c, d);
+    const lang = readerLang(c, d, accountId, profile);
+    return { patientId: profile.patientId, accountId, lang, signal, spend: () => limits.ai(c) };
   };
 
   r.get("/me/patients/:pid/thread", (c) => {

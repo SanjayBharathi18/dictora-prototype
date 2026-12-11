@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { Deps } from "../http.ts";
 import type { Repos } from "./repos.ts";
-import { todayIst } from "./repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { emptyNote, type ConsultationNote } from "../../shared/schemas/note.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
 import { parsePlan } from "../../shared/parse/plan-router.ts";
@@ -13,7 +13,7 @@ import { applyPatch, toPatch } from "../../shared/clinical/stage-patch.ts";
 export type SeedDeps = Pick<Deps, "cfg" | "db" | "repos">;
 
 export function daysAgo(n: number): string {
-  return todayIst(new Date(Date.now() - n * 86400000));
+  return istDay(new Date(Date.now() - n * 86400000));
 }
 
 /** A confirmed note from dictated text, through the rule-based parsers (no AI). */
@@ -71,7 +71,7 @@ export function addDoneVisit(
   // (BUG-011: every arrival was the seed time, after the start; past visits started today).
   // A past visit starts between 09:30 and 17:22 (BUG-127: token 501 used to start it 66 h later).
   const start =
-    date === todayIst()
+    date === istDay()
       ? Math.max(
           Date.now() - duration * 1000 - (10 + Math.max(0, 12 - token) * 15) * 60_000,
           Date.parse(`${date}T00:30:00+05:30`), // a seed just after midnight stays on today

@@ -1,5 +1,6 @@
 import { ApiError, type Deps } from "../http.ts";
-import { nowIso, todayIst } from "../db/repos.ts";
+import { nowIso } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { createHospitals } from "../platform/hospitals.ts";
 import { createAccounts } from "../platform/accounts.ts";
 import { packages } from "./packages.ts";
@@ -12,9 +13,10 @@ import {
   type CoverItem,
   type CoverVisit,
 } from "../../shared/cover/pmjay-rules.ts";
+import { itemLabel } from "../../shared/record/item-label.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
-import { RecordItemKind, type SourceKey } from "../../shared/schemas/platform.ts";
+import { RecordItemKind } from "../../shared/schemas/platform.ts";
 import {
   CaptureMethod,
   CoverScheme,
@@ -58,15 +60,9 @@ type ItemRow = {
   source: string;
   author: string | null;
   extract_json: string | null;
+  extract_mode: string | null;
   hidden: number;
   created_at: string;
-};
-
-const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
-  upload: "ai_read_upload",
-  recording: "patient_recording",
-  abha: "abha_demo",
-  guest_note: "guest_note",
 };
 
 export type AnswerInput = {
@@ -239,7 +235,7 @@ export function createCover(d: Deps) {
     items(patientId: string, lang: LangCode, audience: "doctor" | "patient"): CoverItem[] {
       const rows = d.db
         .prepare(
-          "SELECT id, kind, title, item_date, source, author, extract_json, hidden, created_at FROM record_item WHERE patient_id = ?",
+          "SELECT id, kind, title, item_date, source, author, extract_json, extract_mode, hidden, created_at FROM record_item WHERE patient_id = ?",
         )
         .all(patientId) as ItemRow[];
       return rows
@@ -248,15 +244,23 @@ export function createCover(d: Deps) {
         .flatMap((r) => {
           const kind = RecordItemKind.safeParse(r.kind);
           if (!kind.success) return [];
-          const meta = { doctor: r.author, hospital: r.source, date: r.item_date };
+          const extract = parseExtract(r.extract_json);
+          const item = {
+            kind: kind.data,
+            author: r.author,
+            source: r.source,
+            date: r.item_date,
+            extractMode: r.extract_mode,
+            extract,
+          };
           return [
             {
               id: r.id,
               title: r.title,
               date: r.item_date,
-              label: sourceLabel(ITEM_LABEL[kind.data], meta, lang),
-              labelEn: sourceLabel(ITEM_LABEL[kind.data], meta, "en-IN").text,
-              extract: parseExtract(r.extract_json),
+              label: itemLabel(item, lang),
+              labelEn: itemLabel(item, "en-IN").text,
+              extract,
             },
           ];
         });
@@ -286,7 +290,7 @@ export function createCover(d: Deps) {
       return coverAnswers({
         lang: input.lang,
         audience: input.audience,
-        today: todayIst(),
+        today: istDay(),
         patient: { name: p.name, ageYears: p.ageYears, sex: p.sex },
         asked: input.asked,
         hospital: input.hospitalId ? cover.hospital(input.hospitalId) : null,

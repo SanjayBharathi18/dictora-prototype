@@ -5,7 +5,7 @@
  *
  * Nothing else changes: "SpO2 < 90" keeps its sign, every word stays for the model to read, and
  * grounding compares words only, so a quote of the escaped text still matches what was said.
- * Escape only what goes into a prompt: scripted-demo matching and grounding use the raw text.
+ * Escape only what goes into a prompt: grounding uses the raw text.
  */
 const TAG_START = /[<＜﹤](?=\s*[/!?]?\s*[\p{L}_])/gu;
 

@@ -14,8 +14,6 @@ import type {
 } from "../schemas/note.ts";
 import { computeRxFlags, normalizeRx, type PatientContext } from "./enrich.ts";
 
-type StageMode = "live" | "rules" | "scripted";
-
 export type StagePatch =
   | {
       stage: "qa";
@@ -45,7 +43,8 @@ export type StagePatch =
 
 export type StageResponse = {
   patch: StagePatch;
-  mode: StageMode;
+  /** `live` only when the model answered; anything else came from the rules parser. */
+  mode: "live" | "rules";
   warnings: string[];
   latencyMs: number;
 };

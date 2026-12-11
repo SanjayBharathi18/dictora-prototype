@@ -1,5 +1,6 @@
 import { BANYAN_TREE, MEENAKSHI_VISITS, VIKRAM } from "../demo/meenakshi.ts";
 import { emptyNote, type RxItem } from "../schemas/note.ts";
+import { addDays } from "../time/days.ts";
 import { visitFromNote, type RecordData, type RecordVisit } from "./record-lines.ts";
 
 /**
@@ -35,10 +36,6 @@ export const TEST_APIXABAN: RxItem = {
   overrides: [],
 };
 
-function daysBefore(today: string, n: number): string {
-  return new Date(Date.parse(`${today}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
-}
-
 function gpVisits(today: string): RecordVisit[] {
   return [...MEENAKSHI_VISITS]
     .sort((a, b) => a.daysAgo - b.daysAgo)
@@ -46,7 +43,7 @@ function gpVisits(today: string): RecordVisit[] {
       visitFromNote(
         {
           visitId: v.id,
-          date: daysBefore(today, v.daysAgo),
+          date: addDays(today, -v.daysAgo),
           doctorId: "d-default",
           doctor: "Dr Ananya Rao",
           hospitalId: "h-default",
@@ -73,7 +70,7 @@ function dischargeVisit(today: string, hidden = false): RecordVisit {
   return visitFromNote(
     {
       visitId: "t-discharge",
-      date: daysBefore(today, 6),
+      date: addDays(today, -6),
       doctorId: VIKRAM.id,
       doctor: VIKRAM.name,
       hospitalId: BANYAN_TREE.id,
@@ -92,7 +89,7 @@ export function testRecord(today: string, o: { discharge?: boolean; hidden?: boo
         itemId: "t-upload",
         kind: "upload",
         title: "Lab report",
-        date: daysBefore(today, 20),
+        date: addDays(today, -20),
         source: "Anand Diagnostics",
         author: null,
         text: "HbA1c 7.8 %",

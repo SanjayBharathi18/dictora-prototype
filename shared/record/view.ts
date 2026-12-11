@@ -1,8 +1,7 @@
 import type { LangCode } from "../schemas/api.ts";
 import type { ConsultationNote } from "../schemas/note.ts";
-import type { RecordItemKind, SourceKey, TranscriptLine } from "../schemas/platform.ts";
+import type { RecordItemKind, TranscriptLine } from "../schemas/platform.ts";
 import type { ExtractMode, RecordExtract } from "../schemas/record-extract.ts";
-import { sourceLabel } from "./provenance.ts";
 
 /**
  * Her record as the brief, the open loops, the chunks and the ask engine read it (CH-10): plain data, loaded
@@ -70,33 +69,6 @@ export type RecordView = {
   /** Visits and items she hid from this audience (always 0 for herself). */
   hiddenCount: number;
 };
-
-/** Which label a record item carries, by its kind (C19). */
-export const ITEM_SOURCE: Record<RecordItemKind, SourceKey> = {
-  upload: "ai_read_upload",
-  recording: "patient_recording",
-  abha: "abha_demo",
-  guest_note: "guest_note",
-};
-
-/**
- * A record item's label, as every screen, share and answer shows it (C19). A recording claims an AI summary
- * only when the LLM read it into lines; otherwise it says "Words from your recording" (CH-11, C9).
- */
-export function itemLabel(it: RecordItem, lang: LangCode = "en-IN") {
-  return sourceLabel(
-    ITEM_SOURCE[it.kind],
-    {
-      doctor: it.author,
-      hospital: it.source,
-      date: it.date,
-      ...(it.kind === "recording"
-        ? { summarised: it.extractMode === "live" && (it.extract?.lines.length ?? 0) > 0 }
-        : {}),
-    },
-    lang,
-  );
-}
 
 /** An item's date for ordering: its own, else the day it was added. */
 export const itemDay = (i: Pick<RecordItem, "date" | "createdAt">): string =>

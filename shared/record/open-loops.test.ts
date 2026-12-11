@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { addDays, demoRecord, hba1cReport } from "./demo-record.ts";
+import { demoRecord, hba1cReport } from "./demo-record.ts";
+import { addDays } from "../time/days.ts";
 import { drugsIn, isWatchFor, openLoops, reasonAfter, stopsIn, type LiveLoop } from "./open-loops.ts";
 import type { RecordVisit } from "./view.ts";
 import { emptyNote } from "../schemas/note.ts";

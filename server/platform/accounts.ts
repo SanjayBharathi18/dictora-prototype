@@ -106,6 +106,11 @@ export function createAccounts(db: Db) {
     me(a: AccountRow): Me {
       return { account: accounts.out(a), profiles: accounts.profiles(a.id) };
     },
+    /** The language an account reads a profile in: the one it picked, else hers. */
+    language(accountId: string, profile: Profile): LangCode {
+      const a = accounts.get(accountId);
+      return (a ? accounts.out(a).uiLanguage : null) ?? profile.language;
+    },
     setUiLanguage(accountId: string, lang: LangCode | null): void {
       db.prepare("UPDATE account SET ui_language = ? WHERE id = ?").run(lang, accountId);
     },

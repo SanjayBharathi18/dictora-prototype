@@ -44,21 +44,19 @@ function recorder() {
   return { seen, llm };
 }
 
-test("BUG-080: LLM_MODE=scripted labels the rules fallback 'rules', not 'scripted'", async () => {
-  const plan = await run({ mode: "scripted", stage: "plan", text: DEMO.plan });
+test("BUG-080: rules mode labels every stage 'rules', the sample conversation too", async () => {
+  const plan = await run({ stage: "plan", text: DEMO.plan });
   assert.equal(plan.mode, "rules");
   assert.ok(plan.patch.stage === "plan" && plan.patch.rx.length > 0);
   assert.ok(plan.patch.rx.every((r) => r.provenance === "rules"));
-  const findings = await run({ mode: "scripted", stage: "findings", text: DEMO.examine });
+  const findings = await run({ stage: "findings", text: DEMO.examine });
   assert.equal(findings.mode, "rules");
   assert.ok(findings.patch.stage === "findings" && findings.patch.vitalsProvenance === "rules");
-  // No stage has a scripted answer any more (CH-17): the sample conversation is rules too, flag or not.
-  for (const scripted of [false, true]) {
-    const qa = await run({ mode: "scripted", scripted, stage: "qa", text: renderTranscript(DEMO.talk) });
-    assert.equal(qa.mode, "rules");
-    assert.ok(qa.patch.stage === "qa" && qa.patch.qa.length === 4);
-    assert.ok(qa.patch.qa.every((q) => q.provenance === "rules"));
-  }
+  // No stage has a scripted answer (A9): the sample conversation goes to the rules parser like any other.
+  const qa = await run({ stage: "qa", text: renderTranscript(DEMO.talk) });
+  assert.equal(qa.mode, "rules");
+  assert.ok(qa.patch.stage === "qa" && qa.patch.qa.length === 4);
+  assert.ok(qa.patch.qa.every((q) => q.provenance === "rules"));
 });
 
 test("BUG-090: when no model answers, the stage uses rules and says so", async () => {

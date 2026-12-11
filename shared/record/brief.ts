@@ -1,5 +1,6 @@
 import { tokens } from "../clinical/verify.ts";
 import { courseDays } from "../patient/reminders.ts";
+import { addDays } from "../time/days.ts";
 import type {
   Brief,
   BriefLine,
@@ -30,10 +31,6 @@ import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "./v
  *
  * Report impressions are shown once, under results. Pure: record, today and the live extraction in.
  */
-
-const DAY_MS = 86_400_000;
-const addDays = (day: string, n: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
 const line = (
   id: string,

@@ -1,6 +1,6 @@
 import { ApiError, type Deps } from "../http.ts";
 import { log } from "../log.ts";
-import { todayIst } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { platformPrompt } from "../ai/platform-prompts.ts";
 import { askRecord } from "../record/ask.ts";
 import { createThread, type Meta } from "./thread.ts";
@@ -286,7 +286,7 @@ export function createAssistant(d: Deps, opts: { askRecord?: typeof askRecord } 
       terms,
       data,
       lang: who.lang,
-      today: todayIst(),
+      today: istDay(),
     });
     if (tpl.kind === "nothing" && englishOnly) {
       // The ask engine answered, but no translation passed the checks: its English, labelled as such.
@@ -320,10 +320,8 @@ export function createAssistant(d: Deps, opts: { askRecord?: typeof askRecord } 
     /** Her thread, today's feeling and what the daily question names, and replies she has not seen. */
     view(patientId: string): ThreadResponse {
       const messages = thread.list(patientId);
-      const today = todayIst();
-      const todays = messages
-        .filter((m) => m.kind === "feeling" && todayIst(new Date(m.at)) === today)
-        .at(-1);
+      const today = istDay();
+      const todays = messages.filter((m) => m.kind === "feeling" && istDay(new Date(m.at)) === today).at(-1);
       const data = loadRecordData(d, patientId);
       return {
         messages,

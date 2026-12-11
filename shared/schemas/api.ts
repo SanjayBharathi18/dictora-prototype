@@ -150,15 +150,11 @@ export const StructureInput = z.object({
   visitId: z.string(),
   stage: StageName,
   text: z.string().min(1).max(20000),
-  scripted: z.boolean().default(false),
   source: z.enum(["webspeech", "wispr", "typed", "scripted", "cloud"]).default("typed"),
 });
 export type StructureInput = z.infer<typeof StructureInput>;
 
-export const QuickAddInput = z.object({
-  text: z.string().min(1).max(500),
-  scripted: z.boolean().default(false),
-});
+export const QuickAddInput = z.object({ text: z.string().min(1).max(500) });
 
 export const InstructionsInput = z.object({ visitId: z.string(), language: LangCode });
 
@@ -197,7 +193,7 @@ export const AuditInput = z.object({
 });
 
 export const AppConfig = z.object({
-  llmMode: z.enum(["live", "rules", "scripted"]),
+  llmMode: z.enum(["live", "rules"]),
   sttProvider: z.enum(["cloud", "browser"]),
   tts: z.boolean(),
   defaultPatientLanguage: LangCode,
@@ -215,6 +211,3 @@ export const AppConfig = z.object({
     .nullable(),
 });
 export type AppConfig = z.infer<typeof AppConfig>;
-
-/** What `POST /api/demo/tour` returns: the demo patient and a free token for today. */
-export type TourStart = { patient: Patient; tokenNo: number };

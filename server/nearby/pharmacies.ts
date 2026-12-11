@@ -1,5 +1,6 @@
 import type { Deps } from "../http.ts";
-import { nowIso, todayIst } from "../db/repos.ts";
+import { nowIso } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { createRecord } from "../platform/record.ts";
 import { hasReference, loadReference } from "./reference.ts";
 import { t } from "../../shared/i18n/t.ts";
@@ -227,7 +228,7 @@ export function createNearby(d: Deps) {
       }
 
       const note = plan ? d.repos.notes.tryGet(plan.visitId)?.note : undefined;
-      const procedure = note && plan ? pmjayProcedure(note, plan.visitDate, todayIst()) : null;
+      const procedure = note && plan ? pmjayProcedure(note, plan.visitDate, istDay()) : null;
       const visit = plan ? visits.find((v) => v.id === plan.visitId)! : null;
       return {
         status,

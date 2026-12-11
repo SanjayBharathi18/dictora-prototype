@@ -23,10 +23,10 @@ function digitsIn(text: string, zero: number): string {
   return text.replace(/[0-9]/g, (d) => String.fromCodePoint(zero + Number(d)));
 }
 
-const demo = planNote(DEMO.plan, DEMO.fix); // the confirmed tour note: Paracetamol BD + Cetirizine at night
+const demo = planNote(DEMO.plan, DEMO.fix); // the sample note: Paracetamol BD + Cetirizine at night
 const langs = LANGUAGES.map((l) => l.code);
 
-test("BUG-074: every native template for the tour note passes, with or without the language", () => {
+test("BUG-074: every native template for the sample note passes, with or without the language", () => {
   for (const lang of langs) {
     const text = templateInstructions(demo, lang, "Ramesh", "Dr Rao");
     assert.deepEqual(checkFaithful(text, demo, lang).problems, [], lang);

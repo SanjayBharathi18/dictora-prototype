@@ -20,7 +20,7 @@ import {
   sampleRendering,
   wrap,
 } from "./demo-files.ts";
-import { shiftDate } from "./sources.ts";
+import { addDays } from "../time/days.ts";
 
 const TODAY = "2026-12-11";
 
@@ -44,8 +44,8 @@ test("every demo document is a valid extract, and every line is printed on the p
 test("her X-ray report follows the September visit that ordered it, with the right-knee KL IV line", () => {
   const sep = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-2")!;
   const x = demoExtract(DEMO_DOCS["xray-knees"], TODAY);
-  assert.equal(x.date, shiftDate(shiftDate(TODAY, -sep.daysAgo), 3));
-  assert.ok(x.date! < shiftDate(TODAY, -60), "before the October visit that reads it");
+  assert.equal(x.date, addDays(addDays(TODAY, -sep.daysAgo), 3));
+  assert.ok(x.date! < addDays(TODAY, -60), "before the October visit that reads it");
   assert.equal(x.docType, "imaging_report");
   const right = x.lines.find((l) => l.kind === "impression" && l.side === "right")!;
   assert.equal(right.test, "X-ray knees");

@@ -4,6 +4,7 @@ import type { RecordSource } from "../schemas/patient.ts";
 import { adviceText, rxInstructionLine } from "../i18n/instructions.ts";
 import { t } from "../i18n/t.ts";
 import { labelDate, sourceLabel } from "../record/provenance.ts";
+import { addDays } from "../time/days.ts";
 import { courseDays } from "./reminders.ts";
 import { hasMedicine, rxMatches, type MedicineTerms } from "./drug-classes.ts";
 import { normalizeForRules, phraseRe } from "./phrases.ts";
@@ -41,12 +42,7 @@ export type TemplateAnswer = {
 };
 
 const r = String.raw;
-const DAY_MS = 86_400_000;
 const UNIT_DAYS: Record<DurationUnit, number> = { days: 1, weeks: 7, months: 30 };
-
-function addDays(day: string, n: number): string {
-  return new Date(Date.parse(`${day.slice(0, 10)}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-}
 
 /** One medicine across visits: its generic name, else as the doctor said it. */
 const rxKey = (rx: Pick<RxItem, "generic" | "drugSpoken">) =>

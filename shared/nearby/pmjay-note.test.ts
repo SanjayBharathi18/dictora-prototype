@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MEENAKSHI_VISITS } from "../demo/meenakshi.ts";
 import { emptyNote, type ConsultationNote } from "../schemas/note.ts";
-import { daysBetween, pmjayProcedure } from "./pmjay-note.ts";
+import { pmjayProcedure } from "./pmjay-note.ts";
 
 const afterTkr = (): ConsultationNote => {
   const n = emptyNote();
@@ -18,15 +18,6 @@ const afterTkr = (): ConsultationNote => {
   ];
   return n;
 };
-
-test("daysBetween counts calendar days", () => {
-  assert.equal(daysBetween("2026-12-01", "2026-12-11"), 10);
-  assert.equal(daysBetween("2026-11-27", "2026-12-11"), 14);
-  assert.equal(daysBetween("2026-12-11", "2026-12-11"), 0);
-  assert.equal(daysBetween("2026-12-12", "2026-12-11"), -1);
-  assert.equal(daysBetween("2026-12-31T23:00:00Z", "2027-01-01"), 1);
-  assert.equal(daysBetween("not a date", "2026-12-11"), null);
-});
 
 test("CH-14.R6.1: the note shows for a visit naming a procedure, 0 to 14 days old", () => {
   const today = "2026-12-11";

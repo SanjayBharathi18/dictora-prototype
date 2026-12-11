@@ -13,12 +13,12 @@ import { log, setLogLevel } from "./log.ts";
 
 const cfg = loadConfig();
 setLogLevel(cfg.LOG_LEVEL);
-for (const name of cfg.deprecated) {
-  log("warn", "config_deprecated", {
-    name,
-    hint: "Ignored. The built-in speech key was removed: set SPEECH_API_KEY in .env or the host variables.",
-  });
-}
+const DEPRECATED_HINT: Record<string, string> = {
+  USE_BUILTIN_KEYS:
+    "Ignored. The built-in speech key was removed: set SPEECH_API_KEY in .env or the host variables.",
+  LLM_MODE: "The scripted mode was removed: running in rules mode. Set LLM_MODE to live, rules or nothing.",
+};
+for (const name of cfg.deprecated) log("warn", "config_deprecated", { name, hint: DEPRECATED_HINT[name] });
 const db = openDb(cfg.DATA_DIR);
 const repos = createRepos(db);
 let ready = false;

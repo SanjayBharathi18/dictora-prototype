@@ -1,3 +1,4 @@
+import { clip } from "../parse/words.ts";
 import type { ConsultationNote } from "../schemas/note.ts";
 import type { SourceLabel } from "../schemas/platform.ts";
 import type { RecordExtract } from "../schemas/record-extract.ts";
@@ -73,7 +74,7 @@ type Snippet = {
 };
 
 const QUOTE_MAX = 200;
-const quote = (s: string) => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s);
+const quote = (s: string) => clip(s, QUOTE_MAX);
 
 /** A line of free text that is a prescription: never read. */
 const RX_LINE =

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itemLabel, type RecordItem } from "./view.ts";
+import { itemLabel } from "./item-label.ts";
+import type { RecordItem } from "./view.ts";
 import { extractLine } from "../schemas/record-extract.ts";
 
 const recording = (o: Partial<RecordItem> = {}): RecordItem => ({

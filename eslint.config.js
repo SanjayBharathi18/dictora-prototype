@@ -21,9 +21,9 @@ export default defineConfig(
   // Unit tests run under `node --test`, the pages' tests included.
   { files: ["**/*.test.ts"], languageOptions: { globals: globals.node } },
   {
-    files: ["**/*.test.ts", "e2e/**"],
+    files: ["**/*.test.ts", "server/test/**", "e2e/**"],
     rules: {
-      // Tests build partial fixtures and fake replies; the code under test is fully typed.
+      // Tests and their kit build partial fixtures and fake replies; the code under test is fully typed.
       "@typescript-eslint/no-explicit-any": "off",
     },
   },

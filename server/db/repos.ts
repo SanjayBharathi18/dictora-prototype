@@ -13,6 +13,7 @@ import {
   type VisitStatus,
 } from "../../shared/schemas/api.ts";
 import { ConsultationNote, emptyNote } from "../../shared/schemas/note.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { z } from "zod";
 import { ApiError } from "../http.ts";
 import { log } from "../log.ts";
@@ -21,10 +22,6 @@ type StoredNote = { note: ConsultationNote; version: number; locked: boolean };
 
 export function nowIso(): string {
   return new Date().toISOString();
-}
-
-export function todayIst(date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(date);
 }
 
 type PatientRow = {
@@ -193,7 +190,7 @@ export function createRepos(db: Db) {
     create(
       patientId: string,
       tokenNo: number,
-      date = todayIst(),
+      date = istDay(),
       id: string = randomUUID(),
       at: { hospitalId?: string; doctorId?: string | null } = {},
     ): Visit {

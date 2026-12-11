@@ -1,11 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadConfig } from "./config.ts";
-import { openDb } from "./db/connection.ts";
-import { createRepos, nowIso } from "./db/repos.ts";
-import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
+import type { Db } from "./db/connection.ts";
+import { nowIso } from "./db/repos.ts";
+import { resetDemo, seedFeatures } from "./db/seed.ts";
 import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
 import { platformPrompt } from "./ai/platform-prompts.ts";
 import type { ApiError } from "./http.ts";
@@ -18,19 +15,11 @@ import { HospitalPmjay, type CoverResult } from "../shared/schemas/cover.ts";
 import { FACTS } from "../shared/cover/pmjay-facts.ts";
 import { PROCEDURES } from "../shared/record/procedures.ts";
 import { BANYAN_TREE, MEENAKSHI } from "../shared/demo/meenakshi.ts";
+import { logged, setup, signIn } from "./test/kit.ts";
 
 /** CH-13: P3, "Is it covered here?": the seed, the routes and the doctor panel's server side. */
-function setup(env: Record<string, string> = {}, llm: LlmCall | null = null) {
-  const cfg = loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on", ...env } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const deps = { cfg, db, repos, llm, speech: null, prompts: loadPrompts() };
-  const app = createApp(deps, { distDir: "__none__", ready: () => true });
-  return { cfg, db, repos, deps, app };
-}
 
-const pmjayOf = (db: ReturnType<typeof openDb>, id: string) =>
+const pmjayOf = (db: Db, id: string) =>
   HospitalPmjay.parse(
     JSON.parse(
       (db.prepare("SELECT pmjay_json FROM hospital WHERE id = ?").get(id) as { pmjay_json: string })
@@ -38,11 +27,11 @@ const pmjayOf = (db: ReturnType<typeof openDb>, id: string) =>
     ),
   );
 
-const coverRows = (db: ReturnType<typeof openDb>) =>
+const coverRows = (db: Db) =>
   (db.prepare("SELECT COUNT(*) AS n FROM patient_cover").get() as { n: number }).n;
 
 /** A saved card, as the route will write it. */
-const saveCard = (db: ReturnType<typeof openDb>, patientId: string) => {
+const saveCard = (db: Db, patientId: string) => {
   const at = nowIso();
   db.prepare(
     `INSERT INTO patient_cover (patient_id, scheme, card_last4, name_on_card, method, read_mode, demo, by_account,
@@ -123,7 +112,7 @@ test("CH-13.T2 tables: only the last 4 of a card number fit; a deleted patient t
 });
 
 test("CH-13.T2 packages: an empty table (DEMO_MODE off, or an old volume) reads the shipped file", () => {
-  const s = setup({ DEMO_MODE: "off" });
+  const s = setup({ env: { DEMO_MODE: "off" } });
   s.db.prepare("DELETE FROM pmjay_package").run();
   assert.deepEqual(packages(s.db), shippedPackages());
   assert.equal(shippedPackages().find((p) => p.procedureId === "tkr")?.rateInr, 65000);
@@ -206,59 +195,15 @@ test("CH-13.T4 parse_cover: null with zero keys or a failure; masked last 4 from
 
 // ---- T5: the routes, as the app calls them, and the doctor panel
 
-/** One browser: it keeps the cookies the server sets and sends them back. */
-function browser(app: ReturnType<typeof setup>["app"]) {
-  const jar = new Map<string, string>();
-  const call = async (method: string, path: string, body?: unknown) => {
-    const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-    const res = await app.request(path, {
-      method,
-      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-    for (const line of res.headers.getSetCookie()) {
-      const pair = line.split(";")[0]!;
-      const name = pair.slice(0, pair.indexOf("="));
-      const value = pair.slice(pair.indexOf("=") + 1);
-      if (!value || /max-age=0/i.test(line)) jar.delete(name);
-      else jar.set(name, value);
-    }
-    return { status: res.status, json: (await res.json()) as any };
-  };
-  return { call };
-}
-
-async function signIn(b: ReturnType<typeof browser>, phone: string) {
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200, JSON.stringify(otp.json));
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200, JSON.stringify(v.json));
-  return v.json;
-}
-
 const KARTHIK_PHONE = "9000000022";
 const MEENAKSHI_PHONE = "9000000021";
 const PID = MEENAKSHI.patientId;
 const base = `/api/me/patients/${PID}/cover`;
 
-/** Collects the log lines written while `fn` runs. */
-async function logsOf(fn: () => Promise<void>): Promise<string> {
-  const lines: string[] = [];
-  const keep = { log: console.log, error: console.error };
-  console.log = (...a: unknown[]) => void lines.push(a.join(" "));
-  console.error = console.log;
-  try {
-    await fn();
-  } finally {
-    Object.assign(console, keep);
-  }
-  return lines.join("\n");
-}
-
 test("CH-13.T5 start, as Karthik for Amma: the planned TKR from the referral, no card, the demo card offered", async () => {
   const s = setup();
-  const b = browser(s.app);
-  const me = await signIn(b, KARTHIK_PHONE);
+  const b = s.browser();
+  const me = (await signIn(b, KARTHIK_PHONE)).json;
   assert.ok(me.profiles.some((p: any) => p.patientId === PID && p.role === "family"));
   const r = await b.call("GET", `${base}/start?lang=ta-IN`);
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -287,7 +232,7 @@ test("CH-13.T5 start, as Karthik for Amma: the planned TKR from the referral, no
 
 test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers with sources, in Tamil too", async () => {
   const s = setup();
-  const b = browser(s.app);
+  const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
   const saved = await b.call("PUT", `${base}/card`, {
     scheme: "pmjay",
@@ -358,7 +303,7 @@ test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers w
   assert.match(ta.json.answers[0].title, /பணமில்லா சிகிச்சை/);
 
   // Meenakshi sees the card her son saved, and who saved it.
-  const her = browser(s.app);
+  const her = s.browser();
   await signIn(her, MEENAKSHI_PHONE);
   const start = await her.call("GET", `${base}/start`);
   assert.deepEqual(start.json.card.by, { role: "family", relation: "son", you: false });
@@ -380,10 +325,10 @@ test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers w
 
 test("CH-13.T5 errors: 401, 403, unknown hospital, bad query, unknown procedure, bad card", async () => {
   const s = setup();
-  const nobody = browser(s.app);
+  const nobody = s.browser();
   assert.equal((await nobody.call("GET", `${base}/start`)).status, 401);
   assert.equal((await nobody.call("PUT", `${base}/card`, {})).status, 401);
-  const stranger = browser(s.app);
+  const stranger = s.browser();
   await signIn(stranger, "9123400077");
   assert.equal((await stranger.call("GET", `${base}?hospital=h-banyan`)).status, 403);
   assert.equal(
@@ -392,7 +337,7 @@ test("CH-13.T5 errors: 401, 403, unknown hospital, bad query, unknown procedure,
   );
   assert.equal((await stranger.call("POST", `${base}/card/read`, PHOTO)).status, 403);
 
-  const b = browser(s.app);
+  const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
   assert.equal((await b.call("GET", `${base}?hospital=h-nowhere`)).status, 404);
   assert.equal((await b.call("GET", `${base}?procedure=${"x".repeat(201)}`)).status, 400);
@@ -413,7 +358,7 @@ test("CH-13.T5 errors: 401, 403, unknown hospital, bad query, unknown procedure,
   assert.equal(bad.status, 400, "never more than 4 characters");
   assert.equal(coverRows(s.db), 0);
   // The demo card exists only in demo mode.
-  const off = setup({ DEMO_MODE: "off" });
+  const off = setup({ env: { DEMO_MODE: "off" } });
   assert.throws(
     () =>
       createCover(off.deps).saveCard(
@@ -435,10 +380,10 @@ test("CH-13.T5 errors: 401, 403, unknown hospital, bad query, unknown procedure,
 
 test("CH-13.T5 her words: rules first; the LLM only when they find nothing; nothing she said is logged", async () => {
   const s = setup();
-  const b = browser(s.app);
+  const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
   let r: any;
-  const logs = await logsOf(async () => {
+  const { text: logs } = await logged(async () => {
     r = await b.call("POST", `${base}/parse`, { text: "ஆயுஷ்மான் அட்டை இருக்கு, 4821", lang: "ta-IN" });
   });
   assert.deepEqual(r.json, { scheme: "pmjay", last4: "4821", mode: "rules" });
@@ -448,8 +393,8 @@ test("CH-13.T5 her words: rules first; the LLM only when they find nothing; noth
   assert.deepEqual(none.json, { scheme: null, last4: null, mode: "none" });
 
   const { llm, calls } = fakeLlm({ parse_cover: { scheme: "pmjay", last4: null } });
-  const live = setup({}, llm);
-  const lb = browser(live.app);
+  const live = setup({ llm });
+  const lb = live.browser();
   await signIn(lb, KARTHIK_PHONE);
   const l = await lb.call("POST", `${base}/parse`, {
     text: "the government card for the hospital",
@@ -462,7 +407,7 @@ test("CH-13.T5 her words: rules first; the LLM only when they find nothing; noth
 
 test("CH-13.T5 a card photo: 503 with zero keys; a fake LLM's number kept as the last 4 only, nowhere else", async () => {
   const s = setup();
-  const b = browser(s.app);
+  const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
   const zero = await b.call("POST", `${base}/card/read`, PHOTO);
   assert.equal(zero.status, 503);
@@ -475,11 +420,11 @@ test("CH-13.T5 a card photo: 503 with zero keys; a fake LLM's number kept as the
       cardNumber: "PMJAY-7700-1234-4821",
     },
   });
-  const live = setup({}, llm);
-  const lb = browser(live.app);
+  const live = setup({ llm });
+  const lb = live.browser();
   await signIn(lb, KARTHIK_PHONE);
   let read: any;
-  const logs = await logsOf(async () => {
+  const { text: logs } = await logged(async () => {
     read = await lb.call("POST", `${base}/card/read`, PHOTO);
     // Her yes saves what was read: the last 4 only.
     await lb.call("PUT", `${base}/card`, {

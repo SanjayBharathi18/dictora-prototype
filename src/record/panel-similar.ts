@@ -1,9 +1,9 @@
 import { ApiErr } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
+import { sourceChip } from "../lib/label-chip.ts";
 import { t, type Vars } from "../../shared/i18n/t.ts";
 import type { P5Key } from "../../shared/i18n/ui/p5.ts";
 import { procedureById } from "../../shared/record/procedures.ts";
-import type { SourceKey, SourceLabel } from "../../shared/schemas/platform.ts";
 import type {
   FeatureRow,
   Interval,
@@ -35,24 +35,11 @@ import type { PanelCtx } from "./panel-ctx.ts";
 /** P5's fixed phrases in English: the panel is English [P5.1]. */
 const en = (key: P5Key, vars?: Vars) => t(key, "en-IN", vars);
 
-/** One look per source label, as on her record (C19; `LABEL_CHIP` in the patient app). */
-const CHIP: Record<SourceKey, string> = {
-  doctor_confirmed: "verified",
-  transcript: "info",
-  patient_recording: "ai",
-  ai_read_upload: "ai",
-  abha_demo: "info",
-  guest_note: "warn",
-};
-
 const INTERVALS: readonly Interval[] = ["2w", "6w", "3m", "1y"];
 const SINCE: Record<Since, P5Key> = { "6m": "p5.since.6m", "1y": "p5.since.1y", "6m+": "p5.since.6mPlus" };
 const DASH = "—";
 
 const procedureName = (id: string) => procedureById(id)?.name ?? id;
-
-const labelChip = (label: SourceLabel) =>
-  h("span", { class: `chip ${CHIP[label.key]}` }, icon("shield"), label.text);
 
 const list = (phrases: ShownCase["matches"]) => phrases.map((p) => phraseText(p, "en-IN")).join(", ");
 
@@ -120,7 +107,7 @@ function about(r: SimilarResult, pick: (id: string) => void): HTMLElement {
           "p",
           { class: "small" },
           "Planned in her notes ",
-          pr.label ? labelChip(pr.label) : null,
+          pr.label ? sourceChip(pr.label) : null,
           pr.sourceText ? h("span", { class: "muted" }, ` “${pr.sourceText}”`) : null,
         )
       : pr
@@ -211,7 +198,7 @@ function details(rows: readonly FeatureRow[]): HTMLElement {
                 row.source.kind === "profile"
                   ? h("span", { class: "chip" }, "Her profile")
                   : row.source.label
-                    ? labelChip(row.source.label)
+                    ? sourceChip(row.source.label)
                     : h("span", { class: "chip" }, "Her record"),
                 row.source.quote ? h("span", { class: "muted" }, ` “${row.source.quote}”`) : null,
               )

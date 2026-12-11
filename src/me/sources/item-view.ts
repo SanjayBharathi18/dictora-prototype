@@ -1,5 +1,6 @@
 import { AI_TIMEOUT_MS, ApiErr } from "../../lib/api.ts";
 import { h, icon, replace } from "../../lib/dom.ts";
+import { sourceChip } from "../../lib/label-chip.ts";
 import { toast } from "../../lib/toast.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
 import type { ExtractLine } from "../../../shared/schemas/record-extract.ts";
@@ -12,7 +13,6 @@ import type {
 } from "../../../shared/schemas/sources.ts";
 import type { ViewCtx } from "../ctx.ts";
 import { errorText } from "../errors.ts";
-import { LABEL_CHIP } from "../views/record.ts";
 import { sourcesT, type TT } from "./strings.ts";
 
 /**
@@ -78,7 +78,7 @@ export function itemRow(ctx: ViewCtx, v: ItemSummary, view: string): HTMLElement
     h(
       "div",
       { class: "chips" },
-      h("span", { class: `chip ${LABEL_CHIP[v.label.key]}` }, icon("shield"), v.label.text),
+      sourceChip(v.label),
       state ? h("span", { class: `chip ${state.tone}` }, state.text) : null,
       v.demo ? h("span", { class: "chip" }, ctx.t("me.record.demo")) : null,
       v.hidden ? h("span", { class: "chip warn" }, ctx.t("me.record.hidden")) : null,
@@ -252,7 +252,7 @@ export async function renderItem(ctx: ViewCtx, itemId: string, back: string): Pr
     h(
       "div",
       { class: "chips" },
-      h("span", { class: `chip ${LABEL_CHIP[v.label.key]}` }, icon("shield"), v.label.text),
+      sourceChip(v.label),
       state ? h("span", { class: `chip ${state.tone}` }, state.text) : null,
       v.demo ? h("span", { class: "chip" }, ctx.t("me.record.demo")) : null,
       v.hidden ? h("span", { class: "chip warn" }, ctx.t("me.record.hidden")) : null,

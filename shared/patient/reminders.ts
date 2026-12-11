@@ -1,5 +1,6 @@
 import type { RxItem, FollowUp } from "../schemas/note.ts";
 import type { CheckinAnswer, Dose, DoseStatus, FollowUpDue } from "../schemas/platform.ts";
+import { addDays, daysBetween } from "../time/days.ts";
 
 /**
  * Today's doses from her confirmed prescriptions (CH-09.R5). Pure: the same plans, day, clock and
@@ -35,7 +36,6 @@ export type CheckinLite = {
 
 const DUE_WINDOW_MS = 60 * 60_000;
 const DEFAULT_COURSE_DAYS = 30;
-const DAY_MS = 86_400_000;
 
 const SLOTS_3 = ["08:00", "14:00", "20:00"];
 const SLOTS_4 = ["08:00", "12:00", "16:00", "20:00"];
@@ -47,15 +47,6 @@ const BY_FREQUENCY: Partial<Record<NonNullable<RxItem["frequency"]>, string[]>> 
   HS: ["21:00"],
 };
 const NO_REMINDER = new Set(["SOS", "STAT", "OTHER", "Q4H", "Q6H", "Q8H", "WEEKLY"]);
-
-/** Whole days between two YYYY-MM-DD dates (b − a). */
-function daysBetween(a: string, b: string): number {
-  return Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY_MS);
-}
-
-function addDays(day: string, n: number): string {
-  return new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
-}
 
 /** How many days the course runs: days ×1, weeks ×7, months ×30; none given = 30. */
 export function courseDays(rx: Pick<RxItem, "durationValue" | "durationUnit">): number {
@@ -99,7 +90,7 @@ export function dosesForDay(
   const doses: Dose[] = [];
   for (const v of visits) {
     const age = daysBetween(v.visitDate, day);
-    if (age < 0) continue;
+    if (age === null || age < 0) continue;
     for (const rx of v.rx) {
       const key = medicineKey(rx);
       if (seen.has(key) || age >= courseDays(rx)) continue;
@@ -156,7 +147,7 @@ export function followUpsDue(visits: VisitPlan[], day: string, withinDays = 7): 
         courseDays({ durationValue: f.afterValue, durationUnit: f.afterUnit }),
       );
       const inDays = daysBetween(day, date);
-      return inDays >= 0 && inDays <= withinDays
+      return inDays !== null && inDays >= 0 && inDays <= withinDays
         ? [
             {
               visitId: v.visitId,

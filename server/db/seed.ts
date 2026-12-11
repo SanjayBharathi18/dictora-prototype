@@ -1,5 +1,6 @@
 import type { Repos } from "./repos.ts";
-import { nowIso, todayIst } from "./repos.ts";
+import { nowIso } from "./repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import type { PatientInput } from "../../shared/schemas/api.ts";
 import { DEMO_PHONE } from "../../shared/demo/script.ts";
 import type { Db } from "./connection.ts";
@@ -156,7 +157,7 @@ export function resetDemo(d: SeedDeps): void {
 }
 
 /** All the demo data: the Round 2 patients and visits, then the platform (CH-09), then each feature. */
-export function seed(d: SeedDeps): void {
+function seed(d: SeedDeps): void {
   d.db.transaction(() => {
     seedRound2(d.repos);
     seedPlatform(d);
@@ -172,7 +173,7 @@ function seedRound2(repos: Repos): void {
       const { key, ...input } = p;
       ids[key] = repos.patients.create(input).id;
     }
-    const today = todayIst();
+    const today = istDay();
 
     addDoneVisit(
       repos,

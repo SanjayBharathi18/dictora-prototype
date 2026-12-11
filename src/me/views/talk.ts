@@ -1,7 +1,7 @@
 import { h, icon, replace } from "../../lib/dom.ts";
 import { listenOnce, speechRecognitionAvailable } from "../../voice/webspeech.ts";
 import { listenOnceCloud } from "../../voice/cloud.ts";
-import { speak, stopSpeaking } from "../../voice/speak.ts";
+import { mayAutoSpeak, speak, stopSpeaking } from "../../voice/speak.ts";
 import { parseFeeling } from "../../../shared/patient/feeling.ts";
 import type { LangCode } from "../../../shared/schemas/api.ts";
 import type {
@@ -28,12 +28,6 @@ import {
 /** How long the mic stays open for one question. */
 const LISTEN_MS = 12_000;
 const FEELINGS: Feeling[] = ["better", "same", "worse"];
-
-/** The browser lets a page speak only after a tap on it (BUG-037). */
-function mayAutoSpeak(): boolean {
-  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  return ua ? ua.hasBeenActive : false;
-}
 
 /**
  * `#/talk` (CH-12): she asks about her own record and medicines by voice or typing (Wispr Flow works in the

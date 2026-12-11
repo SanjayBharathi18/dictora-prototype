@@ -4,16 +4,17 @@ import { nowIso } from "../db/repos.ts";
 import type { CheckinLite, VisitPlan } from "../../shared/patient/reminders.ts";
 import { createHospitals } from "./hospitals.ts";
 import { patientInstructions, type InstructionsMode } from "../ai/instructions.ts";
+import { itemLabel } from "../../shared/record/item-label.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
+import { clip } from "../../shared/parse/words.ts";
 import type { LangCode, Visit } from "../../shared/schemas/api.ts";
 import {
   CheckinAnswer,
   RecordItemKind,
   type CheckinInput,
   type PatientVisit,
-  type SourceKey,
   type TimelineEntry,
 } from "../../shared/schemas/platform.ts";
 
@@ -35,18 +36,6 @@ type ItemRow = {
   created_at: string;
   extract_json: string | null;
   extract_mode: string | null;
-};
-
-/** A recording carries an AI summary only when the LLM read it into lines (CH-11). */
-const summarised = (r: Pick<ItemRow, "extract_json" | "extract_mode">): boolean =>
-  r.extract_mode === "live" && (parseExtract(r.extract_json)?.lines.length ?? 0) > 0;
-
-/** Which label a record item carries, by its kind. */
-const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
-  upload: "ai_read_upload",
-  recording: "patient_recording",
-  abha: "abha_demo",
-  guest_note: "guest_note",
 };
 
 const SUMMARY_MAX = 140;
@@ -87,17 +76,18 @@ export function createRecord(d: Deps) {
       title: r.title,
       hospital: kind.data === "upload" || kind.data === "recording" ? null : r.source,
       doctor: r.author,
-      label: sourceLabel(
-        ITEM_LABEL[kind.data],
+      label: itemLabel(
         {
-          doctor: r.author,
-          hospital: r.source,
+          kind: kind.data,
+          author: r.author,
+          source: r.source,
           date: r.item_date,
-          ...(kind.data === "recording" ? { summarised: summarised(r) } : {}),
+          extractMode: r.extract_mode,
+          extract: parseExtract(r.extract_json),
         },
         lang,
       ),
-      summary: text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text,
+      summary: clip(text, SUMMARY_MAX),
       hidden: r.hidden === 1,
       demo: r.demo === 1,
       diagnoses: [],

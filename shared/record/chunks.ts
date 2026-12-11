@@ -4,14 +4,8 @@ import type { SourceKey } from "../schemas/platform.ts";
 import type { ExtractLine } from "../schemas/record-extract.ts";
 import { amountText, frequencyLabel, timingLabel } from "../clinical/readback.ts";
 import { sourceLabel } from "./provenance.ts";
-import {
-  ITEM_SOURCE,
-  itemLabel,
-  lineText,
-  type RecordItem,
-  type RecordView,
-  type RecordVisit,
-} from "./view.ts";
+import { lineText, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
+import { ITEM_SOURCE, itemLabel } from "./item-label.ts";
 
 /**
  * Her record in small, citable pieces (platform.md §6.4, contracts.md): each note field, prescription row,

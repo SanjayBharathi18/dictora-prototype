@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
 import { clientIp, type Limits } from "../guard.ts";
-import { requireAccess } from "../auth/guard.ts";
+import { requireAccess, requireProfile } from "../auth/guard.ts";
 import { createAccounts } from "../platform/accounts.ts";
 import { createSimilar } from "../similar/similar.ts";
 import { P5NoticeInput, SimilarQuery } from "../../shared/schemas/similar.ts";
@@ -24,8 +24,8 @@ export function p5SimilarRoutes(d: Deps, _limits: Limits): Hono {
   const perClient = createRateLimiter(30, 60_000);
 
   r.get("/me/patients/:pid/similar", (c) => {
-    const pid = c.req.param("pid");
-    const { accountId } = requireAccess(c, d, pid);
+    const { accountId, profile } = requireProfile(c, d);
+    const pid = profile.patientId;
     if (!perClient(clientIp(c, d.cfg.trustProxy)))
       throw new ApiError(
         429,
@@ -43,12 +43,7 @@ export function p5SimilarRoutes(d: Deps, _limits: Limits): Hono {
         "That procedure, hospital or language is not known.",
         "Go back and open Similar patients again.",
       );
-    const account = accounts.get(accountId);
-    const lang =
-      q.data.lang ??
-      (account ? accounts.out(account).uiLanguage : null) ??
-      accounts.profile(accountId, pid)?.language ??
-      "en-IN";
+    const lang = q.data.lang ?? accounts.language(accountId, profile);
     return c.json(
       similar.result({
         patientId: pid,

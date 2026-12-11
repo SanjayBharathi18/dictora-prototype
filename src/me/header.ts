@@ -31,9 +31,7 @@ export function renderHeader(
   badges.append(
     cfg.llmMode === "live"
       ? h("span", { class: "badge live" }, t("me.badge.live"))
-      : cfg.llmMode === "rules"
-        ? h("span", { class: "badge rules" }, t("me.badge.rules"))
-        : h("span", { class: "badge scripted" }, t("me.badge.scripted")),
+      : h("span", { class: "badge rules" }, t("me.badge.rules")),
     cfg.sttProvider === "cloud"
       ? h("span", { class: "badge live" }, t("me.badge.cloudSpeech"))
       : h("span", { class: "badge rules" }, t("me.badge.browserMic")),

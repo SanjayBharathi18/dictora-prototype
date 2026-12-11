@@ -116,15 +116,6 @@ export const ui: Dict = {
     "bn-IN": "লাইভ AI",
     "mr-IN": "लाइव्ह AI",
   },
-  "me.badge.scripted": {
-    "en-IN": "Scripted",
-    "hi-IN": "स्क्रिप्टेड",
-    "kn-IN": "ಸ್ಕ್ರಿಪ್ಟ್",
-    "ta-IN": "முன்பே எழுதியது",
-    "te-IN": "స్క్రిప్ట్",
-    "bn-IN": "স্ক্রিপ্টেড",
-    "mr-IN": "स्क्रिप्टेड",
-  },
   "me.badge.browserMic": {
     "en-IN": "Browser mic",
     "hi-IN": "ब्राउज़र माइक",

@@ -9,10 +9,7 @@ import { createRepos } from "./db/repos.ts";
 import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
 import { MEENAKSHI_ABHA_MASKED } from "./db/seed-p4sources.ts";
 import { MEENAKSHI_VISITS } from "../shared/demo/meenakshi.ts";
-import { shiftDate } from "../shared/record/sources.ts";
-import { todayIst } from "./db/repos.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
+import { addDays, istDay } from "../shared/time/days.ts";
 import { bodyLimitFor } from "./hardening.ts";
 import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
 import type { LlmExtract } from "../shared/schemas/sources.ts";
@@ -20,75 +17,21 @@ import { createItems, dataRootOf, resolveInside, sweepFiles } from "./record/ite
 import { MAX_TRANSCRIPT_CHARS, MAX_UPLOADS } from "./routes/p4-sources.ts";
 import { createAccounts } from "./platform/accounts.ts";
 import { createSessions } from "./auth/sessions.ts";
+import { setup as kitSetup, signedIn, type Browser } from "./test/kit.ts";
 
 /** CH-11: uploads, demo files, ABHA (demo) and her recordings, through the API. */
+
+/** The kit's app, in live mode when it has a fake LLM; `root` is where her files are kept. */
 function setup(env: Record<string, string> = {}, llm: LlmCall | null = null) {
-  const cfg = loadConfig({
-    DATA_DIR: ":memory:",
-    DEMO_MODE: "on",
-    ...(llm ? { LLM_MODE: "live" } : {}),
-    ...env,
-  } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm, speech: null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  /** One browser: it keeps the cookies the server sets and sends them back, like a real one. */
-  const browser = () => {
-    const jar = new Map<string, string>();
-    const raw = async (
-      method: string,
-      path: string,
-      body?: unknown,
-      headers: Record<string, string> = {},
-    ) => {
-      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const res = await app.request(path, {
-        method,
-        headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}), ...headers },
-        body: body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body),
-      });
-      for (const line of res.headers.getSetCookie()) {
-        const pair = line.split(";")[0]!;
-        const name = pair.slice(0, pair.indexOf("="));
-        const value = pair.slice(pair.indexOf("=") + 1);
-        if (!value || /max-age=0/i.test(line)) jar.delete(name);
-        else jar.set(name, value);
-      }
-      return res;
-    };
-    const call = async (
-      method: string,
-      path: string,
-      body?: unknown,
-      headers: Record<string, string> = {},
-    ) => {
-      const res = await raw(method, path, body, headers);
-      return { status: res.status, json: (await res.json()) as any };
-    };
-    return { call, raw, jar };
-  };
-  return { cfg, db, repos, browser, root: dataRootOf(db) };
+  const s = kitSetup({ env: { ...(llm ? { LLM_MODE: "live" } : {}), ...env }, llm });
+  return { ...s, root: dataRootOf(s.db) };
 }
 
 type Setup = ReturnType<typeof setup>;
-type Browser = ReturnType<Setup["browser"]>;
 
 const MEENAKSHI_PHONE = "9000000021";
 const KARTHIK_PHONE = "9000000022";
 const PID = "p-meenakshi";
-
-async function signIn(s: Setup, phone: string): Promise<Browser> {
-  const b = s.browser();
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200, JSON.stringify(otp.json));
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200, JSON.stringify(v.json));
-  return b;
-}
 
 const ascii = (s: string) => [...s].map((c) => c.charCodeAt(0));
 /** A tiny JPEG as far as the server can tell: its magic bytes and some padding. */
@@ -126,7 +69,7 @@ const upload = (b: Browser, over: Record<string, unknown> = {}, pid = PID) =>
 
 test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file served only with access", async () => {
   const s = setup();
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   const up = await upload(her, { date: "2026-11-02" });
   assert.equal(up.status, 201, JSON.stringify(up.json));
   const item = up.json.item;
@@ -177,10 +120,10 @@ test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file
   assert.equal(file.headers.get("cache-control"), "private, no-store");
   assert.equal(file.headers.get("x-content-type-options"), "nosniff");
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), JPEG);
-  const son = await signIn(s, KARTHIK_PHONE);
+  const son = await signedIn(s, KARTHIK_PHONE);
   assert.equal((await son.raw("GET", item.file.url)).status, 200);
   assert.equal((await s.browser().call("GET", item.file.url)).status, 401);
-  const stranger = await signIn(s, "9123400001");
+  const stranger = await signedIn(s, "9123400001");
   assert.equal((await stranger.call("GET", item.file.url)).status, 403);
   assert.equal((await stranger.call("GET", `/api/me/patients/${PID}/items`)).status, 403);
   assert.equal((await stranger.call("POST", `/api/me/patients/${PID}/uploads`, {})).status, 403);
@@ -226,7 +169,7 @@ test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file
 
 test("CH-11 uploads are judged by their bytes: type, size, pages and how many", async () => {
   const s = setup();
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   const gif = await upload(her, { mime: "image/png", data: GIF.toString("base64") });
   assert.equal(gif.status, 415);
   assert.equal(gif.json.error.code, "unsupported_file");
@@ -297,7 +240,7 @@ test("CH-11 files: only inside DATA_DIR; the upload route alone takes 8 MB; orph
 
   // A row whose path leaves DATA_DIR is never read.
   const s = setup();
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   const up = await upload(her);
   s.db.prepare("UPDATE record_item SET file_path = '../../etc/passwd' WHERE id = ?").run(up.json.item.id);
   const evil = await her.call("GET", `/api/me/patients/${PID}/items/${up.json.item.id}/file`);
@@ -368,7 +311,7 @@ const RENAL: LlmExtract = {
 test("CH-11 read with a key: the fake LLM's lines are stored live, conclusions first, label unchanged", async () => {
   const { llm, calls } = fakeLlm(RENAL);
   const s = setup({}, llm);
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   const up = await upload(her);
   assert.equal(up.json.item.canRead, true, "a key: it can be read");
   assert.equal(up.json.item.extractMode, "none", "stored first, read next");
@@ -415,7 +358,7 @@ test("CH-11 a failed read is stored as failed, says so, and can be tried again",
     RENAL,
   );
   const s = setup({}, llm);
-  const son = await signIn(s, KARTHIK_PHONE);
+  const son = await signedIn(s, KARTHIK_PHONE);
   const up = await upload(son, { docType: "prescription" });
   const url = `/api/me/patients/${PID}/items/${up.json.item.id}/read`;
   const first = await son.call("POST", url, {});
@@ -443,7 +386,7 @@ test("CH-11 a failed read is stored as failed, says so, and can be tried again",
 
 test("CH-11 zero keys: reading says it needs a key; LLM_MODE=rules with a key reads nothing either", async () => {
   const s = setup();
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   const up = await upload(her);
   const read = await her.call("POST", `/api/me/patients/${PID}/items/${up.json.item.id}/read`, {});
   assert.equal(read.status, 503);
@@ -451,7 +394,7 @@ test("CH-11 zero keys: reading says it needs a key; LLM_MODE=rules with a key re
   assert.equal(read.json.error.message, "Not read: AI reading needs a key.");
   const { llm, calls } = fakeLlm(RENAL);
   const rules = setup({ LLM_MODE: "rules" }, llm);
-  const b = await signIn(rules, MEENAKSHI_PHONE);
+  const b = await signedIn(rules, MEENAKSHI_PHONE);
   const up2 = await upload(b);
   assert.equal(up2.json.item.canRead, false);
   assert.equal(
@@ -479,7 +422,7 @@ async function newcomer(s: Setup, phone: string, name = "Lakshmi Devi") {
     b.jar.set("dx_pat", createSessions(s.db).start("patient", { accountId: account.id }));
     return { b, pid: p.id };
   }
-  const b = await signIn(s, phone);
+  const b = await signedIn(s, phone);
   const p = await b.call("POST", "/api/me/patients", {
     name,
     ageYears: 58,
@@ -492,14 +435,14 @@ async function newcomer(s: Setup, phone: string, name = "Lakshmi Devi") {
 
 test("CH-11 seed: Karthik sees her X-ray (demo) with its impression lines, the old prescription and ABHA records", async () => {
   const s = setup();
-  const son = await signIn(s, KARTHIK_PHONE);
+  const son = await signedIn(s, KARTHIK_PHONE);
   const list = await son.call("GET", `/api/me/patients/${PID}/items?lang=en-IN`);
   assert.equal(list.status, 200);
   const byId = new Map(list.json.items.map((x: any) => [x.id, x]));
   const sep = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-2")!;
   const xray: any = byId.get("ri-m-xray");
   assert.equal(xray.title, "X-ray report, both knees");
-  assert.equal(xray.date, shiftDate(shiftDate(todayIst(), -sep.daysAgo), 3), "just after the Sep visit");
+  assert.equal(xray.date, addDays(addDays(istDay(), -sep.daysAgo), 3), "just after the Sep visit");
   assert.equal(xray.demo, true);
   assert.equal(xray.extractMode, "demo");
   assert.equal(xray.kind, "upload");
@@ -718,7 +661,7 @@ const WORDS = [
 
 test("CH-11 her recording with zero keys: consent first, words in batches, kept as words only", async () => {
   const s = setup();
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   // No doctor's yes, or no yes of hers: nothing opens.
   const noDoctor = await startRecording(her, { consent: { ...CONSENT, doctorAgreed: false } });
   assert.equal(noDoctor.status, 400);
@@ -804,12 +747,12 @@ test("CH-11 her recording with zero keys: consent first, words in batches, kept 
   assert.equal(again.json.item.recording.durationSec, 95);
 
   // In her timeline and her son's, labelled as her words (no AI summary with zero keys); hiding stays hers.
-  const son = await signIn(s, KARTHIK_PHONE);
+  const son = await signedIn(s, KARTHIK_PHONE);
   const rec = await son.call("GET", `/api/me/patients/${PID}/record?lang=en-IN`);
   const entry = rec.json.entries.find((e: any) => e.id === item.id);
   assert.equal(entry.label.text, "Words from your recording · not checked by a doctor");
   assert.match(entry.summary, /^முழங்கால் வலி/);
-  assert.equal(entry.date, todayIst());
+  assert.equal(entry.date, istDay());
   const row = s.db
     .prepare("SELECT text, source, extract_mode FROM record_item WHERE id = ?")
     .get(item.id) as any;
@@ -820,7 +763,7 @@ test("CH-11 her recording with zero keys: consent first, words in batches, kept 
     403,
   );
   // Not hers: 403.
-  const stranger = await signIn(s, "9123400006");
+  const stranger = await signedIn(s, "9123400006");
   assert.equal(
     (await stranger.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/lines`, {})).status,
     403,
@@ -829,7 +772,7 @@ test("CH-11 her recording with zero keys: consent first, words in batches, kept 
 
 test("CH-11 an empty recording is not kept; one left open ends when the next starts; a cap on words", async () => {
   const s = setup();
-  const son = await signIn(s, KARTHIK_PHONE);
+  const son = await signedIn(s, KARTHIK_PHONE);
   const empty = await startRecording(son, { doctor: null, place: null, stt: "typed" });
   assert.equal(empty.json.item.title, "Visit recording · in progress");
   const gone = await son.call("POST", `/api/me/patients/${PID}/recordings/${empty.json.item.id}/finish`, {
@@ -940,7 +883,7 @@ const SUMMARY = {
 test("CH-11 her recording with a key: a grounded summary, labelled as hers and unchecked", async () => {
   const { llm, calls } = fakeLlm(new LlmUnusable("no model answered: timeout"), SUMMARY);
   const s = setup({}, llm);
-  const her = await signIn(s, MEENAKSHI_PHONE);
+  const her = await signedIn(s, MEENAKSHI_PHONE);
   const start = await startRecording(her, { stt: "cloud" });
   const id = start.json.item.id;
   await her.call("POST", `/api/me/patients/${PID}/recordings/${id}/lines`, {

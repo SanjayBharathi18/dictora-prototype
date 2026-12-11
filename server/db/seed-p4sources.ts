@@ -1,5 +1,5 @@
 import type { Db } from "./connection.ts";
-import { todayIst } from "./repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { MEENAKSHI } from "../../shared/demo/meenakshi.ts";
 import { ABHA_DOCS, abhaItemId, MEENAKSHI_DEMO_ITEMS } from "../../shared/record/demo-files.ts";
 import { addDemoItem, createItems, dataRootOf, sweepFiles, type PaperPatient } from "../record/items.ts";
@@ -35,7 +35,7 @@ export function seed(db: Db): void {
     PaperPatient | undefined;
   if (patient) {
     const items = createItems(db);
-    const today = todayIst();
+    const today = istDay();
     for (const { id, key } of MEENAKSHI_DEMO_ITEMS)
       addDemoItem(items, root, { id, key, patientId: pid, patient, createdBy: null, today });
     linkAbha(db, root, {

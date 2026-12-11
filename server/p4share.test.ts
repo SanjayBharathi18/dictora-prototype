@@ -3,87 +3,29 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { loadConfig } from "./config.ts";
-import { openDb } from "./db/connection.ts";
-import { createRepos } from "./db/repos.ts";
-import { seedIfEmpty } from "./db/seed.ts";
-import { loadPrompts } from "./ai/prompts.ts";
-import { createApp } from "./app.ts";
 import { createTries, normalizeCode } from "./record/share.ts";
-import { LlmUnusable } from "./ai/llm.ts";
+import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
 import { addDoneVisit, daysAgo } from "./db/seed-helpers.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
 import { askRecord, RULES_LEAD_IN } from "./record/ask.ts";
 import { labelDate } from "../shared/record/provenance.ts";
 import { panelInput, procedureOf } from "./record/panels.ts";
 import { demoRecord } from "../shared/record/demo-record.ts";
-import { todayIst } from "./db/repos.ts";
+import { istDay } from "../shared/time/days.ts";
+import { doctorSignIn, logged, setup as kitSetup, signIn } from "./test/kit.ts";
 
 /** CH-10: sharing her record, the doctor's side and the brief, through the API. */
-
-type FakeLlm = Parameters<typeof createApp>[0]["llm"];
 
 const MEENAKSHI = { phone: "9000000021", pid: "p-meenakshi" };
 const KARTHIK = "9000000022";
 
-function setup(env: Record<string, string> = {}, llm: FakeLlm = null) {
-  const cfg = loadConfig({
-    DATA_DIR: ":memory:",
-    DEMO_MODE: "on",
-    TRUST_PROXY: "on",
-    ...env,
-  } as NodeJS.ProcessEnv);
-  const db = openDb(":memory:");
-  const repos = createRepos(db);
-  seedIfEmpty({ cfg, db, repos });
-  const app = createApp(
-    { cfg, db, repos, llm, speech: null, prompts: loadPrompts() },
-    { distDir: "__none__", ready: () => true },
-  );
-  /** One browser: it keeps the cookies the server sets and sends them back, like a real one. */
-  const browser = (ip = "203.0.113.7") => {
-    const jar = new Map<string, string>();
-    const call = async (method: string, path: string, body?: unknown) => {
-      const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
-      const res = await app.request(path, {
-        method,
-        headers: {
-          "content-type": "application/json",
-          "x-forwarded-for": ip,
-          ...(cookie ? { cookie } : {}),
-        },
-        body: body === undefined ? undefined : JSON.stringify(body),
-      });
-      for (const line of res.headers.getSetCookie()) {
-        const pair = line.split(";")[0]!;
-        const name = pair.slice(0, pair.indexOf("="));
-        const value = pair.slice(pair.indexOf("=") + 1);
-        if (!value || /max-age=0/i.test(line)) jar.delete(name);
-        else jar.set(name, value);
-      }
-      const type = res.headers.get("content-type") ?? "";
-      const json = type.includes("json") ? ((await res.json()) as any) : null;
-      return { status: res.status, json, res };
-    };
-    return { call, jar };
-  };
-  return { cfg, db, repos, app, browser };
+/** The kit's app behind a trusted proxy, so each browser has its own address (203.0.113.7 unless given). */
+function setup(env: Record<string, string> = {}, llm: LlmCall | null = null) {
+  const s = kitSetup({ env: { TRUST_PROXY: "on", ...env }, llm });
+  return { ...s, browser: (ip = "203.0.113.7") => s.browser(ip) };
 }
 
 type Setup = ReturnType<typeof setup>;
-type Browser = ReturnType<Setup["browser"]>;
-
-async function signIn(b: Browser, phone: string) {
-  const otp = await b.call("POST", "/api/auth/otp", { phone });
-  assert.equal(otp.status, 200, JSON.stringify(otp.json));
-  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
-  assert.equal(v.status, 200, JSON.stringify(v.json));
-}
-
-async function doctorSignIn(b: Browser, doctorId: string) {
-  const r = await b.call("POST", "/api/auth/doctor", { doctorId });
-  assert.equal(r.status, 200, JSON.stringify(r.json));
-}
 
 const shares = (pid = MEENAKSHI.pid) => `/api/me/patients/${pid}/shares`;
 
@@ -744,7 +686,7 @@ test("CH-10 the brief with an LLM: grounded finds kept and cached, invented ones
         sourceText: "See me again after the orthopaedic opinion.",
       });
     return { items };
-  }) as unknown as FakeLlm;
+  }) as unknown as LlmCall;
   const s = setup({ LLM_MODE: "live" }, llm);
   const { doc, access } = await approved(s);
   const b = (await doc.call("GET", `${access}/brief`)).json;
@@ -778,7 +720,7 @@ test("CH-10 the brief with an LLM: grounded finds kept and cached, invented ones
   // A model that can't answer: rules only, the failure cached.
   const t = setup({ LLM_MODE: "live" }, (async () => {
     throw new LlmUnusable("no model");
-  }) as unknown as FakeLlm);
+  }) as unknown as LlmCall);
   const x = await approved(t);
   const rules = (await x.doc.call("GET", `${x.access}/brief`)).json;
   assert.equal(rules.extraction, "rules");
@@ -806,20 +748,6 @@ test("CH-10 helpers: codes as read out, wrong tries in a window", () => {
   assert.equal(tries.left("a"), 2, "the window slid");
   assert.equal(tries.size(), 0, "quiet keys are swept");
 });
-
-/** Runs `fn` with console output captured, so a test can check what was logged. */
-async function logged<T>(fn: () => Promise<T>): Promise<{ out: T; text: string }> {
-  const lines: string[] = [];
-  const keep = { log: console.log, error: console.error };
-  console.log = (...a: unknown[]) => void lines.push(a.join(" "));
-  console.error = console.log;
-  try {
-    return { out: await fn(), text: lines.join("\n") };
-  } finally {
-    console.log = keep.log;
-    console.error = keep.error;
-  }
-}
 
 test("CH-10 ask the record in Rules mode: the passages that match, best first, each with its source", async () => {
   const s = setup();
@@ -901,7 +829,7 @@ test("CH-10 ask the record with an LLM: a cited answer; invented drugs, numbers,
     assert.equal(input.audience, "doctor");
     assert.ok(input.passages.every((p, i) => p.id === `S${i + 1}`));
     return reply(input.passages);
-  }) as unknown as FakeLlm;
+  }) as unknown as LlmCall;
   const s = setup({ LLM_MODE: "live" }, llm);
   const { doc, access } = await approved(s);
   const idOf = (ps: { id: string; text: string }[], start: string) =>
@@ -1000,7 +928,7 @@ test("CH-10 ask: the doctor's audience leaves out what she hid; her own includes
   assert.ok(a.passages.every((p: any) => p.visitId !== "v-meenakshi-1"));
   assert.ok(!JSON.stringify(a).includes("gastritis"));
 
-  const deps = { cfg: s.cfg, db: s.db, repos: s.repos, llm: null, speech: null, prompts: loadPrompts() };
+  const deps = s.deps;
   const mine = await askRecord(deps, {
     patientId: MEENAKSHI.pid,
     question: "any GI bleed history?",
@@ -1060,7 +988,7 @@ test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", as
   assert.equal(row.created_by, `share:${sid}`);
   assert.equal(row.demo, 0);
   assert.equal(row.hidden, 0);
-  assert.equal(row.item_date, todayIst());
+  assert.equal(row.item_date, istDay());
 
   // It is in her own record, with its label, and in what the doctor sees.
   const mine = await her.call("GET", "/api/me/patients/p-meenakshi/record");
@@ -1075,7 +1003,7 @@ test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", as
 
   // Her log names it.
   const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
-  assert.ok(views.some((v: any) => v.what === "note" && v.date === todayIst()));
+  assert.ok(views.some((v: any) => v.what === "note" && v.date === istDay()));
 
   assert.equal((await guest.call("POST", `${access}/notes`, { text: " " })).status, 400);
   assert.equal((await guest.call("POST", `${access}/notes`, { text: "x".repeat(4001) })).status, 400);
@@ -1102,7 +1030,7 @@ test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 50
   assert.equal(v.patientId, MEENAKSHI.pid);
   assert.equal(v.hospitalId, "h-banyan");
   assert.equal(v.doctorId, "d-vikram");
-  assert.equal(v.visitDate, todayIst());
+  assert.equal(v.visitDate, istDay());
   assert.equal(v.status, "waiting");
 
   // The same day, the same open visit.

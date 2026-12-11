@@ -13,7 +13,6 @@ import {
   normalizeAbha,
   pdfPageCount,
   recordingTitle,
-  shiftDate,
   sniffMime,
   transcriptLines,
   transcriptText,
@@ -87,8 +86,6 @@ test("dates: real calendar days, never in the future", () => {
   assert.equal(isPastDate("2026-02-30", "2026-12-11"), false);
   assert.equal(isPastDate("2026-12-12", "2026-12-11"), false);
   assert.equal(isPastDate("12/03/2026", "2026-12-11"), false);
-  assert.equal(shiftDate("2026-12-13", -87), "2026-09-17");
-  assert.equal(shiftDate("2024-02-28", 1), "2024-02-29");
 });
 
 const read: RecordExtract = {

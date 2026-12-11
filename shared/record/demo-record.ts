@@ -1,6 +1,7 @@
 import { MEENAKSHI, MEENAKSHI_PATIENT, MEENAKSHI_VISITS } from "../demo/meenakshi.ts";
 import { ConsultationNote } from "../schemas/note.ts";
 import { extractLine, type RecordExtract } from "../schemas/record-extract.ts";
+import { addDays } from "../time/days.ts";
 import type { RecordItem, RecordView, RecordVisit } from "./view.ts";
 
 /**
@@ -8,10 +9,6 @@ import type { RecordItem, RecordView, RecordVisit } from "./view.ts";
  * loops, the chunks and the ask engine: the same three visits the seed writes, dated back from `today`, at
  * City District Hospital with Dr Ananya Rao. Fictional (C9).
  */
-
-const DAY_MS = 86_400_000;
-export const addDays = (day: string, n: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS).toISOString().slice(0, 10);
 
 export function demoRecord(today = "2026-12-11"): RecordView {
   const visits: RecordVisit[] = MEENAKSHI_VISITS.map((v) => {

@@ -13,7 +13,7 @@ import { dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { Db } from "../db/connection.ts";
 import { nowIso } from "../db/repos.ts";
 import { log } from "../log.ts";
-import { sourceLabel } from "../../shared/record/provenance.ts";
+import { itemLabel } from "../../shared/record/item-label.ts";
 import { extForMime, itemText, transcriptLines } from "../../shared/record/sources.ts";
 import {
   DEMO_DOCS,
@@ -24,7 +24,7 @@ import {
   type DemoDoc,
 } from "../../shared/record/demo-files.ts";
 import { ExtractMode, parseExtract, type RecordExtract } from "../../shared/schemas/record-extract.ts";
-import { RecordItemKind, type SourceKey } from "../../shared/schemas/platform.ts";
+import { RecordItemKind } from "../../shared/schemas/platform.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import {
   SttKind,
@@ -100,14 +100,6 @@ export type SessionRow = {
   started_at: string;
   finished_at: string | null;
   duration_sec: number | null;
-};
-
-/** Which label a record item carries, by its kind: the same table as `server/platform/record.ts`. */
-const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
-  upload: "ai_read_upload",
-  recording: "patient_recording",
-  abha: "abha_demo",
-  guest_note: "guest_note",
 };
 
 const UPLOADS_DIR = "uploads";
@@ -425,16 +417,8 @@ export function itemView(
     kind: kind.data,
     title: r.title,
     date: r.item_date,
-    label: sourceLabel(
-      ITEM_LABEL[kind.data],
-      {
-        doctor: r.author,
-        hospital: r.source,
-        date: r.item_date,
-        ...(kind.data === "recording"
-          ? { summarised: mode === "live" && (extract?.lines.length ?? 0) > 0 }
-          : {}),
-      },
+    label: itemLabel(
+      { kind: kind.data, author: r.author, source: r.source, date: r.item_date, extractMode: mode, extract },
       o.lang,
     ),
     facility: kind.data === "abha" || kind.data === "guest_note" ? r.source : (extract?.facility ?? null),
