@@ -5,6 +5,7 @@ import type { CheckinLite, VisitPlan } from "../../shared/patient/reminders.ts";
 import { createHospitals } from "./hospitals.ts";
 import { patientInstructions, type InstructionsMode } from "../ai/instructions.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
+import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
 import type { LangCode, Visit } from "../../shared/schemas/api.ts";
 import {
@@ -32,7 +33,13 @@ type ItemRow = {
   hidden: number;
   demo: number;
   created_at: string;
+  extract_json: string | null;
+  extract_mode: string | null;
 };
+
+/** A recording carries an AI summary only when the LLM read it into lines (CH-11). */
+const summarised = (r: Pick<ItemRow, "extract_json" | "extract_mode">): boolean =>
+  r.extract_mode === "live" && (parseExtract(r.extract_json)?.lines.length ?? 0) > 0;
 
 /** Which label a record item carries, by its kind. */
 const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
@@ -82,7 +89,12 @@ export function createRecord(d: Deps) {
       doctor: r.author,
       label: sourceLabel(
         ITEM_LABEL[kind.data],
-        { doctor: r.author, hospital: r.source, date: r.item_date },
+        {
+          doctor: r.author,
+          hospital: r.source,
+          date: r.item_date,
+          ...(kind.data === "recording" ? { summarised: summarised(r) } : {}),
+        },
         lang,
       ),
       summary: text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text,

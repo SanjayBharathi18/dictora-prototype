@@ -58,3 +58,19 @@ test("sourceLabel speaks her language, date included", () => {
     for (const lang of ["hi-IN", "kn-IN", "ta-IN", "te-IN", "bn-IN", "mr-IN"] as const)
       assert.notEqual(sourceLabel(key, m, lang).text, sourceLabel(key, m).text, `${key} ${lang}`);
 });
+
+test("a recording with only her words never claims an AI summary (C9)", () => {
+  assert.equal(
+    sourceLabel("patient_recording", { summarised: false }).text,
+    "Words from your recording · not checked by a doctor",
+  );
+  assert.equal(
+    sourceLabel("patient_recording", { summarised: true }).text,
+    "AI summary of your recording · not checked by a doctor",
+  );
+  assert.equal(
+    sourceLabel("patient_recording").text,
+    "AI summary of your recording · not checked by a doctor",
+  );
+  assert.match(sourceLabel("patient_recording", { summarised: false }, "ta-IN").text, /சொற்கள்/);
+});

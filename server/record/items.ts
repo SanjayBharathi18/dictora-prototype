@@ -427,7 +427,14 @@ export function itemView(
     date: r.item_date,
     label: sourceLabel(
       ITEM_LABEL[kind.data],
-      { doctor: r.author, hospital: r.source, date: r.item_date },
+      {
+        doctor: r.author,
+        hospital: r.source,
+        date: r.item_date,
+        ...(kind.data === "recording"
+          ? { summarised: mode === "live" && (extract?.lines.length ?? 0) > 0 }
+          : {}),
+      },
       o.lang,
     ),
     facility: kind.data === "abha" || kind.data === "guest_note" ? r.source : (extract?.facility ?? null),

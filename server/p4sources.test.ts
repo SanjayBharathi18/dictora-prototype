@@ -803,11 +803,11 @@ test("CH-11 her recording with zero keys: consent first, words in batches, kept 
   });
   assert.equal(again.json.item.recording.durationSec, 95);
 
-  // In her timeline and her son's, with the recording's label; hiding stays hers.
+  // In her timeline and her son's, labelled as her words (no AI summary with zero keys); hiding stays hers.
   const son = await signIn(s, KARTHIK_PHONE);
   const rec = await son.call("GET", `/api/me/patients/${PID}/record?lang=en-IN`);
   const entry = rec.json.entries.find((e: any) => e.id === item.id);
-  assert.equal(entry.label.text, "AI summary of your recording · not checked by a doctor");
+  assert.equal(entry.label.text, "Words from your recording · not checked by a doctor");
   assert.match(entry.summary, /^முழங்கால் வலி/);
   assert.equal(entry.date, todayIst());
   const row = s.db

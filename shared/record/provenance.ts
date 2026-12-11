@@ -10,11 +10,18 @@ import { t } from "../i18n/t.ts";
  *   doctor_confirmed   Doctor-confirmed · Dr X · date
  *   transcript         What was said in the visit · Dr X · date
  *   patient_recording  AI summary of your recording · not checked by a doctor
+ *                      (words only: Words from your recording · not checked by a doctor)
  *   ai_read_upload     Read by AI from your upload · not checked by a doctor
  *   abha_demo          ABHA record (demo) · hospital · date
  *   guest_note         Note by Dr X (guest, hospital) · not through Dictora
  */
-export type SourceMeta = { doctor?: string | null; hospital?: string | null; date?: string | null };
+export type SourceMeta = {
+  doctor?: string | null;
+  hospital?: string | null;
+  date?: string | null;
+  /** Recordings: false when only her words were kept (no AI summary), so the label never claims one (C9). */
+  summarised?: boolean;
+};
 
 /** "2026-08-12" → "12 Aug 2026" (in the language's own month names). Not a date: as given. */
 export function labelDate(date: string, lang: LangCode = "en-IN"): string {
@@ -46,6 +53,10 @@ export function sourceLabel(key: SourceKey, meta: SourceMeta = {}, lang: LangCod
       case "transcript":
         return join(t(`label.${key}`, lang), meta.doctor, date);
       case "patient_recording":
+        return t(
+          meta.summarised === false ? "label.patient_recording_words" : "label.patient_recording",
+          lang,
+        );
       case "ai_read_upload":
         return t(`label.${key}`, lang);
       case "abha_demo":
