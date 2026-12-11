@@ -7,6 +7,7 @@ import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
 import { addDoneVisit, buildNote, daysAgo, freeToken } from "./db/seed-helpers.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
+import { createThread } from "./patient/thread.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
 import { FORMULARY_BY_ID } from "../shared/clinical/formulary.ts";
 import { plannedProcedures } from "../shared/record/procedures.ts";
@@ -43,7 +44,7 @@ function setup(env: Record<string, string> = {}, opts: { seed?: boolean } = {}) 
     });
     return { status: res.status, json: (await res.json()) as any };
   };
-  return { cfg, db, repos, call };
+  return { cfg, db, repos, call, app };
 }
 type Setup = ReturnType<typeof setup>;
 
@@ -288,4 +289,46 @@ test("CH-16: the discharge prescription names hospital-list medicines, and apixa
     else assert.deepEqual([r.generic, r.overrides[0]?.kind], ["Apixaban", "not_in_formulary"]);
   }
   assert.equal(PLANNING_VISIT.note.plan.rx.length, 0, "the planning visit prescribes nothing");
+});
+
+/** Her phone: signed in with the demo code; keeps the session cookie. */
+async function herPhone(s: Setup) {
+  const jar = new Map<string, string>();
+  const send = async (method: string, path: string, body?: unknown) => {
+    const cookie = [...jar].map(([k, v]) => `${k}=${v}`).join("; ");
+    const res = await s.app.request(path, {
+      method,
+      headers: { "content-type": "application/json", ...(cookie ? { cookie } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+    for (const line of res.headers.getSetCookie()) {
+      const pair = line.split(";")[0]!;
+      jar.set(pair.slice(0, pair.indexOf("=")), pair.slice(pair.indexOf("=") + 1));
+    }
+    return { status: res.status, json: (await res.json()) as any };
+  };
+  const otp = await send("POST", "/api/auth/otp", { phone: MEENAKSHI.phone });
+  assert.equal(
+    (await send("POST", "/api/auth/verify", { phone: MEENAKSHI.phone, code: otp.json.demoCode })).status,
+    200,
+  );
+  return send;
+}
+
+test("CH-16 D5: her forwarded question goes to Dr Ananya before After surgery, to Dr Vikram after it", async () => {
+  const s = setup();
+  const her = await herPhone(s);
+  const ask = async (text: string) => {
+    const r = await her("POST", `/api/me/patients/${MEENAKSHI.patientId}/ask?lang=en-IN`, {
+      text,
+      method: "typed",
+    });
+    assert.equal(r.json.question.status, "forwarded", text);
+    return createThread(s.db).children(r.json.question.id, "forward")[0]!.doctor?.id;
+  };
+  assert.equal(await ask("Can I take my old pain tablet?"), "d-default", "the GP who stopped diclofenac");
+  assert.equal((await s.call("POST", STEP)).status, 200);
+  // The newest visit whose prescription names the medicine: his discharge (paracetamol, tramadol, apixaban).
+  assert.equal(await ask("Can I take my old pain tablet?"), VIKRAM.id);
+  assert.equal(await ask("Can I stop the blood thinner?"), VIKRAM.id);
 });

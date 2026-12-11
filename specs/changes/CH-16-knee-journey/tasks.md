@@ -40,8 +40,9 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
 
 ## Phase B (after CH-12 is merged)
 
-- [ ] **T9 — Merge feat/platform; beats 7, 8 and 10 for real**
-  - Files: `server/journey.test.ts`.
+- [x] **T9 — Merge feat/platform; beats 7, 8 and 10 for real**
+  - Files: `server/journey.test.ts`, `server/demo-journey.test.ts` (who gets a forward), `src/me/strings.test.ts`
+    (the talk view's `tp()` keys).
   - Satisfies: R4.1, R4.2
 - [ ] **T10 — "Shared record" link in the doctor shell; replies chip on her home**
   - Files: `src/lib/shell.ts`, `src/me/views/demo-steps.ts` or `home.ts`.
@@ -80,3 +81,10 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
 - 2026-12-11 · T7 `2fc405b` · runbook draft.
 - 2026-12-11 · T8 · docs folded: system.md §2–§8, screens.md §10–§12, demo.md (cast, §3.1, BUG-127),
   ai-pipeline.md §10, README, codebase map, status board.
+- 2026-12-11 · merge `b560ca5` · `feat/platform` (CH-12) merged; one conflict, the backlog's last rows (BUG-126, then
+  BUG-127). The strings test learnt the talk view's `tp("…")` helper (`p2.` keys).
+- 2026-12-11 · T9 · beats 7, 8 and 10 real: the Tamil blood-thinner question answered from his discharge row;
+  "Can I take my old pain tablet?" forwarded to **Dr Vikram** (his discharge prescribes paracetamol and tramadol;
+  before After surgery it goes to Dr Ananya), quoting her "stop the diclofenac"; his reply (zero keys: English with
+  a note) seen; "What is DVT?" after her yes; "நெஞ்சு வலிக்குது" → 108 and alerts for both doctors; "Better" and her
+  questions in his brief. No `todo` left.

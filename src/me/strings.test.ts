@@ -71,13 +71,19 @@ test("every full key the patient app names, through any helper, is in a dictiona
   const known = new Set(ALL.flatMap((d) => Object.keys(d.ui)));
   const prefixes = ["me", "label", "say", ...ALL.map((d) => d.feature).filter((f) => f !== "core")];
   const literal = new RegExp(`["'\`]((?:${prefixes.join("|")})\\.[a-zA-Z0-9_.]*[a-zA-Z0-9_])["'\`]`, "g");
+  // Helpers that add a feature prefix: nearby.ts p1("say.all") is "p1.say.all"; talk.ts tp("talk.mic") is
+  // "p2.talk.mic" (talk-text.ts tpOf).
+  const HELPERS: Record<string, string> = { p1: "p1.", tp: "p2." };
+  const helper = /\b(p1|tp)\(\s*["'`]([a-zA-Z0-9_.]*[a-zA-Z0-9_])["'`]/g;
   const keys = new Set<string>();
-  for (const src of sources(here))
+  for (const src of sources(here)) {
     for (const m of src.matchAll(literal)) {
-      const call = /\b(getPref|setPref|p1)\(\s*$/.exec(src.slice(Math.max(0, m.index - 12), m.index))?.[1];
+      const call = /\b(getPref|setPref|p1|tp)\(\s*$/.exec(src.slice(Math.max(0, m.index - 12), m.index))?.[1];
       if (call === "getPref" || call === "setPref") continue; // a stored preference, not a string key
-      keys.add(call === "p1" ? `p1.${m[1]}` : m[1]!); // nearby.ts: p1("say.all") is "p1.say.all"
+      if (!call) keys.add(m[1]!);
     }
+    for (const m of src.matchAll(helper)) keys.add(`${HELPERS[m[1]!]}${m[2]}`);
+  }
   assert.ok(keys.size > 100, `found only ${keys.size} keys`);
   assert.deepEqual(
     [...keys].filter((k) => !known.has(k)),

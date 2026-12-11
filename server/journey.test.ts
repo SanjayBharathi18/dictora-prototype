@@ -81,6 +81,9 @@ async function dictate(b: Browser, visitId: string, stage: string, text: string,
 }
 
 const AMMA = `/api/me/patients/${MEENAKSHI.patientId}`;
+/** Dr Vikram's reply in beat 7, dictated with Wispr Flow (the runbook's words). */
+const VIKRAM_REPLY =
+  "Do not take the old diclofenac. For pain, take paracetamol 650 after food; tramadol only if the pain is severe.";
 const at = (hhmm: string) => encodeURIComponent(`${todayIst()}T${hhmm}:00+05:30`);
 
 describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => {
@@ -298,14 +301,125 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     );
   });
 
-  it.todo(
-    "beat 7 (CH-12, Phase B): “when do I take the blood thinner?” answered from the discharge visit with its " +
-      "source; “Can I stop the blood thinner?” forwarded → Dr Vikram's inbox → his reply → she sees it",
-  );
+  it("beat 7: she asks in Tamil when to take the blood thinner: Dr Vikram's discharge row, quoted (Rules mode)", async () => {
+    const a = await her.call("POST", `${AMMA}/ask`, { text: "இரத்தம் உறைதல் மாத்திரை எப்போது?", method: "voice" });
+    assert.equal(a.status, 200, JSON.stringify(a.json));
+    assert.equal(a.json.question.intent, "record");
+    const [r] = a.json.replies;
+    assert.deepEqual([r.answerKind, r.mode, r.lang], ["record", "rules", "ta-IN"]);
+    assert.ok(r.text.startsWith("Dr Vikram Shetty எழுதிய மருந்துச் சீட்டிலிருந்து"), r.text);
+    assert.ok(r.text.includes("APIXABAN 2.5 — 1 மாத்திரை, காலை மற்றும் இரவு, 14 நாட்கள்."), r.text);
+    assert.deepEqual(
+      [r.sources[0].visitId, r.sources[0].itemId, r.sources[0].doctor],
+      [DISCHARGE_VISIT_ID, "j-dis-rx-apixaban", "Dr Vikram Shetty"],
+      "the source: his discharge prescription",
+    );
+  });
 
-  it.todo(
-    "beat 8 (CH-12, Phase B): education opt-in → a saved copy; an emergency phrase → the fixed 108 reply and an alert",
-  );
+  it("beat 7: “Can I take my old pain tablet?” goes to Dr Vikram with Dr Ananya's diclofenac stop; he replies; she sees it", async () => {
+    const q = await her.call("POST", `${AMMA}/ask`, {
+      text: "Can I take my old pain tablet?",
+      method: "typed",
+    });
+    assert.deepEqual([q.json.question.intent, q.json.question.status], ["treatment", "forwarded"]);
+    assert.equal(
+      q.json.replies[0].text,
+      "இதை Dr Vikram Shetty அவர்களுக்கு அனுப்பியுள்ளேன். பதில் இங்கே கிடைக்கும்.",
+      "“I've sent this to Dr Vikram Shetty. You'll hear the reply here.”, never an answer (C16)",
+    );
+    assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 1);
+    const item = (await vikram.call("GET", "/api/doctor/inbox")).json.items[0];
+    assert.deepEqual(
+      [item.kind, item.text, item.english],
+      ["forward", q.json.question.text, q.json.question.text],
+    );
+    assert.deepEqual(
+      item.quotes.map((x: any) => [x.doctor, x.itemId]),
+      [
+        ["Dr Ananya Rao", "m1-advice-diclofenac"],
+        ["Dr Vikram Shetty", "j-dis-rx-paracetamol"],
+        ["Dr Vikram Shetty", "j-dis-rx-tramadol"],
+      ],
+      "her GP's “stop the diclofenac” first, then his pain medicines",
+    );
+    const preview = await vikram.call("POST", `/api/doctor/inbox/${item.id}/preview`, { text: VIKRAM_REPLY });
+    assert.equal(preview.status, 200, JSON.stringify(preview.json));
+    assert.deepEqual(
+      [preview.json.lang, preview.json.mode, preview.json.translated],
+      ["ta-IN", "none", null],
+      "zero keys: she gets his English with a note",
+    );
+    const sent = await vikram.call("POST", `/api/doctor/inbox/${item.id}/reply`, {
+      text: VIKRAM_REPLY,
+      source: "wispr",
+      translated: preview.json.translated,
+      backTranslation: preview.json.backTranslation,
+      token: preview.json.token,
+    });
+    assert.equal(sent.status, 200, JSON.stringify(sent.json));
+    assert.equal(sent.json.item.status, "replied");
+    assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 0);
+
+    const thread = (await her.call("GET", `${AMMA}/thread`)).json;
+    assert.equal(thread.unseenReplies, 1, "her home and talk view show “Dr Vikram Shetty replied”");
+    const reply = thread.messages.find((m: any) => m.kind === "reply");
+    assert.deepEqual(
+      [reply.doctor.name, reply.text, reply.translated],
+      ["Dr Vikram Shetty", VIKRAM_REPLY, null],
+    );
+    assert.equal((await her.call("POST", `${AMMA}/thread/${reply.id}/seen`)).status, 200);
+    assert.equal((await her.call("GET", `${AMMA}/thread`)).json.unseenReplies, 0);
+  });
+
+  it("beat 8: “What is DVT?” is searched only after her yes: the saved MedlinePlus copy, warned and credited", async () => {
+    const q = await her.call("POST", `${AMMA}/ask`, { text: "What is DVT?", method: "typed" });
+    assert.equal(q.json.question.intent, "education");
+    assert.equal(q.json.next, "offer_education", "nothing fetched before she says yes");
+    assert.equal(q.json.replies[0].answerKind, "offer");
+    const yes = await her.call("POST", `${AMMA}/thread/${q.json.question.id}/education`, {
+      yes: true,
+      method: "voice",
+    });
+    assert.equal(yes.status, 200, JSON.stringify(yes.json));
+    const [a] = yes.json.replies;
+    assert.deepEqual([a.answerKind, a.mode], ["education", "saved"]);
+    assert.ok(
+      a.text.startsWith("இது பொதுவான தகவல், உங்கள் மருத்துவரிடமிருந்து வந்தது அல்ல."),
+      "“This is general information, not from your doctor.” first",
+    );
+    assert.match(
+      a.text,
+      /Deep vein thrombosis, or DVT, is a blood clot/,
+      "zero keys: the English saved copy",
+    );
+    const src = a.sources.find((x: any) => x.type === "education");
+    assert.deepEqual([src.saved, src.source], [true, "MedlinePlus (U.S. National Library of Medicine)"]);
+    assert.match(src.url, /^https:\/\/medlineplus\.gov\//);
+  });
+
+  it("beat 8: an emergency phrase gets the fixed 108 reply first, and an alert for each of her doctors", async () => {
+    const e = await her.call("POST", `${AMMA}/ask`, { text: "நெஞ்சு வலிக்குது", method: "voice" });
+    assert.equal(e.status, 200, JSON.stringify(e.json));
+    assert.deepEqual([e.json.question.intent, e.json.question.emergency], ["emergency", "chest_pain"]);
+    const [r] = e.json.replies;
+    assert.deepEqual([r.answerKind, r.mode], ["emergency", "fixed"]);
+    assert.equal(
+      r.text,
+      "இது அவசர நிலையாக இருக்கலாம். உடனே அருகிலுள்ள மருத்துவமனைக்குச் செல்லுங்கள், அல்லது 108-ஐ அழையுங்கள்.",
+    );
+    const alerts = s.db
+      .prepare(
+        "SELECT doctor_id AS d FROM thread_message WHERE kind = 'alert' AND demo = 0 ORDER BY doctor_id",
+      )
+      .all()
+      .map((x: any) => x.d);
+    assert.deepEqual(alerts, ["d-default", VIKRAM.id], "Dr Ananya Rao and Dr Vikram Shetty");
+    const alert = (await vikram.call("GET", "/api/doctor/inbox")).json.items[0];
+    assert.deepEqual([alert.kind, alert.status, alert.emergency], ["alert", "new", "chest_pain"]);
+    assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 1);
+    assert.equal((await vikram.call("POST", `/api/doctor/inbox/${alert.id}/seen`)).status, 200);
+    assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 0);
+  });
 
   it("beat 9: medicines near home: ranked, demo stock, all items or the missing one, the send-ahead text", async () => {
     const r = (await karthik.call("GET", `${AMMA}/nearby`)).json;
@@ -364,7 +478,30 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     assert.deepEqual(b.since.doses, { taken: 1, notTaken: 0, unsure: 0 });
   });
 
-  it.todo("beat 10 (CH-12, Phase B): her daily feeling and her questions since the discharge, in his brief");
+  it("beat 10: “How is your knee today?” Better; his brief shows her feeling, questions and the alert", async () => {
+    assert.equal((await her.call("GET", `${AMMA}/thread`)).json.feeling.ask, "knee");
+    const f = await her.call("POST", `${AMMA}/feelings`, { feeling: "better", method: "voice" });
+    assert.equal(f.status, 200, JSON.stringify(f.json));
+    const since = (await vikram.call("GET", `${access}/brief`)).json.since;
+    assert.deepEqual(
+      since.feelings.map((x: any) => x.text),
+      ["Felt better"],
+    );
+    assert.deepEqual(
+      since.questions.map((x: any) => [x.text, x.status]),
+      [
+        ["இரத்தம் உறைதல் மாத்திரை எப்போது? (not translated)", "answered"],
+        ["Can I take my old pain tablet?", "replied"],
+        ["What is DVT?", "answered"],
+        ["நெஞ்சு வலிக்குது (not translated)", "emergency"],
+      ],
+      "zero keys: her Tamil words go as they are, marked; the seeded demo thread is left out",
+    );
+    assert.deepEqual(
+      since.alerts.map((x: any) => x.kind),
+      ["chest_pain"],
+    );
+  });
 
   it("revoking the share: Dr Vikram's next request gets 403", async () => {
     const r = await her.call("POST", `${AMMA}/shares/${shareId}/revoke`, {});
