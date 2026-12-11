@@ -13,7 +13,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: `thread_message` migrates; the seed clears its rows and adds one labelled demo thread, twice
     without change. · Satisfies: R8.1, R8.3
 
-- [ ] **T2 — Emergency rules**
+- [x] **T2 — Emergency rules**
   - Files: `shared/patient/emergency.ts` (+ test), `shared/i18n/ui/p2.ts`
   - Done when: every kind matches in 7 languages, native and romanised; known negations pass; unclear → emergency.
   - Satisfies: R1.1, R1.2, R1.4
@@ -76,3 +76,6 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
 ## Log
 - 2026-12-11 — T1 done: `thread_message` (feature migration p2 #1, cascades from `patient`), the zod shapes, the
   thread store, and a seed that clears the table and adds one labelled, sourced demo question and answer.
+- 2026-12-11 — T2 done: emergency rules for 10 kinds in 7 languages, own script and English letters, run on every
+  question whatever the app language; adjacent negations only; "cannot" phrases and self-harm never negated;
+  ordinary senses (high BP, anaesthesia, "can't swallow the tablet") excluded; fixed 108 / 14416 replies.

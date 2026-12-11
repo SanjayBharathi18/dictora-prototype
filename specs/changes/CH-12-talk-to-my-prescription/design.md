@@ -78,8 +78,17 @@ CREATE INDEX thread_doctor ON thread_message(doctor_id, kind, status);
    each result must pass `checkFaithful` (pseudo-note of the cited rows, source numbers allowed) plus same numbers
    and kept drug names. Nothing passes: English plus the note.
 4. **askRecord runs only with a live LLM**; its `rules` mode, `unanswerable` or a throw fall back to templates.
-5. **Negations:** only existential negators next to the phrase ("no …", "… இல்லை", "… nahi hai"). A swollen
-   calf without breathlessness is not on the list (brief), so it is a new symptom: forwarded.
+5. **Negations:** only plain negators next to the phrase, ending the clause ("no …", "I don't have …", "… இல்லை",
+   "…க்கல", "… nahi hai", "… nahi ho raha", "… নেই", "… করছে না", "…ಇಲ್ಲ", "… లేదు", "… नाही"). Never negated:
+   self-harm, and phrases that already say "cannot" / "not stopping" (மூச்சு விட முடியல, can't breathe, blood
+   won't stop). Anything else ("chest pain not going away", "I don't think I have chest pain") stays an emergency.
+   A swollen calf without breathlessness is not on the list (brief), so it is a new symptom: forwarded.
+   Ordinary senses are excluded so a medicine question does not raise a false alarm: "much blood" needs a flowing
+   verb (high BP is రక్తపోటు / ರಕ್ತದೊತ್ತಡ / रक्तदाब / ரத்த அழுத்தம்), மயக்க மருந்து / बेहोशी की दवा is
+   anaesthesia, "can't swallow the tablet" is not an allergy, "can't talk to the doctor" is not a stroke, and
+   "confused" counts about a person ("Amma is confused", "talking nonsense", "doesn't recognise us") but not "I'm
+   confused about my tablets". Active bleeding ("blood is coming", ரத்தம் வருது, "my knee is bleeding") counts,
+   because she may be on a blood thinner.
 6. **Second chance:** the emergency rules also run on the cloud-STT English and the speech-service English.
 7. **Education live needs the LLM** (grounded summary). With a speech key only, the saved copy is translated
    under the checks. The MedlinePlus credit is shown with every saved or live text.
