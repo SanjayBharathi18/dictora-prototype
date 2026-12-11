@@ -45,8 +45,8 @@ Copy-Item .env.example .env
 docker compose up --build
 ```
 
-3. Open `http://localhost:8080`. You should see today's demo queue and a
-   "Start judge tour" button. The microphone works on `localhost` without HTTPS.
+3. Open `http://localhost:8080`. You should see today's demo queue. The patient app is at
+   `/me/` (the knee case: sign in as 9000000021). The microphone works on `localhost` without HTTPS.
 4. Health checks: `http://localhost:8080/healthz` and `/readyz`.
 5. Stop: `Ctrl+C`, or in another terminal:
 
@@ -111,9 +111,10 @@ seeded data, and set `DEMO_ADMIN_CODE` so only the team can reset it.
    Railway builds the `Dockerfile` via `railway.json`.
 3. Variables (service → Variables): add **`GEMINI_API_KEY`** for Live AI and
    **`SPEECH_API_KEY`** for the in-app mic and the patient's voice (without it: Browser mic).
-   Add **`DEMO_ADMIN_CODE`**: the reset button is hidden on the live link; open
-   `/?admin=1` and type this code to reset the demo data. Set these **before** deploying a
-   version without the built-in key, or the live link drops to the browser mic.
+   Add **`DEMO_ADMIN_CODE`**: on the live link the demo data is reset only with this code, in the
+   `x-demo-admin` header of `POST /api/demo/reset`
+   (`curl -X POST -H "content-type: application/json" -H "x-demo-admin: <code>" https://<your-domain>/api/demo/reset`).
+   Set these **before** deploying a version without the built-in key, or the live link drops to the browser mic.
 4. Service → **Settings → Networking → Generate Domain**. Edit the subdomain to
    `dictora` if it is free → `https://dictora.up.railway.app`. Railway injects `PORT`
    and the app listens on it. Share and QR links use the Railway domain automatically
@@ -156,7 +157,8 @@ re-seeds on each new instance; `--min-instances 1` keeps it warm for judges.
 
 ### After deploying
 
-- [ ] Open the link in Chrome on a laptop and on an Android phone; allow the mic; run the judge tour.
+- [ ] Open the link in Chrome on a laptop and on an Android phone; allow the mic; walk the knee journey
+      ([runbook](../specs/quality/knee-journey-runbook.md)).
 - [ ] Check `/readyz`, `/api/config` (mode badges as expected).
 - [ ] Keep it running until the date on the hackathon dashboard ("Working until 2 Dec").
 - [ ] Put the link at the top of the README and in the submission form.

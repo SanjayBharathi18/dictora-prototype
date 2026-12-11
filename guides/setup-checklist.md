@@ -36,7 +36,8 @@ revoke it at the provider. `USE_BUILTIN_KEYS` is ignored now.
 docker compose up --build
 ```
 
-Open `http://localhost:8080` → Start judge tour.
+Open `http://localhost:8080` (the doctor's queue) and `http://localhost:8080/me/` (the patient app; the knee case
+is in the [runbook](../specs/quality/knee-journey-runbook.md)).
 
 Without Docker (development):
 
