@@ -4,12 +4,11 @@ import { initShell, useBrowserMic } from "../lib/shell.ts";
 import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { shareLink } from "../lib/share-link.ts";
-import { $, h, param } from "../lib/dom.ts";
+import { $, param } from "../lib/dom.ts";
 import { askText } from "../lib/ask.ts";
 import { toast } from "../lib/toast.ts";
 import { getCount, setPref } from "../lib/prefs.ts";
-import { createDictationBox, type DictationBox, type DictationSource } from "../voice/dictation-box.ts";
-import { createMicDock } from "../voice/mic-dock.ts";
+import type { DictationSource } from "../voice/dictation-box.ts";
 import {
   createRecognizer,
   listenOnce,
@@ -28,23 +27,15 @@ import {
 import { earcon } from "../voice/earcons.ts";
 import { createSttFallback } from "../voice/stt-fallback.ts";
 import { micProblem } from "../voice/mic-errors.ts";
-import { createStore, type Segment, type State } from "./store.ts";
+import { createStore, type Segment } from "./store.ts";
 import { adjacentStage, stepTo, type Stage } from "./stages.ts";
 import { initialState, openVisit } from "./load.ts";
 import { createAudit } from "./audit.ts";
 import { createAddedLog, itemsIn, TAB_SECTIONS, type Section } from "./last-added.ts";
 import type { Handlers } from "./handlers.ts";
-import { renderRail } from "./views/rail.ts";
-import { renderTabs } from "./views/tabs.ts";
-import { renderConsent } from "./views/consent.ts";
-import { renderTalk } from "./views/talk.ts";
-import { renderDx, renderExam } from "./views/diagnosis.ts";
-import { renderPlan } from "./views/plan.ts";
-import { renderReadBack } from "./views/readback.ts";
-import { renderRx } from "./views/rx-table.ts";
-import { renderSummary } from "./views/summary.ts";
-import { renderConfirm } from "./views/confirm.ts";
-import { renderDone } from "./views/done.ts";
+import { createDictationBoxes, isDictationStage, type DictStage } from "./dictation.ts";
+import { createDock } from "./dock.ts";
+import { createRenderer } from "./render.ts";
 import { parseCommand, parseYesNo, type CommandIntent } from "../../shared/parse/commands.ts";
 import { parsePlan } from "../../shared/parse/plan-router.ts";
 import { parseFindings } from "../../shared/parse/findings.ts";
@@ -114,8 +105,6 @@ const store = createStore(
 );
 const audit = createAudit(store);
 
-const DICTATION_STAGES = ["diagnose", "plan", "review"] as const;
-type DictStage = (typeof DICTATION_STAGES)[number];
 /** The Diagnosis tab files one dictation into both findings and diagnosis. */
 const STAGE_TO_LLM: Record<DictStage, StageName[]> = {
   diagnose: ["findings", "diagnosis"],
@@ -123,71 +112,11 @@ const STAGE_TO_LLM: Record<DictStage, StageName[]> = {
   review: ["plan"],
 };
 
-const boxes: Record<DictStage | "talk", DictationBox> = {
-  talk: createDictationBox({
-    id: "talk-box",
-    label: "Type or dictate conversation lines",
-    placeholder: "Conversation fallback: dictate with Wispr Flow (Hinglish) — or use the mic",
-    onSubmit: (t, src) => onTalkText(t, src),
-  }),
-  diagnose: createDictationBox({
-    id: "dx-box",
-    label: "Dictate findings and diagnosis",
-    placeholder: "Speak: BP 140 by 90, pulse 88, throat congested. Acute pharyngitis. Rule out strep throat.",
-    onSubmit: (t, src) => onDictation("diagnose", t, src),
-  }),
-  plan: createDictationBox({
-    id: "plan-box",
-    label: "Dictate the plan",
-    placeholder: "Speak: Get CBC and throat swab. Warm saline gargles. Review after 5 days.",
-    onSubmit: (t, src) => onDictation("plan", t, src),
-  }),
-  review: createDictationBox({
-    id: "rx-box",
-    label: "Dictate medicines",
-    placeholder: "Speak: Paracetamol 650 one tablet twice daily after food for 5 days…",
-    onSubmit: (t, src) => onDictation("review", t, src),
-  }),
-};
-$("#talk-dictation").append(boxes.talk.el);
-$("#diagnose-dictation").append(boxes.diagnose.el);
-$("#plan-dictation").append(boxes.plan.el);
-$("#rx-dictation").append(boxes.review.el);
-
-const dock = createMicDock({ onToggle: () => void micToggle() });
-$("#dock-area").append(
-  dock.el,
-  h(
-    "div",
-    { class: "dock-help" },
-    h("p", { class: "eyebrow" }, "Voice commands"),
-    h(
-      "ul",
-      { class: "plain small" },
-      [
-        "Dictora next / back",
-        "Dictora delete last",
-        "Dictora read back",
-        "Dictora confirm",
-        "Dictora what did we give last time?",
-      ].map((c) => h("li", {}, `“${c}”`)),
-    ),
-    h(
-      "p",
-      { class: "faint small" },
-      h("kbd", {}, "F2"),
-      " mic · ",
-      h("kbd", {}, "Alt"),
-      "+",
-      h("kbd", {}, "→"),
-      " next · ",
-      h("kbd", {}, "Ctrl"),
-      "+",
-      h("kbd", {}, "Enter"),
-      " confirm",
-    ),
-  ),
-);
+const boxes = createDictationBoxes({
+  talk: (t, src) => onTalkText(t, src),
+  dictate: (stage, t, src) => onDictation(stage, t, src),
+});
+const dock = createDock({ onToggle: () => void micToggle(), lang: patientLang });
 
 let recognizer: ReturnType<typeof createRecognizer> | null = null;
 let cloudRec: ChunkRecorder | null = null;
@@ -235,6 +164,8 @@ const handlers: Handlers = {
   repeatRx: () => repeatLastRx(),
   send: (channel, phone) => void sendToPatient(channel, phone),
 };
+
+const render = createRenderer({ boxes, dock, handlers, qr: () => qrDataUrl });
 
 $("#talk-process").addEventListener("click", () => void processTalk());
 store.subscribe(render);
@@ -309,54 +240,6 @@ window.addEventListener("patientlang", (e) => {
     });
 });
 
-function render(s: State): void {
-  for (const box of Object.values(boxes)) box.textarea.disabled = s.locked;
-  renderRail($("#rail"), s, handlers);
-  renderTabs($("#tabs"), s, handlers);
-  for (const p of document.querySelectorAll<HTMLElement>(".panel")) p.hidden = p.dataset["stage"] !== s.stage;
-  switch (s.stage) {
-    case "consent":
-      renderConsent($("#consent-body"), s, handlers);
-      break;
-    case "talk":
-      renderTalk(s, handlers, {
-        transcript: $("#transcript"),
-        convo: $("#convo"),
-        qa: $("#qa-list"),
-        qaSummary: $("#qa-summary"),
-        chief: $("#chief"),
-        mentioned: $("#mentioned"),
-        speaker: $("#speaker-seg"),
-        lead: $("#talk-lead"),
-      });
-      break;
-    case "diagnose":
-      renderExam(s, handlers, { vitals: $("#vitals"), list: $("#exam-list") });
-      renderDx($("#dx-list"), s, handlers);
-      break;
-    case "plan":
-      renderPlan($("#plan-body"), s, handlers);
-      break;
-    case "review":
-      renderReadBack($("#readback"), s, handlers);
-      renderRx($("#rx-body"), s, handlers);
-      renderSummary($("#review-body"), s, handlers);
-      renderConfirm($("#confirm-area"), s, handlers);
-      break;
-    case "done":
-      renderDone($("#done-body"), s, handlers, qrDataUrl);
-      break;
-  }
-  dock.el.hidden = s.stage === "done";
-  dock.setLangLabel(
-    s.stage === "talk" || s.stage === "consent"
-      ? `Patient language: ${languageName(s.patient.preferredLanguage)}`
-      : s.stage === "done"
-        ? null
-        : "Dictation → English record",
-  );
-}
-
 function goto(target: Stage): void {
   const s = store.get();
   const { stage, endsReadBack } = stepTo(target, { locked: s.locked, consent: s.visit.consent });
@@ -368,28 +251,10 @@ function goto(target: Stage): void {
   if (!(readingBack && stage === "review"))
     dock.setState(
       s.visit.consent?.given === false && stage === "talk" ? "blocked" : "idle",
-      micLabel(stage),
+      dock.label(stage),
       "",
     );
-  if ((DICTATION_STAGES as readonly string[]).includes(stage))
-    setTimeout(() => boxes[stage as DictStage].focus(), 50);
-}
-
-function micLabel(stage: Stage): string {
-  switch (stage) {
-    case "consent":
-      return "Tap to ask the patient";
-    case "talk":
-      return `Tap to record the conversation (${languageName(patientLang())})`;
-    case "diagnose":
-      return "Tap to dictate findings and diagnosis";
-    case "plan":
-      return "Tap to dictate the plan";
-    case "review":
-      return "Tap to dictate medicines";
-    default:
-      return "";
-  }
+  if (isDictationStage(stage)) setTimeout(() => boxes[stage].focus(), 50);
 }
 
 async function micToggle(): Promise<void> {
@@ -423,11 +288,6 @@ async function micToggle(): Promise<void> {
 
 function micOpen(): boolean {
   return Boolean(recognizer || cloudRec);
-}
-
-function setMicSub(text: string): void {
-  const el = dock.el.querySelector(".mic-sub");
-  if (el) el.textContent = text;
 }
 
 /** Cloud speech: record in chunks cut at pauses; each chunk is transcribed (and translated) on the server. */
@@ -479,7 +339,7 @@ async function startCloud(stage: Stage): Promise<void> {
 function showTranscribing(stage: Stage): void {
   const busy = cloudInflight > 0 ? "Transcribing…" : "";
   if (stage === "talk") $("#interim").textContent = busy;
-  else if (cloudRec) setMicSub(busy);
+  else if (cloudRec) dock.setSub(busy);
 }
 
 function onCloudText(stage: Stage, t: Transcript): void {
@@ -552,7 +412,7 @@ function switchToBrowserMic(): void {
   if (browser) startRecognizer(stage);
   else {
     earcon.stop();
-    dock.setState("idle", micLabel(store.get().stage), "");
+    dock.setState("idle", dock.label(store.get().stage), "");
   }
 }
 
@@ -574,19 +434,19 @@ async function hear(
     const t = await listenOnceCloud(lang, timeoutMs, {
       mode,
       onLevel: (v) => dock.setLevel(v),
-      onStatus: setMicSub,
+      onStatus: dock.setSub,
       signal,
       onError: onListenError,
       onMicError: showMicProblem,
     });
     if (t) {
       sttFallback.succeeded();
-      setMicSub(`“${t.text}”`);
+      dock.setSub(`“${t.text}”`);
     }
     return t ? t.english || t.text : null;
   }
   if (!speechRecognitionAvailable()) return null;
-  return listenOnce(lang, timeoutMs, (t) => setMicSub(`“${t}”`), signal, showMicProblem);
+  return listenOnce(lang, timeoutMs, (t) => dock.setSub(`“${t}”`), signal, showMicProblem);
 }
 
 function cancelReadBack(): void {
@@ -691,8 +551,8 @@ function afterMic(stage: Stage, source: DictationSource = "cloud"): void {
   idleDock();
   if (stage === "talk") {
     if (store.get().segments.length > store.get().processedSegments) void processTalk();
-  } else if ((DICTATION_STAGES as readonly string[]).includes(stage)) {
-    const box = boxes[stage as DictStage];
+  } else if (isDictationStage(stage)) {
+    const box = boxes[stage];
     if (box.textarea.value.trim()) void box.submitNow(source);
   }
 }
@@ -865,7 +725,7 @@ async function structureMany(
     );
   } finally {
     structuring--;
-    if (!structuring) dock.setState(micOpen() ? "listening" : "idle", micLabel(store.get().stage), "");
+    if (!structuring) dock.setState(micOpen() ? "listening" : "idle", dock.label(store.get().stage), "");
   }
 }
 
@@ -1023,7 +883,7 @@ async function speakOut(text: string, lang: string): Promise<SpeakResult> {
 
 /** Back to idle, unless a recording started meanwhile: that recording owns the dock (BUG-045). */
 function idleDock(sub = ""): void {
-  if (!micOpen()) dock.setState("idle", micLabel(store.get().stage), sub);
+  if (!micOpen()) dock.setState("idle", dock.label(store.get().stage), sub);
 }
 
 /** Why nothing was heard; null when it was spoken or stopped on purpose (BUG-037). */
@@ -1085,7 +945,7 @@ async function askConsentOnce(signal: AbortSignal): Promise<void> {
     earcon.start();
     const t = await listenOnceCloud(lang, 7000, {
       onLevel: (v) => dock.setLevel(v),
-      onStatus: setMicSub,
+      onStatus: dock.setSub,
       signal,
       onError: onListenError,
       onMicError,
@@ -1099,11 +959,11 @@ async function askConsentOnce(signal: AbortSignal): Promise<void> {
   } else if (speechRecognitionAvailable()) {
     dock.setState("listening", "Listening for the patient's answer…", "Haan / yes · Nahi / no");
     earcon.start();
-    heard = await listenOnce(lang, 6000, (t) => setMicSub(`“${t}”`), signal, onMicError);
+    heard = await listenOnce(lang, 6000, (t) => dock.setSub(`“${t}”`), signal, onMicError);
     earcon.stop();
   }
   if (micFailed) return; // the toast said why; "no answer heard" would mislead
-  dock.setState("idle", micLabel("consent"), "");
+  dock.setState("idle", dock.label("consent"), "");
   if (signal.aborted) return; // cancelled, or the doctor tapped an answer meanwhile
   const yn = heard ? ((heardEnglish ? parseYesNo(heardEnglish) : null) ?? parseYesNo(heard)) : null;
   if (yn === "yes") await saveConsent(true, "voice", heard);
@@ -1436,7 +1296,7 @@ function waitAnswer(timeoutMs: number, signal: AbortSignal): Promise<"yes" | "no
       earcon.start();
       void hear("en-IN", timeoutMs, "dictation", listening.signal).then((t) => {
         earcon.stop();
-        dock.setState("idle", micLabel("review"), done ? "" : "Tap ✓ Correct or Change");
+        dock.setState("idle", dock.label("review"), done ? "" : "Tap ✓ Correct or Change");
         const yn = t ? parseYesNo(t) : null;
         if (yn === "yes" || yn === "no") finish(yn);
       });
@@ -1483,7 +1343,7 @@ async function runReadBack(): Promise<void> {
           said = await hear("en-IN", 7000, "dictation", signal);
           earcon.stop();
         }
-        dock.setState("idle", micLabel("review"), "");
+        dock.setState("idle", dock.label("review"), "");
         if (signal.aborted) return;
         if (said) {
           await structure("plan", `${rx.generic ?? rx.drugSpoken} ${said}`, "webspeech");
