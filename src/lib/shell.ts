@@ -223,6 +223,8 @@ function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
       link("/", "Queue", "queue", "users"),
       link("/pharmacy/", "Pharmacy", "pharmacy", "pill"),
       link("/nursing/", "Nursing", "nursing", "syringe"),
+      // CH-16: the record a patient shares with this doctor (claim by her code or QR; a guest may claim too).
+      link("/record/", "Shared record", "record", "qr"),
       cfg.signedInDoctor ? inboxLink(page) : null,
     ),
     h(

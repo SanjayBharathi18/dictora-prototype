@@ -44,8 +44,9 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
   - Files: `server/journey.test.ts`, `server/demo-journey.test.ts` (who gets a forward), `src/me/strings.test.ts`
     (the talk view's `tp()` keys).
   - Satisfies: R4.1, R4.2
-- [ ] **T10 — "Shared record" link in the doctor shell; replies chip on her home**
-  - Files: `src/lib/shell.ts`, `src/me/views/demo-steps.ts` or `home.ts`.
+- [x] **T10 — "Shared record" link in the doctor shell; replies chip on her home**
+  - Files: `src/lib/shell.ts`, `src/me/views/replies-chip.ts`, `src/me/views/home.ts` (one line);
+    BUG-128: `src/styles/components.css`, `e2e/doctor-header.spec.ts`, `specs/discovery/bug-backlog.md`.
   - Satisfies: R6.1
 - [ ] **T11 — Fold CH-12's docs; final runbook** (`docs(CH-16)`)
   - Satisfies: R6.1, R6.2
@@ -88,3 +89,6 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
   before After surgery it goes to Dr Ananya), quoting her "stop the diclofenac"; his reply (zero keys: English with
   a note) seen; "What is DVT?" after her yes; "நெஞ்சு வலிக்குது" → 108 and alerts for both doctors; "Better" and her
   questions in his brief. No `todo` left.
+- 2026-12-11 · T10 · the doctor header's **Shared record** link (before CH-12's Inbox); "Dr X replied" on her home
+  (one chip per doctor with an unseen reply, to `#/talk`). The smoke test found BUG-128 (the demo header wider
+  than 1280 px, badges off screen): logged, fixed in CSS, Playwright test; both e2e tests pass.
