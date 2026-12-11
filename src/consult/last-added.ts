@@ -1,5 +1,5 @@
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
-import type { Stage } from "./store.ts";
+import type { Stage } from "./stages.ts";
 
 export type Section =
   "qa" | "exam" | "diagnosis" | "rx" | "investigations" | "nursing" | "advice" | "followUp" | "referral";
@@ -66,3 +66,5 @@ export function createAddedLog(max = 500) {
     },
   };
 }
+
+export type AddedLog = ReturnType<typeof createAddedLog>;
