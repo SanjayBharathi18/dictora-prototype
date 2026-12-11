@@ -8,4 +8,6 @@
 !server
 !shared
 !prompts/runtime
+# Test-only code never ships: the unit and API tests, and the API-test harness.
 **/*.test.ts
+server/test/
