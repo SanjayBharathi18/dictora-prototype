@@ -63,30 +63,6 @@ const tourBtn = $("#tour-btn") as HTMLButtonElement;
 // The tour needs the demo data and /api/demo/tour (BUG-019).
 if (cfg.demo) tourBtn.addEventListener("click", () => void startTour());
 else tourBtn.hidden = true;
-// On a shared public link, only the team resets, from /?admin=1 with the admin code (BUG-064).
-if (cfg.demo && (!cfg.hosted || param("admin") === "1")) {
-  const reset = $("#reset-btn");
-  reset.hidden = false;
-  reset.addEventListener("click", () => void resetDemoData());
-}
-
-async function resetDemoData(): Promise<void> {
-  const headers: Record<string, string> = {};
-  if (cfg.hosted) {
-    const code = window.prompt("Demo admin code");
-    if (!code) return;
-    headers["x-demo-admin"] = code;
-  }
-  try {
-    await api("POST", "/demo/reset", undefined, { headers });
-    toast("Demo data reset.");
-    await load();
-  } catch (err) {
-    toast(err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not reset the demo data.", {
-      tone: "danger",
-    });
-  }
-}
 
 form.addEventListener("input", (e) => {
   const t = e.target as HTMLInputElement;
