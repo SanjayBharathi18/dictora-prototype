@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { recordLines, searchLines, searchWords, toSource, visibleTo } from "./record-lines.ts";
+import { recordLines, recordTerms, searchLines, searchWords, toSource, visibleTo } from "./record-lines.ts";
 import { testRecord } from "./record-fixture.ts";
+import { templateAnswer } from "./answer-templates.ts";
 
 const TODAY = "2026-12-11";
 
@@ -78,4 +79,46 @@ test("CH-12.T4 search lines: best match first, a term finds its plural and its s
   assert.match(knees[0]!.text, /X-ray of both knees/);
   assert.deepEqual(searchLines(lines, []), []);
   assert.deepEqual(searchLines(lines, ["bloodgroup"]), []);
+});
+
+test("'my sugar test' finds the HbA1c and the diabetes once, not a kidney report that only says 'test'", () => {
+  const data = testRecord(TODAY);
+  data.items.push({
+    itemId: "abha-renal",
+    kind: "abha",
+    title: "Renal function test",
+    date: "2024-07-02",
+    source: "Sangam Clinical Laboratory, Chennai",
+    author: null,
+    text: "Serum creatinine: 0.9 mg/dL; Blood urea: 28 mg/dL",
+    hidden: false,
+  });
+  const q = "what did the doctor say about my sugar test?";
+  const hits = searchLines(recordLines(data), searchWords(q, null), 3, recordTerms(q, null));
+  const texts = hits.map((l) => l.text);
+  assert.ok(
+    texts.some((t) => /HbA1c/.test(t)),
+    texts.join(" | "),
+  );
+  assert.equal(texts.filter((t) => t === "Type 2 diabetes mellitus").length, 1, "the same diagnosis once");
+  assert.ok(!hits.some((l) => l.itemId === "abha-renal"), "a plain 'test' match drops out");
+  // Tamil: சர்க்கரை (sugar) finds the same lines.
+  const ta = "சர்க்கரை டெஸ்ட் என்ன ஆச்சு?";
+  const taHits = searchLines(recordLines(data), searchWords(ta, null), 3, recordTerms(ta, null));
+  assert.ok(taHits.some((l) => /HbA1c/.test(l.text)));
+});
+
+test("a test her doctor ordered reads as one, in her language", () => {
+  const q = "what did the doctor say about my sugar test?";
+  const terms = { names: [], classes: [] };
+  const a = templateAnswer({
+    text: q,
+    english: null,
+    terms,
+    data: testRecord(TODAY),
+    lang: "ta-IN",
+    today: TODAY,
+  });
+  assert.match(a.english, /Your doctor asked for a test: HbA1c/);
+  assert.match(a.text, /மருத்துவர் இந்தப் பரிசோதனையைச் செய்யச் சொன்னார்: HbA1c/);
 });

@@ -154,6 +154,15 @@ export const ui: Dict = {
     "bn-IN": "{label}: “{text}”",
     "mr-IN": "{label}: “{text}”",
   },
+  "p2.say.testOrdered": {
+    "en-IN": "Your doctor asked for a test: {test}",
+    "hi-IN": "डॉक्टर ने यह जाँच करवाने को कहा: {test}",
+    "kn-IN": "ವೈದ್ಯರು ಈ ಪರೀಕ್ಷೆ ಮಾಡಿಸಲು ಹೇಳಿದ್ದಾರೆ: {test}",
+    "ta-IN": "மருத்துவர் இந்தப் பரிசோதனையைச் செய்யச் சொன்னார்: {test}",
+    "te-IN": "డాక్టర్ ఈ పరీక్ష చేయించుకోమని చెప్పారు: {test}",
+    "bn-IN": "ডাক্তার এই পরীক্ষাটি করাতে বলেছেন: {test}",
+    "mr-IN": "डॉक्टरांनी ही तपासणी करायला सांगितली: {test}",
+  },
   // ── Treatment questions: never answered, sent to her doctor (C16) ──
   "p2.say.doctorDecides": {
     "en-IN": "Only your doctor can decide this.",

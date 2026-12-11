@@ -576,6 +576,12 @@ test("CH-10 the brief: Meenakshi's case on one screen, every line with its sourc
       "INSERT INTO checkin (id, patient_id, due_at, answer, method, created_at) VALUES ('c2', 'p-meenakshi', ?, 'not_taken', 'tap', ?)",
     )
     .run(due, due);
+  // …and her daily feeling in the thread today (CH-12).
+  const felt = await her.call("POST", "/api/me/patients/p-meenakshi/feelings", {
+    feeling: "better",
+    method: "voice",
+  });
+  assert.equal(felt.status, 200, JSON.stringify(felt.json));
 
   const r = await doc.call("GET", `${access}/brief`);
   assert.equal(r.status, 200, JSON.stringify(r.json));
@@ -613,7 +619,8 @@ test("CH-10 the brief: Meenakshi's case on one screen, every line with its sourc
   assert.deepEqual(b.since.doses, { taken: 1, notTaken: 1, unsure: 0 });
   assert.deepEqual(
     b.since.feelings.map((f: any) => f.text),
-    ["Knee pain is less today"],
+    ["Felt better", "Knee pain is less today"],
+    "newest first: today's feeling from the thread, then the check-in's",
   );
   assert.equal((await her.call("GET", `${shares()}/${sid}/views`)).json.views[0].what, "brief");
 
@@ -675,7 +682,7 @@ test("CH-10 since last visit counts from her last visit at the viewer's hospital
   assert.equal(b.since.atViewerHospital, true);
   assert.equal(b.since.from.visitId, "v-banyan-old");
   assert.deepEqual(b.since.doses, { taken: 1, notTaken: 0, unsure: 1 });
-  assert.deepEqual(b.since.questions, [], "CH-12's part, empty until it is built");
+  assert.deepEqual(b.since.questions, [], "she asked nothing since");
 
   // A guest has no hospital: from her latest visit anywhere.
   const t = setup();

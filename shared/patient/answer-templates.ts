@@ -9,6 +9,7 @@ import { hasMedicine, rxMatches, type MedicineTerms } from "./drug-classes.ts";
 import { normalizeForRules, phraseRe } from "./phrases.ts";
 import {
   recordLines,
+  recordTerms,
   searchLines,
   searchWords,
   toSource,
@@ -268,6 +269,11 @@ export function nextVisitAnswer(data: RecordData, lang: LangCode, today: string)
 function lineSaid(line: RecordLine, lang: LangCode, today: string): Said {
   if (line.kind === "rx" && line.rx) return { lang: rxInstructionLine(line.rx, lang), en: line.text };
   if (line.kind === "advice") return { lang: `“${adviceText(line.text, lang)}”`, en: `“${line.text}”` };
+  if (line.kind === "investigation")
+    return {
+      lang: t("p2.say.testOrdered", lang, { test: line.text }),
+      en: t("p2.say.testOrdered", "en-IN", { test: line.text }),
+    };
   if (line.kind === "follow_up" && line.visit) {
     const s = followUpSaid(line.visit, lang, today);
     if (s.length) return { lang: s.map((x) => x.lang).join(" "), en: s.map((x) => x.en).join(" ") };
@@ -299,7 +305,7 @@ export function linesAnswer(
   lang: LangCode,
   today: string,
 ): TemplateAnswer | null {
-  const hits = searchLines(recordLines(data), searchWords(text, english), 3);
+  const hits = searchLines(recordLines(data), searchWords(text, english), 3, recordTerms(text, english));
   if (!hits.length) return null;
   const said = [say("p2.say.recordSays", lang), ...hits.map((l) => lineSaid(l, lang, today))];
   return answer(
@@ -384,6 +390,6 @@ export function treatmentQuotes(q: {
         taken.add(rxKey(l.rx));
         out.push(l);
       }
-  } else out.push(...searchLines(lines, searchWords(q.text, q.english), 2));
+  } else out.push(...searchLines(lines, searchWords(q.text, q.english), 2, recordTerms(q.text, q.english)));
   return out.slice(0, q.max ?? 3).map(toSource);
 }

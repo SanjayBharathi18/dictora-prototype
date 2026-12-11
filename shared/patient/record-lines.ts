@@ -219,7 +219,10 @@ const RECORD_WORDS: [RegExp, string[]][] = [
     ["stomach", "burning"],
   ],
   [phraseRe([r`knees?`], ["घुटन", "முழங்கால்", "మోకాలు", "ಮೊಣಕಾಲು", "হাঁটু", "गुडघ"]), ["knee"]],
-  [phraseRe([r`sugar`, r`diabet\w*`], ["शुगर", "சர்க்கரை", "షుగర్", "ಶುಗರ್", "সুগার"]), ["diabet"]],
+  [
+    phraseRe([r`sugar`, r`diabet\w*`], ["शुगर", "சர்க்கரை", "షుగర్", "ಶುಗರ್", "সুগার"]),
+    ["diabet", "hba1c", "glucose"],
+  ],
   [phraseRe([r`bp(?![a-z])`, r`blood\s*pressure`], ["बीपी", "பிபி", "బీపీ", "ಬಿಪಿ", "প্রেসার"]), ["hypertension"]],
 ];
 
@@ -231,13 +234,19 @@ const STOP = new Set(
   ).split(" "),
 );
 
-/** Words to look for in the record: her English words, and record words she said in any language. */
-export function searchWords(text: string, english: string | null): string[] {
+/** The record words she said, in any language, as the English terms the record uses: these count double. */
+export function recordTerms(text: string, english: string | null): Set<string> {
   const words = new Set<string>();
   for (const src of [text, english ?? ""]) {
     const t = normalizeForRules(src);
     for (const [re, terms] of RECORD_WORDS) if (re.test(t)) for (const w of terms) words.add(w);
   }
+  return words;
+}
+
+/** Words to look for in the record: her English words, and record words she said in any language. */
+export function searchWords(text: string, english: string | null): string[] {
+  const words = recordTerms(text, english);
   const typed = normalizeForRules(text);
   for (const src of [english ?? "", /[a-z]/.test(typed) ? typed : ""])
     for (const w of normalizeForRules(src).match(/[a-z][a-z0-9-]{2,}/g) ?? []) if (!STOP.has(w)) words.add(w);
@@ -249,17 +258,37 @@ const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /**
  * Lines that share words with the question, best first (then in record order), at most `max`. A term matches
  * at a word's start ("knee" finds "knees"); its words may be apart by spaces ("x ray" finds "X-ray").
+ * - A `strong` term (a record word she said) counts 2, a plain word 1. When the best line matches a strong term,
+ *   lines that only share a plain word ("test" in "Renal function test") are left out.
+ * - The same words from two visits ("Type 2 diabetes mellitus") come once, from the newest.
  */
-export function searchLines(lines: readonly RecordLine[], words: readonly string[], max = 3): RecordLine[] {
+export function searchLines(
+  lines: readonly RecordLine[],
+  words: readonly string[],
+  max = 3,
+  strong: ReadonlySet<string> = new Set(),
+): RecordLine[] {
   if (!words.length) return [];
-  const res = words.map((w) => new RegExp(`(?<![a-z])${w.split(/\s+/).map(escape).join("\\s*")}`));
-  const scored = lines.flatMap((line, i) => {
-    const hay = normalizeForRules(`${line.text} ${line.quote}`);
-    const score = res.filter((re) => re.test(hay)).length;
-    return score > 0 ? [{ line, score, i }] : [];
-  });
-  return scored
-    .sort((a, b) => b.score - a.score || a.i - b.i)
-    .slice(0, max)
-    .map((s) => s.line);
+  const res = words.map((w) => ({
+    re: new RegExp(`(?<![a-z])${w.split(/\s+/).map(escape).join("\\s*")}`),
+    weight: strong.has(w) ? 2 : 1,
+  }));
+  const scored = lines
+    .flatMap((line, i) => {
+      const hay = normalizeForRules(`${line.text} ${line.quote}`);
+      const score = res.reduce((n, r) => n + (r.re.test(hay) ? r.weight : 0), 0);
+      return score > 0 ? [{ line, score, i }] : [];
+    })
+    .sort((a, b) => b.score - a.score || a.i - b.i);
+  const floor = (scored[0]?.score ?? 0) >= 2 ? 2 : 1;
+  const seen = new Set<string>();
+  const out: RecordLine[] = [];
+  for (const s of scored) {
+    if (s.score < floor || out.length === max) break;
+    const same = `${s.line.kind}:${normalizeForRules(s.line.text)}`;
+    if (seen.has(same)) continue;
+    seen.add(same);
+    out.push(s.line);
+  }
+  return out;
 }

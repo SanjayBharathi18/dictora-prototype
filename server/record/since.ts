@@ -4,7 +4,8 @@ import type { RecordView } from "../../shared/record/view.ts";
 import { visitSource } from "../../shared/record/open-loops.ts";
 import { visitChunkId } from "../../shared/record/chunks.ts";
 import type { Deps } from "../http.ts";
-import { sinceThread } from "../patient/since-thread.ts";
+import { sinceFeelings, sinceThread } from "../patient/since-thread.ts";
+import { t } from "../../shared/i18n/t.ts";
 
 /** At most this many feelings, newest first. */
 const MAX_FEELINGS = 10;
@@ -28,10 +29,17 @@ function feelingText(json: string | null): string | null {
   return null;
 }
 
+/** Her daily answer (CH-12 stores better, same or worse) as the doctor reads it: "Felt better". */
+function feelingWords(feeling: string): string {
+  const key = `p2.feeling.${feeling}`;
+  const word = t(key, "en-IN");
+  return word === key ? feeling : `Felt ${word.toLowerCase()}`;
+}
+
 /**
  * Since last visit (contracts.md, P4.3): her dose check-ins (taken, not taken, unsure) and how she said she
- * felt, from `checkin` rows due at or after `sinceIso`; her questions and alerts come from CH-12's
- * `sinceThread`. Synchronous; nothing here is logged.
+ * felt, from `checkin` rows due at or after `sinceIso` and her daily feelings in the thread (CH-12); her
+ * questions and alerts come from CH-12's `sinceThread`. Synchronous; nothing here is logged.
  */
 export function sinceLastVisit(d: Deps, patientId: string, sinceIso: string): SinceLastVisit {
   const t = Date.parse(sinceIso);
@@ -53,9 +61,16 @@ export function sinceLastVisit(d: Deps, patientId: string, sinceIso: string): Si
     else if (r.answer === "not_taken") doses.notTaken++;
     else if (r.answer === "unsure") doses.unsure++;
     const text = feelingText(r.feeling_json);
-    if (text && feelings.length < MAX_FEELINGS) feelings.push({ at: r.created_at, text });
+    if (text) feelings.push({ at: r.created_at, text });
   }
-  return { since: sinceIso, doses, feelings, ...sinceThread(d, patientId, sinceIso) };
+  for (const f of sinceFeelings(d, patientId, since)) feelings.push({ at: f.at, text: feelingWords(f.text) });
+  feelings.sort((a, b) => b.at.localeCompare(a.at));
+  return {
+    since: sinceIso,
+    doses,
+    feelings: feelings.slice(0, MAX_FEELINGS),
+    ...sinceThread(d, patientId, sinceIso),
+  };
 }
 
 /**
