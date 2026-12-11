@@ -17,7 +17,7 @@ inbox) is merged. Everyone here is fictional and every screen says Demo where da
 2. **Windows.** Patient sessions are one per browser, so use two browser profiles (or one normal and one private
    window):
    - **A — Karthik's phone:** `/me/`. Sign in as **9000000022** (her son, family access).
-   - **B — Meenakshi's phone:** `/me/` in the private window. Sign in as **9000000021**. Only she shares (C18).
+   - **B — Meenakshi's phone:** `/me/` in the private window. Sign in as **9000000021**. She shares her record and answers the doctor herself (C18).
    - **C — Dr Vikram's laptop:** a second tab in window A: `/` then the header's **Demo sign-in** →
      **Dr Vikram Shetty · Banyan Tree Orthopaedic Hospital**. A doctor and a patient session live side by side.
 3. **Reset** before every run: on `/` (the queue), **Reset demo data**. Hosted, open `/?admin=1` and type the demo

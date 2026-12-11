@@ -38,6 +38,15 @@ The writing is also where things go wrong:
 
 Dictora **never suggests** a diagnosis or a medicine. It records and formats what the doctor says, and the doctor checks every line.
 
+**For the patient.** The record belongs to her. On her phone (`/me/`), in her language:
+
+- **Her record from every hospital**, each line with its source: visits, reports she photographs, recordings of a visit, ABHA records (demo). Her family can help, with her yes.
+- **Shared with the next doctor by her spoken yes.** The doctor sees a one-screen brief with sources, can ask her record and start the consult. She can stop sharing at any time.
+- **Did you take it?** Her doses for the day, answered by voice or a tap. Her doctor sees them "since her last visit".
+- **Is it covered by PM-JAY?** Indicative answers from sourced facts, a checklist and a draft for the hospital desk.
+- **My medicines nearby.** Places near her pincode that have her medicines, with prices and their sources (stock is demo data).
+- **People like me.** How de-identified patients like her did after the same operation, shown only after her yes.
+
 ## Quick start
 
 ### Pathway A: use the hosted demo (recommended)
@@ -47,6 +56,7 @@ No install and no setup. Use Chrome or Edge.
 1. Open **[dictora-prototype-production.up.railway.app](https://dictora-prototype-production.up.railway.app/)**.
 2. Click **Start judge tour**. It walks through the whole consultation in about 3 minutes, and it needs no microphone.
 3. Or try it yourself: click **Add patient by voice** to start with a new patient (or open a waiting patient from the queue). Pick the language in **Patients speak**, allow the microphone, and go through the tabs: **Q&A → Diagnosis → Plan → Prescription → Send**.
+4. For the patient side, open `/me/` and follow the [knee journey runbook](specs/quality/knee-journey-runbook.md): Meenakshi's knee replacement in ten steps, from her son's phone to the doctor's screen.
 
 All patients and data in the demo are made up.
 
@@ -88,7 +98,7 @@ You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22.18 or late
 
 ## More
 
-- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output: an item that was not said is dropped, and a prescription number or vital that was not said is removed and flagged for the doctor. In the build, the team used AI coding agents with the specs in [`AGENTS.md`](AGENTS.md) and [`docs/`](docs/). A team member can explain every part.
+- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output: an item that was not said is dropped, and a prescription number or vital that was not said is removed and flagged for the doctor. On the patient side, AI reads photographed reports and card photos, summarises her recordings and answers the doctor's questions about her record with quotes; code keeps only what it finds in the sources. With no key, the same screens use rules and demo data, labelled as such. In the build, the team used AI coding agents with the specs in [`AGENTS.md`](AGENTS.md) and [`docs/`](docs/). A team member can explain every part.
 - **Wispr Flow.** Every dictation box also takes text from Wispr Flow, so the doctor can dictate with it instead of the in-app microphone. See [`docs/integration.md`](docs/integration.md).
 - **Docs.** The design, the voice flows and the setup guides are in [`docs/`](docs/) and [`guides/`](guides/).
 - **Licence.** MIT. Third-party: Lucide icons (ISC), Inter and Noto fonts (OFL). Pharmacy places and pincode centres © OpenStreetMap contributors (ODbL 1.0); Jan Aushadhi Kendras and prices from PMBI and NPPA ([server/nearby/data/README.md](server/nearby/data/README.md)).

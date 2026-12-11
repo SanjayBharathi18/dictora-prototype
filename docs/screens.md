@@ -29,6 +29,9 @@ open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (�
 | Pharmacy | `/pharmacy/` | Pharmacist | Mark dispensed |
 | Nursing board | `/nursing/` | Nurse | Mark done |
 | Intake kiosk (Tier 2, not built) | `/intake/?token=` | Patient | Answer by voice |
+| Patient app (CH-09 on) | `/me/#/<view>` | Patient, her family | Today's doses: "Did you take it?" (§10) |
+| Shared record | `/record/` (`?t=` from her QR) | The next doctor | Ask her to share, then read the brief (§11) |
+| Doctor inbox | `/inbox/` | Doctor | Reply (§12; stub until CH-12) |
 
 `doc=all` prints every sheet the visit has, one per page; an unknown `doc` prints the Rx
 (BUG-053; sheets in [documents.md](documents.md)).
@@ -340,3 +343,40 @@ message.
 | Confirm blocked | List of blocking items as links (§2.5) |
 | Print before confirm | Print buttons hidden; "Confirm the consultation first, then print." |
 | Any other failure without its own message | Toast with the server's message and hint, or "Something went wrong. Try again."; the same message at most once every 4 s; a cancel stays quiet |
+
+## 10. Patient app `/me/` (CH-09; features CH-10 to CH-15)
+
+Phone first and installable (`me.webmanifest`). One page, hash-routed (`#/<view>?a=b`), every view in the
+account's app language (7 languages; Settings → "Language of the app, for me") and spoken in her language (the
+profile's). Every line of her record carries one source label (C19) and a **Demo** chip on demo data; clinical
+views show the banner. Strings live in `shared/i18n/ui/` (`me.*`, then one prefix per feature).
+
+| View | What she sees and does |
+|---|---|
+| Sign-in | "Mobile number" → **Get code** → "6-digit code" → **Sign in**. Demo mode shows and fills the "Demo code" (no SMS) and lists the demo numbers (9000000021 Meenakshi, 9000000022 Karthik) |
+| Profiles | "Whose record?": her own and those shared with her as family; "Create my profile". One profile opens at once |
+| `#/home` | "Medicines for {name} today": each dose due with **Taken** / **Not taken** / **Not sure**; the spoken round "Did you take it?" (her yes or no by voice, else a tap; once a day); "Coming up" follow-ups; the tiles below. Demo mode: the **Demo steps** box (CH-16: After surgery on Meenakshi's profile, "Set the demo clock to 8 PM", the runbook) |
+| `#/record`, `#/visit?id=` | "My record": visits at every hospital and her record items, newest first, each with its label; a visit's plan, transcript (original and English) and "Instructions in your language" (Play). She may hide a visit or item from doctors she shares with |
+| `#/family`, `#/settings` | Family invites (her recorded yes first; only she invites or removes); app language, her language |
+| `#/share` (CH-10) | **Show my code**: QR, 6-digit code, "Valid until". A doctor's claim is asked once in her language (spoken yes or a tap); active shares with **Stop sharing** and "Who opened it"; past shares; hidden visits stay hidden |
+| `#/upload` (CH-11) | **Add a report**: take a photo or choose a photo or PDF → reading with AI → read, "Not read: AI reading needs a key", or failed (Try again). "Try a demo file", ABHA (demo), her uploads; `#/upload?item=` opens one item (label, lines with page, file, transcript, Hide) |
+| `#/record-visit` (CH-11) | **Record a visit**: "The doctor said yes" (tap) → her yes → recording (level, live text, "N lines saved") → Stop → a summary (with a key) or the transcript. No mic: the reason and a typed-line box |
+| `#/talk` | **Ask about my medicines**: a stub until CH-12 |
+| `#/nearby` (CH-14) | **My medicines nearby**: home pincode (typed, or said and read back digit by digit), a prescription with its label, the PM-JAY note, "Hear the best match", "Have all N" and "Have some" (distance, Demo stock, each item with price and source, the nearest place for what is missing), Call, Directions, **Send prescription ahead** |
+| `#/cover` (CH-13) | **Is it covered by PM-JAY?**: hospital, operation (her planned one with its label), card (photo, **Use the demo card**, say it, or tap and last 4) → four answers, eligibility, checklist, the desk's draft (Print, Copy), sources; "Indicative only; the scheme decides." "Ask by voice, step by step" runs the missing steps |
+| `#/similar` (CH-15) | **People like me**: the notice first ("Before we compare": what is compared, no names, groups of 5 or more, no medicines; **Hear it and answer**; family reads or plays it to her). After her yes: summary, Play, her compared details with labels, up to 8 de-identified cases (% similar, progress), "Stop comparing my record". Demo and de-identified chips on every state |
+
+## 11. Shared record `/record/` (CH-10, for the next doctor)
+
+Claim: a signed-in Dictora doctor types her 6-digit code (or opens her QR's `?t=` link) → **Ask her to share**;
+anyone else also gives a name and hospital (guest). "Waiting for approval" polls until she answers. After her
+yes: header (name, age, sex, until when; "Some visits are hidden"), the brief (problems, medicines, allergies,
+results, open loops, procedures, "Since her last visit") with a source button on each line (the quote, then the
+note, transcript or item), "Rules mode" or "AI-found" chips, **Ask her record** (typed, Wispr Flow or the in-app
+mic; quoted answers with sources), her timeline, the panels "Patients like this one" (CH-15) and "Is it covered
+here" (CH-13), and **Start a consult** (a Dictora doctor: a visit at their hospital, **See her today**) or **Add
+a note** (a guest). Any later 403 (she stopped sharing, 24 h over) replaces the page with its reason.
+
+## 12. Doctor inbox `/inbox/`
+
+A stub until CH-12 (her forwarded questions and emergency alerts, the reply with its back-translation).

@@ -10,32 +10,32 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
 
 ## Phase A
 
-- [ ] **T1 — Requirements, design, tasks** (`docs(CH-16)`)
-- [ ] **T2 — BUG-127: seeded visits with a token from 501 start on their own day** (`fix(BUG-127)`)
+- [x] **T1 — Requirements, design, tasks** (`docs(CH-16)`)
+- [x] **T2 — BUG-127: seeded visits with a token from 501 start on their own day** (`fix(BUG-127)`)
   - Files: `server/db/seed-helpers.ts`, `server/demo-journey.test.ts`, `specs/discovery/bug-backlog.md`.
   - Satisfies: R2.1, R2.2
-- [ ] **T3 — Journey seed, After surgery step, routes**
+- [x] **T3 — Journey seed, After surgery step, routes**
   - Files: `shared/demo/knee-journey.ts`, `server/db/seed-journey.ts`, `server/routes/demo-journey.ts`,
     `server/db/seed.ts`, `server/app.ts`, `server/demo-journey.test.ts`.
   - Done when: after a reset nothing is at Banyan Tree; the step adds or moves the visits, labels them, is
     idempotent, and answers 404 / 403 / 409 as the reset does.
   - Satisfies: R1.1, R1.2, R2.1–R2.7, R7.1
-- [ ] **T4 — Demo steps box and its strings**
+- [x] **T4 — Demo steps box and its strings**
   - Files: `src/me/views/demo-steps.ts`, `src/me/views/home.ts` (one line), `shared/i18n/ui/journey.ts`,
     `src/me/strings.test.ts`.
   - Satisfies: R3.1–R3.4, R6.3
-- [ ] **T5 — The journey as one API test** (beats 1–6 and 9 real; 7, 8 and 10 as `test.todo` until Phase B)
+- [x] **T5 — The journey as one API test** (beats 1–6 and 9 real; 7, 8 and 10 as `test.todo` until Phase B)
   - Files: `server/journey.test.ts`.
   - Satisfies: R4.1
-- [ ] **T6 — One browser path with Playwright** (time-boxed 45 min)
+- [x] **T6 — One browser path with Playwright** (time-boxed 45 min)
   - Files: `package.json`, `package-lock.json`, `playwright.config.ts`, `e2e/patient-today.spec.ts`.
   - Satisfies: R5.1
-- [ ] **T7 — Runbook draft**
+- [x] **T7 — Runbook draft**
   - Files: `specs/quality/knee-journey-runbook.md`.
   - Satisfies: R6.1
-- [ ] **T8 — Fold the docs of CH-09 to CH-11 and CH-13 to CH-15** (`docs(CH-16)`)
-  - Files: `docs/{system,screens,demo,ai-pipeline}.md`, `README.md`, `.env.example`,
-    `specs/discovery/codebase-map.md`, `specs/README.md`.
+- [x] **T8 — Fold the docs of CH-09 to CH-11 and CH-13 to CH-15** (`docs(CH-16)`)
+  - Files: `docs/{system,screens,demo,ai-pipeline}.md`, `README.md`, `.env.example` (nothing to fold:
+    CH-15 already added `P5_PATIENT_VIEW`), `specs/discovery/codebase-map.md`, `specs/README.md`.
   - Satisfies: R6.2
 
 ## Phase B (after CH-12 is merged)
@@ -67,3 +67,16 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
 | R7.1 | T3, T12 |
 
 ## Log
+
+- 2026-12-11 · T1 `7740f21` · requirements, design and tasks.
+- 2026-12-11 · T2 `c79a913` · BUG-127: a past seeded visit starts at 09:30 + (token mod 60) × 8 min.
+- 2026-12-11 · T3 `904f194` · journey seed (runs last) and `POST /api/demo/journey/after-surgery`.
+- 2026-12-11 · T4 `ef80edd` · the Demo steps box; `journey.*` strings in 7 languages; strings test over every
+  dictionary.
+- 2026-12-11 · T5 `7c6a2c4` · `server/journey.test.ts`: beats 1–6 and 9 real, beats 7 and 10 up to CH-12, then
+  revoke and the Hindi tour; 7, 8 and 10's CH-12 parts are `todo`.
+- 2026-12-11 · T6 `5049f04` · Playwright 1.66 (dev dependency), one browser path; passed once in Chromium 160
+  with the browser's libraries unpacked in user space (runbook §3).
+- 2026-12-11 · T7 `2fc405b` · runbook draft.
+- 2026-12-11 · T8 · docs folded: system.md §2–§8, screens.md §10–§12, demo.md (cast, §3.1, BUG-127),
+  ai-pipeline.md §10, README, codebase map, status board.

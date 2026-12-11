@@ -23,9 +23,18 @@ Doctor: **Dr Ananya Rao**, MBBS, MD (General Medicine), Reg. KMC 12345 (fictiona
 
 All names and numbers are fictional. Show "Demo data" badge while `DEMO_MODE=on`.
 
+**The patient platform's cast** (`shared/demo/meenakshi.ts`, `server/db/seed-platform.ts` and each feature's
+seed): **Meenakshi Sundaram**, 72 F, Tamil, 9000000021 (`p-meenakshi`): type 2 diabetes, hypertension, sulfa
+allergy, right-knee osteoarthritis; three GP visits with Dr Ananya Rao (about 4, 3 and 2 months back), an X-ray
+report (KL grade IV), an old prescription and two ABHA records (demo); home pincode 560011. **Karthik**, her son,
+9000000022: family access with her recorded yes. **Dr Vikram Shetty**, MS (Orthopaedics), at **Banyan Tree
+Orthopaedic Hospital** (`h-banyan`, Jayanagar, PM-JAY empanelled for orthopaedics; tokens from 501). Synthetic
+P5 cases, demo pharmacy stock and the demo PM-JAY card are labelled Demo.
+
 Past visits are dated relative to the seed day (49 and 28 days back), so the "last visit"
 dates move with the calendar. Every seeded visit has real times on its own day (BUG-011):
-a past visit starts at 09:30 IST + token × 8 min; today's done visits end shortly before
+a past visit starts at 09:30 IST + (token mod 60) × 8 min, so a token from 501 stays on its own day
+(BUG-127); today's done visits end shortly before
 the seed time (never before 00:30 IST); each patient arrives 5–20 min before the start,
 and the confirm time is the start plus the consult time shown above.
 
@@ -127,6 +136,19 @@ Coach-mark texts are in `src/home/main.ts` (steps 1–2) and `src/consult/main.t
 | 9 | 2:45 | Send | WhatsApp message in Hindi; instructions spoken; print / nurse board / pharmacy / QR | "Send: the prescription goes to Ramesh's phone on WhatsApp — in Hindi, with the schedule in English and a link to hear it again. The instructions are also spoken to him now." |
 
 End card: "Try it live" · "A5 Rx" · "Nurse board" · "Pharmacy".
+
+### 3.1 The knee journey (the patient platform)
+
+Next to the Hindi tour, the platform demo follows Meenakshi in ten beats (platform.md §5): her son sets her
+app to Tamil (1); she shares her record with Dr Vikram by her spoken yes (2); he asks her record (3) and
+dictates the TKR plan in a consult (4); "People like me" after her yes to the notice (5); "Is it covered by
+PM-JAY?" with the demo card (6); the **After surgery** demo step (7: the planning visit 20 days back and the
+discharge 7 days back, labelled "Demo: time skipped to after surgery"); her questions about the discharge
+medicines (7, 8; CH-12); "My medicines nearby" (9); the evening "Did you take it?" and the doctor's "Since her
+last visit" (10). The exact clicks, words and windows are in the
+[knee journey runbook](../specs/quality/knee-journey-runbook.md); the same beats run as
+`server/journey.test.ts`. The patient app home shows a **Demo steps** box in demo mode (After surgery, "Set the
+demo clock to 8 PM", the runbook). Reset first; After surgery stays until the next reset.
 
 ## 4. Video script (2:30–3:00, public link)
 

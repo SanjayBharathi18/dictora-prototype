@@ -105,6 +105,15 @@ src/ ──imports──▶ shared/ ◀──imports── server/
 | Env vars | `server/config.ts` (`Env`) | `.env.example`, `docs/system.md` §6, `guides/docker-setup.md` | `app.test.ts` (keys) |
 | Request limits, headers, rate limits | `server/http.ts` (`createRateLimiter`), `server/app.ts` (middleware) | `server/guard.ts` (CH-01.T4, new), `server/hardening.ts` (CH-04.T8, new) | `app.test.ts` |
 | Logging | `server/log.ts`, request log in `server/app.ts` | never log transcript text, keys or share codes | — |
+| Patient-app text (7 languages) | `shared/i18n/ui/<feature>.ts` | `shared/i18n/t.ts` (`DICTIONARIES`) | `src/me/strings.test.ts`, `shared/i18n/t.test.ts` |
+| Sharing: QR, code, her yes, revoke | `server/record/share.ts`, `server/routes/p4-share.ts` | `src/me/views/share.ts`, `src/record/claim.ts` | `server/p4share.test.ts` |
+| The next doctor's brief, open loops, ask the record | `shared/record/{brief,open-loops,retrieve,verify-answer}.ts` | `server/record/{ask,extract,since}.ts`, `src/record/{brief-view,ask-view}.ts` | `server/p4share.test.ts`, `shared/record/*.test.ts` |
+| Uploads, recordings, ABHA (demo) | `server/routes/p4-sources.ts`, `server/record/{items,read-upload,summarise-recording,abha-demo}.ts` | `src/me/views/{upload,record-visit}.ts`, `src/me/sources/` | `server/p4sources.test.ts` |
+| PM-JAY answers (P3) | `shared/cover/{pmjay-facts,pmjay-rules}.ts` | `server/cover/pmjay.ts`, `src/me/views/cover.ts`, `src/record/panel-cover.ts` | `server/cover.test.ts`, `shared/cover/*.test.ts` |
+| Medicines nearby (P1) | `server/nearby/pharmacies.ts`, `shared/nearby/rank.ts` | `server/nearby/data/` (README: sources, licences), `src/me/views/nearby.ts` | `server/nearby.test.ts` |
+| Patients like me (P5) | `shared/similar/{similarity,masking,match}.ts` | `server/similar/similar.ts`, `src/me/views/similar.ts`, `src/record/panel-similar.ts` | `server/similar.test.ts` |
+| The knee journey: start state, After surgery, Demo steps | `server/db/seed-journey.ts`, `shared/demo/knee-journey.ts` | `shared/demo/meenakshi.ts`, `server/routes/demo-journey.ts`, `src/me/views/demo-steps.ts`, the [runbook](../quality/knee-journey-runbook.md) | `server/demo-journey.test.ts`, `server/journey.test.ts` |
+| The browser path (Playwright) | `e2e/patient-today.spec.ts`, `playwright.config.ts` | `package.json` (`test:e2e`) | `npm run test:e2e` |
 
 ## 4. Where planned modules go
 
@@ -122,12 +131,13 @@ New files that the change designs create. Put new code here, so parallel work do
 | CH-08 | `e2e/` (Playwright config, `support/fixtures.ts`, `support/mocks.ts`, `fixtures/tone-1s.wav`, specs) |
 | CH-09 (built) | `server/auth/`, `server/platform/`, `server/routes/{auth,me}.ts`, `server/db/seed-platform.ts`, `shared/patient/`, `shared/record/provenance.ts`, `shared/i18n/t.ts` + `ui/core.ts`, `shared/schemas/platform.ts`, `shared/demo/meenakshi.ts`, `src/me/`; plus the **scaffold** below |
 | Platform seams (built) | `shared/schemas/{ask,record-extract}.ts`, `shared/record/procedures.ts`, `server/ai/platform-prompts.ts` + `prompts/runtime/platform/`, image input in `server/ai/llm.ts`; stubs `server/record/{ask,since}.ts` (CH-10) and `server/patient/since-thread.ts` (CH-12) |
-| CH-10 | `server/record/{share,ask,extract,since,record}.ts`, `shared/record/{chunks,retrieve,brief,open-loops,verify-answer,test-names,qr}.ts`, `shared/schemas/record.ts`, `src/record/*` (not the two panels), `src/me/views/share.ts` |
-| CH-11 | `server/record/{items,read-upload,summarise-recording,abha-demo}.ts`, `shared/record/demo-files.ts`, `shared/schemas/sources.ts`, `src/me/views/{upload,record-visit}.ts`, `src/public/demo-docs/` |
+| CH-10 (built) | `server/record/{share,ask,extract,since,record}.ts`, `shared/record/{chunks,retrieve,brief,open-loops,verify-answer,test-names,qr}.ts`, `shared/schemas/record.ts`, `src/record/*` (not the two panels), `src/me/views/share.ts` |
+| CH-11 (built) | `server/record/{items,read-upload,summarise-recording,abha-demo}.ts`, `shared/record/demo-files.ts`, `shared/schemas/sources.ts`, `src/me/views/{upload,record-visit}.ts`, `src/public/demo-docs/` |
 | CH-12 | `server/patient/{assistant,education,inbox,translate,since-thread}.ts`, `server/patient/data/medlineplus.json`, `shared/patient/{emergency,intent,drug-classes,answer-templates}.ts`, `shared/schemas/patient.ts`, `src/me/views/talk.ts`, `src/inbox/*` |
-| CH-13 | `server/cover/{pmjay,read-card,panel}.ts`, `shared/cover/{pmjay-facts,pmjay-rules,parse-cover,draft-request}.ts`, `shared/schemas/cover.ts`, `src/me/views/cover.ts`, `src/record/panel-cover.ts` |
-| CH-14 | `server/nearby/{pharmacies.ts,data/}`, `shared/nearby/{item-key,rank,geo,send-ahead}.ts`, `shared/schemas/nearby.ts`, `src/me/views/nearby.ts` |
-| CH-15 | `server/similar/{features,similar,panel}.ts`, `shared/similar/{similarity,masking,explain}.ts`, `shared/schemas/similar.ts`, `src/me/views/similar.ts`, `src/record/panel-similar.ts` |
+| CH-13 (built) | `server/cover/{pmjay,read-card,panel}.ts`, `shared/cover/{pmjay-facts,pmjay-rules,parse-cover,draft-request}.ts`, `shared/schemas/cover.ts`, `src/me/views/cover.ts`, `src/record/panel-cover.ts` |
+| CH-14 (built) | `server/nearby/{pharmacies.ts,data/}`, `shared/nearby/{item-key,rank,geo,send-ahead}.ts`, `shared/schemas/nearby.ts`, `src/me/views/nearby.ts` |
+| CH-15 (built) | `server/similar/{features,similar,panel}.ts`, `shared/similar/{similarity,masking,explain}.ts`, `shared/schemas/similar.ts`, `src/me/views/similar.ts`, `src/record/panel-similar.ts` |
+| CH-16 | `server/db/seed-journey.ts`, `server/routes/demo-journey.ts`, `shared/demo/knee-journey.ts`, `shared/i18n/ui/journey.ts`, `src/me/views/demo-steps.ts`, `server/{journey,demo-journey}.test.ts`, `e2e/patient-today.spec.ts`, `playwright.config.ts`, `specs/quality/knee-journey-runbook.md` |
 
 **The platform scaffold (CH-09).** Each feature from CH-10 to CH-15 owns one file of each kind, created empty by
 CH-09, so parallel builds never edit the same file:
