@@ -40,7 +40,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   - Files: `src/me/views/record-visit.ts`, `src/me/sources/recorder.ts`, strings.
   - Done when: demo check 4 passes with the browser mic; typed lines work without a mic.
   - Satisfies: R4.1, R4.2, R4.5
-- [ ] **T8 — Smoke test and log**
+- [x] **T8 — Smoke test and log**
   - Do: build, run on port 8111 with zero keys, walk the four demo checks with curl; tick the tasks.
 
 ## Coverage check
@@ -70,3 +70,14 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
 - T7: `#/record-visit` (the doctor's yes by tap, her yes by voice or tap, then cloud speech, the browser's
   recognition or typing; lines sent in numbered batches with retries; Stop, finish, spoken result), "Stop and
   save" for a recording left open (`durationSec` null); 41 more strings (108); 5 new tests (374 in all).
+- T8: `npm run build`, then port 8111, zero keys, `DEMO_MODE=on`, curl with cookie jars. (1) Karthik: the X-ray
+  (demo) with its 2 impression and 3 finding lines, the old prescription and both ABHA records, labelled, in
+  the timeline; the SVG file served `private, no-store`, 401 without a session. (2) A photo uploaded by
+  Meenakshi and by Karthik: stored "· not read", read → 503 "needs a key", file opens, she hides it (family
+  403). (3) "Try a demo file": the CBC added pre-read (201), again → `existing` (200). (4) A recording: 400
+  without her yes; then 2 batches (one sent twice, kept once), finish → words kept, "not summarised", stt
+  browser + typed, in her timeline; lines after the end → 409. A demo reset sweeps the uploads and restores
+  the seeded papers. No words, phone numbers or codes in the log. Not checked: the screens in a browser (no
+  browser here), the SVGs by eye, any keyed path live.
+- Commits: c30d34b (docs), 5055987 (T1), f7ea248 (T2), a5f0992 (T3), a96ff1d (T4), 55defbc (T5),
+  342e6f4 (T6), cea8c3b (T7).
