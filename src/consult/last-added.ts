@@ -66,3 +66,5 @@ export function createAddedLog(max = 500) {
     },
   };
 }
+
+export type AddedLog = ReturnType<typeof createAddedLog>;

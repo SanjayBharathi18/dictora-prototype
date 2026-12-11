@@ -5,7 +5,6 @@ import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { $, param } from "../lib/dom.ts";
-import { askText } from "../lib/ask.ts";
 import { toast } from "../lib/toast.ts";
 import { getCount, setPref } from "../lib/prefs.ts";
 import type { DictationSource } from "../voice/dictation-box.ts";
@@ -17,7 +16,10 @@ import { createStore, type Segment } from "./store.ts";
 import { adjacentStage, stepTo, type Stage } from "./stages.ts";
 import { initialState, openVisit } from "./load.ts";
 import { createAudit } from "./audit.ts";
-import { createAddedLog, itemsIn, TAB_SECTIONS, type Section } from "./last-added.ts";
+import { createEdits } from "./edits.ts";
+import { createSafety } from "./safety.ts";
+import { createLastVisit } from "./last-visit.ts";
+import { createAddedLog, TAB_SECTIONS } from "./last-added.ts";
 import type { Handlers } from "./handlers.ts";
 import { createDictationBoxes, isDictationStage, type DictStage } from "./dictation.ts";
 import { createDock } from "./dock.ts";
@@ -33,13 +35,9 @@ import { applyPatch, toPatch, type StageResponse } from "../../shared/clinical/s
 import { createStructureQueue, removeIds, transcriptWindows } from "./structure-queue.ts";
 import { readBackText, rxDisplayName } from "../../shared/clinical/readback.ts";
 import { blockingIssues } from "../../shared/clinical/gates.ts";
-import { normalizeRx, rxFlagKey } from "../../shared/clinical/enrich.ts";
-import { matchDrugName } from "../../shared/clinical/match.ts";
-import { frequencyFromPattern, patternFromFrequency } from "../../shared/parse/rx-line.ts";
 import { CONSENT_TEXT, languageName } from "../../shared/i18n/languages.ts";
 import { renderTranscript } from "../../shared/demo/script.ts";
 import type { Patient, Visit, LangCode, SegmentOut } from "../../shared/schemas/api.ts";
-import type { ConsultationNote, Flag, RxItem } from "../../shared/schemas/note.ts";
 import type { StageName } from "../../shared/schemas/llm.ts";
 
 const cfg = await boot(() => initShell("consult"));
@@ -91,6 +89,10 @@ const store = createStore(
   { notice: (m) => toast(m, { tone: "warn" }) },
 );
 const audit = createAudit(store);
+/** Filing order, so "Dictora delete last" removes the newest item on the current tab (BUG-035). */
+const addedLog = createAddedLog();
+const edits = createEdits({ store, audit });
+const safety = createSafety({ store, audit, edits });
 
 /** The Diagnosis tab files one dictation into both findings and diagnosis. */
 const STAGE_TO_LLM: Record<DictStage, StageName[]> = {
@@ -115,13 +117,11 @@ const voice = createVoice({
   writeUp: () => void processTalk(),
   needConsent: () => needConsent(),
 });
+const lastVisit = createLastVisit({ store, edits, addedLog, voice, goto });
 
 let pendingAnswer: ((a: "yes" | "no") => void) | null = null;
 let readingBack = false;
-let undoSnapshot: ConsultationNote | null = null;
 let qrDataUrl: string | null = null;
-/** Filing order, so "Dictora delete last" removes the newest item on the current tab (BUG-035). */
-const addedLog = createAddedLog();
 /** The read-back in progress; leaving the Prescription tab cancels it (BUG-038). */
 let readBackAbort: AbortController | null = null;
 
@@ -132,12 +132,12 @@ const handlers: Handlers = {
     void saveConsent(given, method, null);
   },
   askConsent: () => void askConsent(),
-  deleteItem: (section, id) => deleteItem(section, id),
+  deleteItem: (section, id) => edits.deleteItem(section, id),
   startEdit: (id, field) => store.ui({ editing: field ? { id, field } : null }),
-  editRx: (id, field, value) => editRx(id, field, value),
-  editText: (section, id, value) => editText(section, id, value),
-  flagAction: (rxId, flag, option) => void flagAction(rxId, flag, option),
-  addAllergy: (a) => void addAllergy(a),
+  editRx: (id, field, value) => edits.editRx(id, field, value),
+  editDiagnosis: (id, value) => edits.editDiagnosis(id, value),
+  flagAction: (rxId, flag, option) => void safety.flagAction(rxId, flag, option),
+  addAllergy: (a) => void safety.addAllergy(a),
   setSpeaker: (sp) => store.set({ speaker: sp }),
   processTalk: () => void processTalk(),
   readBack: () => void runReadBack(),
@@ -148,8 +148,8 @@ const handlers: Handlers = {
   retryInstructions: (lang) => void loadInstructions(lang).catch(() => undefined),
   print: (doc) => openPrint(doc),
   nextPatient: () => (location.href = "/"),
-  lastVisit: () => void readLastVisit(),
-  repeatRx: () => repeatLastRx(),
+  lastVisit: () => void lastVisit.read(),
+  repeatRx: () => lastVisit.repeatRx(),
   send: (channel, phone) => void sendToPatient(channel, phone),
 };
 
@@ -188,7 +188,7 @@ document.addEventListener("keydown", (e) => {
     !(e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement)
   ) {
     e.preventDefault();
-    undo();
+    edits.undo();
   } else if (e.key === "Escape") {
     // Esc stops everything: the consent question, the read-back (not just its sentence), the mic
     // and all speech (BUG-031).
@@ -393,7 +393,7 @@ async function structureMany(
   text: string,
   source: DictationSource | "webspeech",
 ): Promise<boolean> {
-  if (!editable()) return false;
+  if (!edits.editable()) return false;
   const s = store.get();
   const patient = { allergies: s.patient.allergies };
   // Live mode shows the quick rules drafts at once. Their ids are kept, so the real result (or an
@@ -466,7 +466,7 @@ function applyResults(
     added.push(...r.added);
     updated.push(...r.updated);
   }
-  undoSnapshot = base;
+  edits.rememberUndo(base);
   store.setNote(note);
   for (const a of added) addedLog.push(a.section, a.id);
   store.ui({ highlight: new Set([...added.map((a) => a.id), ...updated]) });
@@ -482,7 +482,7 @@ function applyResults(
     `${msg}${results.some((r) => r.mode === "rules") ? " (Rules mode)" : ""}${warnings.length ? ` · ${warnings.join("; ")}` : ""}`,
     {
       tone: sections.length || updated.length ? "info" : "warn",
-      action: sections.length ? { label: "Undo", run: () => undo() } : undefined,
+      action: sections.length ? { label: "Undo", run: () => edits.undo() } : undefined,
     },
   );
 }
@@ -530,21 +530,21 @@ async function runCommand(cmd: CommandIntent): Promise<void> {
       if (!voice.micOpen()) await micToggle();
       break;
     case "delete_last": {
-      if (!editable()) break;
+      if (!edits.editable()) break;
       const target = addedLog.lastIn(TAB_SECTIONS[s.stage] ?? [], s.note);
-      if (target) deleteItem(target.section, target.id);
+      if (target) edits.deleteItem(target.section, target.id);
       else toast("Nothing to delete on this tab.");
       break;
     }
     case "delete_row": {
-      if (!editable()) break;
+      if (!edits.editable()) break;
       const rx = s.note.plan.rx[cmd.row - 1];
-      if (rx) deleteItem("rx", rx.id);
+      if (rx) edits.deleteItem("rx", rx.id);
       else toast(`There is no medicine ${cmd.row}.`);
       break;
     }
     case "read_back":
-      if (!editable()) break;
+      if (!edits.editable()) break;
       if (s.stage !== "review") goto("review");
       await runReadBack();
       break;
@@ -552,10 +552,10 @@ async function runCommand(cmd: CommandIntent): Promise<void> {
       await confirm();
       break;
     case "last_visit":
-      await readLastVisit();
+      await lastVisit.read();
       break;
     case "repeat_rx":
-      if (editable()) repeatLastRx();
+      if (edits.editable()) lastVisit.repeatRx();
       break;
     case "allergies": {
       const a = s.patient.allergies;
@@ -713,13 +713,6 @@ async function saveConsent(
   }
 }
 
-/** A confirmed note is final: every edit path checks this first and says why (BUG-028). */
-function editable(): boolean {
-  if (!store.get().locked) return true;
-  toast("This consultation is confirmed, so the record can't change.", { tone: "warn" });
-  return false;
-}
-
 /** Patient consent is missing for a conversation step: say so and open the Consent tab (BUG-003). */
 function needConsent(): void {
   toast("Consent first. Ask the patient on the Consent tab before recording the conversation.", {
@@ -728,242 +721,8 @@ function needConsent(): void {
   goto("consent");
 }
 
-function mutate(fn: (n: ConsultationNote) => void, opts: { snapshot?: boolean } = {}): void {
-  if (!editable()) return;
-  const before = store.get().note;
-  const n = structuredClone(before);
-  fn(n);
-  if (opts.snapshot) undoSnapshot = before;
-  store.setNote(n);
-}
-
-function undo(): void {
-  if (!editable()) return;
-  if (!undoSnapshot) {
-    toast("Nothing to undo.");
-    return;
-  }
-  const snap = undoSnapshot;
-  undoSnapshot = null;
-  store.setNote(snap);
-  toast("Undone.");
-}
-
-function deleteItem(section: string, id: string): void {
-  if (!editable()) return;
-  const found = itemsIn(store.get().note, section as Section).find((x) => x.id === id);
-  let label = found?.label ?? "item";
-  mutate(
-    (n) => {
-      if (section === "rx") {
-        label = rxDisplayName(
-          n.plan.rx.find((r) => r.id === id) ?? { generic: "medicine", drugSpoken: "medicine" },
-        );
-        n.plan.rx = n.plan.rx.filter((r) => r.id !== id);
-      } else if (section === "investigations")
-        n.plan.investigations = n.plan.investigations.filter((r) => r.id !== id);
-      else if (section === "nursing") n.plan.nursing = n.plan.nursing.filter((r) => r.id !== id);
-      else if (section === "advice") n.plan.advice = n.plan.advice.filter((r) => r.id !== id);
-      else if (section === "followUp") n.plan.followUp = null;
-      else if (section === "referral") n.plan.referral = null;
-      else if (section === "qa") n.qa = n.qa.filter((r) => r.id !== id);
-      else if (section === "exam") n.findings.exam = n.findings.exam.filter((r) => r.id !== id);
-      else if (section === "diagnosis") n.diagnosis = n.diagnosis.filter((r) => r.id !== id);
-    },
-    { snapshot: true },
-  );
-  audit("delete", { section });
-  toast(`Deleted: ${label}`, { action: { label: "Undo", run: () => undo() } });
-}
-
-/** `aiFilled`: the item came from the live AI. Rules, demo and intake items are not AI output (BUG-118). */
-function auditEdit(aiFilled: boolean, field: string): void {
-  audit("edit", { field, aiFilled });
-}
-
-function editRx(id: string, field: string, value: string): void {
-  const v = value.trim();
-  mutate((n) => {
-    const rx = n.plan.rx.find((r) => r.id === id);
-    if (!rx) return;
-    const aiFilled = rx.provenance === "ai";
-    const before = JSON.stringify(rx);
-    if (field === "strength") rx.strength = v || null;
-    else if (field === "dose") rx.dose = v || null;
-    else if (field === "pattern") {
-      const pm = /^([0-2½])\s*-\s*([0-2½])\s*-\s*([0-2½])(?:\s*-\s*([0-2½]))?$/.exec(v);
-      if (pm) {
-        rx.pattern = pm.slice(1).filter(Boolean).join("-");
-        rx.frequency = frequencyFromPattern(rx.pattern);
-      } else if (v) {
-        const f = v.toUpperCase().replace(/[^A-Z0-9]/g, "") as RxItem["frequency"];
-        const parsed = parsePlan(`${rxDisplayName(rx)} ${v}`).rx[0];
-        rx.frequency =
-          parsed?.frequency ??
-          (["OD", "BD", "TDS", "QID", "HS", "SOS", "STAT"].includes(f ?? "") ? f : rx.frequency);
-        rx.pattern = parsed?.pattern ?? patternFromFrequency(rx.frequency);
-      } else {
-        rx.frequency = null;
-        rx.pattern = null;
-      }
-    } else if (field === "timing") {
-      const t = v.toLowerCase();
-      rx.timing = /after/.test(t)
-        ? "after_food"
-        : /before/.test(t)
-          ? "before_food"
-          : /empty|khali/.test(t)
-            ? "empty_stomach"
-            : /with/.test(t)
-              ? "with_food"
-              : /bed|night/.test(t)
-                ? "bedtime"
-                : t
-                  ? "any"
-                  : null;
-    } else if (field === "duration") {
-      const m = /(\d+(?:\.\d+)?)\s*(d|day|days|w|wk|week|weeks|m|month|months)?/i.exec(v);
-      if (m) {
-        rx.durationValue = Number(m[1]);
-        const u = (m[2] ?? "days").toLowerCase();
-        rx.durationUnit = u.startsWith("w") ? "weeks" : u.startsWith("m") ? "months" : "days";
-      } else {
-        rx.durationValue = null;
-        rx.durationUnit = null;
-      }
-    }
-    if (JSON.stringify(rx) !== before) {
-      rx.provenance = "doctor";
-      rx.readBack = "pending";
-      auditEdit(aiFilled, field);
-    }
-  });
-  store.ui({ editing: null });
-}
-
-function editText(section: "diagnosis" | "qa-answer" | "exam" | "advice", id: string, value: string): void {
-  const v = value.trim();
-  mutate((n) => {
-    if (section === "diagnosis") {
-      const d = n.diagnosis.find((x) => x.id === id);
-      if (d && v && v !== d.text) {
-        auditEdit(d.provenance === "ai", "diagnosis");
-        d.text = v;
-        d.provenance = "doctor";
-      }
-    }
-  });
-  store.ui({ editing: null });
-}
-
-async function flagAction(rxId: string, flag: Flag, option: string): Promise<void> {
-  const drugFix = flag.kind === "sound_alike" || (flag.kind === "not_in_formulary" && option !== "keep");
-  let said = "";
-  if (!drugFix && option === "override") {
-    const rx = store.get().note.plan.rx.find((r) => r.id === rxId);
-    const reason = await askText({
-      title: "Override the allergy warning?",
-      label: `Why is ${rx ? rxDisplayName(rx) : "this medicine"} safe for this patient?`,
-      hint: "The reason is kept in the audit log with the record.",
-      action: "Override",
-      minLength: 3,
-      tooShort: "Give a reason of at least 3 characters.",
-      danger: true,
-    });
-    if (reason === null) return;
-    said = reason;
-  }
-  mutate((n) => {
-    const rx = n.plan.rx.find((r) => r.id === rxId);
-    if (!rx) return;
-    if (drugFix) {
-      const hit = matchDrugName(option);
-      if (hit && hit.entry.generic !== rx.generic) {
-        rx.generic = hit.entry.generic;
-        rx.formularyId = hit.entry.id;
-        rx.brand = null;
-        rx.drugSpoken = option;
-        rx.readBack = "pending";
-        rx.overrides = []; // overrides were given for the old drug (BUG-070)
-        auditEdit(rx.provenance === "ai", "drug");
-      }
-      rx.overrides.push({
-        kind: "sound_alike",
-        field: "drug",
-        reason: `Doctor confirmed ${rx.generic}`,
-        value: rxFlagKey("sound_alike", "drug", rx),
-      });
-      if (flag.kind === "not_in_formulary" && hit) {
-        const norm = normalizeRx({ ...rx, generic: hit.entry.generic, sourceText: rx.sourceText });
-        rx.form ??= norm.form;
-        rx.route ??= norm.route;
-      }
-    } else {
-      const reason = option === "override" ? said : option;
-      rx.overrides.push({
-        kind: flag.kind,
-        field: flag.field,
-        reason,
-        value: flag.key ?? rxFlagKey(flag.kind, flag.field, rx),
-      });
-      audit("override", { kind: flag.kind, field: flag.field });
-      if (flag.kind === "missing_field" && option === "as directed")
-        rx.instructions = [rx.instructions, `${flag.field} as directed`].filter(Boolean).join("; ");
-    }
-  });
-}
-
-async function addAllergy(allergy: string): Promise<void> {
-  const s = store.get();
-  const patient = await api<Patient>("PATCH", `/patients/${s.patient.id}`, {
-    allergies: [...s.patient.allergies, allergy],
-  });
-  store.set({ patient });
-  store.setNote(store.get().note);
-  toast(`Added allergy: ${allergy}`, { tone: "danger" });
-}
-
-async function readLastVisit(): Promise<void> {
-  const lv = store.get().lastVisit;
-  const text = lv
-    ? `Last visit on ${new Date(lv.date).toDateString()}. Diagnosis: ${lv.diagnosis.join(", ") || "not recorded"}. Medicines: ${lv.rx.join("; ")}.`
-    : "This is the patient's first visit.";
-  toast(text, { ms: 8000 });
-  await voice.speakOut(text, "en-IN");
-}
-
-function repeatLastRx(): void {
-  const lv = store.get().lastVisit;
-  if (!lv?.rxItems.length) {
-    toast("No previous prescription to repeat.");
-    return;
-  }
-  mutate(
-    (n) => {
-      for (const item of lv.rxItems as RxItem[]) {
-        if (n.plan.rx.some((r) => r.formularyId && r.formularyId === item.formularyId)) continue;
-        const id = crypto.randomUUID();
-        addedLog.push("rx", id);
-        n.plan.rx.push({
-          ...item,
-          id,
-          provenance: "ai",
-          readBack: "pending",
-          overrides: [],
-          flags: [],
-        });
-      }
-    },
-    { snapshot: true },
-  );
-  goto("review");
-  toast("Copied the last prescription as drafts — each one will be read back.", {
-    action: { label: "Undo", run: () => undo() },
-  });
-}
-
 function skipReadBack(): void {
-  mutate((n) => {
+  edits.mutate((n) => {
     n.readBackSkipped = true;
     for (const r of n.plan.rx) if (r.readBack === "pending") r.readBack = "skipped";
   });
@@ -1057,7 +816,7 @@ async function runReadBack(): Promise<void> {
       const ans = tapped ?? (await waitAnswer(5000, signal));
       if (signal.aborted) return;
       if (ans === "yes") {
-        mutate((n) => {
+        edits.mutate((n) => {
           const r = n.plan.rx.find((x) => x.id === rx.id);
           if (r) r.readBack = "confirmed";
         });

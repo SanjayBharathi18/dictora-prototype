@@ -15,3 +15,5 @@ export function createAudit(store: Store) {
     void api("POST", `/visits/${store.get().visit.id}/audit`, { type, payload }).catch(() => undefined);
   };
 }
+
+export type Audit = ReturnType<typeof createAudit>;

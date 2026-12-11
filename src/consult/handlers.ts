@@ -10,7 +10,7 @@ export type Handlers = {
   deleteItem(section: string, id: string): void;
   startEdit(id: string, field: string | null): void;
   editRx(id: string, field: string, value: string): void;
-  editText(section: "diagnosis" | "qa-answer" | "exam" | "advice", id: string, value: string): void;
+  editDiagnosis(id: string, value: string): void;
   flagAction(rxId: string, flag: Flag, option: string): void;
   addAllergy(allergy: string): void;
   setSpeaker(s: State["speaker"]): void;

@@ -384,3 +384,5 @@ export function createVoice(deps: {
     cloudAnswered: (): void => sttFallback.succeeded(),
   };
 }
+
+export type Voice = ReturnType<typeof createVoice>;

@@ -65,7 +65,7 @@ export function renderDx(el: HTMLElement, s: State, hd: Handlers): void {
                 class: `dx ${draftClass(s, d.provenance)} ${s.ui.highlight.has(d.id) ? "new-item" : ""}`,
               },
               s.ui.editing?.id === d.id
-                ? editInput(d.text, (v) => hd.editText("diagnosis", d.id, v))
+                ? editInput(d.text, (v) => hd.editDiagnosis(d.id, v))
                 : h(
                     "button",
                     {
