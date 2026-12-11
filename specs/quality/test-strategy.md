@@ -7,30 +7,29 @@ owns: test levels, voice test matrix, clean-clone smoke test, secret scan, laten
 
 # Test strategy
 
-## Baseline (verified 9 Dec 2026)
+## Baseline (verified 11 Dec 2026, CH-17 final gate)
 
-`npm run check` passes, Prettier is clean and `vite build` works. **38/38** tests pass with `node --test`:
+`npm run check`, `npm run lint`, `npm run knip`, `npm run format:check`, `npm run secrets:check` and `npm run build`
+pass. **747/747** tests pass with `node --test`, and **3/3** Playwright specs pass. CI runs all of them on every push.
 
-| File | Tests | What it covers |
-|---|---|---|
-| `server/app.test.ts` | 5 | In-process API (`app.request`, `:memory:` SQLite, seeded demo). Every test passes **`llm: null` and `speech: null`**, so no live-AI or speech path is tested |
-| `shared/parse/parsers.test.ts` | 23 | Rules parsers: numbers, quick add, findings, Rx lines, plan router, commands, rules Q&A |
-| `shared/clinical/clinical.test.ts` | 10 | Allergy (formulary only), LASA, read-back text, faithfulness, gates, grounding, share message |
+| Level | Files |
+|---|---|
+| Unit | 56 in `shared/`, 32 in `src/`, 2 in `scripts/` |
+| API (in-memory SQLite, fakes for the LLM, speech and `fetch`) | 24 in `server/` |
+| E2E | 3 in `e2e/` |
 
-Missing entirely:
-- client (`src/`) tests;
-- e2e tests (CH-08);
-- a coverage tool;
-- any test with a fake LLM or a fake speech client.
-
-The full gap list is in the [server audit](../discovery/audits/server-audit-2026-12-09.md) Appendix A.4.
+No automated test covers:
+- the live microphone and speaker in a real browser (`getUserMedia`, Web Speech, `speechSynthesis`). The unit tests
+  cover the pure helpers around them, and the voice matrix (§2) covers the rest by hand;
+- the Docker image. CI runs `npm run build`, not `docker build`; the clean-clone test (§4) covers it by hand;
+- coverage. No coverage tool is set up.
 
 ## 1. Levels
 
 | Level | Tool | Scope | When |
 |---|---|---|---|
 | Lint and dead code | `npm run lint` (ESLint 10 + typescript-eslint), `npm run knip` | Syntax-level bugs, unused files, exports and dependencies | Every push (CI) |
-| Unit | `node --test` (`shared/**/*.test.ts`, `src/**/*.test.ts`) | Parsers (`shared/parse/*`), clinical rules (`shared/clinical/*`), read-back text, faithfulness, schemas. Pure client helpers (structure queue, `lastIn`, `percentile`, `mergeNotes`) | Every change to `shared/`. Write the failing test first for bugs |
+| Unit | `node --test` (`shared/**/*.test.ts`, `src/**/*.test.ts`, `scripts/**/*.test.ts`) | Parsers (`shared/parse/*`), clinical rules (`shared/clinical/*`), read-back text, faithfulness, schemas. Pure client helpers (structure queue, `lastIn`, `percentile`, `mergeNotes`) | Every change to `shared/`. Write the failing test first for bugs |
 | API | `node --test` (`server/*.test.ts`, in-memory SQLite), on the shared harness `server/test/kit.ts` (`setup()`, a cookie-keeping `browser()`, `signIn()`, `doctorSignIn()`, `logged()`) | Routes, gates (consent, confirm 422, version 409, locked 423), idempotency, limits (413/403/415), usage caps, every platform route; `server/journey.test.ts` runs the knee journey | Every server change |
 | API with fakes | Same, plus a **fake `LlmCall`** in `Deps.llm` and `llmMode: "live"`, or a fake `Speech` client or `fetch` | Live-branch grounding, value checks, decimal vitals, model fallback, speech error mapping, the platform's live paths (ask, read upload, read card, summarise, intent, answer, translation, education) | Every change to `server/ai/*`, `server/speech.ts` or a live platform path |
 | E2E | Playwright (`npm run test:e2e`; CI job `e2e`) on a zero-key server it starts itself | The doctor's consult flow (`e2e/consult.spec.ts`: consent by tap, Wispr Flow dictation, read-back, confirm, patient sheet), Karthik's patient path (`e2e/patient-today.spec.ts`), the doctor header at 1280 and 1024 (`e2e/doctor-header.spec.ts`) | Every push (CI) and before every merge to `main` |
@@ -49,8 +48,8 @@ Run the **P0 rows** daily; the full matrix once on 12 Dec. Log failures as `BUG-
 | V3 | Doctor dictation (Diagnosis, Plan) | English with Indian accent | Lavalier | Noisy | Hotspot | Vitals, Dx, Rx rows correct; flags right | P0 |
 | V4 | Doctor dictation via **Wispr Flow** | Hinglish | Flow on laptop | Quiet | Wi-Fi | Burst detected, filed, Flow chip shown | P0 |
 | V5 | Read-back yes/no | English "yes" / Hindi "haan" / Tamil "aamaam" | Lavalier | Noisy | Hotspot | Accepted ≤ 4 s; "no" opens correction | P0 |
-| V6 | Intake (CH-02) | Tamil, Kannada, Hindi | Phone mic, elder voice | Waiting-room noise | Mobile data (3G/4G) | 5 answers recognised; read-back understood; submit ≤ 10 s to doctor | P0 |
-| V7 | Interpreter (CH-03) | English ⇄ Tamil | Boundary mic | Noisy | Hotspot | p50 ≤ 4 s; ≥ 9/10 understood | P0 if go |
+| V6 | Intake (CH-02) | Tamil, Kannada, Hindi | Phone mic, elder voice | Waiting-room noise | Mobile data (3G/4G) | 5 answers recognised; read-back understood; submit ≤ 10 s to doctor | Parked (A8) |
+| V7 | Interpreter (CH-03) | English ⇄ Tamil | Boundary mic | Noisy | Hotspot | p50 ≤ 4 s; ≥ 9/10 understood | Parked (A8) |
 | V8 | Patient instructions playback | ta, kn, hi, te, bn, mr | Speakers | Hall | Hotspot | Audible, faithful (drug names, numbers) | P1 |
 | V9 | Browser-mic fallback (no speech key) | hi-IN | Laptop mic | Quiet | Wi-Fi | "Browser mic" badge; capture works in Chrome | P1 |
 | V10 | Commands by voice | "Dictora next / delete last / confirm" | Lavalier | Noisy | Hotspot | Correct action + toast; "delete last" on the Diagnose tab deletes a diagnosis, not a medicine (BUG-035) | P1 |
@@ -75,37 +74,20 @@ Known gaps on 9 Dec. These are the CH-04.T5 test list; the expected values are i
 
 ## 3a. Tests that must change on purpose
 
-Some tests pin today's buggy behaviour. When the fix lands, change the test **in the same commit**, and say why in the message.
+Some tests pin today's behaviour on purpose. When the fix lands, change the test **in the same commit**, and say why
+in the message. The pins listed on 9 Dec changed with their fixes (CH-01.T1, CH-04); one is left:
 
 | Test | Pins today | Changes with |
 |---|---|---|
-| `server/app.test.ts:174` | `sttProvider: "cloud"` on a fresh start (the committed key) | CH-01.T1 → expect `"browser"` |
-| `server/app.test.ts:53-57` | Queue stats cover all days | CH-04.T9 → today only |
-| `server/app.test.ts:104, 125, 128` | Confirm body is `{}`; the note may be empty | CH-04.T15 (adds `version`), CH-04.T1 (empty-note gate) |
-| `server/app.test.ts:117-119` | The client sets `readBack` and PUTs it | Post-finale (server-side read-back, BUG-071); unchanged for now |
-| `server/app.test.ts:68-141` (demo flow) | Scripted `qa` may run without consent | CH-04.T4 → post consent first |
-| `shared/parse/parsers.test.ts:101` | Brand "Pan" is recognised | **Must still pass** after CH-04.T5's short-brand rule (it has a strength) |
-| `shared/clinical/clinical.test.ts:51` | Faithfulness on Devanagari only | CH-04.T15 adds Bengali and Tamil cases |
-| `shared/clinical/clinical.test.ts:69` | Grounding at a 0.6 token-overlap threshold | CH-04.T2: contiguous match and ≥ 0.8 coverage; the existing cases must still pass |
+| `server/app.test.ts:106` | The client sets `readBack` on each row and PUTs the note | The server-side read-back (BUG-071, post-finale) |
 
 ## 3b. Cheap tests to add (no network)
 
-From the server audit, Appendix A.6, each with its owner:
-
-| Test | Owner |
-|---|---|
-| Fake `fetch` for `server/ai/llm.ts`: 404 → next model; 400 → next model; deadline abort | CH-01.T3 |
-| `runStage` with a fake LLM returning an ungrounded Hindi item → dropped | CH-04.T2 |
-| Fake LLM returns `durationValue: 7` for "Cetirizine 10 at night" → nulled with a warning | CH-04.T2 |
-| Fake LLM returns `spo2: 97.5` → saved as 98, and autosave still works | CH-04.T9 |
-| The share response has no `visitId`, `patientId`, `phone` or `mrn` | CH-04.T6 |
-| The limiter is keyed by `X-Real-IP` on Railway | CH-01.T4 |
-| Oversized audio → 413 before the body is read | CH-04.T8 |
-| Overrides keyed by value; a legacy override never hides an allergy | CH-04.T3 |
-| Off-formulary penicillin (Cloxacillin, Penicillin V) → red allergy flag | CH-04.T3 |
-| `todayIst` at 18:29 and 18:31 UTC | CH-04.T9 |
-| The sample consultation in `shared/demo/script.ts` survives grounding with zero drops | CH-04.T2 |
-| Migration v1 → v2 on a v1 database file | The first change that adds a migration (CH-01.T5 or CH-02.T1) |
+The 9 Dec list from the server audit (Appendix A.6) has landed. Its tests are in `server/ai/llm.test.ts` (next model,
+budgets, deadline), `shared/clinical/verify.test.ts` (grounding drops, duration and the sample consultation),
+`server/app.test.ts` (decimal SpO2, the share response's keys, 413 before buffering), `server/guard.test.ts`
+(`X-Real-IP`), `shared/clinical/` (allergy overrides, off-formulary penicillin), `shared/time/days.test.ts` (IST at
+18:29 and 18:31 UTC) and `server/db/connection.test.ts` (migrations). Add new ones here with an owner.
 
 ## 4. Clean-clone smoke test (C7) — run on 12 Dec and after CH-01
 
@@ -127,5 +109,5 @@ docker compose down -v
 ## 6. Latency measurement
 
 - Server logs one JSON line per request with `ms`; speech and LLM calls log their own `ms`.
-- `GET /api/demo/status` (CH-01.R5) reports p50/p90 per call type since boot.
+- CH-01.T7 (open) adds `GET /api/demo/status` with p50/p90 per call type since boot. Until then, read `ms` from the log.
 - Interpreter go/no-go uses the stopwatch log in [demo-runbook.md](demo-runbook.md) §4.
