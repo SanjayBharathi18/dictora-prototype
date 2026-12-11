@@ -2,7 +2,8 @@ import { h, icon, replace } from "../../lib/dom.ts";
 import { sexLabel } from "../../lib/format.ts";
 import { amountText } from "../../../shared/clinical/readback.ts";
 import { languageName } from "../../../shared/i18n/languages.ts";
-import type { Stage, State } from "../store.ts";
+import type { Stage } from "../stages.ts";
+import type { State } from "../store.ts";
 import type { Handlers } from "../handlers.ts";
 import { vitalsParts } from "./vitals.ts";
 

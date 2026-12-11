@@ -1,5 +1,6 @@
 import { h, icon, replace } from "../../lib/dom.ts";
-import { STAGES, type Stage, type State } from "../store.ts";
+import { STAGES, type Stage } from "../stages.ts";
+import type { State } from "../store.ts";
 import type { Handlers } from "../handlers.ts";
 
 /** The step tabs, and Send once the note is confirmed. */

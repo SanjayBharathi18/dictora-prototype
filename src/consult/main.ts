@@ -28,7 +28,10 @@ import {
 import { earcon } from "../voice/earcons.ts";
 import { createSttFallback } from "../voice/stt-fallback.ts";
 import { micProblem } from "../voice/mic-errors.ts";
-import { createStore, STAGES, type Segment, type Stage, type State } from "./store.ts";
+import { createStore, type Segment, type State } from "./store.ts";
+import { adjacentStage, stepTo, type Stage } from "./stages.ts";
+import { initialState, openVisit } from "./load.ts";
+import { createAudit } from "./audit.ts";
 import { createAddedLog, itemsIn, TAB_SECTIONS, type Section } from "./last-added.ts";
 import type { Handlers } from "./handlers.ts";
 import { renderRail } from "./views/rail.ts";
@@ -57,7 +60,7 @@ import { matchDrugName } from "../../shared/clinical/match.ts";
 import { frequencyFromPattern, patternFromFrequency } from "../../shared/parse/rx-line.ts";
 import { CONSENT_TEXT, languageName } from "../../shared/i18n/languages.ts";
 import { renderTranscript } from "../../shared/demo/script.ts";
-import type { LastVisit, Patient, Visit, LangCode, SegmentOut } from "../../shared/schemas/api.ts";
+import type { Patient, Visit, LangCode, SegmentOut } from "../../shared/schemas/api.ts";
 import type { ConsultationNote, Flag, RxItem } from "../../shared/schemas/note.ts";
 import type { StageName } from "../../shared/schemas/llm.ts";
 
@@ -68,19 +71,7 @@ if (!visitId) {
   throw new Error("no visit");
 }
 
-type Loaded = {
-  visit: Visit;
-  patient: Patient;
-  lastVisit: LastVisit | null;
-  note: ConsultationNote;
-  version: number;
-  locked: boolean;
-};
-let loaded = await boot(() => api<Loaded>("GET", `/visits/${visitId}`));
-if (loaded.visit.status === "waiting") {
-  const visit = await boot(() => api<Visit>("POST", `/visits/${visitId}/start`));
-  loaded = { ...loaded, visit };
-}
+const loaded = await openVisit(visitId);
 
 /**
  * The language this patient speaks drives consent, speech and instructions. Opening a visit never
@@ -90,8 +81,6 @@ let patientLangCode: LangCode = loaded.patient.preferredLanguage;
 const patientLang = (): LangCode => patientLangCode;
 const picker = document.getElementById("patient-lang") as HTMLSelectElement | null;
 if (picker) picker.value = patientLang();
-
-const n0 = loaded.note;
 
 /*
  * The transcript survives a reload (BUG-022): the stored lines come back, and lines already written
@@ -106,25 +95,11 @@ const restored = await api<{ segments: SegmentOut[] }>("GET", `/visits/${visitId
 function writtenUpCount(total: number): number {
   const saved = getCount(writtenUpKey);
   if (saved !== null) return Math.min(saved, total);
-  return n0.conversation.length || n0.qa.length ? total : 0;
+  return loaded.note.conversation.length || loaded.note.qa.length ? total : 0;
 }
-const initialStage: Stage = loaded.locked
-  ? "done"
-  : !loaded.visit.consent
-    ? "consent"
-    : n0.plan.rx.length || n0.plan.investigations.length || n0.plan.advice.length
-      ? "review"
-      : n0.diagnosis.length || n0.findings.exam.length
-        ? "plan"
-        : n0.conversation.length || n0.qa.length
-          ? "diagnose"
-          : "talk";
 
 const store = createStore(
-  {
-    cfg,
-    ...loaded,
-    stage: initialStage,
+  initialState(loaded, {
     segments: restored.map((x) => ({
       speaker: x.speaker,
       lang: x.lang,
@@ -134,24 +109,10 @@ const store = createStore(
       source: x.source,
     })),
     processedSegments: writtenUpCount(restored.length),
-    speaker: "unknown",
-    ui: {
-      editing: null,
-      readingId: null,
-      readText: null,
-      blocking: [],
-      highlight: new Set(),
-      busy: null,
-      instructions: null,
-      instructionsError: null,
-      shareUrl: null,
-      message: null,
-      sent: null,
-      unsaved: null,
-    },
-  },
+  }),
   { notice: (m) => toast(m, { tone: "warn" }) },
 );
+const audit = createAudit(store);
 
 const DICTATION_STAGES = ["diagnose", "plan", "review"] as const;
 type DictStage = (typeof DICTATION_STAGES)[number];
@@ -285,7 +246,7 @@ store.subscribe((s) => {
 });
 render(store.get());
 document.getElementById("consult")?.setAttribute("aria-busy", "false");
-goto(initialStage, { silent: true });
+goto(store.get().stage);
 if (store.get().locked) void loadDone().catch(() => undefined);
 
 document.addEventListener("keydown", (e) => {
@@ -396,12 +357,10 @@ function render(s: State): void {
   );
 }
 
-function goto(stage: Stage, opts: { silent?: boolean } = {}): void {
+function goto(target: Stage): void {
   const s = store.get();
-  if (s.locked && stage !== "done" && stage !== "review") stage = "done";
-  if (stage !== "review") cancelReadBack();
-  if (!s.locked && stage === "done") stage = "review";
-  if (stage === "talk" && !s.visit.consent) stage = "consent";
+  const { stage, endsReadBack } = stepTo(target, { locked: s.locked, consent: s.visit.consent });
+  if (endsReadBack) cancelReadBack();
   // Leaving a tab ends what was listening there, so the dock never says idle over an open mic (BUG-051).
   if (stage !== "consent") cancelConsent();
   if (micOpen()) stopMic();
@@ -414,7 +373,6 @@ function goto(stage: Stage, opts: { silent?: boolean } = {}): void {
     );
   if ((DICTATION_STAGES as readonly string[]).includes(stage))
     setTimeout(() => boxes[stage as DictStage].focus(), 50);
-  void opts;
 }
 
 function micLabel(stage: Stage): string {
@@ -432,10 +390,6 @@ function micLabel(stage: Stage): string {
     default:
       return "";
   }
-}
-
-function stageIndex(stage: Stage): number {
-  return STAGES.findIndex((x) => x.id === stage);
 }
 
 async function micToggle(): Promise<void> {
@@ -975,18 +929,19 @@ function sectionLabel(section: string): string {
 
 async function runCommand(cmd: CommandIntent): Promise<void> {
   const s = store.get();
-  const idx = stageIndex(s.stage);
-  void api("POST", `/visits/${s.visit.id}/audit`, { type: "command", payload: { intent: cmd.intent } }).catch(
-    () => undefined,
-  );
+  audit("command", { intent: cmd.intent });
   switch (cmd.intent) {
-    case "next":
+    case "next": {
+      const next = adjacentStage(s.stage, 1); // the tab the doctor was on, before the write-up
       if (s.stage === "talk" && s.segments.length > s.processedSegments) await processTalk();
-      if (idx >= 0 && idx < STAGES.length - 1) goto(STAGES[idx + 1]!.id);
+      if (next) goto(next);
       break;
-    case "back":
-      if (idx > 0) goto(STAGES[idx - 1]!.id);
+    }
+    case "back": {
+      const back = adjacentStage(s.stage, -1);
+      if (back) goto(back);
       break;
+    }
     case "go":
       goto(cmd.stage);
       break;
@@ -1012,7 +967,7 @@ async function runCommand(cmd: CommandIntent): Promise<void> {
     }
     case "read_back":
       if (!editable()) break;
-      if (s.stage !== "review") goto("review", { silent: true });
+      if (s.stage !== "review") goto("review");
       await runReadBack();
       break;
     case "confirm":
@@ -1261,18 +1216,13 @@ function deleteItem(section: string, id: string): void {
     },
     { snapshot: true },
   );
-  void api("POST", `/visits/${store.get().visit.id}/audit`, { type: "delete", payload: { section } }).catch(
-    () => undefined,
-  );
+  audit("delete", { section });
   toast(`Deleted: ${label}`, { action: { label: "Undo", run: () => undo() } });
 }
 
 /** `aiFilled`: the item came from the live AI. Rules, demo and intake items are not AI output (BUG-118). */
 function auditEdit(aiFilled: boolean, field: string): void {
-  void api("POST", `/visits/${store.get().visit.id}/audit`, {
-    type: "edit",
-    payload: { field, aiFilled },
-  }).catch(() => undefined);
+  audit("edit", { field, aiFilled });
 }
 
 function editRx(id: string, field: string, value: string): void {
@@ -1400,10 +1350,7 @@ async function flagAction(rxId: string, flag: Flag, option: string): Promise<voi
         reason,
         value: flag.key ?? rxFlagKey(flag.kind, flag.field, rx),
       });
-      void api("POST", `/visits/${store.get().visit.id}/audit`, {
-        type: "override",
-        payload: { kind: flag.kind, field: flag.field },
-      }).catch(() => undefined);
+      audit("override", { kind: flag.kind, field: flag.field });
       if (flag.kind === "missing_field" && option === "as directed")
         rx.instructions = [rx.instructions, `${flag.field} as directed`].filter(Boolean).join("; ");
     }
@@ -1464,9 +1411,7 @@ function skipReadBack(): void {
     n.readBackSkipped = true;
     for (const r of n.plan.rx) if (r.readBack === "pending") r.readBack = "skipped";
   });
-  void api("POST", `/visits/${store.get().visit.id}/audit`, { type: "readback_skip", payload: {} }).catch(
-    () => undefined,
-  );
+  audit("readback_skip");
   toast("Read-back skipped — this is recorded in the audit log.", { tone: "warn" });
 }
 
@@ -1560,13 +1505,9 @@ async function runReadBack(): Promise<void> {
           const r = n.plan.rx.find((x) => x.id === rx.id);
           if (r) r.readBack = "confirmed";
         });
-        void api("POST", `/visits/${s.visit.id}/audit`, { type: "readback_yes", payload: {} }).catch(
-          () => undefined,
-        );
+        audit("readback_yes");
       } else if (ans === "no") {
-        void api("POST", `/visits/${s.visit.id}/audit`, { type: "readback_no", payload: {} }).catch(
-          () => undefined,
-        );
+        audit("readback_no");
         goto("review");
         store.ui({ editing: { id: rx.id, field: "dose" } });
         toast(`Correct ${rxDisplayName(rx)} — click a cell or dictate “${rx.generic ?? rx.drugSpoken} …”.`);
@@ -1590,7 +1531,7 @@ async function runReadBack(): Promise<void> {
 async function confirm(): Promise<boolean> {
   const s = store.get();
   if (s.locked) return true;
-  if (s.stage !== "review") goto("review", { silent: true });
+  if (s.stage !== "review") goto("review");
   const blocking = blockingIssues(store.get().note);
   if (blocking.length) {
     const onlyReadBack = blocking.every((b) => b.kind === "readback_pending");
@@ -1685,10 +1626,7 @@ async function sendToPatient(channel: "whatsapp" | "sms" | "copy", phoneRaw: str
   const s = store.get();
   if (!s.ui.message) refreshMessage();
   const msg = store.get().ui.message ?? "";
-  const audit = () =>
-    void api("POST", `/visits/${s.visit.id}/audit`, { type: "send_rx", payload: { channel } }).catch(
-      () => undefined,
-    );
+  const sent = () => audit("send_rx", { channel });
   // Never throws: on a plain-http network address there is no clipboard at all.
   const copy = async () => {
     try {
@@ -1700,7 +1638,7 @@ async function sendToPatient(channel: "whatsapp" | "sms" | "copy", phoneRaw: str
   };
   if (channel === "copy") {
     if (await copy()) {
-      audit(); // a copied message is a sent one too (BUG-053)
+      sent(); // a copied message is a sent one too (BUG-053)
       store.ui({ sent: "Message copied — paste it into any chat app." });
     } else {
       toast("Could not copy. Select the message preview and copy it.", { tone: "warn" });
@@ -1718,7 +1656,7 @@ async function sendToPatient(channel: "whatsapp" | "sms" | "copy", phoneRaw: str
       .then((patient) => store.set({ patient }))
       .catch(() => undefined);
   }
-  audit();
+  sent();
   // Copied first, while this tab has focus: WhatsApp can open a chat without a long message, and
   // a computer may have no SMS app, so the doctor can paste it instead (BUG-054).
   const copied = await copy();
@@ -1766,9 +1704,7 @@ async function loadInstructions(lang: string): Promise<string> {
 async function playInstructions(lang: string): Promise<void> {
   const s = store.get();
   const text = s.ui.instructions?.lang === lang ? s.ui.instructions.text : await loadInstructions(lang);
-  void api("POST", `/visits/${s.visit.id}/audit`, { type: "play_patient", payload: { lang } }).catch(
-    () => undefined,
-  );
+  audit("play_patient", { lang });
   if (!(await canSpeak(lang))) {
     toast(
       `No ${languageName(lang)} voice on this device — show the text to the patient, or use the take-home QR on their phone.`,
@@ -1785,8 +1721,6 @@ async function playInstructions(lang: string): Promise<void> {
 }
 
 function openPrint(doc: string): void {
-  void api("POST", `/visits/${store.get().visit.id}/audit`, { type: "print", payload: { doc } }).catch(
-    () => undefined,
-  );
+  audit("print", { doc });
   window.open(`/print/?visit=${store.get().visit.id}&doc=${doc}`, "_blank", "noopener");
 }

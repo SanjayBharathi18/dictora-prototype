@@ -1,17 +1,19 @@
 import { api, ApiErr } from "../lib/api.ts";
-import type { AppConfig, LastVisit, Patient, Visit } from "../../shared/schemas/api.ts";
+import type { LastVisit, Patient, Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
 import { refreshFlags } from "../../shared/clinical/stage-patch.ts";
 import { mergeNotes } from "./merge.ts";
+import type { Stage } from "./stages.ts";
 
-export type Stage = "consent" | "talk" | "diagnose" | "plan" | "review" | "done";
-/** The tabs. Consent is a gate shown inside the Q&A step; "done" is the Send step. */
-export const STAGES: { id: Stage; label: string }[] = [
-  { id: "talk", label: "Q&A" },
-  { id: "diagnose", label: "Diagnosis" },
-  { id: "plan", label: "Plan" },
-  { id: "review", label: "Prescription" },
-];
+/** A visit as `GET /api/visits/:id` sends it. */
+export type Loaded = {
+  visit: Visit;
+  patient: Patient;
+  lastVisit: LastVisit | null;
+  note: ConsultationNote;
+  version: number;
+  locked: boolean;
+};
 
 export type Segment = {
   speaker: "doctor" | "patient" | "unknown";
@@ -27,7 +29,6 @@ export type Ui = {
   editing: { id: string; field: string } | null;
   readingId: string | null;
   readText: string | null;
-  blocking: { itemId: string; message: string; kind: string; field: string | null }[];
   highlight: Set<string>;
   busy: string | null;
   instructions: { lang: string; text: string } | null;
@@ -42,22 +43,13 @@ export type Ui = {
   unsaved: string | null;
 };
 
-export type State = {
-  cfg: AppConfig;
-  visit: Visit;
-  patient: Patient;
-  lastVisit: LastVisit | null;
-  note: ConsultationNote;
-  version: number;
-  locked: boolean;
+export type State = Loaded & {
   stage: Stage;
   segments: Segment[];
   processedSegments: number;
   speaker: "unknown" | "doctor" | "patient";
   ui: Ui;
 };
-
-type Loaded = { visit: Visit; note: ConsultationNote; version: number; locked: boolean };
 
 export function createStore(initial: State, hooks: { notice?: (message: string) => void } = {}) {
   let state = initial;

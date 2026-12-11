@@ -1,5 +1,6 @@
 import type { Flag } from "../../shared/schemas/note.ts";
-import type { Stage, State } from "./store.ts";
+import type { Stage } from "./stages.ts";
+import type { State } from "./store.ts";
 
 /** What the consult views call when the doctor acts on a control; main.ts wires each to its module. */
 export type Handlers = {
