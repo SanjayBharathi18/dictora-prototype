@@ -235,15 +235,14 @@ test("CH-16.R2.2: a consult that planned no knee replacement moves, and the plan
   const s = setup();
   const live = liveConsult(s, "Physiotherapy twice a day. Review after 2 weeks.");
   const body = AfterSurgeryResult.parse((await s.call("POST", STEP)).json);
-  assert.deepEqual(
-    body.visits.map((v) => [v.kind, v.made, v.visitId]),
-    [
-      ["consult", "moved", live],
-      ["planning", "added", PLANNING_VISIT_ID],
-      ["discharge", "added", DISCHARGE_VISIT_ID],
-    ],
-  );
-  const tokens = body.visits.slice(0, 2).map((v) => v.tokenNo);
+  // The moved consult keeps its time of day, so it sorts before or after the planning visit by the clock.
+  assert.deepEqual(Object.fromEntries(body.visits.map((v) => [v.kind, [v.made, v.visitId]])), {
+    consult: ["moved", live],
+    planning: ["added", PLANNING_VISIT_ID],
+    discharge: ["added", DISCHARGE_VISIT_ID],
+  });
+  assert.equal(body.visits.length, 3);
+  const tokens = body.visits.filter((v) => v.kind !== "discharge").map((v) => v.tokenNo);
   assert.equal(new Set(tokens).size, 2, "one token each on the planning day");
 });
 
