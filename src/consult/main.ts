@@ -6,10 +6,7 @@ import { boot } from "../lib/boot.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { $, param } from "../lib/dom.ts";
 import { toast } from "../lib/toast.ts";
-import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
 import { canSpeak, speak, stopSpeaking } from "../voice/speak.ts";
-import { listenOnceCloud } from "../voice/cloud.ts";
-import { earcon } from "../voice/earcons.ts";
 import { createStore } from "./store.ts";
 import { adjacentStage, stepTo, type Stage } from "./stages.ts";
 import { initialState, keepWrittenUp, openVisit, restoreTranscript } from "./load.ts";
@@ -19,18 +16,19 @@ import { createSafety } from "./safety.ts";
 import { createLastVisit } from "./last-visit.ts";
 import { createFiling } from "./filing.ts";
 import { createConversation } from "./conversation.ts";
+import { createConsent } from "./consent.ts";
+import { createReadBack } from "./readback.ts";
+import { createConfirm } from "./confirm.ts";
 import { createAddedLog, TAB_SECTIONS } from "./last-added.ts";
 import type { Handlers } from "./handlers.ts";
 import { createDictationBoxes, isDictationStage } from "./dictation.ts";
 import { createDock } from "./dock.ts";
 import { createRenderer } from "./render.ts";
 import { createVoice } from "./voice.ts";
-import { parseYesNo, type CommandIntent } from "../../shared/parse/commands.ts";
+import type { CommandIntent } from "../../shared/parse/commands.ts";
 import { normalizeMobile, sendLink, shareMessage } from "../../shared/clinical/share-message.ts";
-import { readBackText, rxDisplayName } from "../../shared/clinical/readback.ts";
-import { blockingIssues } from "../../shared/clinical/gates.ts";
-import { CONSENT_TEXT, languageName } from "../../shared/i18n/languages.ts";
-import type { Patient, Visit, LangCode } from "../../shared/schemas/api.ts";
+import { languageName } from "../../shared/i18n/languages.ts";
+import type { Patient, LangCode } from "../../shared/schemas/api.ts";
 
 const cfg = await boot(() => initShell("consult"));
 const visitId = param("visit");
@@ -95,20 +93,25 @@ const conversation = createConversation({
   needConsent,
   structure: filing.structure,
 });
+const consent = createConsent({ cfg, store, dock, voice, patientLang, goto });
+const readBack = createReadBack({
+  cfg,
+  store,
+  dock,
+  voice,
+  audit,
+  edits,
+  goto,
+  structure: filing.structure,
+});
+const confirm = createConfirm({ cfg, store, voice, readBack, goto, loadDone });
 
-let pendingAnswer: ((a: "yes" | "no") => void) | null = null;
-let readingBack = false;
 let qrDataUrl: string | null = null;
-/** The read-back in progress; leaving the Prescription tab cancels it (BUG-038). */
-let readBackAbort: AbortController | null = null;
 
 const handlers: Handlers = {
   goto: (s) => goto(s),
-  consent: (given, method) => {
-    cancelConsent(); // a tap wins over the listener, so consent is saved once
-    void saveConsent(given, method, null);
-  },
-  askConsent: () => void askConsent(),
+  consent: (given, method) => consent.answer(given, method),
+  askConsent: () => void consent.ask(),
   deleteItem: (section, id) => edits.deleteItem(section, id),
   startEdit: (id, field) => store.ui({ editing: field ? { id, field } : null }),
   editRx: (id, field, value) => edits.editRx(id, field, value),
@@ -117,9 +120,9 @@ const handlers: Handlers = {
   addAllergy: (a) => void safety.addAllergy(a),
   setSpeaker: (sp) => store.set({ speaker: sp }),
   processTalk: () => void conversation.writeUp(),
-  readBack: () => void runReadBack(),
-  answer: (a) => pendingAnswer?.(a),
-  skipReadBack: () => skipReadBack(),
+  readBack: () => void readBack.run(),
+  answer: (a) => readBack.answer(a),
+  skipReadBack: () => readBack.skip(),
   confirm: () => void confirm(),
   play: (lang) => void playInstructions(lang).catch(() => undefined), // the card shows the error
   retryInstructions: (lang) => void loadInstructions(lang).catch(() => undefined),
@@ -164,8 +167,8 @@ document.addEventListener("keydown", (e) => {
   } else if (e.key === "Escape") {
     // Esc stops everything: the consent question, the read-back (not just its sentence), the mic
     // and all speech (BUG-031).
-    cancelConsent();
-    cancelReadBack();
+    consent.cancel();
+    readBack.cancel();
     voice.stopMic();
     stopSpeaking();
   } else if (e.key === "Shift" && store.get().stage === "talk" && voice.micOpen()) {
@@ -203,12 +206,12 @@ window.addEventListener("patientlang", (e) => {
 function goto(target: Stage): void {
   const s = store.get();
   const { stage, endsReadBack } = stepTo(target, { locked: s.locked, consent: s.visit.consent });
-  if (endsReadBack) cancelReadBack();
+  if (endsReadBack) readBack.cancel();
   // Leaving a tab ends what was listening there, so the dock never says idle over an open mic (BUG-051).
-  if (stage !== "consent") cancelConsent();
+  if (stage !== "consent") consent.cancel();
   if (voice.micOpen()) voice.stopMic();
   store.set({ stage, ui: { ...s.ui, editing: null } });
-  if (!(readingBack && stage === "review"))
+  if (!(readBack.active() && stage === "review"))
     dock.setState(
       s.visit.consent?.given === false && stage === "talk" ? "blocked" : "idle",
       dock.label(stage),
@@ -228,9 +231,9 @@ async function micToggle(): Promise<void> {
   stopSpeaking();
   // During the read-back the mic button stops it, as Esc does, instead of opening a second mic
   // while the read-back waits for its answer (BUG-031).
-  if (readingBack) return cancelReadBack();
+  if (readBack.active()) return readBack.cancel();
   // While the consent question is playing or listening, the mic button cancels it (BUG-017).
-  if (s.stage === "consent") return consentAsk ? cancelConsent() : askConsent();
+  if (s.stage === "consent") return consent.asking() ? consent.cancel() : consent.ask();
   if (s.stage === "done") return;
   if (s.stage === "talk" && !s.visit.consent?.given) {
     toast("Consent first. Ask the patient on the Consent step.", { tone: "warn" });
@@ -238,12 +241,6 @@ async function micToggle(): Promise<void> {
     return;
   }
   await voice.startMic(s.stage);
-}
-
-function cancelReadBack(): void {
-  if (!readBackAbort) return;
-  readBackAbort.abort();
-  stopSpeaking();
 }
 
 async function runCommand(cmd: CommandIntent): Promise<void> {
@@ -287,7 +284,7 @@ async function runCommand(cmd: CommandIntent): Promise<void> {
     case "read_back":
       if (!edits.editable()) break;
       if (s.stage !== "review") goto("review");
-      await runReadBack();
+      await readBack.run();
       break;
     case "confirm":
       await confirm();
@@ -323,134 +320,11 @@ async function runCommand(cmd: CommandIntent): Promise<void> {
     case "yes":
     case "no":
       // Only an answer to the row being read back counts; a stray "ok" elsewhere confirms nothing.
-      if (readingBack && s.stage === "review") pendingAnswer?.(cmd.intent);
+      if (readBack.active() && s.stage === "review") readBack.answer(cmd.intent);
       break;
     case "repeat":
       if (s.ui.readText) await voice.speakOut(s.ui.readText, "en-IN");
       break;
-  }
-}
-
-/** The consent question in progress, if any: only one at a time (BUG-017). */
-let consentAsk: AbortController | null = null;
-let consentSaving = false;
-
-function cancelConsent(): void {
-  if (!consentAsk) return;
-  consentAsk.abort();
-  stopSpeaking();
-}
-
-async function askConsent(): Promise<void> {
-  if (consentAsk || consentSaving) return;
-  const ask = new AbortController();
-  consentAsk = ask;
-  store.ui({ busy: "consent" });
-  try {
-    await askConsentOnce(ask.signal);
-  } catch (err) {
-    toast(err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not save the consent. Try again.", {
-      tone: "danger",
-    });
-  } finally {
-    consentAsk = null;
-    store.ui({ busy: null });
-    voice.idleDock();
-  }
-}
-
-async function askConsentOnce(signal: AbortSignal): Promise<void> {
-  const lang = patientLang();
-  const said = await voice.speakOut(CONSENT_TEXT[lang], lang);
-  if (signal.aborted) return;
-  if (!said.spoken && !said.stopped)
-    toast(
-      said.blocked
-        ? "The browser blocked sound on this page — read the consent text to the patient."
-        : `No ${languageName(lang)} voice installed — read the consent text to the patient.`,
-      { tone: "warn" },
-    );
-  let heard: string | null = null;
-  let heardEnglish: string | null = null;
-  let micFailed = false;
-  const onMicError = (err: unknown) => {
-    micFailed = true;
-    voice.showMicProblem(err);
-  };
-  if (cfg.sttProvider === "cloud") {
-    dock.setState("listening", "Listening for the patient's answer…", "Yes / no in their language");
-    earcon.start();
-    const t = await listenOnceCloud(lang, 7000, {
-      onLevel: (v) => dock.setLevel(v),
-      onStatus: dock.setSub,
-      signal,
-      onError: voice.onListenError,
-      onMicError,
-    });
-    earcon.stop();
-    if (t) {
-      voice.cloudAnswered();
-      heard = t.text || t.english;
-      heardEnglish = t.english;
-    }
-  } else if (speechRecognitionAvailable()) {
-    dock.setState("listening", "Listening for the patient's answer…", "Haan / yes · Nahi / no");
-    earcon.start();
-    heard = await listenOnce(lang, 6000, (t) => dock.setSub(`“${t}”`), signal, onMicError);
-    earcon.stop();
-  }
-  if (micFailed) return; // the toast said why; "no answer heard" would mislead
-  dock.setState("idle", dock.label("consent"), "");
-  if (signal.aborted) return; // cancelled, or the doctor tapped an answer meanwhile
-  const yn = heard ? ((heardEnglish ? parseYesNo(heardEnglish) : null) ?? parseYesNo(heard)) : null;
-  if (yn === "yes") await saveConsent(true, "voice", heard);
-  else if (yn === "no") await saveConsent(false, "voice", heard);
-  else
-    toast(
-      heard
-        ? `Heard “${heard}” — not a clear yes/no. Ask again or tap.`
-        : "No answer heard. Ask again or tap “Patient agreed”.",
-      { tone: "warn" },
-    );
-}
-
-async function saveConsent(
-  given: boolean,
-  method: "voice" | "tap",
-  transcript: string | null,
-): Promise<void> {
-  if (consentSaving) return;
-  consentSaving = true;
-  const s = store.get();
-  let visit: Visit;
-  try {
-    visit = await api<Visit>("POST", `/visits/${s.visit.id}/consent`, {
-      given,
-      method,
-      language: patientLang(),
-      transcript,
-    });
-  } catch (err) {
-    if (method === "voice") throw err; // askConsent shows it
-    toast(err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not save the consent. Try again.", {
-      tone: "danger",
-    });
-    return;
-  } finally {
-    consentSaving = false;
-  }
-  store.set({ visit });
-  // Move on after a beat, unless the doctor has already gone to another step (BUG-056).
-  const moveOn = (to: Stage) =>
-    setTimeout(() => {
-      if (store.get().stage === "consent") goto(to);
-    }, 900);
-  if (given) {
-    earcon.done();
-    moveOn("talk");
-  } else {
-    toast("Recording is off for this patient. You can still dictate your own notes.", { tone: "warn" });
-    moveOn("diagnose");
   }
 }
 
@@ -460,191 +334,6 @@ function needConsent(): void {
     tone: "warn",
   });
   goto("consent");
-}
-
-function skipReadBack(): void {
-  edits.mutate((n) => {
-    n.readBackSkipped = true;
-    for (const r of n.plan.rx) if (r.readBack === "pending") r.readBack = "skipped";
-  });
-  audit("readback_skip");
-  toast("Read-back skipped — this is recorded in the audit log.", { tone: "warn" });
-}
-
-function waitAnswer(timeoutMs: number, signal: AbortSignal): Promise<"yes" | "no" | null> {
-  return new Promise((resolve) => {
-    let done = false;
-    const listening = new AbortController();
-    const finish = (a: "yes" | "no" | null) => {
-      if (done) return;
-      done = true;
-      pendingAnswer = null;
-      listening.abort(); // a tap answer closes the mic before the next row is read (BUG-032)
-      signal.removeEventListener("abort", cancel);
-      resolve(a);
-    };
-    const cancel = () => finish(null);
-    if (signal.aborted) return finish(null);
-    signal.addEventListener("abort", cancel, { once: true });
-    pendingAnswer = (a) => finish(a);
-    if (cfg.sttProvider === "cloud" || speechRecognitionAvailable()) {
-      dock.setState("listening", "Say yes / haan — or no", "Or tap ✓ / Change");
-      earcon.start();
-      void voice.hear("en-IN", timeoutMs, "dictation", listening.signal).then((t) => {
-        earcon.stop();
-        dock.setState("idle", dock.label("review"), done ? "" : "Tap ✓ Correct or Change");
-        const yn = t ? parseYesNo(t) : null;
-        if (yn === "yes" || yn === "no") finish(yn);
-      });
-    }
-  });
-}
-
-async function runReadBack(): Promise<void> {
-  if (readingBack) return;
-  readingBack = true;
-  voice.stopMic();
-  const abort = new AbortController();
-  readBackAbort = abort;
-  const signal = abort.signal;
-  try {
-    for (let guard = 0; guard < 12 && !signal.aborted; guard++) {
-      const s = store.get();
-      const idx = s.note.plan.rx.findIndex((r) => r.readBack !== "confirmed");
-      if (idx < 0) break;
-      const rx = s.note.plan.rx[idx]!;
-      const text = readBackText(rx, idx);
-      store.ui({ readingId: rx.id, readText: text });
-      document.querySelector(`[data-rx="${rx.id}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-      // A tap on ✓ Correct / Change while the row is read stops the voice and is the answer (BUG-044).
-      let tapped: "yes" | "no" | null = null;
-      pendingAnswer = (a) => {
-        tapped = a;
-        stopSpeaking();
-      };
-      await voice.speakOut(text, "en-IN");
-      pendingAnswer = null;
-      if (signal.aborted) return;
-      if (rx.flags.some((f) => f.kind === "allergy")) {
-        toast(`${rxDisplayName(rx)}: allergy warning — remove it or override.`, { tone: "danger" });
-        goto("review");
-        return;
-      }
-      if (rx.flags.some((f) => f.kind === "missing_field")) {
-        const flag = rx.flags.find((f) => f.kind === "missing_field")!;
-        dock.setState("listening", `Say the ${flag.field} for ${rxDisplayName(rx)}`, "");
-        let said: string | null = null;
-        if (cfg.sttProvider === "cloud" || speechRecognitionAvailable()) {
-          earcon.start();
-          said = await voice.hear("en-IN", 7000, "dictation", signal);
-          earcon.stop();
-        }
-        dock.setState("idle", dock.label("review"), "");
-        if (signal.aborted) return;
-        if (said) {
-          await filing.structure("plan", `${rx.generic ?? rx.drugSpoken} ${said}`, "webspeech");
-          continue;
-        }
-        store.ui({
-          editing: { id: rx.id, field: flag.field === "frequency" ? "pattern" : (flag.field ?? "dose") },
-        });
-        goto("review");
-        toast(`Add the ${flag.field} for ${rxDisplayName(rx)} (type or dictate), then read back again.`, {
-          tone: "warn",
-        });
-        return;
-      }
-      const ans = tapped ?? (await waitAnswer(5000, signal));
-      if (signal.aborted) return;
-      if (ans === "yes") {
-        edits.mutate((n) => {
-          const r = n.plan.rx.find((x) => x.id === rx.id);
-          if (r) r.readBack = "confirmed";
-        });
-        audit("readback_yes");
-      } else if (ans === "no") {
-        audit("readback_no");
-        goto("review");
-        store.ui({ editing: { id: rx.id, field: "dose" } });
-        toast(`Correct ${rxDisplayName(rx)} — click a cell or dictate “${rx.generic ?? rx.drugSpoken} …”.`);
-        return;
-      } else {
-        return;
-      }
-    }
-    store.ui({ readingId: null, readText: null });
-    if (store.get().note.plan.rx.length && !signal.aborted)
-      await voice.speakOut("All medicines confirmed. Say confirm to finish.", "en-IN");
-  } finally {
-    if (readBackAbort === abort) readBackAbort = null;
-    readingBack = false;
-    pendingAnswer = null;
-    store.ui({ readingId: null, readText: null });
-  }
-}
-
-/** Resolves true only once the visit is confirmed and locked (BUG-014). */
-async function confirm(): Promise<boolean> {
-  const s = store.get();
-  if (s.locked) return true;
-  if (s.stage !== "review") goto("review");
-  const blocking = blockingIssues(store.get().note);
-  if (blocking.length) {
-    const onlyReadBack = blocking.every((b) => b.kind === "readback_pending");
-    if (blocking.some((b) => b.kind === "empty_note")) {
-      toast("Nothing to confirm yet. Dictate the diagnosis, the plan or the medicines first.", {
-        tone: "warn",
-      });
-      return false;
-    }
-    if (onlyReadBack) {
-      await runReadBack();
-      if (blockingIssues(store.get().note).length) return false;
-    } else {
-      toast(`${blocking.length} item(s) need your check before confirming.`, { tone: "warn" });
-      await voice.speakOut(`${blocking.length} items need your check before confirming.`, "en-IN");
-      return false;
-    }
-  }
-  // A note changed in another tab since this doctor last looked is never confirmed unseen (BUG-091).
-  const changedElsewhere = () =>
-    toast("The note was changed in another tab. Check the latest version, then confirm again.", {
-      tone: "warn",
-      ms: 8000,
-    });
-  let res: { visit: Visit; shareCode: string; shareUrl: string };
-  try {
-    // Saving the last edits can pull in the other tab's changes: show them first.
-    if (await store.saveNow()) {
-      changedElsewhere();
-      return false;
-    }
-    const version = store.get().version;
-    res = await api<{ visit: Visit; shareCode: string; shareUrl: string }>(
-      "POST",
-      `/visits/${s.visit.id}/confirm`,
-      { version },
-      { headers: { "idempotency-key": `confirm-${s.visit.id}-${version}` } },
-    );
-  } catch (err) {
-    if (err instanceof ApiErr && err.code === "blocked") {
-      toast(`${err.message} ${err.hint}`, { tone: "warn" });
-    } else if (err instanceof ApiErr && err.code === "version_conflict") {
-      await store.refresh().catch(() => undefined);
-      changedElsewhere();
-    } else
-      toast(err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not confirm. Try again.", {
-        tone: "danger",
-      });
-    return false;
-  }
-  store.set({ visit: res.visit, locked: true });
-  store.ui({ shareUrl: shareLink(cfg, res.shareCode) });
-  earcon.done();
-  goto("done");
-  // The visit is confirmed from here on: a failed instructions load must not say otherwise (BUG-050).
-  await loadDone().catch(() => undefined);
-  return true;
 }
 
 async function loadDone(): Promise<void> {
