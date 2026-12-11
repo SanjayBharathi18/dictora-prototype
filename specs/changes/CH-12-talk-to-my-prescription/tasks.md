@@ -47,7 +47,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: list, count, preview (zero keys: note; keys: translation + back-translation), reply with token,
     seen; 401 without a doctor; 404 for another doctor's item. · Satisfies: R6.1–R6.3
 
-- [ ] **T8 — Talk view**
+- [x] **T8 — Talk view**
   - Files: `src/me/views/talk.ts` (+ `talk-*.ts`, test), `shared/i18n/ui/p2.ts`
   - Done when: ask by voice or text, every reply kind rendered and spoken, opt-in, forward, feeling, new replies.
   - Satisfies: R1.2, R3.4, R4.3, R4.4, R5.1, R5.2, R6.4, R7.1, R8.3
@@ -100,3 +100,8 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
 - 2026-12-11 — T7 done: the inbox API (new alerts, open questions, the rest), count, preview (translation and
   back-translation with keys; English only with zero keys) with an HMAC token, reply (409 `preview_stale` when the
   text or translation changed; English alone needs no token), seen; 401 without a doctor, 404 for another's row.
+- 2026-12-11 — T8 done: `#/talk` — her doctors' new replies first (marked seen), the daily feeling (three taps or
+  the mic), the ask box (cloud speech with its English, else the browser mic; typing and Wispr Flow), and the
+  thread: record answers with Rules/Live badge and source labels, the red 108 (and 14416) call buttons, "sent to
+  Dr X", the search offer with Yes/No, general information in its own colour with the MedlinePlus credit, "Send
+  to my doctor" when nothing was found; each answer has Play, and nothing is said while the mic is open.
