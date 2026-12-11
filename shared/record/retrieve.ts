@@ -357,12 +357,20 @@ export function stem(word: string): string {
 const indicStem = (w: string) => w.replace(/\p{M}+$/u, "");
 const letters = (w: string) => (w.match(/\p{L}/gu) ?? []).length;
 
+/**
+ * Lab and vital names where "blood" is the sample, not bleeding: "Blood urea" is a urea test, so a bleed
+ * question never finds it (the bleeding cluster has "blood"). "Blood in the stool" keeps its "blood".
+ */
+const BLOOD_SAMPLE =
+  /\bblood[\s-]+(urea|sugars?|glucose|pressure|counts?|tests?|groups?|reports?|cultures?|levels?|picture|work|investigations?)\b/g;
+
 /** Words of a text, stemmed; stopwords out. */
 export function words(text: string): string[] {
   return text
     .normalize("NFKC")
     .toLowerCase()
     .replace(/x-rays?/g, "xray")
+    .replace(BLOOD_SAMPLE, "$1")
     .split(/[^\p{L}\p{M}\p{N}]+/u)
     .filter((w) => w.length >= 2 && !STOPWORDS.has(w))
     .map((w) => (isLatin(w) ? stem(w) : w));

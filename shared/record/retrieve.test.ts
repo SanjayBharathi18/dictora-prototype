@@ -82,3 +82,17 @@ test("'blood thinner' asks about anticoagulants, never about bleeding or blood t
     "plain 'blood' still counts",
   );
 });
+
+test("'blood' as the sample is not bleeding: a bleed question never finds 'Blood urea' or 'blood sugar'", () => {
+  assert.deepEqual(words("Blood urea: 28 mg/dL"), ["urea", "28", "mg", "dl"]);
+  assert.deepEqual(words("Fasting blood sugar 132"), ["fast", "sugar", "132"]);
+  assert.ok(words("blood in the stool").includes("blood"), "blood in the stool is still blood");
+  const urea = {
+    ...chunks[0]!,
+    id: "x:urea",
+    kind: "item_text" as const,
+    text: "Blood urea: 28 mg/dL (15 - 40)",
+  };
+  const hits = retrieve("any GI bleed history?", [...chunks, urea]).map((r) => r.chunk.id);
+  assert.ok(hits.length > 0 && !hits.includes("x:urea"), hits.join(", "));
+});
