@@ -13,7 +13,9 @@ import { CaptureMethod } from "../../../shared/schemas/cover.ts";
  */
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
-const FILES = ["./cover.ts", "../../record/panel-cover.ts", "../../../shared/cover/page.ts"];
+/** The cover page's modules. */
+const PAGE = ["./cover.ts", "./cover-card.ts", "./cover-answer.ts", "./cover-voice.ts"];
+const FILES = [...PAGE, "../../record/panel-cover.ts", "../../../shared/cover/page.ts"];
 
 test("CH-13.T6 every p3 key the cover page and the panel name is in the p3 dictionary", () => {
   const keys = new Set<string>();
@@ -38,5 +40,5 @@ test("CH-13.T6 keys built from a value exist for every value", () => {
 });
 
 test("CH-13.T6 the cover page never sends a p3 key through t(), which the core test would flag", () => {
-  assert.doesNotMatch(read("./cover.ts"), /\bt\(\s*"p3\./);
+  for (const f of PAGE) assert.doesNotMatch(read(f), /\bt\(\s*"p3\./, f);
 });
