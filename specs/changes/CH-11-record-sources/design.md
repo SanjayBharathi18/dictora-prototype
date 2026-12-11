@@ -39,16 +39,16 @@ record ─▶ POST /recordings (consent + item) ─▶ …/lines ×n ─▶ …/
 | Route | Body → reply | Errors |
 |---|---|---|
 | `POST /uploads` | `{ docType, mime, data (base64), date? }` → `201 { item }` | `invalid_body`, `415 unsupported_file` (bytes ≠ type), `413 file_too_large` (> 6 MB), `422 too_many_pages` (PDF > 5), `409 too_many_uploads` (50), `429` |
-| `GET /items` | → `{ items: ItemView[], canRead }` | |
+| `GET /items` | → `{ items: ItemSummary[], canRead }` (no lines or words; `lineCount`) | |
 | `GET /items/:iid` | → `ItemView` | `404` |
 | `GET /items/:iid/file` | → the file (`content-type` = its mime, `private, no-store`) | `404` |
-| `POST /items/:iid/read` | `{}` → `{ item, reason }` (`live` with `reason: null`, or `failed` with 200 and `reason` `nothing_read` \| `llm_failed`) | `503 llm_unavailable`, `409 not_readable` (demo, ABHA, open recording), `409 already_read`, `404 file_missing`, `429` (AI limit) |
+| `POST /items/:iid/read` | `{}` → `{ item, reason }`: an upload is read, a finished recording summarised again (`live` with `reason: null`, or `failed` with 200 and `reason` `nothing_read` \| `llm_failed` \| `nothing_said` \| `nothing_grounded` \| `busy`) | `503 llm_unavailable`, `409 not_readable` (demo, ABHA, open recording), `409 already_read`, `404 file_missing`, `429` (AI limit) |
 | `PATCH /items/:iid` | CH-09's: `{ hidden }` | `403` for family |
-| `POST /demo-files` | `{ key }` → `201 { item }` | `404` when `DEMO_MODE=off` |
+| `POST /demo-files` | `{ key }` (`old-prescription` \| `cbc-report`) → `201 { item, existing: false }`, or `200 { item, existing: true }` if she has it | `400` other keys, `404` when `DEMO_MODE=off` |
 | `GET /abha`, `POST /abha` | `{ abhaNumber }` → `{ status, imported, items }` | `400 invalid_abha`, `503 abha_unavailable` |
-| `POST /recordings` | `{ consent: { doctorAgreed, given, method, transcript, language }, language, stt, doctor?, place? }` → `201 { item }` | `400 consent_required` |
-| `POST /recordings/:iid/lines` | `{ seq, stt, lines: { text, english? }[1..50] }` → `{ ok, lineCount }` (a repeated `seq` is ignored) | `409 recording_closed`, `413 recording_too_long` (200,000 chars) |
-| `POST /recordings/:iid/finish` | `{ durationSec }` → `{ item }`, or `{ discarded: true }` when nothing was said | `409 recording_closed` |
+| `POST /recordings` | `{ consent: { doctorAgreed, given, method, transcript, language }, language, stt, doctor?, place? }` → `201 { item }` (a recording left open is ended first) | `400 consent_required` |
+| `POST /recordings/:iid/lines` | `{ seq, stt, lines: { text, english? }[1..50] }` → `{ ok, lineCount, duplicate }` (a `seq` not above the last is ignored) | `409 recording_closed`, `413 recording_too_long` (200,000 chars) |
+| `POST /recordings/:iid/finish` | `{ durationSec }` → `{ item, discarded: false, reason }` (summarised, or words only), or `{ item: null, discarded: true }` when nothing was said; finishing twice returns the item | `404` |
 
 `ItemView = { id, kind, title, date, label, facility, author, hidden, demo, extractMode, docType, lines,
 text, transcript: { text, english }[], file: { mime, pages, url } | null, canRead, recording, createdAt }`.
@@ -62,11 +62,14 @@ CREATE TABLE abha_link (patient_id TEXT PRIMARY KEY REFERENCES patient(id) ON DE
   abha_masked TEXT NOT NULL, linked_by TEXT, demo INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
 CREATE TABLE recording_session (id TEXT PRIMARY KEY,
   patient_id TEXT NOT NULL REFERENCES patient(id) ON DELETE CASCADE,
-  item_id TEXT NOT NULL REFERENCES record_item(id) ON DELETE CASCADE,
-  doctor_ok TEXT NOT NULL, consent_method TEXT NOT NULL, consent_transcript TEXT, consent_language TEXT NOT NULL,
-  by_account TEXT NOT NULL, language TEXT NOT NULL, stt TEXT NOT NULL, status TEXT NOT NULL,
+  item_id TEXT NOT NULL UNIQUE REFERENCES record_item(id) ON DELETE CASCADE,
+  doctor_ok TEXT NOT NULL, consent_method TEXT NOT NULL CHECK (consent_method IN ('voice','tap')),
+  consent_transcript TEXT, consent_language TEXT NOT NULL,
+  by_account TEXT NOT NULL, language TEXT NOT NULL, stt TEXT NOT NULL, doctor TEXT, place TEXT,
+  status TEXT NOT NULL CHECK (status IN ('recording','done')),
   last_seq INTEGER NOT NULL DEFAULT 0, line_count INTEGER NOT NULL DEFAULT 0,
   started_at TEXT NOT NULL, finished_at TEXT, duration_sec INTEGER);
+CREATE INDEX recording_session_patient ON recording_session(patient_id, status);
 ```
 
 `record_item` use per kind (CH-09 derives the label from `kind`):
@@ -76,7 +79,7 @@ CREATE TABLE recording_session (id TEXT PRIMARY KEY,
 | upload (hers) | `ai_read_upload` | "Lab report (photo) · not read", then the extract's title | the read lines, conclusions first | none / live / failed | `uploads/<id>.jpg\|png\|webp\|pdf` |
 | upload (demo) | `ai_read_upload` | the document's | same | demo (`demo=1`) | `uploads/<id>.svg` |
 | abha | **the issuing hospital** | the document's | same | demo (`demo=1`) | `uploads/<id>.svg` |
-| recording | `patient_recording` | "Visit recording · Dr X, place" (`· in progress` while open) | transcript: one line per utterance, `[English: …]` after it | none / live / failed | — |
+| recording | `patient_recording` | "Visit recording · Dr X, place", then `· in progress`, `· not summarised` or `· summary failed` | transcript: one line per utterance, `[English: …]` after it | none / live / failed | — |
 
 Never stored: audio, the full ABHA number. Logs carry ids, sizes, counts and modes, never words or numbers.
 Consent is also an `audit_event` (`recording_consent`, no words). Seeded ids: `ri-m-xray`, `ri-m-old-rx`,
@@ -133,7 +136,8 @@ ABHA 10, recordings 20; reads use the AI limit. Demo files and ABHA only with `D
 4. **Recording lines are appended in batches** (64 KB body limit; a crash keeps what was said).
 5. **Demo files are SVG under `DATA_DIR/uploads/`**, rendered with the item's date and patient; the seed and
    the routes find `DATA_DIR` from the database file (`openDb(DATA_DIR)` puts it there), so an in-memory test
-   database gets its own temporary folder. A missing demo paper is made again when it is opened. Hiding stays her right only (CH-09, C18): Karthik can upload, not hide.
+   database gets its own temporary folder. A missing demo paper is made again when it is opened. Hiding
+   stays her right only (CH-09, C18): Karthik can upload, not hide.
 6. **Store, then read** (two calls): each state is visible, and a failed read is tried again without a new
    upload. `canRead` = an LLM key and `LLM_MODE=live`.
 7. **Unread titles say so** ("Lab report (photo) · not read", "· reading failed"): CH-09's label for kind
@@ -150,6 +154,17 @@ ABHA 10, recordings 20; reads use the AI limit. Demo files and ABHA only with `D
     it is hers only (seeded). Trying a file she already has opens that one (200, `existing: true`).
 12. **ABHA linking is open to family too** (it adds labelled demo records, it hides nothing); the link records
     who linked. Linking again imports nothing and leaves hidden records hidden. `DEMO_MODE=off` → 503.
+13. **A recording's title carries its state** ("· in progress", "· not summarised", "· summary failed"):
+    CH-09's label for kind `recording` always says "AI summary of your recording". `record_item.text` stays the
+    transcript; the summary is `extract_json` (`docType: visit_recording`, every line grounded). The doctor's
+    name and the place are kept in `recording_session` (`doctor`, `place`) and the title; `author` is null, so
+    no one cites the doctor for her recording.
+14. **Summary input is the transcript's last 60,000 characters** (the plan and follow-up are said last);
+    grounding checks against all of it. Numbers in a line must be in the transcript (`tokens()` reads number
+    words), drug names are not checked (Tamil script). A summary call over the AI limit is stored `failed`
+    (`busy`), so finishing never fails.
+15. **A recording left open ends when the next one starts** (words kept, "not summarised"; none → removed).
+    Finishing with no words removes the item (`discarded`). Any account with access may append and finish.
 
 ## Docs touched (fold in at merge; not edited here)
 

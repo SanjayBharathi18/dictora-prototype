@@ -20,9 +20,11 @@ import {
   removeItemFile,
   writeItemFile,
   type ItemRow,
+  type SessionRow,
 } from "../record/items.ts";
 import { readUpload } from "../record/read-upload.ts";
 import { abhaStatus, linkAbha } from "../record/abha-demo.ts";
+import { summariseRecording } from "../record/summarise-recording.ts";
 import { DEMO_PICKER } from "../../shared/record/demo-files.ts";
 import {
   isPastDate,
@@ -30,11 +32,14 @@ import {
   maskAbha,
   normalizeAbha,
   pdfPageCount,
+  recordingTitle,
   sniffMime,
+  transcriptText,
   uploadTitle,
+  type RecordingState,
 } from "../../shared/record/sources.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
-import { parseExtract } from "../../shared/schemas/record-extract.ts";
+import { parseExtract, type RecordExtract } from "../../shared/schemas/record-extract.ts";
 import type { Profile } from "../../shared/schemas/platform.ts";
 import {
   AbhaLinkInput,
@@ -42,9 +47,13 @@ import {
   MAX_PDF_PAGES,
   MAX_UPLOAD_BASE64,
   MAX_UPLOAD_BYTES,
+  RecordingFinish,
+  RecordingLines,
+  RecordingStart,
   UploadDocType,
   UploadInput,
   UploadMime,
+  type ReadReason,
 } from "../../shared/schemas/sources.ts";
 
 /** Her own uploads per profile: enough for a life's papers, not a disk-filler. */
@@ -52,6 +61,9 @@ export const MAX_UPLOADS = 50;
 
 /** A read stops within LLM_TIMEOUT_MS plus this: under the client's 30 s (AI_TIMEOUT_MS). */
 const READ_EXTRA_MS = 2000;
+
+/** The most words one recording keeps: about three hours of talk. */
+export const MAX_TRANSCRIPT_CHARS = 200_000;
 
 /**
  * CH-11: the sources of her record. Uploads (photo or PDF, read by AI when there is a key), demo files,
@@ -77,6 +89,8 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const uploadLimit = perClient(20, 10 * 60_000, "uploads");
   const demoLimit = perClient(30, 10 * 60_000, "demo files");
   const abhaLimit = perClient(10, 10 * 60_000, "ABHA links");
+  const recordingLimit = perClient(20, 10 * 60_000, "recordings");
+  const linesLimit = perClient(600, 10 * 60_000, "recording updates");
 
   /** The profile behind `:pid`, after the access check (401, then 403). */
   const access = (c: Context): { accountId: string; profile: Profile } => {
@@ -368,16 +382,16 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       );
   };
 
-  // R1.3, R1.5: read her upload with the LLM; a failure is stored as `failed`, and she can try again.
-  r.post("/me/patients/:pid/items/:iid/read", async (c) => {
-    const { accountId, profile } = access(c);
-    const row = item(profile, c.req.param("iid"));
-    readGate(row);
-    limits.ai(c);
-    const lang = langOf(c, accountId, profile);
+  /** Reads her upload with the LLM: `live`, or `failed` with its reason (she can try again). */
+  const readFile = async (
+    c: Context,
+    accountId: string,
+    pid: string,
+    row: ItemRow,
+  ): Promise<{ after: ItemRow | null; reason: ReadReason | null }> => {
     const signal = deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS);
     const mime = UploadMime.safeParse(row.mime);
-    if (row.kind !== "upload" || !mime.success) throw itemNotFound();
+    if (!mime.success) throw itemNotFound();
     const bytes = readItemFile(root, row.file_path ?? "");
     if (!bytes)
       throw new ApiError(404, "file_missing", "The file of this item is missing.", "Upload the paper again.");
@@ -392,7 +406,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     );
     let after: ItemRow | null;
     if (out.ok) {
-      after = items.update(profile.patientId, row.id, {
+      after = items.update(pid, row.id, {
         title: out.extract.title,
         item_date: out.extract.date ?? row.item_date,
         author: out.extract.author,
@@ -402,29 +416,258 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       });
     } else {
       const title = uploadTitle(docType, mime.data, "failed");
-      after = items.update(profile.patientId, row.id, {
+      after = items.update(pid, row.id, {
         title,
         extract: { docType, title, date: row.item_date, facility: null, author: null, lines: [] },
         extract_mode: "failed",
       });
     }
+    const result = out.ok
+      ? { mode: "live", lines: out.extract.lines.length }
+      : { mode: "failed", reason: out.reason };
     d.repos.audit.add(
       null,
       "record_read",
+      { patientId: pid, itemId: row.id, ...result },
+      `account:${accountId}`,
+    );
+    log("info", "upload_read", result);
+    return { after, reason: out.ok ? null : out.reason };
+  };
+
+  /** A recording's extract with no lines (not summarised, or the summary failed): its title and place. */
+  const wordsOnly = (row: ItemRow, session: SessionRow, title: string): RecordExtract => ({
+    docType: "visit_recording",
+    title: title.slice(0, 120),
+    date: row.item_date,
+    facility: session.place?.slice(0, 120) ?? null,
+    author: null,
+    lines: [],
+  });
+
+  /**
+   * Her finished recording: summarised when the server can (`live`, or `failed` with its reason), else
+   * kept as words only (`none`, "not summarised"; the item shows "Browser mic" or "Cloud speech").
+   */
+  const summarise = async (
+    c: Context,
+    accountId: string,
+    pid: string,
+    row: ItemRow,
+    session: SessionRow,
+  ): Promise<{ after: ItemRow | null; reason: ReadReason | null }> => {
+    const title = (state: RecordingState) => recordingTitle(session.doctor, session.place, state);
+    if (!serverCanRead()) {
+      const t = title("not_summarised");
+      return {
+        after: items.update(pid, row.id, {
+          title: t,
+          extract: wordsOnly(row, session, t),
+          extract_mode: "none",
+        }),
+        reason: null,
+      };
+    }
+    const failed = (reason: ReadReason) => {
+      const t = title("summary_failed");
+      d.repos.audit.add(
+        null,
+        "recording_summary",
+        { patientId: pid, itemId: row.id, mode: "failed", reason },
+        `account:${accountId}`,
+      );
+      log("info", "recording_summary", { mode: "failed", reason });
+      return {
+        after: items.update(pid, row.id, {
+          title: t,
+          extract: wordsOnly(row, session, t),
+          extract_mode: "failed",
+        }),
+        reason,
+      };
+    };
+    try {
+      limits.ai(c);
+    } catch {
+      return failed("busy");
+    }
+    const lang = LangCode.safeParse(session.language);
+    const out = await summariseRecording(
+      d.llm!,
+      row.text ?? "",
       {
-        patientId: profile.patientId,
+        language: lang.success ? lang.data : "en-IN",
+        title: title("summarised"),
+        date: row.item_date,
+        place: session.place,
+        today: todayIst(),
+      },
+      deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS),
+    );
+    if (!out.ok) return failed(out.reason);
+    d.repos.audit.add(
+      null,
+      "recording_summary",
+      { patientId: pid, itemId: row.id, mode: "live", lines: out.extract.lines.length, dropped: out.dropped },
+      `account:${accountId}`,
+    );
+    log("info", "recording_summary", { mode: "live", lines: out.extract.lines.length, dropped: out.dropped });
+    return {
+      after: items.update(pid, row.id, {
+        title: title("summarised"),
+        extract: out.extract,
+        extract_mode: "live",
+      }),
+      reason: null,
+    };
+  };
+
+  // R1.3, R1.5, R4.4: read her upload, or summarise her finished recording, again after a failure.
+  r.post("/me/patients/:pid/items/:iid/read", async (c) => {
+    const { accountId, profile } = access(c);
+    const row = item(profile, c.req.param("iid"));
+    readGate(row);
+    const lang = langOf(c, accountId, profile);
+    const session = items.session(row.id);
+    if (row.kind === "recording" && session) {
+      const out = await summarise(c, accountId, profile.patientId, row, session);
+      return c.json({ item: view(out.after ?? row, lang), reason: out.reason });
+    }
+    limits.ai(c);
+    const out = await readFile(c, accountId, profile.patientId, row);
+    return c.json({ item: view(out.after ?? row, lang), reason: out.reason });
+  });
+
+  /** Her recording behind `:iid`, with its consent and progress. */
+  const recording = (p: Profile, itemId: string): { row: ItemRow; session: SessionRow } => {
+    const row = item(p, itemId);
+    const session = items.session(row.id);
+    if (row.kind !== "recording" || !session) throw itemNotFound();
+    return { row, session };
+  };
+
+  /** A recording left open (a closed tab, a dead phone) ends: kept as words only, or gone if it has none. */
+  const closeStale = (pid: string, session: SessionRow): void => {
+    const row = items.get(pid, session.item_id);
+    if (!row) return;
+    if (session.line_count === 0 || !row.text?.trim()) {
+      items.remove(pid, row.id);
+      return;
+    }
+    items.finishRecording(session, null);
+    const t = recordingTitle(session.doctor, session.place, "not_summarised");
+    items.update(pid, row.id, { title: t, extract: wordsOnly(row, session, t), extract_mode: "none" });
+  };
+
+  // R4.1: the doctor's yes (her tap) and her own yes come first (C4); then the recording item opens.
+  r.post("/me/patients/:pid/recordings", async (c) => {
+    const { accountId, profile } = access(c);
+    recordingLimit(c);
+    const input = await body(c, RecordingStart);
+    if (!input.consent.doctorAgreed || !input.consent.given)
+      throw new ApiError(
+        400,
+        "consent_required",
+        "Recording needs the doctor's yes and her own yes.",
+        "Ask the doctor first. Then she says yes, or taps Yes.",
+      );
+    const pid = profile.patientId;
+    for (const open of items.openSessions(pid)) closeStale(pid, open);
+    const doctor = input.doctor || null;
+    const place = input.place || null;
+    const row = items.startRecording(
+      {
+        patientId: pid,
+        kind: "recording",
+        title: recordingTitle(doctor, place, "open"),
+        date: todayIst(),
+        source: "patient_recording",
+        author: null,
+        filePath: null,
+        mime: null,
+        pages: null,
+        text: null,
+        extract: null,
+        extractMode: "none",
+        demo: false,
+        createdBy: accountId,
+      },
+      {
+        consentMethod: input.consent.method,
+        consentTranscript: input.consent.transcript,
+        consentLanguage: input.consent.language,
+        byAccount: accountId,
+        language: input.language,
+        stt: input.stt,
+        doctor,
+        place,
+      },
+    );
+    // Her words of consent stay in recording_session; the audit keeps how and in which language.
+    d.repos.audit.add(
+      null,
+      "recording_consent",
+      {
+        patientId: pid,
         itemId: row.id,
-        mode: out.ok ? "live" : "failed",
-        ...(out.ok ? { lines: out.extract.lines.length } : { reason: out.reason }),
+        doctorAgreed: true,
+        given: true,
+        method: input.consent.method,
+        language: input.consent.language,
       },
       `account:${accountId}`,
     );
-    log(
-      "info",
-      "upload_read",
-      out.ok ? { mode: "live", lines: out.extract.lines.length } : { mode: "failed", reason: out.reason },
-    );
-    return c.json({ item: view(after ?? row, lang), reason: out.ok ? null : out.reason });
+    log("info", "recording_started", { stt: input.stt, consent: input.consent.method });
+    return c.json({ item: view(row, langOf(c, accountId, profile)) }, 201);
+  });
+
+  // R4.3: her words arrive in numbered batches while she records; a batch sent twice is kept once.
+  r.post("/me/patients/:pid/recordings/:iid/lines", async (c) => {
+    const { profile } = access(c);
+    linesLimit(c);
+    const input = await body(c, RecordingLines);
+    const { row, session } = recording(profile, c.req.param("iid"));
+    if (session.status !== "recording")
+      throw new ApiError(409, "recording_closed", "This recording has ended.", "Start a new recording.");
+    if (input.seq <= session.last_seq)
+      return c.json({ ok: true, lineCount: session.line_count, duplicate: true });
+    const add = transcriptText(input.lines);
+    const text = [row.text ?? "", add].filter(Boolean).join("\n");
+    if (text.length > MAX_TRANSCRIPT_CHARS)
+      throw new ApiError(
+        413,
+        "recording_too_long",
+        "This recording is as long as one can be.",
+        "Stop it here; start a new one if the visit goes on.",
+      );
+    items.appendWords(session, { seq: input.seq, stt: input.stt, text, lines: input.lines.length });
+    return c.json({ ok: true, lineCount: session.line_count + input.lines.length, duplicate: false });
+  });
+
+  // R4.3, R4.4: she stops. No words: nothing is kept. Else it is summarised, or kept as words only.
+  r.post("/me/patients/:pid/recordings/:iid/finish", async (c) => {
+    const { accountId, profile } = access(c);
+    const { durationSec } = await body(c, RecordingFinish);
+    const { row, session } = recording(profile, c.req.param("iid"));
+    const lang = langOf(c, accountId, profile);
+    const pid = profile.patientId;
+    if (session.status === "done") return c.json({ item: view(row, lang), discarded: false, reason: null });
+    if (session.line_count === 0 || !row.text?.trim()) {
+      items.remove(pid, row.id);
+      d.repos.audit.add(
+        null,
+        "recording_discarded",
+        { patientId: pid, itemId: row.id },
+        `account:${accountId}`,
+      );
+      return c.json({ item: null, discarded: true, reason: null });
+    }
+    items.finishRecording(session, durationSec);
+    const out = await summarise(c, accountId, pid, items.get(pid, row.id) ?? row, {
+      ...session,
+      status: "done",
+    });
+    return c.json({ item: view(out.after ?? row, lang), discarded: false, reason: out.reason });
   });
 
   return r;

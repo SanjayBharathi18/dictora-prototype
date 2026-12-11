@@ -31,6 +31,8 @@ export const migrations: string[] = [
     by_account TEXT NOT NULL,
     language TEXT NOT NULL,
     stt TEXT NOT NULL,
+    doctor TEXT,
+    place TEXT,
     status TEXT NOT NULL CHECK (status IN ('recording','done')),
     last_seq INTEGER NOT NULL DEFAULT 0,
     line_count INTEGER NOT NULL DEFAULT 0,

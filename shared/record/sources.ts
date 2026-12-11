@@ -78,13 +78,26 @@ export function uploadTitle(docType: UploadDocType, mime: string, state: "not_re
   return `${DOC_TITLE[docType]} (${what}) · ${state === "failed" ? "reading failed" : "not read"}`;
 }
 
-/** "Visit recording · Dr Rao, Lakeside Clinic", with "· in progress" until it is finished. */
-export function recordingTitle(doctor: string | null, place: string | null, open: boolean): string {
+/** Where a recording is: open, summarised, kept as words only (no key), or its summary failed. */
+export type RecordingState = "open" | "summarised" | "not_summarised" | "summary_failed";
+
+const RECORDING_STATE: Record<RecordingState, string> = {
+  open: "in progress",
+  summarised: "",
+  not_summarised: "not summarised",
+  summary_failed: "summary failed",
+};
+
+/**
+ * "Visit recording · Dr Rao, Lakeside Clinic", then its state ("in progress", "not summarised", "summary
+ * failed"): CH-09's label for a recording always says "AI summary", so the title carries the truth (C9).
+ */
+export function recordingTitle(doctor: string | null, place: string | null, state: RecordingState): string {
   const who = [doctor, place]
     .map((x) => x?.trim())
     .filter(Boolean)
     .join(", ");
-  return ["Visit recording", who, open ? "in progress" : ""].filter(Boolean).join(" · ");
+  return ["Visit recording", who, RECORDING_STATE[state]].filter(Boolean).join(" · ");
 }
 
 /** A real calendar date, not after `today` (both YYYY-MM-DD). */

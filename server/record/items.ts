@@ -92,6 +92,8 @@ export type SessionRow = {
   by_account: string;
   language: string;
   stt: string;
+  doctor: string | null;
+  place: string | null;
   status: "recording" | "done";
   last_seq: number;
   line_count: number;
@@ -312,6 +314,59 @@ export function createItems(db: Db) {
     },
     openSessions(patientId: string): SessionRow[] {
       return s.openSessions.all(patientId) as SessionRow[];
+    },
+    /** Opens a recording: its item (no words yet) and its consent and progress, in one transaction. */
+    startRecording(
+      item: NewItem,
+      x: {
+        consentMethod: "voice" | "tap";
+        consentTranscript: string | null;
+        consentLanguage: string;
+        byAccount: string;
+        language: string;
+        stt: SttKind;
+        doctor: string | null;
+        place: string | null;
+      },
+    ): ItemRow {
+      return db.transaction(() => {
+        const row = items.insert(item);
+        db.prepare(
+          `INSERT INTO recording_session (id, patient_id, item_id, doctor_ok, consent_method, consent_transcript,
+             consent_language, by_account, language, stt, doctor, place, status, started_at)
+           VALUES (?, ?, ?, 'tap', ?, ?, ?, ?, ?, ?, ?, ?, 'recording', ?)`,
+        ).run(
+          `rs-${randomUUID()}`,
+          row.patient_id,
+          row.id,
+          x.consentMethod,
+          x.consentTranscript,
+          x.consentLanguage,
+          x.byAccount,
+          x.language,
+          x.stt,
+          x.doctor,
+          x.place,
+          nowIso(),
+        );
+        return row;
+      })();
+    },
+    /** A batch of her words: the item's text grows, the batch number and the ways of hearing are kept. */
+    appendWords(session: SessionRow, x: { seq: number; stt: SttKind; text: string; lines: number }): void {
+      const stt = [...new Set([...sttList(session.stt), x.stt])].join(",");
+      db.transaction(() => {
+        db.prepare("UPDATE record_item SET text = ? WHERE id = ?").run(x.text, session.item_id);
+        db.prepare(
+          "UPDATE recording_session SET last_seq = ?, line_count = line_count + ?, stt = ? WHERE id = ?",
+        ).run(x.seq, x.lines, stt, session.id);
+      })();
+    },
+    /** The recording ended: no more words. */
+    finishRecording(session: SessionRow, durationSec: number | null): void {
+      db.prepare(
+        "UPDATE recording_session SET status = 'done', finished_at = ?, duration_sec = ? WHERE id = ?",
+      ).run(nowIso(), durationSec, session.id);
     },
   };
   return items;

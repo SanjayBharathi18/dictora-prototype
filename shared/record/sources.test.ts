@@ -68,10 +68,15 @@ test("titles say what the paper is and that it was not read", () => {
     "Discharge summary (PDF) · reading failed",
   );
   assert.equal(
-    recordingTitle("Dr Rao", "Lakeside Clinic", true),
+    recordingTitle("Dr Rao", "Lakeside Clinic", "open"),
     "Visit recording · Dr Rao, Lakeside Clinic · in progress",
   );
-  assert.equal(recordingTitle(null, " ", false), "Visit recording");
+  assert.equal(recordingTitle(null, " ", "summarised"), "Visit recording");
+  assert.equal(recordingTitle("Dr Rao", null, "not_summarised"), "Visit recording · Dr Rao · not summarised");
+  assert.equal(
+    recordingTitle(null, "Lakeside", "summary_failed"),
+    "Visit recording · Lakeside · summary failed",
+  );
   assert.equal(extForMime("image/jpeg"), "jpg");
   assert.equal(extForMime("image/svg+xml"), "svg");
   assert.equal(extForMime("text/html"), "bin");

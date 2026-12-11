@@ -175,6 +175,30 @@ export type ItemSummary = z.infer<typeof ItemSummary>;
 export const ItemList = z.object({ items: z.array(ItemSummary), canRead: z.boolean() });
 export type ItemList = z.infer<typeof ItemList>;
 
+/** Why a read or a summary gave nothing (the item is then `failed`). */
+export const ReadReason = z.enum(["nothing_read", "llm_failed", "nothing_said", "nothing_grounded", "busy"]);
+export type ReadReason = z.infer<typeof ReadReason>;
+
+/** `POST …/items/:iid/read`, and an upload, demo file or recording reply: the item as it is now. */
+export const ItemReply = z.object({ item: ItemView, reason: ReadReason.nullable().default(null) });
+export type ItemReply = z.infer<typeof ItemReply>;
+
+/** `POST …/recordings/:iid/finish`: the item, or `discarded` when no words were kept. */
+export const RecordingFinished = z.object({
+  item: ItemView.nullable(),
+  discarded: z.boolean(),
+  reason: ReadReason.nullable(),
+});
+export type RecordingFinished = z.infer<typeof RecordingFinished>;
+
+/** `POST …/recordings/:iid/lines`. */
+export const LinesReply = z.object({ ok: z.literal(true), lineCount: z.number(), duplicate: z.boolean() });
+export type LinesReply = z.infer<typeof LinesReply>;
+
+/** `POST …/abha`. */
+export const AbhaLinked = z.object({ status: AbhaStatus, imported: z.number(), items: z.array(ItemSummary) });
+export type AbhaLinked = z.infer<typeof AbhaLinked>;
+
 /**
  * What the LLM returns when it reads a file (`read_upload`) or summarises her recording
  * (`summarise_recording`): a RecordExtract without ids and without length limits, which are applied

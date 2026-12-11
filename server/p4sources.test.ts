@@ -17,7 +17,7 @@ import { bodyLimitFor } from "./hardening.ts";
 import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
 import type { LlmExtract } from "../shared/schemas/sources.ts";
 import { createItems, dataRootOf, resolveInside, sweepFiles } from "./record/items.ts";
-import { MAX_UPLOADS } from "./routes/p4-sources.ts";
+import { MAX_TRANSCRIPT_CHARS, MAX_UPLOADS } from "./routes/p4-sources.ts";
 import { createAccounts } from "./platform/accounts.ts";
 import { createSessions } from "./auth/sessions.ts";
 
@@ -691,4 +691,281 @@ test("CH-11 ABHA (demo): any 14 digits link once and import two labelled records
   const no = await b2.call("POST", `/api/me/patients/${pid2}/abha`, { abhaNumber: "91778812345678" });
   assert.equal(no.status, 503);
   assert.equal(no.json.error.code, "abha_unavailable");
+});
+
+const CONSENT = {
+  doctorAgreed: true,
+  given: true,
+  method: "voice",
+  transcript: "ஆமாம்",
+  language: "ta-IN",
+};
+
+const startRecording = (b: Browser, over: Record<string, unknown> = {}, pid = PID) =>
+  b.call("POST", `/api/me/patients/${pid}/recordings?lang=en-IN`, {
+    consent: CONSENT,
+    language: "ta-IN",
+    stt: "browser",
+    doctor: "Dr Rao",
+    place: "Lakeside Clinic",
+    ...over,
+  });
+
+const WORDS = [
+  { text: "முழங்கால் வலி மூணு மாசமா இருக்கு", english: null },
+  { text: "Take paracetamol 650 twice a day for five days" },
+];
+
+test("CH-11 her recording with zero keys: consent first, words in batches, kept as words only", async () => {
+  const s = setup();
+  const her = await signIn(s, MEENAKSHI_PHONE);
+  // No doctor's yes, or no yes of hers: nothing opens.
+  const noDoctor = await startRecording(her, { consent: { ...CONSENT, doctorAgreed: false } });
+  assert.equal(noDoctor.status, 400);
+  assert.equal(noDoctor.json.error.code, "consent_required");
+  assert.equal((await startRecording(her, { consent: { ...CONSENT, given: false } })).status, 400);
+  assert.equal((await startRecording(her, { consent: { ...CONSENT, method: "nod" } })).status, 400);
+
+  const start = await startRecording(her);
+  assert.equal(start.status, 201, JSON.stringify(start.json));
+  const item = start.json.item;
+  assert.equal(item.kind, "recording");
+  assert.equal(item.title, "Visit recording · Dr Rao, Lakeside Clinic · in progress");
+  assert.equal(item.recording.status, "recording");
+  assert.equal(item.label.key, "patient_recording");
+  assert.equal(item.author, null);
+  assert.equal(item.file, null, "audio is never stored");
+  // The consent is kept with the recording: how, in which language, and her words.
+  const sess = s.db.prepare("SELECT * FROM recording_session WHERE item_id = ?").get(item.id) as any;
+  assert.deepEqual(
+    [sess.doctor_ok, sess.consent_method, sess.consent_transcript, sess.consent_language, sess.by_account],
+    ["tap", "voice", "ஆமாம்", "ta-IN", "a-meenakshi"],
+  );
+  const audit = s.db
+    .prepare("SELECT payload_json FROM audit_event WHERE type = 'recording_consent'")
+    .get() as any;
+  assert.deepEqual(JSON.parse(audit.payload_json), {
+    patientId: PID,
+    itemId: item.id,
+    doctorAgreed: true,
+    given: true,
+    method: "voice",
+    language: "ta-IN",
+  });
+
+  const lines = (seq: number, batch: unknown[], stt = "browser") =>
+    her.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/lines`, { seq, stt, lines: batch });
+  const first = await lines(1, WORDS);
+  assert.deepEqual(first.json, { ok: true, lineCount: 2, duplicate: false });
+  assert.deepEqual(
+    (await lines(1, WORDS)).json,
+    { ok: true, lineCount: 2, duplicate: true },
+    "sent twice, kept once",
+  );
+  const third = await lines(
+    2,
+    [{ text: "ரெண்டு வாரம் கழிச்சு வாங்க", english: "Come back after two weeks" }],
+    "cloud",
+  );
+  assert.equal(third.json.lineCount, 3);
+  assert.equal((await lines(3, [])).status, 400);
+  assert.equal((await lines(4, [{ text: "   " }])).status, 400);
+
+  const open = await her.call("GET", `/api/me/patients/${PID}/items/${item.id}`);
+  assert.deepEqual(open.json.transcript, [
+    { text: "முழங்கால் வலி மூணு மாசமா இருக்கு", english: null },
+    { text: "Take paracetamol 650 twice a day for five days", english: null },
+    { text: "ரெண்டு வாரம் கழிச்சு வாங்க", english: "Come back after two weeks" },
+  ]);
+  assert.deepEqual(open.json.recording.stt, ["browser", "cloud"]);
+  assert.equal(open.json.canRead, false, "open: nothing to summarise yet");
+  assert.equal(
+    (await her.call("POST", `/api/me/patients/${PID}/items/${item.id}/read`, {})).json.error.code,
+    "not_readable",
+  );
+
+  const fin = await her.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/finish?lang=en-IN`, {
+    durationSec: 95,
+  });
+  assert.equal(fin.status, 200, JSON.stringify(fin.json));
+  assert.equal(fin.json.discarded, false);
+  assert.equal(fin.json.item.extractMode, "none");
+  assert.equal(fin.json.item.title, "Visit recording · Dr Rao, Lakeside Clinic · not summarised");
+  assert.equal(fin.json.item.recording.status, "done");
+  assert.equal(fin.json.item.recording.durationSec, 95);
+  assert.equal(fin.json.item.recording.lineCount, 3);
+  assert.deepEqual(fin.json.item.lines, []);
+  assert.equal(fin.json.item.canRead, false);
+  // Done: no more words; finishing again changes nothing.
+  assert.equal((await lines(5, WORDS)).json.error.code, "recording_closed");
+  const again = await her.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/finish`, {
+    durationSec: 1,
+  });
+  assert.equal(again.json.item.recording.durationSec, 95);
+
+  // In her timeline and her son's, with the recording's label; hiding stays hers.
+  const son = await signIn(s, KARTHIK_PHONE);
+  const rec = await son.call("GET", `/api/me/patients/${PID}/record?lang=en-IN`);
+  const entry = rec.json.entries.find((e: any) => e.id === item.id);
+  assert.equal(entry.label.text, "AI summary of your recording · not checked by a doctor");
+  assert.match(entry.summary, /^முழங்கால் வலி/);
+  assert.equal(entry.date, todayIst());
+  const row = s.db
+    .prepare("SELECT text, source, extract_mode FROM record_item WHERE id = ?")
+    .get(item.id) as any;
+  assert.equal(row.source, "patient_recording");
+  assert.match(row.text, /\[English: Come back after two weeks\]$/);
+  assert.equal(
+    (await son.call("PATCH", `/api/me/patients/${PID}/items/${item.id}`, { hidden: true })).status,
+    403,
+  );
+  // Not hers: 403.
+  const stranger = await signIn(s, "9123400006");
+  assert.equal(
+    (await stranger.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/lines`, {})).status,
+    403,
+  );
+});
+
+test("CH-11 an empty recording is not kept; one left open ends when the next starts; a cap on words", async () => {
+  const s = setup();
+  const son = await signIn(s, KARTHIK_PHONE);
+  const empty = await startRecording(son, { doctor: null, place: null, stt: "typed" });
+  assert.equal(empty.json.item.title, "Visit recording · in progress");
+  const gone = await son.call("POST", `/api/me/patients/${PID}/recordings/${empty.json.item.id}/finish`, {
+    durationSec: 4,
+  });
+  assert.deepEqual(gone.json, { item: null, discarded: true, reason: null });
+  assert.equal((await son.call("GET", `/api/me/patients/${PID}/items/${empty.json.item.id}`)).status, 404);
+
+  const a = await startRecording(son);
+  await son.call("POST", `/api/me/patients/${PID}/recordings/${a.json.item.id}/lines`, {
+    seq: 1,
+    stt: "browser",
+    lines: WORDS,
+  });
+  const b = await startRecording(son);
+  assert.equal(b.status, 201);
+  const left = await son.call("GET", `/api/me/patients/${PID}/items/${a.json.item.id}`);
+  assert.equal(left.json.recording.status, "done");
+  assert.equal(left.json.title, "Visit recording · Dr Rao, Lakeside Clinic · not summarised");
+  assert.equal(left.json.transcript.length, 2, "her words are kept");
+
+  // A recording keeps at most MAX_TRANSCRIPT_CHARS of words.
+  s.db
+    .prepare("UPDATE record_item SET text = ? WHERE id = ?")
+    .run("x".repeat(MAX_TRANSCRIPT_CHARS - 10), b.json.item.id);
+  const long = await son.call("POST", `/api/me/patients/${PID}/recordings/${b.json.item.id}/lines`, {
+    seq: 1,
+    stt: "browser",
+    lines: [{ text: "one more sentence than fits" }],
+  });
+  assert.equal(long.status, 413);
+  assert.equal(long.json.error.code, "recording_too_long");
+  assert.equal(
+    (await son.call("POST", `/api/me/patients/${PID}/recordings/nope/finish`, { durationSec: 1 })).status,
+    404,
+  );
+  assert.equal(
+    (
+      await son.call("POST", `/api/me/patients/${PID}/recordings/ri-m-xray/lines`, {
+        seq: 1,
+        stt: "browser",
+        lines: WORDS,
+      })
+    ).status,
+    404,
+    "not a recording",
+  );
+});
+
+const SUMMARY = {
+  readable: true,
+  docType: "visit_recording",
+  title: "Visit recording",
+  date: null,
+  facility: null,
+  author: null,
+  lines: [
+    {
+      page: 1,
+      kind: "medicine",
+      text: "Paracetamol 650 twice a day for 5 days",
+      test: null,
+      value: null,
+      unit: null,
+      refRange: null,
+      flag: null,
+      side: null,
+      medicine: {
+        name: "Paracetamol",
+        strength: "650",
+        dose: null,
+        frequency: "twice a day",
+        duration: "5 days",
+      },
+      sourceText: "Take paracetamol 650 twice a day for five days",
+    },
+    {
+      page: 1,
+      kind: "diagnosis",
+      text: "Gout",
+      test: null,
+      value: null,
+      unit: null,
+      refRange: null,
+      flag: null,
+      side: null,
+      medicine: null,
+      sourceText: "the doctor said it is gout",
+    },
+  ],
+};
+
+test("CH-11 her recording with a key: a grounded summary, labelled as hers and unchecked", async () => {
+  const { llm, calls } = fakeLlm(new LlmUnusable("no model answered: timeout"), SUMMARY);
+  const s = setup({}, llm);
+  const her = await signIn(s, MEENAKSHI_PHONE);
+  const start = await startRecording(her, { stt: "cloud" });
+  const id = start.json.item.id;
+  await her.call("POST", `/api/me/patients/${PID}/recordings/${id}/lines`, {
+    seq: 1,
+    stt: "cloud",
+    lines: WORDS,
+  });
+  // The first summary fails: kept as words, "summary failed", and she can try again.
+  const fin = await her.call("POST", `/api/me/patients/${PID}/recordings/${id}/finish?lang=en-IN`, {
+    durationSec: 30,
+  });
+  assert.equal(fin.json.item.extractMode, "failed");
+  assert.equal(fin.json.reason, "llm_failed");
+  assert.equal(fin.json.item.title, "Visit recording · Dr Rao, Lakeside Clinic · summary failed");
+  assert.equal(fin.json.item.canRead, true);
+  assert.equal(fin.json.item.transcript.length, 2);
+  const read = await her.call("POST", `/api/me/patients/${PID}/items/${id}/read?lang=en-IN`, {});
+  assert.equal(read.status, 200, JSON.stringify(read.json));
+  const item = read.json.item;
+  assert.equal(item.extractMode, "live");
+  assert.equal(item.title, "Visit recording · Dr Rao, Lakeside Clinic");
+  assert.equal(item.docType, "visit_recording");
+  assert.deepEqual(
+    item.lines.map((l: any) => [l.text, l.sourceText]),
+    [["Paracetamol 650 twice a day for 5 days", "Take paracetamol 650 twice a day for five days"]],
+    "'Gout' was never said: dropped",
+  );
+  assert.equal(item.label.text, "AI summary of your recording · not checked by a doctor");
+  assert.equal(calls.at(-1)!.label, "summarise_recording");
+  assert.match(calls.at(-1)!.user, /Take paracetamol 650 twice a day for five days/);
+  const audit = s.db
+    .prepare("SELECT payload_json FROM audit_event WHERE type = 'recording_summary'")
+    .all() as any[];
+  assert.deepEqual(
+    audit.map((a) => JSON.parse(a.payload_json).mode),
+    ["failed", "live"],
+  );
+  assert.equal(JSON.parse(audit[1].payload_json).dropped, 1);
+  // The transcript stays the item's text.
+  const row = s.db.prepare("SELECT text, extract_json FROM record_item WHERE id = ?").get(id) as any;
+  assert.match(row.text, /^முழங்கால் வலி/);
+  assert.equal(JSON.parse(row.extract_json).lines.length, 1);
 });

@@ -27,7 +27,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   - Done when: Meenakshi has the X-ray, the old prescription and two ABHA records with the right labels; a new
     profile links ABHA once; the picker adds a demo file.
   - Satisfies: R2.1, R2.2, R3.1–R3.3, R5.1
-- [ ] **T5 — Her recording: consent, lines, finish, grounded summary**
+- [x] **T5 — Her recording: consent, lines, finish, grounded summary**
   - Files: `server/record/summarise-recording.ts` (+test), `prompts/runtime/platform/summarise-recording.md`,
     routes, migration, tests.
   - Done when: no consent → 400; lines dedupe by `seq`; a fake summary keeps only grounded lines.
@@ -63,3 +63,5 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   with a reason, tried again), its prompt; 6 new tests (353 in all).
 - T4: seed (her X-ray, old prescription, ABHA link and two ABHA records, papers in DATA_DIR, orphans swept),
   the demo picker and ABHA (demo) routes; 4 new tests (357 in all).
+- T5: recording routes (consent first, numbered batches, finish), `summarise_recording` with grounding, the
+  read route for a recording's summary again; 6 new tests (363 in all).
