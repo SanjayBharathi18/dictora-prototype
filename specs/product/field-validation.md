@@ -45,7 +45,7 @@ The organizers' own method ends with "try it with a few real users; check they c
 
 ### 2.2 Doctors: consultation
 
-1. A 5-minute tour of Dictora (or the judge tour).
+1. A 5-minute walk through Dictora, shown by a teammate.
 2. Two mock consults: a teammate plays the patient from scripts A and B (Hindi/English, Tamil/English). The doctor uses Dictora: consent → Q&A → Diagnosis → Plan → Prescription → read-back → confirm.
 3. One mock consult the old way (pen and paper prescription) with script C.
 

@@ -23,7 +23,7 @@ What the finale rewards comes from the organizers' Round 2 brief and rubrics; se
 |---|---|---|
 | Voice is the main path | Strong: consent, conversation, dictation, read-back and commands are all voice | The **patient** only speaks in the consult. Intake and two-way talk are missing |
 | Theme fit (Healthcare: "symptom intake in regional languages") | Partial: we transcribe the patient's language in the consult | **The organizers' own example (intake) is not built** → CH-02 |
-| Works end to end | Strong: judge tour, Docker, zero-key mode, 5 surfaces | The **live link runs in Rules mode** (no Gemini key on Railway); the speech key is public and can be drained → CH-01 |
+| Works end to end | Strong: judge tour (removed 11 Dec, A9), Docker, zero-key mode, 5 surfaces | The **live link runs in Rules mode** (no Gemini key on Railway); the speech key is public and can be drained → CH-01 |
 | Real users | No evidence in the repo | Field sessions before 13 Dec (§6) |
 | Safety and trust | Strong: grounding, read-back, LASA, allergy, confirm gate, consent | Consent enforced only in the browser; the share link leaks the visit id → CH-04 |
 | Business (deck) | Data-rich, but spread over four customers and two consult-time stories | One beachhead, one consult-time story, unit economics that hold up → §7 |
@@ -67,7 +67,7 @@ The run sheet lives in the private pitch notes. (CH-06, the stage demo, is dropp
 7. **2:30 · Confirm → Lakshmi's phone** plays the instructions **in Tamil**. The pharmacy and nurse boards update.
 8. **2:50 · Close.** "Two people who don't share a language. Zero typing. One doctor-verified record. Built by voice."
 
-Fallback for every step: the scripted judge tour (no mic, no network) plays the same story. See [quality/demo-runbook.md](../quality/demo-runbook.md).
+Fallback for every step: a local copy that runs with zero keys (Rules mode; type where speech fails). See [quality/demo-runbook.md](../quality/demo-runbook.md).
 
 ## 3. What we add for the finale and why
 
@@ -76,12 +76,12 @@ Priorities and cut lines are in [finale-prd.md](finale-prd.md).
 | Change | Why it wins | Risk | Fallback |
 |---|---|---|---|
 | **CH-01** Demo-ready hosting | Judges and investors try the live link: it must show **Live AI**, not Rules mode. Removes the public-key liability | Low | — |
-| **CH-02** Voice intake on the patient's phone | The organizers' own healthcare example. Interactive: judges try it on their phones. Uses waiting time, so consults get shorter | Medium (phone mic on venue Wi-Fi) | Hotspot; scripted intake in the tour |
-| **CH-03** Interpreter mode | The emotional peak of the demo: two languages, one conversation. Push-to-talk also fixes speaker labels | Medium-high (latency, hall noise) | Close-talk mics; cut to the tour's scripted interpreter if a turn takes over 5 s in rehearsal |
+| **CH-02** Voice intake on the patient's phone | The organizers' own healthcare example. Interactive: judges try it on their phones. Uses waiting time, so consults get shorter | Medium (phone mic on venue Wi-Fi) | Hotspot |
+| **CH-03** Interpreter mode | The emotional peak of the demo: two languages, one conversation. Push-to-talk also fixes speaker labels | Medium-high (latency, hall noise) | Close-talk mics; the existing conversation capture if a turn takes over 5 s in rehearsal |
 | **CH-04** Fix batch | Demo-breaking bugs and safety gaps found in discovery | Low | — |
 | **CH-07** Speech cost | Turns the unit-economics question into a strength: "₹ per consult" on screen | Low-medium | Show the cost model slide only |
 | **CH-05** Voice edit | Nice "wow", but the demo already fixes rows by re-dictation | Medium | Re-dictate (works today) |
-| **CH-08** E2E regression | Lets three people change code fast without breaking the tour | Low | Manual tour run before each merge |
+| **CH-08** E2E regression | Lets three people change code fast without breaking the demo path | Low | Manual run of the knee journey before each merge |
 
 ## 4. What we will not do before the finale
 
@@ -135,7 +135,7 @@ Even "5 of 5 elders finished intake unaided; a GP called it 'faster than my pad'
 
 | Risk | Mitigation | Owner change |
 |---|---|---|
-| Venue Wi-Fi fails | Own 4G/5G hotspot; scripted tour works offline; pre-cached TTS audio | CH-01, CH-06, runbook |
+| Venue Wi-Fi fails | Own 4G/5G hotspot; a local copy that runs with zero keys and no network (Rules mode, typing) | CH-01, runbook |
 | Hall noise ruins speech recognition | Close-talk lavalier or headset; push-to-talk; rehearse in a noisy room | CH-03, runbook |
 | Speech key drained or revoked (it was public) | Rotate now; env-only; per-IP and global usage caps | CH-01 |
 | Gemini model name unavailable | Startup self-test calls each configured model; fall back to a known-good one; badge truth | CH-01 |

@@ -9,6 +9,9 @@ owns: verified as-is behaviour, quality baseline, deploy state, "docs you cannot
 
 Baseline: commit `c1a1391` (1 Dec 01:07 IST), the Round 2 submission.
 
+> **Since 11 Dec** the judge tour, its scripted consultation and the "Reset demo data" button are removed (A9,
+> CH-17). Lines below that mention them describe 9 Dec.
+
 Verified by:
 - running the server locally with no keys (`DEMO_MODE=on`, rules mode) and calling every route;
 - running the test suite;

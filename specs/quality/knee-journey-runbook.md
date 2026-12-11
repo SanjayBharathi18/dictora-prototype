@@ -22,8 +22,11 @@ zero keys; §2 says what keys change. The same beats run as `server/journey.test
    - **C — Dr Vikram's laptop:** a second tab in window A: `/` then the header's **Demo sign-in** →
      **Dr Vikram Shetty · Banyan Tree Orthopaedic Hospital**. A doctor and a patient session live side by side.
      His header now has **Shared record** and **Inbox** (with the count of open items).
-3. **Reset** before every run: on `/` (the queue), **Reset demo data**. Hosted, open `/?admin=1` and type the demo
-   admin code. Dates are relative to the day of the reset, so reset on the day of the demo.
+3. **Reset** before every run, with the server running:
+   `curl -X POST -H "content-type: application/json" http://localhost:8080/api/demo/reset`. Hosted, use the live
+   link's address and add `-H "x-demo-admin: <code>"` with the demo admin code. Or stop the server and run
+   `npm run seed`. No page has a reset button. Dates are relative to the day of the reset, so reset on the day of
+   the demo.
 4. **Start state** (check once): her record (**My record**) has three GP visits (Aug, Sep, Oct, Dr Ananya Rao),
    the X-ray report, the old prescription and two ABHA records; home pincode 560011; no PM-JAY card saved; nothing
    at Banyan Tree; the "People like me" notice not answered yet; in **Ask about my medicines**, one Demo question
@@ -85,7 +88,7 @@ translated", so for his inbox type or say it in English.
 ## 3. The same journey as tests
 
 - `node --test server/journey.test.ts`: beats 1–10 as API calls on one zero-key app, with the words above, then
-  revoke → 403 and the Hindi tour. `server/demo-journey.test.ts` pins the start state, the After surgery step and
+  revoke → 403. `server/demo-journey.test.ts` pins the start state, the After surgery step and
   who gets a forwarded question.
 - `npm run test:e2e`: two browser checks. Karthik: sign-in → Amma → record → visit → instructions → "Taken" by
   tap; and the doctor header at 1280 and 1024 with Dr Vikram signed in (badges on screen, BUG-128). Once per
@@ -96,7 +99,6 @@ translated", so for his inbox type or say it in English.
 
 ## 4. Known gaps
 
-- The guided coach-mark tour waits for the redesign [A4].
 - The "time skipped" label is in the Demo steps box, the step's reply and each visit's audit trail; her timeline
   shows each Banyan Tree visit's Demo chip but no per-visit "time skipped" chip (a timeline field, CH-09).
 - After surgery is one-way until the next reset; run the beats in order (beat 4 before beat 7).

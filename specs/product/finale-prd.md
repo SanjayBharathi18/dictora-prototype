@@ -35,7 +35,7 @@ The code freeze in C14 (12 Dec, 22:00 IST) stands unless the team moves it.
 - [ ] Every beat of the journey ([platform.md](platform.md) §5) works on a phone (patient) and a laptop (doctor).
 - [ ] It runs on the live link with keys (live AI and speech), and through `docker compose up --build` with zero
   keys (rules and demo, honestly labelled).
-- [ ] The Hindi judge tour still runs end to end (C14).
+- [ ] The knee journey runs end to end as a test: `server/journey.test.ts` (C14).
 - [ ] C1–C21 hold, and every demo-data view is labelled (C9).
 - [ ] `npm run check`, `npm test`, `npm run format:check` and `npm run secrets:check` pass.
 

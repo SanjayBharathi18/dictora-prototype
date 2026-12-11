@@ -30,12 +30,12 @@ rate-limited Sarvam key (CH-01). Spare keys stored in a password manager, not in
 ### T-24 h (12 Dec)
 - [ ] `main` frozen at 22:00; tag `finale-v1`; Railway deployed from that tag.
 - [ ] Clean clone on a teammate's laptop: `docker compose up --build` with **no `.env`** → app on :8080, Rules mode + Browser mic (C7).
-- [ ] Live link on 3 devices: badges **Live AI** + **Cloud speech**; tour ≤ 3:30; no console errors.
+- [ ] Live link on 3 devices: badges **Live AI** + **Cloud speech**; the [knee journey](knee-journey-runbook.md) runs; no console errors.
 - [ ] `POST /api/demo/warmup` (with admin code) → phrase cache filled for ta, hi, kn, te, bn, mr, en.
 - [ ] Intake QR scanned by a phone on mobile data → audio plays → submit → queue shows "Intake ✓" ≤ 10 s.
 - [ ] Interpreter (if go): 10-turn timing log below, in a noisy room.
 - [ ] Wispr Flow signed in (registered email) on the stage laptop; dictionary pack from `/flow-dictionary.txt` added.
-- [ ] Three dress rehearsals logged (one with Wi-Fi off → tour fallback).
+- [ ] Three dress rehearsals logged (one with Wi-Fi off: the local copy in Rules mode, typing where speech fails).
 - [ ] **Runtime checks on the frozen build.** These are Appendix B of the [server audit](../discovery/audits/server-audit-2026-12-09.md); B1–B3, B6 and B7 were first run in CH-01.T0. Use the team's own keys, never the old committed key.
   - [ ] **B1 TTS:** `POST /api/speech/speak` with a short `ta-IN` and a `hi-IN` text gives 200 with audio in the right language. A 500 with `upstream: 400` means the parameter name is wrong (BUG-065).
   - [ ] **B2 Live AI per stage:** one `/api/ai/structure` call each for qa, findings, diagnosis and plan returns `mode: "live"`, not `"rules"`.
@@ -51,14 +51,14 @@ rate-limited Sarvam key (CH-01). Spare keys stored in a password manager, not in
 - [ ] **The stage runs on its own instance** (local Docker with the team `.env`, or the second deployment), never the public link the judges use. Several judges at once can collide on a shared database (RISK-21).
 - [ ] `GET /api/demo/status` green (models ok, speech ok, budgets low).
 - [ ] **Juror probe** on the stage instance and on the public link: `npm run probe -- <URL>`, every line PASS. It adds a confirmed visit for "ZZ Probe" on a token in the 990s, so run it **before** the resets below.
-- [ ] Reset with the admin code: the `x-demo-admin` header, or the hidden button at `/?admin=1` (CH-01.T10). The queue must show the story seed: token 15 Lakshmi waiting, no intake. Do this **on the show morning**, because the seeded "today" rolls over at IST midnight (BUG-089).
+- [ ] Reset with the admin code: `POST /api/demo/reset` with the `x-demo-admin` header (the command is in the [knee journey runbook](knee-journey-runbook.md) §0), or `npm run seed` with the server stopped. No page has a reset button. The queue must show the story seed: token 15 Lakshmi waiting, no intake. Do this **on the show morning**, because the seeded "today" rolls over at IST midnight (BUG-089).
 - [ ] Reset the **public link** the same way, so judges start from a clean seed.
-- [ ] Projector test at 1280×720 with presenter mode (**P**); caption bar readable from the back.
+- [ ] Projector test at 1280×720; text readable from the back.
 - [ ] Mic levels: doctor lavalier, patient at the boundary mic; test phrase in Tamil and English.
 - [ ] Notifications off (laptop + phones); screen sleep off; Chrome zoom 110–125 %.
 
 ### T-15 min
-- [ ] Reset demo. Tour tab open and paused at beat 1 (fallback). Live tab on the queue.
+- [ ] Reset demo. Live tab on the queue.
 - [ ] Phone on the intake page for token 15, consent screen showing.
 - [ ] Water. Breathe. Timer ready.
 
@@ -66,17 +66,17 @@ rate-limited Sarvam key (CH-01). Spare keys stored in a password manager, not in
 
 | Failure on stage | Detect | Do (≤ 10 s) | Say |
 |---|---|---|---|
-| Venue Wi-Fi drops | Status red / spinner | Laptop is already on hotspot; if hotspot fails → switch to the tour tab, press Space | "Let me show you the same flow in our offline demo mode." |
-| Speech slow (> 5 s) | Spinner on a turn | Switch that beat to the tour (→ / L) | "On a hospital network this takes about two seconds — here's that turn." |
+| Venue Wi-Fi drops | Status red / spinner | Laptop is already on hotspot; if hotspot fails → carry on with the local copy in Rules mode, typing where speech fails | "Without the network, the rules keep the consult moving, and say so." |
+| Speech slow (> 5 s) | Spinner on a turn | Type that turn, or dictate it with Wispr Flow | "On a hospital network this takes about two seconds." |
 | Mic picks up hall noise | Wrong words | Tap "Say again", speak closer; or type via Wispr Flow | "Every line is read back — nothing is final until the doctor confirms." |
 | Gemini fails → Rules mode badge | Badge flips | Continue — rules fill vitals and Rx instantly | "Even without AI, the rules engine keeps the consult moving." |
-| Phone won't open the QR | — | Use the phone-frame view on the laptop (CH-06.R7) | — |
+| Phone won't open the QR | — | Open the same page on the laptop, in a second browser profile | — |
 | Laptop dies | — | Backup laptop, same tag, already logged in | — |
 | Judge asks to try their language | — | Hand the printed walk-in QR | "Go ahead — speak your language." |
 
 ## 4. Rehearsal and timing log
 
-| # | Date/time | Network | Mic | Tour or live | Total time | Interpreter turns (s) | Issues → BUG id |
+| # | Date/time | Network | Mic | Live AI or Rules mode | Total time | Interpreter turns (s) | Issues → BUG id |
 |---|---|---|---|---|---|---|---|
 | 1 | | | | | | | |
 | 2 | | | | | | | |

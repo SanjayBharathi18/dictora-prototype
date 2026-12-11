@@ -39,7 +39,7 @@ Dictora is a **brownfield** project. A working prototype exists, and [`docs/`](.
  └────────┬─────────┘
           ▼  implement one task at a time (agent or human), commit per task
  ┌──────────────────┐   `npm run check && npm test && npm run format:check`,
- │      verify      │   judge tour still runs, Docker still starts with zero keys
+ │      verify      │   the knee journey still runs, Docker still starts with zero keys
  └────────┬─────────┘
           ▼
  update the owning docs/ file → mark the change "Merged" below → archive
