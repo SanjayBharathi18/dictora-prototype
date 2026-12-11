@@ -99,7 +99,8 @@ The build order and the reasoning are in [product/finale-prd.md](product/finale-
 | CH-13 | P3 · Is it covered here: PM-JAY 70+ in Karnataka, four answers, checklist, desk | **Must** | **Done** (merged `10a9f2e`) | [folder](changes/CH-13-is-it-covered/) | CH-09 |
 | CH-14 | P1 · My medicines nearby: real pharmacies, demo stock, prices, send ahead | **Must** | **Done** (merged `c432a4c`) | [folder](changes/CH-14-medicines-nearby/) | CH-09 |
 | CH-15 | P5 · Patients like this one: similarity, masking, k-check, synthetic cohort | **Must** | **Done** (merged `b3c1e77`) | [folder](changes/CH-15-patients-like-me/) | CH-09 |
-| CH-16 | The knee journey: full seed, tour, end-to-end test, runbook | **Must** | **Done** (merged `52ba734`, strings registered `239f5e6`; final gate passed on the merged branch) | [folder](changes/CH-16-knee-journey/) | All of the above |
+| CH-16 | The knee journey: full seed, end-to-end test, runbook | **Must** | **Done** (merged `52ba734`, strings registered `239f5e6`; final gate passed on the merged branch) | [folder](changes/CH-16-knee-journey/) | All of the above |
+| CH-17 | Clean and harden: no judge tour or reset button, lint, dead-code check, CI, one helper per fact, module splits (A9–A11) | **Must** | **In progress** | [folder](changes/CH-17-clean-and-harden/) | CH-16 |
 
 Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`, `Parked`, `Re-scoped`).
 
