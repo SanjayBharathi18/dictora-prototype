@@ -176,6 +176,10 @@ CREATE TABLE visit_extract (visit_id TEXT NOT NULL REFERENCES visit(id) ON DELET
 - "Start a consult" twice the same day returns the visit not yet confirmed (no second token). A guest note is titled
   "Note from {hospital}", dated today, `demo` 0, `created_by` `share:<id>`; 10 per share per hour.
 
+- Her question is shown in the app's language and spoken in hers (family may read English while she hears Tamil).
+  Stopping a doctor's access asks yes first, by voice or tap; an unused code is cancelled at once. "Read the code
+  aloud" speaks the digits apart. The code lives only in the page's memory: after a reload she shows a new one.
+
 ## Docs touched (fold in at merge)
 
 - **docs/system.md §3:** add the three tables above, one line each.

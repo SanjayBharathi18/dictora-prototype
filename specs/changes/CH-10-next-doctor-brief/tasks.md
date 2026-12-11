@@ -38,8 +38,8 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
   - Done when: a guest note is a labelled `guest_note`; Dr Vikram's consult gets a Banyan Tree token from 501;
     similar and cover answer behind the share check.
   - Satisfies: R6.1, R6.2, R7.1
-- [ ] **T7 — Her Share view**
-  - Files: `src/me/views/share.ts`, `shared/i18n/ui/p4share.ts`, `src/record/strings.test.ts`.
+- [x] **T7 — Her Share view**
+  - Files: `src/me/views/share.ts` (+ `share.test.ts`), `shared/i18n/ui/p4share.ts`, `shared/record/share-ui.ts`.
   - Done when: QR and code show; a claim is asked in Tamil by voice or tap; revoke and the log work.
   - Satisfies: R1.1, R1.3, R1.4, R1.6
 - [ ] **T8 — The doctor's page `/record/`**
@@ -82,3 +82,8 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
 - 2026-12-11 — T6 done: guest notes as labelled `guest_note` items (guest only, 10 per share per hour, never
   logged), "Start a consult" (the claiming doctor's hospital, `nextToken`, 501 at Banyan Tree, the day's open visit
   reused), similar and cover behind the share check with `panelInput` (doctor's hospital or null, procedure id).
+- 2026-12-11 — T7 done: her `#/share` view (QR as an SVG data URL, the code shown and read aloud, a claim asked
+  once in her language by voice or tap, then a card with Yes, No and Answer; active and earlier shares; stopping a
+  doctor's access asks yes first; what the doctor opened, collapsed per minute), 53 `p4share.*` strings in 7
+  languages, and `shared/record/share-ui.ts` (link, code, IST times, log lines). Not checked in a browser here
+  (none installed); `vite build` and the string tests pass.
