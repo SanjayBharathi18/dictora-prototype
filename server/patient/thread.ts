@@ -26,6 +26,8 @@ export const Meta = z.object({
   /** voice / tap / typed, for questions and feelings; voice / wispr / typed for doctor replies. */
   method: z.string().optional(),
   topicId: z.string().optional(),
+  /** A general English topic term from the LLM (education, no saved topic): the only words a search may send. */
+  topicTerm: z.string().optional(),
 });
 export type Meta = z.infer<typeof Meta>;
 

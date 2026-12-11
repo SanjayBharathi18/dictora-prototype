@@ -11,7 +11,14 @@ import type { Deps } from "./http.ts";
 import type { LlmCall } from "./ai/llm.ts";
 import type { Speech } from "./speech.ts";
 import { createThread } from "./patient/thread.ts";
-import { MEENAKSHI } from "../shared/demo/meenakshi.ts";
+import { createAssistant, type Asker } from "./patient/assistant.ts";
+import { sinceFeelings, sinceThread } from "./patient/since-thread.ts";
+import { addDoneVisit, daysAgo, freeToken } from "./db/seed-helpers.ts";
+import { MEENAKSHI, KARTHIK, VIKRAM, BANYAN_TREE } from "../shared/demo/meenakshi.ts";
+import { emptyNote } from "../shared/schemas/note.ts";
+import { t } from "../shared/i18n/t.ts";
+import { TEST_APIXABAN } from "../shared/patient/record-fixture.ts";
+import type { AskResult } from "../shared/schemas/ask.ts";
 
 /** CH-12: talk to my prescription and the doctor inbox, through the API. */
 function setup(opts: { env?: Record<string, string>; llm?: LlmCall | null; speech?: Speech | null } = {}) {
@@ -95,4 +102,365 @@ test("CH-12.T1 a demo reset clears her thread with her (the key cascades) and se
   resetDemo({ cfg: s.cfg, db: s.db, repos: s.repos });
   assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message"), 2);
   assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message WHERE demo = 0"), 0);
+});
+
+const PID = MEENAKSHI.patientId;
+const ASK = `/api/me/patients/${PID}/ask`;
+
+async function signIn(b: Browser, phone: string) {
+  const otp = await b.call("POST", "/api/auth/otp", { phone });
+  assert.equal(otp.status, 200, JSON.stringify(otp.json));
+  const v = await b.call("POST", "/api/auth/verify", { phone, code: otp.json.demoCode });
+  assert.equal(v.status, 200, JSON.stringify(v.json));
+}
+
+async function meenakshi(s: Setup): Promise<Browser> {
+  const b = s.browser();
+  await signIn(b, MEENAKSHI.phone);
+  return b;
+}
+
+/** The brief's test apixaban prescription: a discharge from Dr Vikram six days ago (CH-16 builds the real one). */
+function addDischarge(s: Setup, hidden = false): string {
+  const note = emptyNote();
+  note.plan.rx = [TEST_APIXABAN];
+  note.diagnosis = [
+    {
+      id: "t-dx",
+      sourceText: "Right total knee replacement",
+      provenance: "doctor",
+      flags: [],
+      text: "Right total knee replacement",
+      kind: "final",
+    },
+  ];
+  const date = daysAgo(6);
+  const { id } = addDoneVisit(s.repos, PID, date, freeToken(s.repos, date, 40), 300, note, {
+    id: "t-discharge",
+    hospitalId: BANYAN_TREE.id,
+    doctorId: VIKRAM.id,
+  });
+  if (hidden) s.repos.visits.setHidden(id, true);
+  return id;
+}
+
+/** A fake LLM and speech service that count their calls; each answers from the given functions. */
+function fakes(o: {
+  llm?: (label: string, user: string) => unknown;
+  translate?: (text: string, from: string, to: string) => string;
+}) {
+  const calls: string[] = [];
+  const llm: LlmCall = async ({ label, user, schema }) => {
+    calls.push(`llm:${label}`);
+    if (!o.llm) throw new Error("no llm");
+    return schema.parse(o.llm(label, user));
+  };
+  const speech: Speech = {
+    transcribe: async () => {
+      throw new Error("not used");
+    },
+    translate: async (text, from, to) => {
+      calls.push(`translate:${from}>${to}`);
+      if (!o.translate) throw new Error("no speech");
+      return o.translate(text, from, to);
+    },
+    speak: async () => [],
+  };
+  return { calls, llm: o.llm ? llm : null, speech: o.translate ? speech : null };
+}
+
+test("CH-12.T5 her thread: 401 without a sign-in, 403 for someone else's profile", async () => {
+  const s = setup();
+  const anon = s.browser();
+  assert.equal((await anon.call("GET", `/api/me/patients/${PID}/thread`)).status, 401);
+  assert.equal((await anon.call("POST", ASK, { text: "hello", method: "typed" })).status, 401);
+  const stranger = s.browser();
+  await signIn(stranger, "9876543210");
+  for (const [m, path, body] of [
+    ["GET", `/api/me/patients/${PID}/thread`, undefined],
+    ["POST", ASK, { text: "நெஞ்சு வலிக்குது", method: "voice" }],
+    ["POST", `/api/me/patients/${PID}/feelings`, { feeling: "better", method: "tap" }],
+  ] as const)
+    assert.equal((await stranger.call(m, path, body)).status, 403, path);
+  assert.equal(count(s, "SELECT COUNT(*) AS n FROM thread_message WHERE kind = 'alert'"), 0);
+  const b = await meenakshi(s);
+  assert.equal((await b.call("POST", ASK, { text: "", method: "typed" })).status, 400);
+  assert.equal((await b.call("POST", ASK, { text: "x".repeat(1001), method: "typed" })).status, 400);
+});
+
+test("CH-12.T5 demo check 5: 'நெஞ்சு வலிக்குது' gets the fixed 108 reply, an alert for each doctor, an audit; no AI", async () => {
+  const f = fakes({ llm: () => ({ intent: "other", english: "", topic: null }), translate: (x) => x });
+  const s = setup({ llm: f.llm, speech: f.speech });
+  addDischarge(s);
+  const b = await meenakshi(s);
+  const res = await b.call("POST", ASK, { text: "நெஞ்சு வலிக்குது", method: "voice" });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.deepEqual(f.calls, [], "no AI, no translation (C17)");
+  assert.equal(res.json.question.intent, "emergency");
+  assert.equal(res.json.question.emergency, "chest_pain");
+  const [answer] = res.json.replies;
+  assert.equal(answer.answerKind, "emergency");
+  assert.equal(answer.mode, "fixed");
+  assert.equal(answer.text, t("p2.say.emergency", "ta-IN"));
+  assert.match(answer.text, /108/);
+  assert.equal(answer.english, "This could be an emergency. Go to the nearest hospital now or call 108.");
+  assert.equal(res.json.next, null);
+  const alerts = s.db
+    .prepare("SELECT doctor_id, status FROM thread_message WHERE kind = 'alert' ORDER BY doctor_id")
+    .all() as { doctor_id: string; status: string }[];
+  assert.deepEqual(
+    alerts.map((a) => [a.doctor_id, a.status]),
+    [
+      ["d-default", "new"],
+      ["d-vikram", "new"],
+    ],
+  );
+  const audit = s.db
+    .prepare("SELECT payload_json, actor FROM audit_event WHERE type = 'p2_emergency'")
+    .get() as {
+    payload_json: string;
+    actor: string;
+  };
+  assert.equal(audit.actor, "account:a-meenakshi");
+  assert.equal(JSON.parse(audit.payload_json).kind, "chest_pain");
+  assert.ok(!audit.payload_json.includes("வலி"), "her words are not in the audit");
+});
+
+test("CH-12.T5 self-harm adds Tele-MANAS 14416; the speech English is a second chance for the rules", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  const res = await b.call("POST", `${ASK}?lang=en-IN`, { text: "I want to end my life", method: "typed" });
+  assert.equal(res.json.replies[0].emergency, "self_harm");
+  assert.match(res.json.replies[0].text, /108/);
+  assert.match(res.json.replies[0].text, /14416/);
+
+  const f = fakes({ translate: () => "I have severe chest pain since morning" });
+  const s2 = setup({ speech: f.speech });
+  const b2 = await meenakshi(s2);
+  const second = await b2.call("POST", ASK, { text: "காலையிலிருந்து ரொம்ப கஷ்டமா இருக்கு", method: "voice" });
+  assert.equal(second.json.question.intent, "emergency");
+  assert.equal(second.json.question.english, "I have severe chest pain since morning");
+  const heard = await b2.call("POST", ASK, {
+    text: "ஏதோ சரியில்லை",
+    method: "voice",
+    heardEnglish: "I can't breathe properly",
+  });
+  assert.equal(heard.json.question.emergency, "breathless");
+});
+
+test("CH-12.T5 demo check 1, zero keys: the Tamil blood-thinner question gets the apixaban row, sourced, in rules mode", async () => {
+  const s = setup();
+  addDischarge(s);
+  const b = await meenakshi(s);
+  const res = await b.call("POST", ASK, { text: "இரத்தம் உறைதல் மாத்திரை எப்போது?", method: "voice" });
+  assert.equal(res.status, 200);
+  const [a] = res.json.replies;
+  assert.equal(res.json.question.intent, "record");
+  assert.equal(res.json.question.english, null, "zero keys: not translated");
+  assert.equal(a.mode, "rules");
+  assert.equal(a.answerKind, "record");
+  assert.equal(a.lang, "ta-IN");
+  assert.ok(a.text.includes("APIXABAN 2.5 — 1 மாத்திரை, காலை மற்றும் இரவு, 14 நாட்கள்."), a.text);
+  assert.ok(a.text.startsWith("Dr Vikram Shetty எழுதிய மருந்துச் சீட்டிலிருந்து"));
+  assert.equal(a.sources[0].doctor, "Dr Vikram Shetty");
+  assert.equal(a.sources[0].hospital, "Banyan Tree Orthopaedic Hospital");
+  assert.equal(a.sources[0].quote, "Apixaban 2.5 twice a day for 14 days");
+  assert.equal(res.json.next, null);
+
+  const next = await b.call("POST", ASK, { text: "அடுத்த முறை எப்போது வர வேண்டும்?", method: "voice" });
+  assert.ok(next.json.replies[0].text.includes("“after the orthopaedic opinion”"));
+  const sugar = await b.call("POST", `${ASK}?lang=en-IN`, { text: "sugar mathirai eppo?", method: "typed" });
+  assert.equal(sugar.json.replies[0].lang, "en-IN");
+  assert.match(
+    sugar.json.replies[0].text,
+    /METFORMIN 500 — 1 tablet, morning and night, after food, for 3 months\./,
+  );
+});
+
+test("CH-12.T5 demo check 2: 'Can I take my old pain tablet?' is forwarded with the diclofenac quote", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  const res = await b.call("POST", `${ASK}?lang=en-IN`, {
+    text: "Can I take my old pain tablet?",
+    method: "typed",
+  });
+  assert.equal(res.json.question.intent, "treatment");
+  assert.equal(res.json.question.status, "forwarded");
+  assert.equal(res.json.question.english, "Can I take my old pain tablet?");
+  const [a] = res.json.replies;
+  assert.equal(a.answerKind, "forwarded");
+  assert.equal(a.text, `I've sent this to ${s.cfg.DOCTOR_NAME}. You'll hear the reply here.`);
+  const fwd = createThread(s.db).children(res.json.question.id, "forward");
+  assert.equal(fwd.length, 1);
+  assert.equal(fwd[0]!.doctor?.id, "d-default");
+  assert.equal(fwd[0]!.status, "open");
+  const quote = fwd[0]!.sources[0]!;
+  assert.equal(quote.type === "record" && quote.itemId, "m1-advice-diclofenac");
+  assert.equal(count(s, "SELECT COUNT(*) AS n FROM audit_event WHERE type = 'p2_forward'"), 1);
+
+  const ta = await b.call("POST", ASK, { text: "பழைய வலி மாத்திரை சாப்பிடலாமா?", method: "voice" });
+  assert.equal(ta.json.question.intent, "treatment");
+  assert.equal(ta.json.question.english, null, "zero keys: her words go as they are, marked not translated");
+  assert.equal(ta.json.replies[0].text, t("p2.say.forwarded", "ta-IN", { doctor: s.cfg.DOCTOR_NAME }));
+});
+
+test("CH-12.T5 nothing found: offered to her doctor; 'yes' forwards it once", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  const res = await b.call("POST", `${ASK}?lang=en-IN`, { text: "When is my MRI scan?", method: "typed" });
+  assert.equal(res.json.replies[0].answerKind, "none");
+  assert.equal(res.json.next, "offer_forward");
+  const qid = res.json.question.id;
+  const yes = await b.call("POST", `/api/me/patients/${PID}/thread/${qid}/forward`, {});
+  assert.equal(yes.status, 200);
+  assert.equal(yes.json.replies[0].answerKind, "forwarded");
+  assert.equal((await b.call("POST", `/api/me/patients/${PID}/thread/${qid}/forward`, {})).status, 409);
+  assert.equal((await b.call("POST", `/api/me/patients/${PID}/thread/nope/forward`, {})).status, 404);
+  const thanks = await b.call("POST", ASK, { text: "நன்றி", method: "voice" });
+  assert.equal(thanks.json.replies[0].text, t("p2.say.other", "ta-IN"));
+  const other = await b.call("POST", `/api/me/patients/${PID}/thread/${thanks.json.question.id}/forward`, {});
+  assert.equal(other.status, 409, "only what was offered");
+});
+
+test("CH-12.T5 the daily feeling: tapped, or said in the ask box; today's shows on the thread", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  const thread0 = await b.call("GET", `/api/me/patients/${PID}/thread`);
+  assert.equal(thread0.json.feeling.today, null);
+  assert.equal(thread0.json.feeling.ask, "knee");
+  assert.equal(thread0.json.unseenReplies, 0);
+  const tap = await b.call("POST", `/api/me/patients/${PID}/feelings`, { feeling: "same", method: "tap" });
+  assert.equal(tap.status, 200);
+  assert.equal(
+    (await b.call("POST", `/api/me/patients/${PID}/feelings`, { feeling: "meh", method: "tap" })).status,
+    400,
+  );
+  const said = await b.call("POST", ASK, { text: "வலி குறைஞ்சிருக்கு", method: "voice" });
+  assert.equal(said.json.replies[0].text, t("p2.say.feelingNoted", "ta-IN", { feeling: "நல்லா இருக்கு" }));
+  const thread1 = await b.call("GET", `/api/me/patients/${PID}/thread`);
+  assert.equal(thread1.json.feeling.today, "better");
+});
+
+test("CH-12.T5 Karthik asks for his mother: the thread is hers, his question is marked as his", async () => {
+  const s = setup();
+  const k = s.browser();
+  await signIn(k, KARTHIK.phone);
+  const res = await k.call("POST", ASK, { text: "When is her next visit?", method: "typed" });
+  assert.equal(res.status, 200, JSON.stringify(res.json));
+  assert.equal(res.json.question.by.self, false);
+  assert.equal(res.json.question.by.relation, "son");
+  assert.equal(res.json.replies[0].lang, "en-IN", "his app reads English");
+});
+
+test("CH-12.T5 live: the ask engine's answer, translated under the checks; a failed check falls back to rules", async () => {
+  const answer = "Take APIXABAN 2.5, 1 tablet in the morning and at night, for 14 days.";
+  const engine = async (): Promise<AskResult> => ({
+    answer,
+    mode: "live",
+    unanswerable: false,
+    passages: [],
+    citations: [
+      {
+        chunkId: "c1",
+        sourceKey: "doctor_confirmed",
+        label: "Doctor-confirmed",
+        date: daysAgo(6),
+        doctor: "Dr Vikram Shetty",
+        visitId: "t-discharge",
+        itemId: "t-rx-apixaban",
+        quote: "Apixaban 2.5 twice a day for 14 days",
+      },
+    ],
+  });
+  const good = "APIXABAN 2.5, 1 மாத்திரை காலை மற்றும் இரவு, 14 நாட்கள் எடுத்துக்கொள்ளுங்கள்.";
+  const run = async (translated: string) => {
+    const f = fakes({
+      llm: (label) => {
+        if (label === "p2_intent")
+          return { intent: "record", english: "When is the blood thinner?", topic: null };
+        throw new Error("no translation by llm");
+      },
+      translate: (_x, from) => (from === "en-IN" ? translated : "When is the blood thinner tablet?"),
+    });
+    const s = setup({ llm: f.llm, speech: f.speech });
+    addDischarge(s);
+    const a = createAssistant(s.deps, { askRecord: engine });
+    const who: Asker = {
+      patientId: PID,
+      accountId: MEENAKSHI.accountId,
+      lang: "ta-IN",
+      signal: new AbortController().signal,
+      spend: () => {},
+    };
+    return {
+      out: await a.ask(who, { text: "இரத்தம் உறைதல் மாத்திரை எப்போது?", method: "voice" }),
+      calls: f.calls,
+    };
+  };
+  const ok = await run(good);
+  assert.equal(ok.out.question.english, "When is the blood thinner tablet?");
+  assert.equal(ok.out.replies[0]!.mode, "live");
+  assert.equal(ok.out.replies[0]!.text, good);
+  assert.equal(ok.out.replies[0]!.english, answer);
+  const src = ok.out.replies[0]!.sources[0]!;
+  assert.equal(src.type === "record" && src.hospital, "Banyan Tree Orthopaedic Hospital");
+  const bad = await run(good.replace("14", "10"));
+  assert.equal(bad.out.replies[0]!.mode, "rules", "an unfaithful translation is not shown");
+  assert.ok(bad.out.replies[0]!.text.includes("APIXABAN 2.5 — 1 மாத்திரை"));
+});
+
+test("CH-12.T5 the LLM may raise a question to treatment, never lower one", async () => {
+  const f = fakes({
+    llm: () => ({ intent: "treatment", english: "When do I take the blood thinner?", topic: null }),
+  });
+  const s = setup({ llm: f.llm });
+  addDischarge(s);
+  const b = await meenakshi(s);
+  const up = await b.call("POST", `${ASK}?lang=en-IN`, {
+    text: "When do I take the blood thinner?",
+    method: "typed",
+  });
+  assert.equal(up.json.question.intent, "treatment");
+  assert.match(up.json.replies[0].text, /^I've sent this to Dr Vikram Shetty\./);
+  const f2 = fakes({ llm: () => ({ intent: "record", english: "x", topic: null }) });
+  const s2 = setup({ llm: f2.llm });
+  const b2 = await meenakshi(s2);
+  const kept = await b2.call("POST", `${ASK}?lang=en-IN`, {
+    text: "Can I take my old pain tablet?",
+    method: "typed",
+  });
+  assert.equal(kept.json.question.intent, "treatment");
+  assert.ok(!f2.calls.includes("llm:p2_intent"), "the rules said treatment: no call");
+});
+
+test("CH-12.T5 since last visit: her questions and alerts in English (or marked), her feelings; demo rows left out", async () => {
+  const s = setup();
+  const b = await meenakshi(s);
+  const since = new Date(Date.now() - 60_000).toISOString();
+  await b.call("POST", `${ASK}?lang=en-IN`, { text: "Can I take my old pain tablet?", method: "typed" });
+  await b.call("POST", ASK, { text: "பழைய வலி மாத்திரை சாப்பிடலாமா?", method: "voice" });
+  await b.call("POST", ASK, { text: "நெஞ்சு வலிக்குது", method: "voice" });
+  await b.call("POST", `/api/me/patients/${PID}/feelings`, { feeling: "worse", method: "tap" });
+  const out = sinceThread(s.deps, PID, since);
+  assert.deepEqual(
+    out.questions.map((q) => [q.text, q.status]),
+    [
+      ["Can I take my old pain tablet?", "forwarded"],
+      ["பழைய வலி மாத்திரை சாப்பிடலாமா? (not translated)", "forwarded"],
+      ["நெஞ்சு வலிக்குது (not translated)", "emergency"],
+    ],
+  );
+  assert.deepEqual(
+    out.alerts.map((a) => a.kind),
+    ["chest_pain"],
+  );
+  assert.deepEqual(
+    sinceFeelings(s.deps, PID, since).map((f) => f.text),
+    ["worse"],
+  );
+  assert.deepEqual(
+    sinceThread(s.deps, PID, "2000-01-01T00:00:00Z").questions.length,
+    3,
+    "the demo question is not",
+  );
 });

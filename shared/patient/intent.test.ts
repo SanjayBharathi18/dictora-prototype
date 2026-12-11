@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classifyIntent, mergeIntent } from "./intent.ts";
 import { topicFromTerm, topicIn } from "./topics.ts";
+import { looksEnglish } from "./phrases.ts";
 
 const intentOf = (text: string, herMedicines?: string[]) => classifyIntent(text, { herMedicines }).intent;
 
@@ -124,4 +125,23 @@ test("CH-12.T3 topics: words in any language, and the English term", () => {
   assert.equal(topicFromTerm("deep vein thrombosis"), "dvt");
   assert.equal(topicFromTerm("Blood thinners"), "blood-thinners");
   assert.equal(topicFromTerm("cellulitis"), null);
+});
+
+test("CH-12.T5 typed English is told from Hinglish and Tanglish (her words go to her doctor as they are)", () => {
+  for (const q of [
+    "Can I take my old pain tablet?",
+    "When is my next visit?",
+    "Thank you",
+    "my knee is swollen since yesterday",
+  ])
+    assert.ok(looksEnglish(q), q);
+  for (const q of [
+    "sugar mathirai eppo saapidanum?",
+    "BP ki goli kab leni hai?",
+    "naan sugar tablet eppo saapidanum",
+    "metformin",
+    "இரத்தம் உறைதல் மாத்திரை எப்போது?",
+    "",
+  ])
+    assert.ok(!looksEnglish(q), q);
 });

@@ -106,7 +106,11 @@ CREATE INDEX thread_doctor ON thread_message(doctor_id, kind, status);
 10. **Translation check:** digits (doses, days, dates, 108) and medicine names in English letters must survive, and
    no number may be added; a number word in the English ("a tablet") may become a word; `checkFaithful` on the rows
    the English names must find no problem the English itself does not have.
-11. The talk view builds keys through `p2(…)` because `src/me/strings.test.ts` checks the core dictionary only;
+11. **Reply language:** `?lang=` (the app's language), else the asking account's app language, else hers, so
+    Karthik reads English and she reads Tamil. A question typed in English is stored as English (her doctor
+    reads it as is); Hinglish and Tanglish are not English, so with zero keys they go marked "not translated".
+12. **Limits:** the emergency rules and the fixed reply run before the AI rate limit; only outbound calls count.
+13. The talk view builds keys through `p2(…)` because `src/me/strings.test.ts` checks the core dictionary only;
    `src/me/views/talk.test.ts` checks the `p2.*` keys. The home view's "Dr X replied" needs CH-09's `home.ts`.
 
 ## UI and states

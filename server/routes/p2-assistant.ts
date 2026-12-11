@@ -1,17 +1,80 @@
-import { Hono } from "hono";
-import type { Deps } from "../http.ts";
+import { Hono, type Context } from "hono";
+import { ApiError, body, deadline, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
+import { requireAccess } from "../auth/guard.ts";
+import { createAccounts } from "../platform/accounts.ts";
+import { createAssistant, type Asker } from "../patient/assistant.ts";
+import { LangCode } from "../../shared/schemas/api.ts";
+import {
+  AskInput,
+  FeelingInput,
+  type AskReply,
+  type RepliesResponse,
+  type ThreadResponse,
+} from "../../shared/schemas/patient.ts";
+
+/** Room for the speech service, the intent call, the ask engine and a translation, each under its own timeout. */
+const ASK_MS = 45_000;
 
 /**
- * CH-12 (P2 · talk to my prescription): this feature's API. Owned by CH-12; empty until it is built (CH-09
- * scaffold).
- *
- * `server/app.ts` mounts this router once, under `/api`, after the core routes. Write the paths in full
- * (e.g. `/me/patients/:pid/ask`, `/inbox`). Every `/me/patients/:pid/*` route calls `requireAccess(c, d,
- * pid)` from `server/auth/guard.ts` first; a doctor-side route calls `doctorSession` or `requireDoctor`.
- * Build this feature's own data access from `d.db` in `server/<feature>/`.
+ * CH-12 (P2 · talk to my prescription): her questions to the assistant, and the doctor inbox. Every
+ * `/me/patients/:pid/*` route calls `requireAccess` first (401, then 403).
  */
 export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
+  const accounts = createAccounts(d.db);
+  const assistant = createAssistant(d);
+
+  /** Who asks, for whom, and the language she reads: `?lang=`, else the account's, else her own. */
+  const asker = (c: Context, signal: AbortSignal = c.req.raw.signal): Asker => {
+    const pid = c.req.param("pid") ?? "";
+    const { accountId } = requireAccess(c, d, pid);
+    const profile = accounts.profile(accountId, pid);
+    const q = c.req.query("lang");
+    let lang: LangCode;
+    if (q) {
+      const l = LangCode.safeParse(q);
+      if (!l.success)
+        throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
+      lang = l.data;
+    } else {
+      const a = accounts.get(accountId);
+      lang = (a ? accounts.out(a).uiLanguage : null) ?? profile?.language ?? d.cfg.DEFAULT_PATIENT_LANGUAGE;
+    }
+    return { patientId: pid, accountId, lang, signal, spend: () => limits.ai(c) };
+  };
+
+  r.get("/me/patients/:pid/thread", (c) => {
+    const who = asker(c);
+    const out: ThreadResponse = assistant.view(who.patientId);
+    return c.json(out);
+  });
+
+  // Her question, by voice or typed (Wispr Flow too). Emergency rules run before any limit or AI.
+  r.post("/me/patients/:pid/ask", async (c) => {
+    const who = asker(c, deadline(c, ASK_MS));
+    const input = await body(c, AskInput);
+    const out: AskReply = await assistant.ask(who, input);
+    return c.json(out);
+  });
+
+  r.post("/me/patients/:pid/thread/:qid/forward", (c) => {
+    const who = asker(c);
+    const out: RepliesResponse = { replies: assistant.forwardOffered(who, c.req.param("qid")) };
+    return c.json(out);
+  });
+
+  r.post("/me/patients/:pid/thread/:mid/seen", (c) => {
+    const who = asker(c);
+    assistant.seen(who.patientId, c.req.param("mid"));
+    return c.json({ ok: true });
+  });
+
+  r.post("/me/patients/:pid/feelings", async (c) => {
+    const who = asker(c);
+    const input = await body(c, FeelingInput);
+    return c.json({ ok: true, id: assistant.feeling(who, input) });
+  });
+
   return r;
 }

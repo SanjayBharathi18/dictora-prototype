@@ -29,7 +29,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
     passages; nothing found; the diclofenac quote for "old pain tablet"; the forward target.
   - Satisfies: R3.2, R3.3, R4.1, R4.2
 
-- [ ] **T5 — Pipeline and patient API**
+- [x] **T5 — Pipeline and patient API**
   - Files: `server/patient/{assistant,record-data,translate,since-thread}.ts`, `server/routes/p2-assistant.ts`,
     `prompts/runtime/platform/{intent,answer}.md`, `server/p2.test.ts`
   - Done when: ask covers emergency (alert, audit, no AI), record (live via a fake `askRecord`/LLM, templates),
@@ -89,3 +89,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   quoted; each doctor's latest follow-up; up to three matching lines, uploads labelled "not checked by a
   doctor"; nothing found → offer to send), forward target and quotes (the August diclofenac stop first), and the
   translation check (digits and English-letter names kept; `checkFaithful` no worse than the English).
+- 2026-12-11 — T5 done: the pipeline (emergency rules before any limit or AI, then on the speech English; rules +
+  LLM intent; ask engine translated under the checks, else templates; forward with quotes; offer to search;
+  feeling said in the ask box), the patient routes, `intent.md` and `answer.md`, and `sinceThread` /
+  `sinceFeelings` (demo rows left out).
