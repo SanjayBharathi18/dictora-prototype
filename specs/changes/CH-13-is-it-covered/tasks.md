@@ -23,9 +23,9 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   - Done when: the demo case and the edge cases pass in 7 languages; no "you are covered"; closing and desk on
     every answer; ₹65,000 and the phone numbers survive.
   - Satisfies: R3.2, R4.1–R4.5, R5.1–R5.4
-- [ ] **T4 — Card parse rules and the LLM steps**
+- [x] **T4 — Card parse rules and the LLM steps**
   - Files: `shared/cover/parse-cover.ts` (+ test), `server/cover/read-card.ts`,
-    `prompts/runtime/platform/read-card.md`, `prompts/runtime/platform/parse-cover.md`.
+    `prompts/runtime/platform/read-card.md`, `prompts/runtime/platform/parse-cover.md`, `server/cover.test.ts`.
   - Satisfies: R2.1, R2.3
 - [ ] **T5 — Service, routes and the doctor panel's server side**
   - Files: `server/cover/pmjay.ts`, `server/cover/panel.ts`, `server/routes/p3-cover.ts`, `server/cover.test.ts`.
@@ -65,3 +65,8 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   not "you", so the doctor panel uses them too. `shared/cover/draft-request.ts`: the English draft, every line
   sourced or marked "Not found". 17 tests (demo case, public, pilot, no hospital, unknown, no card, under 70, private
   referral, doctor's note and X-ray, 7 languages, never "covered").
+- 2026-12-11: T4 done. `shared/cover/parse-cover.ts`: rules for the Ayushman, 70+ Vay Vandana and Arogya
+  Karnataka cards and "no card" in 7 languages, native and romanised ("no" about the number keeps the card; "not
+  sure" is no answer); the last 4 of a spoken number in any script's digits. `server/cover/read-card.ts`:
+  `readCard` (503 with no key, 502 when no model reads it, number masked to its last 4 at once) and
+  `parseCoverLlm`; both prompts. 8 tests.

@@ -6,7 +6,10 @@ import { createRepos, nowIso } from "./db/repos.ts";
 import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
-import type { LlmCall } from "./ai/llm.ts";
+import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
+import { platformPrompt } from "./ai/platform-prompts.ts";
+import type { ApiError } from "./http.ts";
+import { parseCoverLlm, readCard } from "./cover/read-card.ts";
 import { packages, shippedPackages } from "./cover/packages.ts";
 import { BANYAN_PMJAY, CITY_DISTRICT_PMJAY } from "./db/seed-p3.ts";
 import { HospitalPmjay } from "../shared/schemas/cover.ts";
@@ -122,4 +125,79 @@ test("CH-13.T2 packages: an empty table (DEMO_MODE off, or an old volume) reads 
   s.db.prepare("DELETE FROM pmjay_package").run();
   assert.deepEqual(packages(s.db), shippedPackages());
   assert.equal(shippedPackages().find((p) => p.procedureId === "tkr")?.rateInr, 65000);
+});
+
+// ---- T4: the LLM steps (fake LLM; zero keys)
+
+const PHOTO = { mime: "image/jpeg" as const, base64: "A".repeat(200) };
+
+/** A fake LLM that answers one stage and records what it was asked (never a real call). */
+function fakeLlm(
+  answers: Record<string, unknown>,
+  calls: { label: string; images: number; user: string }[] = [],
+) {
+  const llm: LlmCall = async (args) => {
+    calls.push({ label: args.label, images: args.images?.length ?? 0, user: args.user });
+    if (!(args.label in answers)) throw new LlmUnusable("no model answered: test");
+    return args.schema.parse(answers[args.label]);
+  };
+  return { llm, calls };
+}
+
+test("CH-13.T4 read_card: zero keys is 503; a fake LLM's number is cut to its last 4", async () => {
+  const s = setup();
+  await assert.rejects(
+    readCard(s.deps, PHOTO, AbortSignal.timeout(1000)),
+    (e: ApiError) => e.status === 503 && e.code === "llm_unavailable",
+  );
+  const { llm, calls } = fakeLlm({
+    read_card: {
+      scheme: "vay_vandana",
+      nameOnCard: " Meenakshi Sundaram ",
+      cardNumber: "PMJAY 1234 5678 4821",
+    },
+  });
+  const r = await readCard({ ...s.deps, llm }, PHOTO, AbortSignal.timeout(1000));
+  assert.deepEqual(r, {
+    scheme: "vay_vandana",
+    nameOnCard: "Meenakshi Sundaram",
+    last4: "4821",
+    mode: "live",
+  });
+  assert.deepEqual(
+    calls.map((c) => [c.label, c.images]),
+    [["read_card", 1]],
+  );
+  assert.ok(!JSON.stringify(r).includes("5678"), "the full number never leaves");
+  const unclear = fakeLlm({ read_card: { scheme: "unclear", nameOnCard: null, cardNumber: "12" } });
+  assert.deepEqual(await readCard({ ...s.deps, llm: unclear.llm }, PHOTO, AbortSignal.timeout(1000)), {
+    scheme: null,
+    nameOnCard: null,
+    last4: null,
+    mode: "live",
+  });
+  const broken = fakeLlm({});
+  await assert.rejects(
+    readCard({ ...s.deps, llm: broken.llm }, PHOTO, AbortSignal.timeout(1000)),
+    (e: ApiError) => e.status === 502 && e.code === "read_failed",
+  );
+});
+
+test("CH-13.T4 parse_cover: null with zero keys or a failure; masked last 4 from a fake LLM", async () => {
+  const s = setup();
+  assert.equal(await parseCoverLlm(s.deps, "something", "ta-IN", AbortSignal.timeout(1000)), null);
+  const { llm, calls } = fakeLlm({ parse_cover: { scheme: "abark", last4: "AB-12-34" } });
+  assert.deepEqual(await parseCoverLlm({ ...s.deps, llm }, "en card", "kn-IN", AbortSignal.timeout(1000)), {
+    scheme: "abark",
+    last4: "1234",
+  });
+  assert.deepEqual(JSON.parse(calls[0]!.user), { language: "kn-IN", words: "en card" });
+  const broken = fakeLlm({});
+  assert.equal(
+    await parseCoverLlm({ ...s.deps, llm: broken.llm }, "x", "en-IN", AbortSignal.timeout(1000)),
+    null,
+  );
+  // Both prompts load, after the shared platform rules.
+  for (const name of ["read-card", "parse-cover"])
+    assert.match(platformPrompt(name), /^You work inside Dictora/);
 });
