@@ -1,13 +1,13 @@
 import { ApiErr } from "../../lib/api.ts";
 import { h, icon, replace } from "../../lib/dom.ts";
+import { sourceChip } from "../../lib/label-chip.ts";
 import { toast } from "../../lib/toast.ts";
-import { canSpeak, speak, stopSpeaking, type SpeakResult } from "../../voice/speak.ts";
+import { canSpeak, mayAutoSpeak, speak, stopSpeaking, type SpeakResult } from "../../voice/speak.ts";
 import { nativeName } from "../../../shared/i18n/languages.ts";
 import { t as translate, type Vars } from "../../../shared/i18n/t.ts";
 import type { P5Key } from "../../../shared/i18n/ui/p5.ts";
 import { procedureById } from "../../../shared/record/procedures.ts";
 import type { LangCode } from "../../../shared/schemas/api.ts";
-import type { SourceLabel } from "../../../shared/schemas/platform.ts";
 import type {
   FeatureRow,
   Interval,
@@ -19,7 +19,6 @@ import type {
 import { caseSpeech, phraseText, spokenText, summaryPhrase } from "../../../shared/similar/explain.ts";
 import type { ViewCtx } from "../ctx.ts";
 import { errorText } from "../errors.ts";
-import { LABEL_CHIP } from "./record.ts";
 
 /**
  * `#/similar` (CH-15, P5 · patients like this one): how past patients like her recovered after the operation
@@ -49,12 +48,6 @@ const DASH = "—";
 
 type P = (key: P5Key, vars?: Vars) => string;
 
-/** The browser lets a page speak only after a tap on it (BUG-037); until then the notice waits for one. */
-function mayAutoSpeak(): boolean {
-  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  return ua ? ua.hasBeenActive : false;
-}
-
 /** One point after surgery in words: walking, pain, stairs, daily activities. */
 function progressCells(pt: ProgressPoint | undefined, p: P): string[] {
   return [
@@ -66,9 +59,6 @@ function progressCells(pt: ProgressPoint | undefined, p: P): string[] {
 }
 
 const procedureName = (id: string, lang: LangCode) => procedureById(id)?.names[lang] ?? id;
-
-const labelChip = (label: SourceLabel) =>
-  h("span", { class: `chip ${LABEL_CHIP[label.key]}` }, icon("shield"), label.text);
 
 /** Her result; null after a link to a hospital or operation she can't pick sent her to the usual one. */
 async function load(ctx: ViewCtx, p: P): Promise<SimilarResult | null> {
@@ -206,7 +196,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
                 { class: "small" },
                 p("p5.planned"),
                 " ",
-                planned.label ? labelChip(planned.label) : null,
+                planned.label ? sourceChip(planned.label) : null,
                 planned.sourceText ? h("span", { class: "muted" }, ` “${planned.sourceText}”`) : null,
               )
             : null,
@@ -402,7 +392,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
             row.source.kind === "profile"
               ? h("span", { class: "chip" }, p("p5.src.profile"))
               : row.source.label
-                ? labelChip(row.source.label)
+                ? sourceChip(row.source.label)
                 : h("span", { class: "chip" }, p("p5.src.record")),
             row.source.quote ? h("span", { class: "muted" }, ` “${row.source.quote}”`) : null,
           )

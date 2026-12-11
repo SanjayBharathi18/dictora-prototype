@@ -1,4 +1,5 @@
 import { h, icon } from "../../lib/dom.ts";
+import { sourceChip } from "../../lib/label-chip.ts";
 import { toast } from "../../lib/toast.ts";
 import type {
   ChecklistItem,
@@ -10,7 +11,6 @@ import type {
   RecordRef,
 } from "../../../shared/schemas/cover.ts";
 import type { ViewCtx } from "../ctx.ts";
-import { LABEL_CHIP } from "./record.ts";
 
 /**
  * Step 4 of `#/cover`, below Play (CH-13.R5): the sourced answers and her eligibility, line by line with
@@ -30,7 +30,7 @@ export function answerParts(
     return h(
       "span",
       { class: "stack" },
-      h("span", { class: `chip ${LABEL_CHIP[r.label.key]}` }, icon("shield"), r.label.text),
+      sourceChip(r.label),
       r.quote ? h("span", { class: "small muted" }, `“${r.quote}”`) : null,
     );
   }

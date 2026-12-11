@@ -1,8 +1,8 @@
 import { ApiErr } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
+import { LABEL_CHIP } from "../lib/label-chip.ts";
 import { ui } from "../../shared/i18n/ui/p3.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
-import type { SourceKey } from "../../shared/schemas/platform.ts";
 import type {
   ChecklistItem,
   CoverLine,
@@ -15,16 +15,6 @@ import type { PanelCtx } from "./panel-ctx.ts";
 
 type Vars = Record<string, string | number>;
 type Tr = (key: string, vars?: Vars) => string;
-
-/** Each source label keeps one look everywhere (C19): the same chips as `LABEL_CHIP` in the patient app. */
-const LABEL_CHIP: Record<SourceKey, string> = {
-  doctor_confirmed: "verified",
-  transcript: "info",
-  patient_recording: "ai",
-  ai_read_upload: "ai",
-  abha_demo: "info",
-  guest_note: "warn",
-};
 
 /** P3's own strings only (not every feature's dictionary), so the doctor's page stays small. */
 const trFor =

@@ -1,11 +1,11 @@
 import { AI_TIMEOUT_MS } from "../../lib/api.ts";
 import { h, icon, replace } from "../../lib/dom.ts";
+import { LABEL_CHIP, sourceChip } from "../../lib/label-chip.ts";
 import { adviceText, rxInstructionLine, unitWord, WORDS } from "../../../shared/i18n/instructions.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
 import type { PatientVisit } from "../../../shared/schemas/platform.ts";
 import type { ViewCtx } from "../ctx.ts";
 import { errorText } from "../errors.ts";
-import { LABEL_CHIP } from "./record.ts";
 
 type Instructions = { text: string; mode: "template" | "live" | "translated" | "cached" };
 
@@ -76,7 +76,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
     h(
       "div",
       { class: "chips" },
-      h("span", { class: `chip ${LABEL_CHIP[v.label.key]}` }, icon("shield"), v.label.text),
+      sourceChip(v.label),
       v.hidden ? h("span", { class: "chip warn" }, t("me.record.hidden")) : null,
       v.demo ? h("span", { class: "chip" }, t("me.record.demo")) : null,
     ),

@@ -1,18 +1,9 @@
 import { h, icon, replace } from "../../lib/dom.ts";
+import { sourceChip } from "../../lib/label-chip.ts";
 import { toast } from "../../lib/toast.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
-import type { RecordResponse, SourceKey, TimelineEntry } from "../../../shared/schemas/platform.ts";
+import type { RecordResponse, TimelineEntry } from "../../../shared/schemas/platform.ts";
 import type { ViewCtx } from "../ctx.ts";
-
-/** Each source label keeps one look everywhere (C19): confirmed, AI-read, ABHA, a guest's note. */
-export const LABEL_CHIP: Record<SourceKey, string> = {
-  doctor_confirmed: "verified",
-  transcript: "info",
-  patient_recording: "ai",
-  ai_read_upload: "ai",
-  abha_demo: "info",
-  guest_note: "warn",
-};
 
 /**
  * `#/record` (CH-09.R4): her confirmed visits at every hospital and her record items, newest first,
@@ -53,7 +44,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
       e.hospital || e.doctor
         ? h("p", { class: "muted" }, [e.hospital, e.doctor].filter(Boolean).join(" · "))
         : null,
-      h("p", {}, h("span", { class: `chip ${LABEL_CHIP[e.label.key]}` }, icon("shield"), e.label.text)),
+      h("p", {}, sourceChip(e.label)),
       e.type === "visit" && e.rxCount
         ? h(
             "p",

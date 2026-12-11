@@ -1,6 +1,6 @@
 import { ApiErr } from "../../lib/api.ts";
 import { h, icon, replace } from "../../lib/dom.ts";
-import { canSpeak } from "../../voice/speak.ts";
+import { canSpeak, mayAutoSpeak } from "../../voice/speak.ts";
 import type { Vars } from "../../../shared/i18n/t.ts";
 import type { NearbyResponse } from "../../../shared/schemas/nearby.ts";
 import type { ViewCtx } from "../ctx.ts";
@@ -16,12 +16,6 @@ import { homeCard } from "./nearby-home.ts";
 
 /** The best match was said once on opening: per tab, profile, prescription and language. */
 const SAID_KEY = "dictora:p1.said";
-
-/** The browser lets a page speak only after a tap on it; before that, she taps Play (BUG-037). */
-function mayAutoSpeak(): boolean {
-  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  return ua ? ua.hasBeenActive : false;
-}
 
 function once(key: string): boolean {
   try {

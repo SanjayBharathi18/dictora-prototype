@@ -1,6 +1,6 @@
 import { h, icon, replace, type IconName } from "../../lib/dom.ts";
 import { toast } from "../../lib/toast.ts";
-import { canSpeak } from "../../voice/speak.ts";
+import { canSpeak, mayAutoSpeak } from "../../voice/speak.ts";
 import { doseLine, doseWhat } from "../../../shared/patient/dose-line.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
 import { istDay, istTime } from "../../../shared/time/days.ts";
@@ -47,12 +47,6 @@ function store(key: string, value?: string | null): string | null {
     /* storage unavailable: lasts for this page only */
   }
   return null;
-}
-
-/** The browser lets a page speak only after a tap on it; before that, she taps Play (BUG-037). */
-function mayAutoSpeak(): boolean {
-  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
-  return ua ? ua.hasBeenActive : false;
 }
 
 /**

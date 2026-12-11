@@ -41,6 +41,12 @@ async function voiceFor(lang: string): Promise<SpeechSynthesisVoice | null> {
   return null;
 }
 
+/** The browser lets a page speak only after a tap on it (BUG-037); until then, she taps Play. */
+export function mayAutoSpeak(): boolean {
+  const ua = (navigator as Navigator & { userActivation?: { hasBeenActive: boolean } }).userActivation;
+  return ua ? ua.hasBeenActive : false;
+}
+
 /** True when this device can speak `lang` (cloud voice or an installed browser voice). */
 export async function canSpeak(lang: string): Promise<boolean> {
   return cloudTts || (await voiceFor(lang)) !== null;

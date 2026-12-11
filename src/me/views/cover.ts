@@ -1,4 +1,5 @@
 import { h, icon, replace } from "../../lib/dom.ts";
+import { sourceChip } from "../../lib/label-chip.ts";
 import { toast } from "../../lib/toast.ts";
 import { stopSpeaking } from "../../voice/speak.ts";
 import { coverQuery, procedureChoice } from "../../../shared/cover/page.ts";
@@ -9,7 +10,6 @@ import { routeHref } from "../router.ts";
 import { answerParts } from "./cover-answer.ts";
 import { coverCard } from "./cover-card.ts";
 import { coverListen, statusLine, type Status } from "./cover-voice.ts";
-import { LABEL_CHIP } from "./record.ts";
 
 /**
  * `#/cover` (CH-13.R5): whether PM-JAY may cover an operation at a hospital, for her or for family. Four
@@ -140,11 +140,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
           { class: "stack" },
           h("p", {}, tr("p3.proc.found", { procedure: planned.name })),
           h("p", { class: "small muted" }, `“${planned.sourceText}”`),
-          h(
-            "div",
-            { class: "chips" },
-            h("span", { class: `chip ${LABEL_CHIP[planned.label.key]}` }, icon("shield"), planned.label.text),
-          ),
+          h("div", { class: "chips" }, sourceChip(planned.label)),
         )
       : null,
     h(
