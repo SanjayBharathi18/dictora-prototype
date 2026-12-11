@@ -32,7 +32,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
     routes, migration, tests.
   - Done when: no consent → 400; lines dedupe by `seq`; a fake summary keeps only grounded lines.
   - Satisfies: R4.1, R4.3, R4.4
-- [ ] **T6 — Patient app: upload, demo picker, ABHA, item view**
+- [x] **T6 — Patient app: upload, demo picker, ABHA, item view**
   - Files: `shared/i18n/ui/p4sources.ts`, `src/me/views/upload.ts`, `src/me/sources/*`.
   - Done when: the demo checks 1–3 pass in the browser as Karthik.
   - Satisfies: R1.1, R1.4, R1.5, R2.2, R3.2, R5.2
@@ -65,3 +65,5 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
   the demo picker and ABHA (demo) routes; 4 new tests (357 in all).
 - T5: recording routes (consent first, numbered batches, finish), `summarise_recording` with grounding, the
   read route for a recording's summary again; 6 new tests (363 in all).
+- T6: `#/upload` (photo downscaled on the phone, PDF checked, store then read, spoken result), "Try a demo
+  file", ABHA (demo), the item view (`?item=`); 67 strings in 7 languages; 6 new tests (369 in all).
