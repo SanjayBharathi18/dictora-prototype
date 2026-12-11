@@ -52,6 +52,12 @@ test("the numbers and dates the phrases quote match their facts", () => {
   assert.match(fact("ka-penalised").text, /97 private hospitals since 2018/);
   assert.equal(fact("ka-70plus-dec2026").asOf, DATES.cardsDec2026);
   assert.equal(fact("ka-pilot-no-referral").asOf, DATES.pilotFrom);
+  assert.equal(fact("ka-referral-enforced").asOf, DATES.referralEnforced);
+  assert.equal(fact("ka-70plus-not-accepted").asOf, DATES.cardsMar2026);
+  assert.equal(fact("ka-70plus-funding").asOf, DATES.funding);
+  assert.equal(fact("ka-70plus-notification").asOf, DATES.karnatakaNotification);
+  assert.match(fact("nat-reserved-expansion").text, /From 1 Dec 2026/);
+  assert.match(fact("nppa-caps-extended").text, /15 Jan 2027/);
   assert.equal(KNEE_IMPLANT_CAPS.length, 9);
   assert.equal(KNEE_IMPLANT_CAPS[0]!.capInr, 32063.79);
 });

@@ -18,7 +18,7 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   - Done when: a reset loads both packages, sets both hospitals' `pmjay_json`, leaves Meenakshi with no card, and
     runs twice without harm.
   - Satisfies: R1.2
-- [ ] **T3 — Rules engine, draft request and the answer phrases**
+- [x] **T3 — Rules engine, draft request and the answer phrases**
   - Files: `shared/cover/pmjay-rules.ts`, `shared/cover/draft-request.ts` (+ tests), `shared/i18n/ui/p3.ts`.
   - Done when: the demo case and the edge cases pass in 7 languages; no "you are covered"; closing and desk on
     every answer; ₹65,000 and the phone numbers survive.
@@ -59,3 +59,9 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   `server/cover/pmjay-packages.json` (TKR ₹65,000, THR ₹1 lakh [N], NIE 1 Aug 2025) loaded by `seed-p3.ts`,
   read by `packages(db)`, which falls back to the file when the table is empty. Both hospitals' `pmjay_json` set;
   the desk texts stay as CH-09 seeds them (its test checks them) and "(demo)" is added where shown. 4 tests.
+- 2026-12-11: T3 done. `shared/cover/pmjay-rules.ts`: `coverAnswers()` builds the four answers, eligibility,
+  checklist, draft and spoken script from fixed phrases (77 `p3.` keys × 7 languages in `shared/i18n/ui/p3.ts`);
+  `findPlanned`, `resolveProcedure`, `findReferral`, `findDoctorNote`, `findXray`. The phrases speak of "the record",
+  not "you", so the doctor panel uses them too. `shared/cover/draft-request.ts`: the English draft, every line
+  sourced or marked "Not found". 17 tests (demo case, public, pilot, no hospital, unknown, no card, under 70, private
+  referral, doctor's note and X-ray, 7 languages, never "covered").

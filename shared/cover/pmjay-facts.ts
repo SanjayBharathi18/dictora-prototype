@@ -360,6 +360,7 @@ export const DATES = {
   funding: "2026-08",
   cardsDec2026: "2026-12-10",
   pilotFrom: "2026-02",
+  referralEnforced: "2026-10",
   reservedFrom: "2026-12-01",
   capsUntil: "2027-01-15",
   karnatakaNotification: "2025-09-17",
