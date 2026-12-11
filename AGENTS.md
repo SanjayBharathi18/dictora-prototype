@@ -108,7 +108,8 @@ The look is defined in [docs/design.md](docs/design.md).
 | LLM | Google Gemini via REST (`fetch`, no SDK) | Model from `LLM_MODEL` (default `gemini-3.5-flash-lite`) + `LLM_FALLBACK_MODELS`. Fallback: rule-based parsers |
 | Voice in | Cloud Indian-language speech service (in-app mic, server-side key) · **Wispr Flow** desktop dictation into every box · Web Speech API (fallback) | `src/voice/cloud.ts` → `/api/speech/transcribe`; see [docs/integration.md](docs/integration.md) |
 | Voice out | Cloud text-to-speech for the patient's language · browser `speechSynthesis` fallback, behind `speak()` | `/api/speech/speak` |
-| Tests | `node --test` for units, Playwright for one end-to-end path | |
+| Tests | `node --test` for units and API tests, Playwright for the browser paths (`npm run test:e2e`) | CI: `.github/workflows/ci.yml` |
+| Lint | ESLint 10 flat config with typescript-eslint (`npm run lint`); knip for unused files, exports and dependencies (`npm run knip`) | |
 | Format | Prettier defaults | |
 | Container | Multi-stage `Dockerfile` + `docker-compose.yml` | Port 8080, volume `/data` |
 
@@ -134,7 +135,8 @@ The look is defined in [docs/design.md](docs/design.md).
 - [ ] Works in Chrome/Edge on a 1280×800 laptop and a 1024×768 tablet (landscape).
 - [ ] Works through `docker compose up --build` on a clean machine.
 - [ ] Works with **no API keys** (demo/rules path) and with keys (live path).
-- [ ] `npm run check` (tsc), `npm test`, `npm run format:check` pass.
+- [ ] `npm run check` (tsc), `npm run lint`, `npm run knip`, `npm test`, `npm run format:check` and
+      `npm run secrets:check` pass (CI runs them, plus `npm run build` and `npm run test:e2e`, on every push).
 - [ ] The knee journey ([docs/demo.md](docs/demo.md) §3) still runs end to end: `server/journey.test.ts` passes.
 - [ ] Docs updated if a fact changed (in the file that owns it).
 

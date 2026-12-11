@@ -33,7 +33,7 @@ The full gap list is in the [server audit](../discovery/audits/server-audit-2026
 | API | `node --test` (`server/app.test.ts`, in-memory SQLite) | Routes, gates (consent, confirm 422, version 409, locked 423), idempotency, limits (413/403/415), usage caps, new intake and interpret routes | Every server change |
 | API with fakes | Same, plus a **fake `LlmCall`** in `Deps.llm` and `llmMode: "live"`, or a fake `Speech` client | Live-branch grounding, value checks, decimal vitals, model fallback, speech error mapping. None exist today; CH-04.T2 and T9 add the first ones | Every change to `server/ai/*` or `server/speech.ts` |
 | E2E | Playwright, fake mic, mocked speech routes (CH-08) | The knee journey's browser path (`e2e/patient-today.spec.ts`), zero-key boot, intake, interpreter, confirm gate UI | Before every merge to `main` |
-| Probe | `npm run probe -- <baseUrl>` (`scripts/juror-probe.ts`, CH-04.T14) | What a juror might try: off-formulary allergy, Hinglish Rx, consent gate, share response, empty confirm | Locally after each merge; on the live link at T-24 h and on the show morning. **Never during judging** |
+| Probe | `npm run probe:safety -- <baseUrl>` (`scripts/safety-probe.ts`, CH-04.T14) | What a reviewer might try: off-formulary allergy, Hinglish Rx, consent gate, share response, empty confirm | Locally after each merge; on the live link at T-24 h and on the show morning. **Never during a live demo** |
 | Manual voice | Humans, real mics and networks | §2 matrix | Daily 10–12 Dec; full pass on 12 Dec |
 | Field | Volunteers | [field-validation.md](../product/field-validation.md) | 10–12 Dec |
 

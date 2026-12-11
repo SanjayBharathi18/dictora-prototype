@@ -63,7 +63,7 @@ dictora/
 │  │             CH-10) sources.ts (CH-11) patient.ts (thread, inbox; CH-12) cover.ts (CH-13) nearby.ts (CH-14)
 │  │             similar.ts (CH-15)
 │  ├─ parse/     numbers words findings diagnosis diagnose-split rx-line plan-router carries-on commands quick-add qa-rules  (+ *.test.ts)
-│  ├─ clinical/  formulary (drugs, LASA, tests) match (fuzzy) enrich (flags) allergy readback gates verify (grounding guard; ground.ts re-exports it) faithful stage-patch share-message (+ *.test.ts)
+│  ├─ clinical/  formulary (drugs, LASA, tests) match (fuzzy) enrich (flags) allergy readback gates verify (grounding guard) faithful stage-patch share-message (+ *.test.ts)
 │  ├─ i18n/      languages (codes, consent text) instructions (patient-language templates + advice phrasebook)
 │  │             t.ts + ui/{core,p4share,p4sources,p2,p3,p1,p5}.ts (patient-app text in 7 languages, CH-09)
 │  │             ui/journey.ts (the Demo steps box, CH-16; its own translator until it joins DICTIONARIES)
@@ -100,7 +100,7 @@ dictora/
 │  └─ routes/  patients.ts visits.ts speech.ts auth.ts me.ts   (config and the demo reset are in app.ts)
 │              p4-share p4-sources p2-assistant p3-cover p1-nearby p5-similar   (one router per feature, CH-09 scaffold)
 │              demo-journey.ts (the knee journey's demo steps, CH-16)
-├─ scripts/   secrets-check.ts (npm run secrets:check) juror-probe.ts (npm run probe)
+├─ scripts/   secrets-check.ts (npm run secrets:check) safety-probe.ts (npm run probe:safety)
 ├─ e2e/       patient-today.spec.ts (Playwright, one browser path; npm run test:e2e, CH-16)
 └─ src/                                          ← Vite root
    ├─ index.html + home/main.ts   queue, add patient by voice, stats
@@ -140,7 +140,9 @@ SMS/WhatsApp gateway (Send uses `wa.me` / `sms:` links).
 | `format` / `format:check` | `prettier --write .` / `prettier --check .` |
 | `seed` | `node --env-file-if-exists=.env server/db/seed-cli.ts` (wipes and re-seeds the demo data in `DATA_DIR`) |
 | `secrets:check` | `node scripts/secrets-check.ts`: fails when a file looks like it holds an API key. Prints file, line and pattern name, never the value |
-| `probe` | `node scripts/juror-probe.ts <url>` (`npm run probe -- <url>`): checks the safety rules a juror may try against a running Dictora. Adds its own patient "ZZ Probe" and one visit, prints PASS or FAIL per check, exits 1 on any failure. Never run it during judging; a demo reset removes its data ([demo runbook](../specs/quality/demo-runbook.md)) |
+| `probe:safety` | `node scripts/safety-probe.ts <url>` (`npm run probe:safety -- <url>`): checks the core safety rules against a running Dictora (off-formulary allergy, Hinglish Rx, consent gate, share response, empty confirm). Adds its own patient "ZZ Probe" and one visit, prints PASS or FAIL per check, exits 1 on any failure. Never run it during a live demo; a demo reset removes its data ([demo runbook](../specs/quality/demo-runbook.md)) |
+| `lint` | `eslint .`: ESLint 10 flat config (`eslint.config.js`), the recommended JavaScript and typescript-eslint rules |
+| `knip` | `knip` (`knip.json`): no unused files, exports or dependencies |
 
 `--use-system-ca` makes Node trust the OS certificate store (needed on networks with
 TLS inspection, e.g. corporate Windows laptops).
@@ -657,6 +659,6 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
 | Platform (server) | One file per feature: `platform.test.ts` (accounts, profiles, record, doses, the scaffold, CH-09), `p4share.test.ts` (share, brief, ask, panels, CH-10), `p4sources.test.ts` (CH-11), `p2.test.ts` (ask, emergencies, forwards, inbox, education, CH-12), `cover.test.ts` (CH-13), `nearby.test.ts` (P1 routes, ranking, demo-stock guarantees, CH-14), `similar.test.ts` (CH-15), `demo-journey.test.ts` (start state, After surgery, CH-16) |
 | Journey (`server/journey.test.ts`) | The knee journey's ten beats as API calls on one zero-key app, in order, then revoke → 403 ([runbook](../specs/quality/knee-journey-runbook.md) §3) |
 | Patient app strings (`src/me/strings.test.ts`) | Every key of every dictionary in all 7 languages with the same placeholders; every key the patient app names is in a dictionary |
-| Scripts | `scripts/secrets-check.test.ts`; `scripts/juror-probe.test.ts` runs the juror probe against the app with zero keys |
+| Scripts | `scripts/secrets-check.test.ts`; `scripts/safety-probe.test.ts` runs the safety probe against the app with zero keys |
 | E2E (Playwright, Chromium) | `npm run test:e2e` (not in `npm test`): `e2e/patient-today.spec.ts`, Karthik signs in with the demo code → Amma → her record → a visit → its instructions → "Taken" by tap. Its own server on `E2E_PORT` (default 8126), its own data folder, reset by the spec, zero keys |
 | Manual | Cloud mic in Hindi, Tamil + English (conversation and dictation); Browser-mic fallback; Wispr Flow dictation into each Dictation box; cloud and browser voices on Windows + Android Chrome |

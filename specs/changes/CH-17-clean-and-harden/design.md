@@ -24,7 +24,7 @@ full gate after every merge (as for CH-10 to CH-16).
 - `shared/` does no I/O; `src/` → `shared/` ← `server/` (codebase-map layering).
 
 ## Lint profile
-ESLint 9 flat config: `@eslint/js` recommended and `typescript-eslint` recommended, with node and browser
+ESLint 10 flat config (9 reached end of life in 2026): `@eslint/js` recommended and `typescript-eslint` recommended, with node and browser
 globals.
 - Tests may use `any`.
 - `no-unused-vars` is left to tsc (`noUnusedLocals`).

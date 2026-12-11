@@ -495,7 +495,7 @@ One pass over `docs/system.md` §4 (API table, error codes, limits), `docs/scree
 | API | A corrupt note row (inserted directly into the DB) is skipped by `/pharmacy`; `GET /visits/:id` → 500 `note_corrupt` | `server/app.test.ts` |
 | API | Stats are today-only; old waiting visits become `no_show` | `server/app.test.ts` |
 | Manual | Voice matrix V2 (noisy room), V5 (consent "ji nahi"), read-back on a tab switch, delete last on Diagnosis | [test strategy](../../quality/test-strategy.md) §2 |
-| Probe | `scripts/juror-probe.ts <baseUrl>` (T14): the API probes from the requirements' success measures, against local and live | new |
+| Probe | `scripts/juror-probe.ts <baseUrl>` (now `scripts/safety-probe.ts`, CH-17) (T14): the API probes from the requirements' success measures, against local and live | new |
 
 Tests that change on purpose (server audit Appendix A.5):
 

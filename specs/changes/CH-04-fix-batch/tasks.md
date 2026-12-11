@@ -158,7 +158,7 @@ Fixes a juror can trigger, or that make a pitch claim false.
   - Satisfies: RG.1, RG.2 · fixes BUG-012, BUG-073
 
 - [x] **T14 — Juror probe script** · est. 0.75 h · R3 · ✓ `fix/stabilise`
-  - Files: new `scripts/juror-probe.ts` (run with `node scripts/juror-probe.ts <baseUrl>`); `package.json` (`probe` script); [demo runbook](../../quality/demo-runbook.md) (T-24 h and show-morning step)
+  - Files: new `scripts/juror-probe.ts` (renamed `scripts/safety-probe.ts` in CH-17; run with `node scripts/juror-probe.ts <baseUrl>`); `package.json` (`probe` script); [demo runbook](../../quality/demo-runbook.md) (T-24 h and show-morning step)
   - Do: the probe creates its own patient named "ZZ Probe" with a penicillin allergy, and checks:
     - "Tab Penicillin V 250 …" → red allergy flag;
     - "Pantop 40 subah 5 din" → OD and 5 days (rules), or the same values (live);

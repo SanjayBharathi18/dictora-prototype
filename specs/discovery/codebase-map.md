@@ -125,7 +125,7 @@ New files that the change designs create. Put new code here, so parallel work do
 | CH-01 | `server/guard.ts` (client IP, limiters), `server/budget.ts`, `server/metrics.ts`, `server/ai/model-health.ts`, `server/speech-health.ts`, `scripts/secrets-check.ts` |
 | CH-02 | `server/codes.ts` (capability codes), `server/routes/intake.ts`, `server/ai/intake-runner.ts`, `shared/parse/intake-rules.ts`, `shared/i18n/intake.ts`, `shared/demo/lakshmi.ts`, `src/intake/` (`index.html`, `main.ts`, `flow.ts`, `view.ts`, `audio.ts`, `outbox.ts`); recorder changes in `src/voice/cloud.ts` |
 | CH-03 | `server/interpret.ts` + the interpret route in `server/routes/speech.ts`, `shared/clinical/term-guard.ts`, `src/consult/interpreter.ts`, `src/consult/voice-session.ts` (minimal arbiter) |
-| CH-04 | `shared/clinical/verify.ts`, `shared/clinical/allergy.ts`, `server/consent.ts`, `server/hardening.ts`, `src/consult/structure-queue.ts`, `src/consult/last-added.ts`, `src/voice/level.ts`, `src/lib/boot.ts`, `scripts/juror-probe.ts` |
+| CH-04 | `shared/clinical/verify.ts`, `shared/clinical/allergy.ts`, `server/consent.ts`, `server/hardening.ts`, `src/consult/structure-queue.ts`, `src/consult/last-added.ts`, `src/voice/level.ts`, `src/lib/boot.ts`, `scripts/safety-probe.ts` (was juror-probe.ts) |
 | CH-05 | `shared/parse/edit-rules.ts`, `shared/clinical/edit-ops.ts`, `server/ai/edit-runner.ts`, `src/consult/edit-diff.ts` |
 | CH-07 | `server/usage.ts`, `server/pricing.ts`, `server/tts-cache.ts`, `shared/i18n/phrases.ts`, `src/voice/trim.ts` |
 | CH-08 | `e2e/` (Playwright config, `support/fixtures.ts`, `support/mocks.ts`, `fixtures/tone-1s.wav`, specs) |

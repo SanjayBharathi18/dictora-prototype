@@ -119,7 +119,7 @@ Never cut lines 1–3.
 - CH-04 Tier 1 grew from ≈ 9 h to ≈ 13.5 h: Indic grounding, allergy outside the formulary and share by code are new.
 - The reset guard (CH-01.T10) and model pins (CH-07.T7) were pulled forward.
 - CH-04.T8–T11 were added because CH-02 and CH-03 depend on them.
-- The e2e harness (CH-08) moved to stretch #1. Until it lands, the manual tour run before each merge (C14) and the juror probe are the regression check.
+- The e2e harness (CH-08) landed with CH-16 and CH-17: Playwright (`npm run test:e2e`) and the knee-journey API test, run in CI. With the safety probe (`npm run probe:safety`) they are the regression check.
 
 **Stretch, in this order, only if lines 1–14 are green by 11 Dec 18:00:**
 1. CH-08.T1, T2, T4 (e2e harness + Hindi tour spec): protects the tour in the last 48 h

@@ -47,7 +47,7 @@ Each principle is testable.
 
 | ID | Principle | Test |
 |---|---|---|
-| **C13** | **Follow the house style** in [AGENTS.md](../AGENTS.md) §Code rules: no UI framework, factories over classes, zod at every boundary, pure parsers with tests, timeouts on every outbound call, CSS tokens only, one JSON log line per request. | `npm run check`, `npm test`, `npm run format:check` |
+| **C13** | **Follow the house style** in [AGENTS.md](../AGENTS.md) §Code rules: no UI framework, factories over classes, zod at every boundary, pure parsers with tests, timeouts on every outbound call, CSS tokens only, one JSON log line per request. | `npm run check`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check` (CI runs them on every push) |
 | **C14** | **The demo path is sacred.** Before any merge to `main`, the knee journey runs end to end (`server/journey.test.ts`) and the zero-key Docker start works. After the **code freeze** (12 Dec, 22:00 IST, unless the organizers' rules say otherwise) only fixes from the demo runbook go in. | [quality/demo-runbook.md](quality/demo-runbook.md) pre-flight |
 
 ## E. The patient platform (from 10 Dec 2026; never relax)
@@ -71,7 +71,7 @@ Each principle is testable.
 - [ ] No secrets added (C8)
 - [ ] Voice path + fallback + all visible states (C10, C11)
 - [ ] Latency within budget or loading state shown (C12)
-- [ ] npm run check · npm test · npm run format:check pass
-- [ ] The knee journey runs end to end: `server/journey.test.ts` (C14)
+- [ ] npm run check · lint · knip · test · format:check · secrets:check · build pass (CI)
+- [ ] The knee journey runs end to end: `server/journey.test.ts` (C14), and `npm run test:e2e` passes
 - [ ] Owning docs/ file updated
 ```
