@@ -8,7 +8,7 @@ title: P4 · Share and the next-doctor brief — Tasks
 Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `npm run check`, `npm test`,
 `npm run format:check`.
 
-- [ ] **T1 — QR encoder**
+- [x] **T1 — QR encoder**
   - Files: `shared/record/qr.ts` (+ test).
   - Done when: matrices equal the `qrcode` package's for every mask and for its own mask choice.
   - Satisfies: R1.1
@@ -62,3 +62,5 @@ Rules: one task = one commit (`feat(CH-10.T<n>): …`), in order. Before each: `
 | R7.2 | T4 |
 
 ## Log
+- 2026-12-11 — T1 done: byte-mode QR encoder (v1–10, L/M/Q/H, penalty mask) and SVG in `shared/record/qr.ts`,
+  checked module for module against the `qrcode` dev dependency for every mask and level.
