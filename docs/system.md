@@ -55,20 +55,33 @@ dictora/
 ├─ package.json  tsconfig.json  vite.config.ts  .prettierrc.json
 ├─ docs/  guides/  prompts/                      ← context harness
 ├─ prompts/runtime/*.md                          ← LLM system prompts, read by the server at boot
+├─ prompts/runtime/platform/*.md                 ← patient-platform prompts (own common rules), platformPrompt(name)
 ├─ shared/                                       ← code used by server AND client
 │  ├─ schemas/   note.ts (ConsultationNote) llm.ts (LLM outputs) api.ts (requests, patient, visit)
 │  ├─ parse/     numbers words findings diagnosis diagnose-split rx-line plan-router carries-on commands quick-add qa-rules  (+ *.test.ts)
 │  ├─ clinical/  formulary (drugs, LASA, tests) match (fuzzy) enrich (flags) allergy readback gates verify (grounding guard; ground.ts re-exports it) faithful stage-patch share-message (+ *.test.ts)
 │  ├─ i18n/      languages (codes, consent text) instructions (patient-language templates + advice phrasebook)
-│  └─ demo/      script.ts (judge-tour consultation + scripted Q&A)
+│  │             t.ts + ui/{core,p4share,p4sources,p2,p3,p1,p5}.ts (patient-app text in 7 languages, CH-09)
+│  ├─ patient/   phone (normalise to 10 digits) reminders (doses for a day) dose-line (spoken dose phrase)
+│  ├─ record/    provenance (the six source labels, C19) procedures (curated TKR/THR, plannedProcedures)
+│  ├─ schemas/   platform.ts (accounts, profiles, timeline, doses) ask.ts (ask-engine contract)
+│  │             record-extract.ts (text read from record items)
+│  └─ demo/      script.ts (judge-tour consultation + scripted Q&A) meenakshi.ts (the knee-journey cast and GP visits)
 ├─ server/
 │  ├─ main.ts  app.ts  config.ts  http.ts  log.ts     (+ app.test.ts: API end-to-end)
 │  ├─ hardening.ts     security headers, body limits, same-origin writes, content types
 │  ├─ guard.ts         per-client rate limits      consent.ts   the consent gate
 │  ├─ speech.ts        cloud speech client (transcribe, translate, speak)
-│  ├─ db/      connection.ts (schema + migrations) repos.ts seed.ts seed-cli.ts
-│  ├─ ai/      llm.ts (Gemini client) stage-runner.ts (live/rules/scripted + grounding) instructions.ts quick-add.ts prompt-input.ts prompts.ts
-│  └─ routes/  patients.ts visits.ts speech.ts   (config, demo reset/tour are in app.ts)
+│  ├─ db/      connection.ts (schema + migrations) repos.ts seed.ts seed-cli.ts seed-platform.ts
+│  │           migrations/{p4share,p4sources,p2,p3,p1,p5}.ts and seed-{…}.ts (one per feature, CH-09 scaffold)
+│  ├─ auth/    otp.ts (hashed codes) sessions.ts (dx_pat / dx_doc cookies) guard.ts (patientSession, requireAccess, doctorSession)
+│  ├─ platform/ hospitals.ts (hospitals, doctors, nextToken) accounts.ts (accounts, profiles, family) record.ts (timeline) panel.ts
+│  ├─ record/  ask.ts (ask engine) since.ts (since last visit)          ← stubs until CH-10
+│  ├─ patient/ since-thread.ts                                          ← stub until CH-12
+│  ├─ similar/ cover/  panel.ts each                                    ← stubs until CH-15 / CH-13
+│  ├─ ai/      llm.ts (Gemini client; text, photos and PDFs) stage-runner.ts (live/rules/scripted + grounding) instructions.ts quick-add.ts prompt-input.ts prompts.ts platform-prompts.ts
+│  └─ routes/  patients.ts visits.ts speech.ts auth.ts me.ts   (config, demo reset/tour are in app.ts)
+│              p4-share p4-sources p2-assistant p3-cover p1-nearby p5-similar   (one router per feature, CH-09 scaffold)
 ├─ scripts/   secrets-check.ts (npm run secrets:check) juror-probe.ts (npm run probe)
 └─ src/                                          ← Vite root
    ├─ index.html + home/main.ts   queue, add patient by voice, stats, judge tour start
@@ -76,11 +89,15 @@ dictora/
    │             store (autosave) merge (409 three-way merge) structure-queue last-added render
    ├─ print/     A5 Rx · lab slip · nursing sheet · patient sheet (?doc=rx|lab|nursing|patient)
    ├─ patient/   take-home instructions (?code=)
+   ├─ me/        the patient app (CH-09): one page, hash-routed views in views/ (sign-in, profiles, home/today,
+   │             record, visit, family, settings; stubs for share, upload, record-visit, talk, nearby, cover, similar)
+   ├─ record/    the shared record for doctor B (stub until CH-10; panel-similar / panel-cover for CH-15 / CH-13)
+   ├─ inbox/     the doctor inbox (stub until CH-12)
    ├─ pharmacy/  nursing/
    ├─ voice/     dictation-box burst (Wispr Flow burst detection) live-text cloud (chunked mic → /api/speech) level (noise gate) stt-fallback webspeech speak mic-dock mic-errors (mic error → title + hint) scripted earcons
    ├─ lib/       dom api boot (start-up error card) shell (header, "Patients speak" picker) coach toast format prefs refresh (board auto-refresh) share-link
    ├─ styles/    tokens base components home consult boards print
-   └─ public/    favicon.svg
+   └─ public/    favicon.svg me.webmanifest me-icon.svg (the patient app is installable)
 ```
 
 Also at the root: `railway.json` (live-link hosting). Not built yet: intake kiosk page,
@@ -112,8 +129,13 @@ Patient, consent and note JSON is checked with the zod schemas in `shared/schema
 read. Writes store values the route already checked with zod (request bodies) or the
 server built; the repo does not check them again. Audit payloads and idempotency replies
 are not checked on read.
-Migrations are numbered and tracked in SQLite's `user_version`; each runs in one transaction.
-There are no clinic or doctor tables: the printed header comes from env vars (§6).
+Core migrations are numbered and tracked in SQLite's `user_version`; each runs in one transaction.
+Then each feature's own list (`server/db/migrations/<feature>.ts`) runs, counted by name in
+`schema_migration`, so changes built in parallel never fight over `user_version` (CH-09). A feature table's
+foreign keys to core tables cascade on delete, and each feature seed deletes its own rows first.
+
+The default hospital (`h-default`) and doctor (`d-default`) are built at boot from the env clinic and
+doctor (§6), so the Round 2 screens and printouts are unchanged when no doctor is signed in.
 
 ```sql
 CREATE TABLE patient (
@@ -149,7 +171,42 @@ CREATE TABLE audit_event (
   payload_json TEXT NOT NULL DEFAULT '{}', at TEXT NOT NULL);
 CREATE INDEX audit_visit ON audit_event(visit_id);
 CREATE TABLE idempotency (key TEXT PRIMARY KEY, response_json TEXT NOT NULL, at TEXT NOT NULL);
+-- migration 4 (CH-09): hospitals, doctors, accounts, sessions, record items, check-ins
+CREATE TABLE schema_migration (feature TEXT PRIMARY KEY, version INTEGER NOT NULL);
+CREATE TABLE hospital (id TEXT PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'hospital',
+  ownership TEXT NOT NULL DEFAULT 'private' CHECK (ownership IN ('private','public')),
+  address TEXT, city TEXT, state TEXT, pincode TEXT, phone TEXT, lat REAL, lng REAL,
+  department TEXT, pmjay_json TEXT NOT NULL DEFAULT '{}', demo INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+CREATE TABLE doctor (id TEXT PRIMARY KEY, hospital_id TEXT NOT NULL REFERENCES hospital(id), name TEXT NOT NULL,
+  qualification TEXT, specialty TEXT, reg_no TEXT, languages_json TEXT NOT NULL DEFAULT '[]',
+  demo INTEGER NOT NULL DEFAULT 1, created_at TEXT NOT NULL);
+ALTER TABLE visit ADD COLUMN hospital_id TEXT NOT NULL DEFAULT 'h-default';
+ALTER TABLE visit ADD COLUMN doctor_id TEXT;
+ALTER TABLE visit ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0;     -- hidden from doctors she shares with
+CREATE TABLE account (id TEXT PRIMARY KEY, phone TEXT UNIQUE NOT NULL, ui_language TEXT, created_at TEXT NOT NULL);
+CREATE TABLE account_patient (account_id TEXT NOT NULL REFERENCES account(id), patient_id TEXT NOT NULL REFERENCES patient(id),
+  role TEXT NOT NULL CHECK (role IN ('self','family')), relation TEXT, consent_json TEXT,
+  created_at TEXT NOT NULL, removed_at TEXT, PRIMARY KEY (account_id, patient_id));
+CREATE TABLE otp (phone TEXT PRIMARY KEY, code_hash TEXT NOT NULL, expires_at TEXT NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);   -- sha256(phone + code + per-boot secret)
+CREATE TABLE session (id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('patient','doctor')),
+  account_id TEXT, doctor_id TEXT, created_at TEXT NOT NULL, expires_at TEXT NOT NULL);  -- id = sha256(token)
+CREATE TABLE record_item (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL REFERENCES patient(id),
+  kind TEXT NOT NULL CHECK (kind IN ('upload','recording','abha','guest_note')), title TEXT NOT NULL, item_date TEXT,
+  source TEXT NOT NULL, author TEXT, file_path TEXT, mime TEXT, pages INTEGER, text TEXT, extract_json TEXT,
+  extract_mode TEXT, hidden INTEGER NOT NULL DEFAULT 0, demo INTEGER NOT NULL DEFAULT 0, created_by TEXT,
+  created_at TEXT NOT NULL);
+CREATE TABLE checkin (id TEXT PRIMARY KEY, patient_id TEXT NOT NULL, visit_id TEXT, rx_item_id TEXT, medicine TEXT,
+  due_at TEXT NOT NULL, answer TEXT NOT NULL CHECK (answer IN ('taken','not_taken','unsure')),
+  method TEXT NOT NULL CHECK (method IN ('voice','tap')), by_account TEXT, feeling_json TEXT, created_at TEXT NOT NULL);
 ```
+
+- `record_item.extract_json` holds a `RecordExtract` (`shared/schemas/record-extract.ts`): each line read from
+  the item with its page; `extract_mode` is `live`, `demo`, `none` or `failed`. `file_path` is relative to
+  `DATA_DIR`.
+- Tokens stay unique per day across the deployment; hospitals other than the default take tokens from 501 up
+  (`nextToken(hospitalId, date)`).
+- Never stored: raw sign-in codes, session tokens (only their SHA-256), audio.
 
 - A new MRN is the next number after the highest `DT-nnnnnn`, read and written in one transaction.
 - Creating a visit, deleting a visit, writing a batch of segments, caching patient instructions
@@ -279,9 +336,24 @@ accepts `Idempotency-Key`: a repeat with the same key gets the first answer back
 | `POST /api/speech/transcribe?mode=conversation\|dictation&lang=&visitId=` | raw `audio/wav` (1,000 B – 2 MB) → `{ text, english, lang }` | Cloud STT; see [integration.md](integration.md) §2. A conversation chunk with `visitId` needs consent |
 | `POST /api/speech/speak` | `{ text ≤ 3000, lang }` → `{ audios: base64 WAV[], mime }` | Cloud TTS. `503 speech_unavailable` when TTS is off |
 | `POST /api/speech/translate` | `{ text ≤ 3000, from, to }` → `{ text }` | |
-| `GET /api/config` | → `{ llmMode, sttProvider: "cloud"\|"browser", tts, defaultPatientLanguage, demo, hosted, publicUrl, clinic, doctor }` | Page badges, patient-language default. `hosted` = `PUBLIC_URL` or `RAILWAY_PUBLIC_DOMAIN` is set. `publicUrl` is null when not hosted |
+| `GET /api/config` | → `{ llmMode, sttProvider: "cloud"\|"browser", tts, defaultPatientLanguage, demo, hosted, publicUrl, clinic, doctor, signedInDoctor }` | Page badges, patient-language default. `hosted` = `PUBLIC_URL` or `RAILWAY_PUBLIC_DOMAIN` is set. `publicUrl` is null when not hosted |
 | `POST /api/demo/tour` | → `{ patient, tokenNo }` or `409 demo_patient_missing` | The demo patient (Ramesh) and a free token for today: 14, or 901+ when 14 is taken. Deletes nothing, so tours on a shared link never touch another judge's visit. Only when `DEMO_MODE=on` (else 404) |
 | `POST /api/demo/reset` | → `{ ok }` | Deletes all rows and re-seeds the demo data, in one transaction. Only when `DEMO_MODE=on` (else 404). Hosted: needs header `x-demo-admin` equal to `DEMO_ADMIN_CODE`, else `403 admin_only` |
+| `POST /api/auth/otp` | `{ phone }` → `{ ok, expiresInSec, demoCode? }` | CH-09. Phone normalised to 10 digits. 3 codes per phone and 20 per client per 10 min; 30 verify tries per client per 10 min (`429 rate_limited`). `demoCode` only when `DEMO_MODE=on` (shown as "Demo code"); otherwise `503 sms_unavailable` |
+| `POST /api/auth/verify` | `{ phone, code }` → `{ account, profiles }` + `dx_pat` cookie | Creates the account, links patients with that phone as `self`. `400 otp_invalid` (with `attemptsLeft`), `400 otp_expired`. Cookie: httpOnly, SameSite=Lax, path `/api`, `Secure` when hosted, 30 days |
+| `POST /api/auth/logout` | → `{ ok }` | Ends the patient session |
+| `GET /api/doctors` | → `{ doctors: { id, name, specialty, hospitalId, hospitalName }[] }` | Demo doctors for the "Demo sign-in" picker. 404 when `DEMO_MODE=off` |
+| `POST /api/auth/doctor` / `…/doctor/logout` | `{ doctorId }` → `{ doctor, hospital }` + `dx_doc` cookie (12 h) | Demo only (404 otherwise). While signed in, the queue, new visits and `/api/config` use that doctor's hospital |
+| `GET` / `PATCH /api/me` | → `{ account: { id, phoneMasked, uiLanguage }, profiles: Profile[] }` | `401 auth_required` without a session. `PATCH` sets `uiLanguage` |
+| `POST /api/me/patients` | `{ name, ageYears, sex, preferredLanguage }` → `Profile` | Creates her own profile (`self`) with the account's phone |
+| `PATCH /api/me/patients/:pid` | `{ preferredLanguage }` → `Profile` | Every `/api/me/patients/:pid/*` route answers `403 forbidden` without live access (C18) |
+| `GET /api/me/patients/:pid/record` | → `{ profile, entries: TimelineEntry[] }` | Her visits at every hospital and her record items, newest first, each with one source label (C19) |
+| `GET /api/me/patients/:pid/visits/:vid` | → `PatientVisit` | Plan, transcript (original + English), label, hospital, doctor |
+| `GET /api/me/patients/:pid/visits/:vid/instructions?lang=` | → `{ text, mode }` | The faithful instructions path (C5), cached in the note. `409 not_confirmed` |
+| `PATCH /api/me/patients/:pid/visits/:vid`, `…/items/:iid` | `{ hidden }` → `{ ok }` | Hide from doctors she shares with; never deletes |
+| `GET /api/me/patients/:pid/today?now=` | → `{ now, doses, followUps, demoClock }` | Doses from confirmed prescriptions (`1-0-1` → 08:00, 14:00, 20:00; OD 08:00; HS 21:00; SOS none). `now` only in demo mode |
+| `POST /api/me/patients/:pid/checkins` | `{ visitId, rxItemId, dueAt, answer, method }` → `{ ok, id }` | "Did you take it?", by voice or tap |
+| `GET` / `POST /api/me/patients/:pid/family`, `POST …/family/:accountId/remove` | invite: `{ phone, relation, consent }` → `{ ok }` | Only `self` invites or removes; the invite needs her recorded yes (`400 consent_required`) |
 | `GET /healthz`, `GET /readyz` | → `{ ok }` | `readyz` answers 503 until the server is ready |
 | `GET /flow-dictionary.txt` | → text | Word list for the Wispr Flow dictionary ([integration.md](integration.md)) |
 
@@ -302,6 +374,11 @@ followUp, referral }`. Items carry ids, provenance and their flags.
 | 400 | `empty_audio` / `audio_too_long` | Audio under 1,000 bytes / over 2 MB |
 | 403 | `cross_site` | A write from another site (§7) |
 | 403 | `admin_only` | Hosted demo reset without the admin code |
+| 400 | `otp_invalid` / `otp_expired` | Wrong sign-in code (extra `attemptsLeft`) / expired or out of tries |
+| 400 | `consent_required` | Family invite without her recorded yes |
+| 401 | `auth_required` | A patient or doctor route without a session |
+| 403 | `forbidden` | A profile the signed-in account has no live access to |
+| 503 | `sms_unavailable` | Phone sign-in with `DEMO_MODE=off` (no SMS provider) |
 | 404 | `not_found` | Unknown id or `/api` path; demo routes when `DEMO_MODE=off` |
 | 404 | `expired` | Share link more than 30 days after confirm |
 | 409 | `consent_required` | Conversation capture (Q&A structure, segments, conversation audio) before consent is given. Dictation never needs it |

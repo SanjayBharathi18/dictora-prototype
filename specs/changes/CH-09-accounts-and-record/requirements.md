@@ -1,7 +1,7 @@
 ---
 change: CH-09
 title: Accounts, hospitals and the record
-status: In progress
+status: Done
 priority: Must
 owner: Claude (build), user (test)
 depends-on: []

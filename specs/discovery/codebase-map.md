@@ -120,6 +120,26 @@ New files that the change designs create. Put new code here, so parallel work do
 | CH-06 | `src/tour/` (`types.ts`, `runner.ts`, `context.ts`, `hotkeys.ts`, `scripts/hi-ramesh.ts`, `scripts/ta-lakshmi.ts`), `shared/demo/index.ts`, `src/lib/presenter.ts`, `src/lib/caption.ts`, `src/consult/impact.ts`, `scripts/gen-tour-audio.ts` |
 | CH-07 | `server/usage.ts`, `server/pricing.ts`, `server/tts-cache.ts`, `shared/i18n/phrases.ts`, `src/voice/trim.ts` |
 | CH-08 | `e2e/` (Playwright config, `support/fixtures.ts`, `support/mocks.ts`, `fixtures/tone-1s.wav`, specs) |
+| CH-09 (built) | `server/auth/`, `server/platform/`, `server/routes/{auth,me}.ts`, `server/db/seed-platform.ts`, `shared/patient/`, `shared/record/provenance.ts`, `shared/i18n/t.ts` + `ui/core.ts`, `shared/schemas/platform.ts`, `shared/demo/meenakshi.ts`, `src/me/`; plus the **scaffold** below |
+| Platform seams (built) | `shared/schemas/{ask,record-extract}.ts`, `shared/record/procedures.ts`, `server/ai/platform-prompts.ts` + `prompts/runtime/platform/`, image input in `server/ai/llm.ts`; stubs `server/record/{ask,since}.ts` (CH-10) and `server/patient/since-thread.ts` (CH-12) |
+| CH-10 | `server/record/{share,ask,extract,since,record}.ts`, `shared/record/{chunks,retrieve,brief,open-loops,verify-answer,test-names,qr}.ts`, `shared/schemas/record.ts`, `src/record/*` (not the two panels), `src/me/views/share.ts` |
+| CH-11 | `server/record/{items,read-upload,summarise-recording,abha-demo}.ts`, `shared/record/demo-files.ts`, `shared/schemas/sources.ts`, `src/me/views/{upload,record-visit}.ts`, `src/public/demo-docs/` |
+| CH-12 | `server/patient/{assistant,education,inbox,translate,since-thread}.ts`, `server/patient/data/medlineplus.json`, `shared/patient/{emergency,intent,drug-classes,answer-templates}.ts`, `shared/schemas/patient.ts`, `src/me/views/talk.ts`, `src/inbox/*` |
+| CH-13 | `server/cover/{pmjay,read-card,panel}.ts`, `shared/cover/{pmjay-facts,pmjay-rules,parse-cover,draft-request}.ts`, `shared/schemas/cover.ts`, `src/me/views/cover.ts`, `src/record/panel-cover.ts` |
+| CH-14 | `server/nearby/{pharmacies.ts,data/}`, `shared/nearby/{item-key,rank,geo,send-ahead}.ts`, `shared/schemas/nearby.ts`, `src/me/views/nearby.ts` |
+| CH-15 | `server/similar/{features,similar,panel}.ts`, `shared/similar/{similarity,masking,explain}.ts`, `shared/schemas/similar.ts`, `src/me/views/similar.ts`, `src/record/panel-similar.ts` |
+
+**The platform scaffold (CH-09).** Each feature from CH-10 to CH-15 owns one file of each kind, created empty by
+CH-09, so parallel builds never edit the same file:
+
+| Concern | Per-feature file | Wired once in |
+|---|---|---|
+| Schema | `server/db/migrations/{p4share,p4sources,p2,p3,p1,p5}.ts` | `server/db/connection.ts` (`FEATURE_MIGRATIONS`) |
+| Routes | `server/routes/{p4-share,p4-sources,p2-assistant,p3-cover,p1-nearby,p5-similar}.ts` | `server/app.ts` |
+| Seed | `server/db/seed-{p4share,p4sources,p2,p3,p1,p5}.ts` | `server/db/seed.ts` (`FEATURE_SEEDS`) |
+| Patient-app text | `shared/i18n/ui/{p4share,p4sources,p2,p3,p1,p5}.ts` | `shared/i18n/t.ts` |
+| Patient-app views | `src/me/views/{share,upload,record-visit,talk,nearby,cover,similar}.ts` | `src/me/main.ts` |
+| Doctor panels | `src/record/panel-{similar,cover}.ts`, `server/{similar,cover}/panel.ts` | The CH-10 page and routes |
 
 **Shared by two changes (coordinate):**
 - `shared/demo/lakshmi.ts`: CH-02 and CH-06.
