@@ -9,6 +9,7 @@ import {
 import { checkFaithful } from "../clinical/faithful.ts";
 import { rxDisplayName } from "../clinical/readback.ts";
 import { numbersIn } from "../clinical/verify.ts";
+import { escapeRe } from "../parse/words.ts";
 import { namesIn } from "./drug-classes.ts";
 
 /**
@@ -47,9 +48,8 @@ export function pseudoNote(
   return note;
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** A name in English letters, not inside a longer word. */
-const latin = (name: string) => new RegExp(`(?<![A-Za-z])${escape(name)}(?![A-Za-z])`, "i");
+const latin = (name: string) => new RegExp(`(?<![A-Za-z])${escapeRe(name)}(?![A-Za-z])`, "i");
 const key = (n: number) => Math.round(n * 1000) / 1000;
 
 /** The medicine names an English text uses: its rows' names, and known medicines it names. */

@@ -1,5 +1,6 @@
 import { FORMULARY, LASA_PAIRS, type FormularyEntry } from "./formulary.ts";
 import { normalizeNumbers } from "../parse/numbers.ts";
+import { escapeRe } from "../parse/words.ts";
 
 function normalizeName(text: string): string {
   return text
@@ -186,8 +187,4 @@ export function soundAlikeOf(generic: string): string[] {
     if (b.toLowerCase() === g) out.push(a);
   }
   return out;
-}
-
-function escapeRe(s: string): string {
-  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

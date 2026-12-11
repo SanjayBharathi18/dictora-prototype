@@ -1,5 +1,5 @@
 import type { EmergencyKind } from "../schemas/patient.ts";
-import { normalizeForRules } from "./phrases.ts";
+import { normalizeForRules, phraseRe } from "./phrases.ts";
 
 export { normalizeForRules };
 
@@ -768,8 +768,9 @@ const FUSED_NOT = new RegExp(
 
 type Rule = { kind: Listed; re: RegExp };
 
+/** One pattern per phrase, so each hit names its phrase. */
 const compile = (src: string, roman: boolean): RegExp =>
-  new RegExp(roman ? `(?<![a-z])(?:${src})` : src.normalize("NFKC"), "gu");
+  phraseRe(roman ? [src] : [], roman ? [] : [src], "gu");
 
 const RULES: Rule[] = (Object.keys(NATIVE) as Listed[]).flatMap((kind) => [
   ...NATIVE[kind].map((src) => ({ kind, re: compile(src, false) })),

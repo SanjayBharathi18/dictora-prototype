@@ -1,5 +1,5 @@
 import { findDrugs } from "../clinical/match.ts";
-import { normalizeForRules, phraseRe } from "./phrases.ts";
+import { normalizeForRules, phraseRe, phraseSource } from "./phrases.ts";
 
 /**
  * Medicine words in her question (CH-12.R3.2): the classes people say instead of names ("blood thinner",
@@ -406,10 +406,7 @@ const CLASSES: Record<DrugClassId, ClassDef> = {
  */
 const nearTablet = (keys: ClassDef["keys"]): RegExp | null => {
   if (!keys.roman.length && !keys.native.length) return null;
-  const key = [
-    ...(keys.roman.length ? [`(?<![a-z])(?:${keys.roman.join("|")})`] : []),
-    ...(keys.native.length ? [`(?:${keys.native.join("|")})`] : []),
-  ].join("|");
+  const key = phraseSource(keys.roman, keys.native);
   const gap2 = r`\S*(?:\s+\S+){0,2}?\s*`;
   const gap1 = r`\S*(?:\s+\S+)?\s*`;
   const src = [

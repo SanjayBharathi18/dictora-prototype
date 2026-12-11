@@ -8,6 +8,7 @@ import { itemLabel } from "../../shared/record/item-label.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
+import { clip } from "../../shared/parse/words.ts";
 import type { LangCode, Visit } from "../../shared/schemas/api.ts";
 import {
   CheckinAnswer,
@@ -86,7 +87,7 @@ export function createRecord(d: Deps) {
         },
         lang,
       ),
-      summary: text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text,
+      summary: clip(text, SUMMARY_MAX),
       hidden: r.hidden === 1,
       demo: r.demo === 1,
       diagnoses: [],

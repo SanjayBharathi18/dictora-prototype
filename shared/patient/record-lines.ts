@@ -9,6 +9,7 @@ import type {
 import type { RecordItemKind, SourceKey } from "../schemas/platform.ts";
 import type { RecordSource } from "../schemas/patient.ts";
 import { rxInstructionLine } from "../i18n/instructions.ts";
+import { clip, escapeRe } from "../parse/words.ts";
 import { ITEM_SOURCE } from "../record/item-label.ts";
 import { normalizeForRules, phraseRe } from "./phrases.ts";
 
@@ -113,7 +114,6 @@ function followUpText(fu: FollowUp): string {
 }
 
 const QUOTE_MAX = 240;
-const clip = (s: string): string => (s.length > QUOTE_MAX ? `${s.slice(0, QUOTE_MAX - 1)}…` : s);
 
 /** Every line of her record that can be quoted: visits newest first, then her items. */
 export function recordLines(data: RecordData): RecordLine[] {
@@ -153,7 +153,7 @@ export function recordLines(data: RecordData): RecordLine[] {
   for (const it of data.items) {
     const text = it.text.trim();
     if (!text) continue;
-    const line = clip(`${it.title}: ${text}`);
+    const line = clip(`${it.title}: ${text}`, QUOTE_MAX);
     lines.push({
       kind: "item",
       visit: null,
@@ -176,7 +176,7 @@ export function toSource(line: RecordLine): RecordSource {
     doctor: line.visit?.doctor ?? line.item?.author ?? null,
     hospital: line.visit?.hospital ?? line.item?.source ?? null,
     date: line.visit?.date ?? line.item?.date ?? null,
-    quote: clip(line.quote),
+    quote: clip(line.quote, QUOTE_MAX),
     visitId: line.visit?.visitId ?? null,
     itemId: line.itemId,
   };
@@ -247,8 +247,6 @@ export function searchWords(text: string, english: string | null): string[] {
   return [...words];
 }
 
-const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
 /**
  * Lines that share words with the question, best first (then in record order), at most `max`. A term matches
  * at a word's start ("knee" finds "knees"); its words may be apart by spaces ("x ray" finds "X-ray").
@@ -264,7 +262,7 @@ export function searchLines(
 ): RecordLine[] {
   if (!words.length) return [];
   const res = words.map((w) => ({
-    re: new RegExp(`(?<![a-z])${w.split(/\s+/).map(escape).join("\\s*")}`),
+    re: new RegExp(`(?<![a-z])${w.split(/\s+/).map(escapeRe).join("\\s*")}`),
     weight: strong.has(w) ? 2 : 1,
   }));
   const scored = lines

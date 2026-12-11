@@ -23,10 +23,15 @@ export function normalizeForRules(text: string): string {
  * Run it on `normalizeForRules` text.
  */
 export function phraseRe(roman: readonly string[], native: readonly string[] = [], flags = "u"): RegExp {
+  return new RegExp(phraseSource(roman, native), flags);
+}
+
+/** The source of `phraseRe`, for a larger pattern built around it. With no phrases it matches nothing. */
+export function phraseSource(roman: readonly string[], native: readonly string[] = []): string {
   const parts: string[] = [];
   if (roman.length) parts.push(`(?<![a-z])(?:${roman.join("|")})`);
   if (native.length) parts.push(`(?:${native.join("|")})`.normalize("NFKC"));
-  return new RegExp(parts.length ? parts.join("|") : "(?!)", flags);
+  return parts.length ? parts.join("|") : "(?!)";
 }
 
 /** Common English words: two of them (or every word of a short question) make a question English. */

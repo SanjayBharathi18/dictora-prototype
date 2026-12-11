@@ -3,6 +3,7 @@ import { isAbsolute, resolve, sep } from "node:path";
 import type { Deps } from "../http.ts";
 import { createHospitals } from "../platform/hospitals.ts";
 import { rxDisplayName } from "../../shared/clinical/readback.ts";
+import { clip } from "../../shared/parse/words.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { itemLabel } from "../../shared/record/item-label.ts";
 import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "../../shared/record/view.ts";
@@ -150,7 +151,7 @@ export function timelineOf(record: RecordView, lang: LangCode = "en-IN"): Timeli
       hospital: it.kind === "upload" || it.kind === "recording" ? null : it.source,
       doctor: it.author,
       label: itemLabel(it, lang),
-      summary: text.length > SUMMARY_MAX ? `${text.slice(0, SUMMARY_MAX - 1)}…` : text,
+      summary: clip(text, SUMMARY_MAX),
       hidden: it.hidden,
       demo: it.demo,
       diagnoses: [],

@@ -1,5 +1,6 @@
 import { findDrugs } from "../clinical/match.ts";
 import { isGrounded, tokens } from "../clinical/verify.ts";
+import { escapeRe } from "../parse/words.ts";
 import type { DurationUnit } from "../schemas/note.ts";
 import type { BriefSource, LineMode, OpenLoop } from "../schemas/record.ts";
 import { addDays } from "../time/days.ts";
@@ -69,7 +70,6 @@ const PER_UNIT: Record<DurationUnit, number> = { days: 1, weeks: 7, months: 30 }
 const STALE_FOLLOW_UP_DAYS = 365;
 
 const titleCase = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1).toLowerCase();
-const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Sentences of a line, as written. */
 function sentences(text: string): string[] {

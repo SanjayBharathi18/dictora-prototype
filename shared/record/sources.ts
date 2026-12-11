@@ -1,5 +1,6 @@
 import { isGrounded, tokens } from "../clinical/verify.ts";
 import { asciiDigits } from "../parse/numbers.ts";
+import { clip } from "../parse/words.ts";
 import type { ExtractLine, RecordExtract } from "../schemas/record-extract.ts";
 import type { LlmExtract, SpokenLine, UploadDocType, UploadMime } from "../schemas/sources.ts";
 
@@ -166,7 +167,7 @@ export function fromLlm(
       id: `l${i + 1}`,
       page: l.page,
       kind: l.kind,
-      text: text.length > 500 ? `${text.slice(0, 499)}…` : text,
+      text: clip(text, 500),
       test: within(l.test, 80),
       value: within(l.value, 40),
       unit: within(l.unit, 30),

@@ -1,6 +1,7 @@
 import type { LangCode } from "../schemas/api.ts";
 import type { ConsultationNote, RxItem } from "../schemas/note.ts";
 import { WORDS } from "../i18n/instructions.ts";
+import { escapeRe } from "../parse/words.ts";
 import { rxDisplayName } from "./readback.ts";
 import { numbersIn } from "./verify.ts";
 
@@ -129,7 +130,7 @@ export function checkFaithful(
     .map((n) => ({
       ...n,
       // Not inside a longer Latin word: CETIRIZINE is not named by LEVOCETIRIZINE.
-      re: new RegExp(`(?<![A-Za-z])${n.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z])`, "gi"),
+      re: new RegExp(`(?<![A-Za-z])${escapeRe(n.name)}(?![A-Za-z])`, "gi"),
     }));
   // Medicine names are left out when reading numbers and times of day ("VITAMIN B12").
   const unnamed = (s: string) => named.reduce((acc, n) => acc.replace(n.re, " "), s);
