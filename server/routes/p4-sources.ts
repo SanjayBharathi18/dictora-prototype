@@ -1,6 +1,6 @@
 import { Hono, type Context } from "hono";
 import { randomUUID } from "node:crypto";
-import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.ts";
+import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
 import { clientIp, type Limits } from "../guard.ts";
 import { readerLang, requireProfile } from "../auth/guard.ts";
 import { istDay } from "../../shared/time/days.ts";
@@ -14,20 +14,17 @@ import {
   filePathFor,
   itemSummary,
   itemView,
-  readable,
   readItemFile,
   removeItemFile,
   writeItemFile,
   type ItemRow,
   type SessionRow,
 } from "../record/items.ts";
-import { readUpload } from "../record/read-upload.ts";
 import { abhaStatus, linkAbha } from "../record/abha-demo.ts";
-import { summariseRecording } from "../record/summarise-recording.ts";
+import { createReading } from "../record/reading.ts";
 import { DEMO_PICKER } from "../../shared/record/demo-files.ts";
 import {
   isPastDate,
-  itemText,
   maskAbha,
   normalizeAbha,
   pdfPageCount,
@@ -35,10 +32,9 @@ import {
   sniffMime,
   transcriptText,
   uploadTitle,
-  type RecordingState,
 } from "../../shared/record/sources.ts";
-import { LangCode } from "../../shared/schemas/api.ts";
-import { parseExtract, type RecordExtract } from "../../shared/schemas/record-extract.ts";
+import type { LangCode } from "../../shared/schemas/api.ts";
+import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import type { Profile } from "../../shared/schemas/platform.ts";
 import {
   AbhaLinkInput,
@@ -49,33 +45,25 @@ import {
   RecordingFinish,
   RecordingLines,
   RecordingStart,
-  UploadDocType,
   UploadInput,
-  UploadMime,
-  type ReadReason,
 } from "../../shared/schemas/sources.ts";
 
 /** Her own uploads per profile: enough for a life's papers, not a disk-filler. */
 export const MAX_UPLOADS = 50;
-
-/** A read stops within LLM_TIMEOUT_MS plus this: under the client's 30 s (AI_TIMEOUT_MS). */
-const READ_EXTRA_MS = 2000;
 
 /** The most words one recording keeps: about three hours of talk. */
 export const MAX_TRANSCRIPT_CHARS = 200_000;
 
 /**
  * CH-11: the sources of her record. Uploads (photo or PDF, read by AI when there is a key), demo files,
- * ABHA (demo) and her own recordings of a visit. Every `/me/patients/:pid/*` route calls `requireAccess`
- * first, so family can add papers too; hiding stays hers (CH-09's PATCH, self only, C18).
+ * ABHA (demo) and her own recordings of a visit; the AI reading is `server/record/reading.ts`. Every
+ * `/me/patients/:pid/*` route checks access first (`requireProfile`), so family can add papers too; hiding
+ * stays hers (CH-09's PATCH, self only, C18).
  */
 export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
   const items = createItems(d.db);
   const root = dataRootOf(d.db);
-
-  /** The LLM can read files and summarise words: a key, and the live mode. */
-  const serverCanRead = () => d.llm !== null && d.cfg.llmMode === "live";
 
   const perClient = (limit: number, windowMs: number, what: string) => {
     const allow = createRateLimiter(limit, windowMs);
@@ -92,6 +80,8 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
 
   const itemNotFound = () =>
     new ApiError(404, "not_found", "Record item not found.", "Go back to the record and open it again.");
+  const reading = createReading({ d, limits, items, root, itemNotFound });
+  const { serverCanRead } = reading;
 
   const item = (p: Profile, itemId: string): ItemRow => {
     const row = items.get(p.patientId, itemId);
@@ -335,184 +325,19 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     });
   });
 
-  /** Why a read can't start: not hers to read (demo, ABHA, an open recording), already read, or no key. */
-  const readGate = (row: ItemRow): void => {
-    if (!readable(row, items.session(row.id)))
-      throw new ApiError(
-        409,
-        "not_readable",
-        "This item can't be read by AI.",
-        "Demo files and ABHA records come already read; a recording is summarised when it ends.",
-      );
-    if (row.extract_mode === "live")
-      throw new ApiError(
-        409,
-        "already_read",
-        "This item has been read already.",
-        "Open it to see what was read.",
-      );
-    if (!serverCanRead())
-      throw new ApiError(
-        503,
-        "llm_unavailable",
-        "Not read: AI reading needs a key.",
-        "The file is kept. It can be read once the server has an AI key.",
-      );
-  };
-
-  /** Reads her upload with the LLM: `live`, or `failed` with its reason (she can try again). */
-  const readFile = async (
-    c: Context,
-    accountId: string,
-    pid: string,
-    row: ItemRow,
-  ): Promise<{ after: ItemRow | null; reason: ReadReason | null }> => {
-    const signal = deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS);
-    const mime = UploadMime.safeParse(row.mime);
-    if (!mime.success) throw itemNotFound();
-    const bytes = readItemFile(root, row.file_path ?? "");
-    if (!bytes)
-      throw new ApiError(404, "file_missing", "The file of this item is missing.", "Upload the paper again.");
-    const before = parseExtract(row.extract_json);
-    const said = UploadDocType.safeParse(before?.docType);
-    const docType = said.success ? said.data : "other";
-    const out = await readUpload(
-      d.llm!,
-      { bytes, mime: mime.data, docType, pages: row.pages },
-      istDay(),
-      signal,
-    );
-    let after: ItemRow | null;
-    if (out.ok) {
-      after = items.update(pid, row.id, {
-        title: out.extract.title,
-        item_date: out.extract.date ?? row.item_date,
-        author: out.extract.author,
-        text: itemText(out.extract),
-        extract: out.extract,
-        extract_mode: "live",
-      });
-    } else {
-      const title = uploadTitle(docType, mime.data, "failed");
-      after = items.update(pid, row.id, {
-        title,
-        extract: { docType, title, date: row.item_date, facility: null, author: null, lines: [] },
-        extract_mode: "failed",
-      });
-    }
-    const result = out.ok
-      ? { mode: "live", lines: out.extract.lines.length }
-      : { mode: "failed", reason: out.reason };
-    d.repos.audit.add(
-      null,
-      "record_read",
-      { patientId: pid, itemId: row.id, ...result },
-      `account:${accountId}`,
-    );
-    log("info", "upload_read", result);
-    return { after, reason: out.ok ? null : out.reason };
-  };
-
-  /** A recording's extract with no lines (not summarised, or the summary failed): its title and place. */
-  const wordsOnly = (row: ItemRow, session: SessionRow, title: string): RecordExtract => ({
-    docType: "visit_recording",
-    title: title.slice(0, 120),
-    date: row.item_date,
-    facility: session.place?.slice(0, 120) ?? null,
-    author: null,
-    lines: [],
-  });
-
-  /**
-   * Her finished recording: summarised when the server can (`live`, or `failed` with its reason), else
-   * kept as words only (`none`, "not summarised"; the item shows "Browser mic" or "Cloud speech").
-   */
-  const summarise = async (
-    c: Context,
-    accountId: string,
-    pid: string,
-    row: ItemRow,
-    session: SessionRow,
-  ): Promise<{ after: ItemRow | null; reason: ReadReason | null }> => {
-    const title = (state: RecordingState) => recordingTitle(session.doctor, session.place, state);
-    if (!serverCanRead()) {
-      const t = title("not_summarised");
-      return {
-        after: items.update(pid, row.id, {
-          title: t,
-          extract: wordsOnly(row, session, t),
-          extract_mode: "none",
-        }),
-        reason: null,
-      };
-    }
-    const failed = (reason: ReadReason) => {
-      const t = title("summary_failed");
-      d.repos.audit.add(
-        null,
-        "recording_summary",
-        { patientId: pid, itemId: row.id, mode: "failed", reason },
-        `account:${accountId}`,
-      );
-      log("info", "recording_summary", { mode: "failed", reason });
-      return {
-        after: items.update(pid, row.id, {
-          title: t,
-          extract: wordsOnly(row, session, t),
-          extract_mode: "failed",
-        }),
-        reason,
-      };
-    };
-    try {
-      limits.ai(c);
-    } catch {
-      return failed("busy");
-    }
-    const lang = LangCode.safeParse(session.language);
-    const out = await summariseRecording(
-      d.llm!,
-      row.text ?? "",
-      {
-        language: lang.success ? lang.data : "en-IN",
-        title: title("summarised"),
-        date: row.item_date,
-        place: session.place,
-        today: istDay(),
-      },
-      deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS),
-    );
-    if (!out.ok) return failed(out.reason);
-    d.repos.audit.add(
-      null,
-      "recording_summary",
-      { patientId: pid, itemId: row.id, mode: "live", lines: out.extract.lines.length, dropped: out.dropped },
-      `account:${accountId}`,
-    );
-    log("info", "recording_summary", { mode: "live", lines: out.extract.lines.length, dropped: out.dropped });
-    return {
-      after: items.update(pid, row.id, {
-        title: title("summarised"),
-        extract: out.extract,
-        extract_mode: "live",
-      }),
-      reason: null,
-    };
-  };
-
   // R1.3, R1.5, R4.4: read her upload, or summarise her finished recording, again after a failure.
   r.post("/me/patients/:pid/items/:iid/read", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     const row = item(profile, c.req.param("iid"));
-    readGate(row);
+    reading.readGate(row);
     const lang = readerLang(c, d, accountId, profile);
     const session = items.session(row.id);
     if (row.kind === "recording" && session) {
-      const out = await summarise(c, accountId, profile.patientId, row, session);
+      const out = await reading.summarise(c, accountId, profile.patientId, row, session);
       return c.json({ item: view(out.after ?? row, lang), reason: out.reason });
     }
     limits.ai(c);
-    const out = await readFile(c, accountId, profile.patientId, row);
+    const out = await reading.readFile(c, accountId, profile.patientId, row);
     return c.json({ item: view(out.after ?? row, lang), reason: out.reason });
   });
 
@@ -522,19 +347,6 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     const session = items.session(row.id);
     if (row.kind !== "recording" || !session) throw itemNotFound();
     return { row, session };
-  };
-
-  /** A recording left open (a closed tab, a dead phone) ends: kept as words only, or gone if it has none. */
-  const closeStale = (pid: string, session: SessionRow): void => {
-    const row = items.get(pid, session.item_id);
-    if (!row) return;
-    if (session.line_count === 0 || !row.text?.trim()) {
-      items.remove(pid, row.id);
-      return;
-    }
-    items.finishRecording(session, null);
-    const t = recordingTitle(session.doctor, session.place, "not_summarised");
-    items.update(pid, row.id, { title: t, extract: wordsOnly(row, session, t), extract_mode: "none" });
   };
 
   // R4.1: the doctor's yes (her tap) and her own yes come first (C4); then the recording item opens.
@@ -550,7 +362,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
         "Ask the doctor first. Then she says yes, or taps Yes.",
       );
     const pid = profile.patientId;
-    for (const open of items.openSessions(pid)) closeStale(pid, open);
+    for (const open of items.openSessions(pid)) reading.closeStale(pid, open);
     const doctor = input.doctor || null;
     const place = input.place || null;
     const row = items.startRecording(
@@ -641,7 +453,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       return c.json({ item: null, discarded: true, reason: null });
     }
     items.finishRecording(session, durationSec);
-    const out = await summarise(c, accountId, pid, items.get(pid, row.id) ?? row, {
+    const out = await reading.summarise(c, accountId, pid, items.get(pid, row.id) ?? row, {
       ...session,
       status: "done",
     });
