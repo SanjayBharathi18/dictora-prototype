@@ -16,8 +16,8 @@ and `npm run format:check`.
   - Done when: unit tests prove the k-check boundary, every ladder step, hiding, pool-wide masking, banded
     counts, every exclusion, and that phrases use shown fields only.
   - Satisfies: R2.3, R3.1–R3.4, R4.1, R4.2
-- [ ] **T3 — Her features from her record**
-  - Files: `shared/similar/features.ts` (+ test), `server/similar/features.ts`.
+- [x] **T3 — Her features from her record**
+  - Files: `shared/similar/features.ts` (+ test), `server/similar/features.ts`, `server/similar.test.ts` (loader).
   - Done when: KL, HbA1c, BMI, ICD group, side and comorbidities are read with sources; medicines are never read;
     unknown stays unknown; doctors don't get hidden visits or items.
   - Satisfies: R1.1–R1.5, R2.1
@@ -59,3 +59,6 @@ and `npm run format:check`.
 - 2026-12-11: T2 done. Bands, weights and score; pool-wide k-check where every shown combination is shown for at
   least 5 cases (a rare case is never shown alone); similar cases picked, scored and explained from shown fields
   only; banded summary counts; phrase strings in 7 languages. 41 unit tests.
+- 2026-12-11: T3 done. Her features with sources from profile, confirmed notes and read record items (KL,
+  HbA1c, BMI, ICD group, side, diabetes, BP; negation and doubt; never medicines); the loader leaves out what
+  she hid for doctors. 13 tests.
