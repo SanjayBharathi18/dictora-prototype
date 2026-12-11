@@ -32,7 +32,7 @@ import {
  * items are passed in is the caller's choice: doctors never get hidden ones.
  */
 
-export type FeatureSource = {
+type FeatureSource = {
   kind: "profile" | "record";
   label: SourceLabel | null;
   /** The words of her record it was read from. */

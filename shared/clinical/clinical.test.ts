@@ -8,7 +8,7 @@ import { applyPatch, refreshFlags, toPatch } from "./stage-patch.ts";
 import { readBackText } from "./readback.ts";
 import { checkFaithful } from "./faithful.ts";
 import { blockingIssues } from "./gates.ts";
-import { groundList } from "./ground.ts";
+import { groundList } from "./verify.ts";
 import { templateInstructions } from "../i18n/instructions.ts";
 import { normalizeMobile, sendLink, shareMessage } from "./share-message.ts";
 

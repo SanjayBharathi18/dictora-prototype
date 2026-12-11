@@ -15,6 +15,3 @@ export type PanelInput = {
   audience: "doctor" | "patient";
   lang: LangCode;
 };
-
-/** What a panel returns before its change is built. */
-export const NOT_BUILT = { status: "not_built" } as const;

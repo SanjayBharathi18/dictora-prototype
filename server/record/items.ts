@@ -110,7 +110,7 @@ const ITEM_LABEL: Record<RecordItemKind, SourceKey> = {
   guest_note: "guest_note",
 };
 
-export const UPLOADS_DIR = "uploads";
+const UPLOADS_DIR = "uploads";
 
 const memRoots = new WeakMap<Db, string>();
 let memParent: string | null = null;
@@ -219,7 +219,7 @@ export function demoPaper(doc: DemoDoc, date: string, patient: PaperPatient, tod
 }
 
 /** Writes a demo item's paper; a failure is logged, never fatal (the file route makes it again). */
-export function writeDemoPaper(root: string, rel: string, svg: string): void {
+function writeDemoPaper(root: string, rel: string, svg: string): void {
   try {
     writeItemFile(root, rel, svg);
   } catch (err) {
@@ -380,14 +380,14 @@ const asMode = (v: string | null): ExtractMode | null => {
 };
 
 /** The ways a recording's words were heard, from `recording_session.stt` ("cloud,browser"). */
-export function sttList(stt: string): SttKind[] {
+function sttList(stt: string): SttKind[] {
   return stt.split(",").flatMap((x) => {
     const k = SttKind.safeParse(x.trim());
     return k.success ? [k.data] : [];
   });
 }
 
-export function recordingInfo(s: SessionRow): RecordingInfo {
+function recordingInfo(s: SessionRow): RecordingInfo {
   const lang = LangCode.safeParse(s.language);
   return {
     status: s.status,

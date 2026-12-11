@@ -19,10 +19,10 @@ export type CaptureMethod = z.infer<typeof CaptureMethod>;
 export const ReadMode = z.enum(["live", "rules", "demo", "none"]);
 export type ReadMode = z.infer<typeof ReadMode>;
 
-export const AnswerMethod = z.enum(["voice", "tap"]);
+const AnswerMethod = z.enum(["voice", "tap"]);
 
 /** The last 4 characters of a card number: never more (R2.1). */
-export const Last4 = z
+const Last4 = z
   .string()
   .trim()
   .toUpperCase()
@@ -133,7 +133,7 @@ export const LlmCoverWords = z.object({
 // ---- The answer (CoverResult): what the patient app and the doctor panel show.
 
 /** Where a line of the answer comes from: a fact, demo data, her record, a gap, advice, or a step. */
-export const LineKind = z.enum(["fact", "demo", "record", "unknown", "advice", "step"]);
+const LineKind = z.enum(["fact", "demo", "record", "unknown", "advice", "step"]);
 
 /** A visit or record item a line quotes, with its source label (C19). */
 export const RecordRef = z.object({
@@ -168,8 +168,8 @@ export const CoverAnswer = z.object({
 });
 export type CoverAnswer = z.infer<typeof CoverAnswer>;
 
-export const ChecklistId = z.enum(["card", "aadhaar", "referral", "doctor_note", "xray"]);
-export type ChecklistId = z.infer<typeof ChecklistId>;
+const ChecklistId = z.enum(["card", "aadhaar", "referral", "doctor_note", "xray"]);
+type ChecklistId = z.infer<typeof ChecklistId>;
 
 /** "Usually asked for": ticked only when her record has it (R4.4). */
 export const ChecklistItem = z.object({

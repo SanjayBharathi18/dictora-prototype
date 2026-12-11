@@ -204,7 +204,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
     setStatus(tp("talk.listening"));
     let micFailed = false;
     let failed = false;
-    let text: string | null = null;
+    let text: string | null;
     let english: string | null = null;
     try {
       if (ear === "cloud") {

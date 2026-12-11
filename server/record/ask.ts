@@ -23,14 +23,14 @@ export type AskInput = {
 export const ASK_MS = 8000;
 
 /** How many passages are retrieved, given to the model, and shown. */
-export const ASK_PASSAGES = 6;
+const ASK_PASSAGES = 6;
 
 /** The rules-mode lead-in: the passages are the answer (C7, C9). */
 export const RULES_LEAD_IN =
   "Rules mode: no AI answer. These passages from the record match the question, best first.";
 
 /** What the model returns (prompts/runtime/platform/ask.md): sentences, each citing passages by their S-id. */
-export const LlmAnswer = z.object({
+const LlmAnswer = z.object({
   unanswerable: z.boolean(),
   sentences: z
     .array(

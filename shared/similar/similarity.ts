@@ -34,7 +34,7 @@ export const KL_BANDS = ["0-2", "3-4"] as const;
 export type KlBand = (typeof KL_BANDS)[number];
 
 /** A side as shown: "one" is a right or left side after masking merged them. */
-export type ShownSide = Side | "one";
+type ShownSide = Side | "one";
 
 /** Her features, or a past case's exact ones. Null = not in the record (never read as "no"). */
 export type Features = {

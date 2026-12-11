@@ -18,7 +18,7 @@ import { topicForClass, topicIn, type TopicId } from "./topics.ts";
  */
 
 export type AskIntent = Exclude<Intent, "emergency">;
-export type IntentReason =
+type IntentReason =
   "change" | "permission" | "symptom" | "record" | "medicine" | "education" | "topic" | "none";
 
 export type IntentResult = {

@@ -15,7 +15,7 @@ export async function boot<T>(step: () => Promise<T>): Promise<T> {
   }
 }
 
-export function showBootError(err: unknown): void {
+function showBootError(err: unknown): void {
   const network =
     !(err instanceof ApiErr) || err.status === 0 || err.code === "bad_response" || err.status >= 500;
   const where = document.querySelector("main") ?? document.body;

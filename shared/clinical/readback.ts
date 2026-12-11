@@ -27,7 +27,7 @@ const TIMING_SPOKEN: Record<string, string> = {
 
 const SLOTS = ["morning", "afternoon", "night"];
 
-export function patternWords(pattern: string | null): string {
+function patternWords(pattern: string | null): string {
   if (!pattern) return "";
   const parts = pattern.split("-");
   if (parts.length === 4) return "four times a day";

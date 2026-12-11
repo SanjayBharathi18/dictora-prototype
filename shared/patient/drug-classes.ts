@@ -8,7 +8,7 @@ import { normalizeForRules, phraseRe } from "./phrases.ts";
  * find the visit a question is about. Pure functions.
  */
 
-export const DRUG_CLASS_IDS = [
+const DRUG_CLASS_IDS = [
   "blood_thinner",
   "pain",
   "bp",
@@ -566,9 +566,6 @@ export function classOf(name: string): DrugClassId | null {
   const hay = [name.toLowerCase(), ...namesIn(name)].join(" | ");
   return DRUG_CLASS_IDS.find((id) => CLASSES[id].members.some((m) => hay.includes(m))) ?? null;
 }
-
-export const classLabel = (id: DrugClassId): string => CLASSES[id].label;
-export const classMembers = (id: DrugClassId): readonly string[] => CLASSES[id].members;
 
 /** Does a prescription row (any of its names) match what she asked about, by name or by class? */
 export function rxMatches(

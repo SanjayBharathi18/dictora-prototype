@@ -7,7 +7,7 @@ import { log } from "./log.ts";
  * translation), text translation and text-to-speech. Server-only; the browser
  * talks to /api/speech/* and never sees the key. Contract: docs/integration.md.
  */
-export type Transcript = {
+type Transcript = {
   /** What was said, in the script of the language spoken. */
   text: string;
   /** English meaning of what was said (same as `text` when English was spoken). */

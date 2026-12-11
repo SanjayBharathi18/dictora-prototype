@@ -14,7 +14,7 @@ import type { Doctor, Hospital, Role } from "../../shared/schemas/platform.ts";
  *   scopeHospitalId the hospital a doctor-side route works in: the signed-in doctor's, else h-default
  */
 
-export function patientSession(c: Context, d: Deps): { accountId: string } | null {
+function patientSession(c: Context, d: Deps): { accountId: string } | null {
   const s = createSessions(d.db).get(sessionToken(c, "patient"), "patient");
   if (!s?.accountId || !createAccounts(d.db).get(s.accountId)) return null;
   return { accountId: s.accountId };

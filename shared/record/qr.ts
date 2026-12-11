@@ -18,7 +18,7 @@ export type QrMatrix = {
   modules: boolean[][];
 };
 
-export const QR_MAX_VERSION = 10;
+const QR_MAX_VERSION = 10;
 
 /** The format-information bits of each level. */
 const ECL_BITS: Record<QrEcl, number> = { L: 1, M: 0, Q: 3, H: 2 };
@@ -325,7 +325,7 @@ function applyMask(g: Grid, mask: number): void {
 }
 
 /** The standard penalty: runs of 5+, 2×2 blocks, finder-like 1:1:3:1:1 runs, and the dark share. */
-export function penalty(g: { size: number; get: (r: number, c: number) => number }): number {
+function penalty(g: { size: number; get: (r: number, c: number) => number }): number {
   const { size } = g;
   let points = 0;
   for (let i = 0; i < size; i++) {

@@ -19,8 +19,8 @@ import { labelDate } from "./provenance.ts";
 
 export type DraftSentence = { text: string; citations: { chunkId: string; quote: string }[] };
 export type Draft = { unanswerable: boolean; sentences: DraftSentence[] };
-export type VerifiedSentence = { text: string; citations: Citation[] };
-export type DropReason = "uncited" | "number" | "drug";
+type VerifiedSentence = { text: string; citations: Citation[] };
+type DropReason = "uncited" | "number" | "drug";
 export type Verification = {
   sentences: VerifiedSentence[];
   dropped: { text: string; why: DropReason }[];
@@ -31,7 +31,7 @@ export type Verification = {
 };
 
 /** Drugs a model may name that the formulary doesn't hold (CH-16's discharge, the usual suspects). */
-export const EXTRA_DRUGS: readonly string[] = [
+const EXTRA_DRUGS: readonly string[] = [
   "apixaban",
   "rivaroxaban",
   "dabigatran",
@@ -70,7 +70,7 @@ export const EXTRA_DRUGS: readonly string[] = [
   "famotidine",
 ];
 
-export function toCitation(chunk: Chunk, quote: string): Citation {
+function toCitation(chunk: Chunk, quote: string): Citation {
   return {
     chunkId: chunk.id,
     sourceKey: chunk.sourceKey,

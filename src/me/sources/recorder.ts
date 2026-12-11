@@ -18,8 +18,8 @@ export type QueueState = { pending: number; sent: number; failing: boolean; clos
 /** One utterance is at most 2,000 characters (`SpokenLine`): a longer one is cut, never refused. */
 export const MAX_LINE_CHARS = 2000;
 /** A batch stays well under the server's 64 KB body limit. */
-export const MAX_BATCH_BYTES = 24_000;
-export const MAX_BATCH_LINES = 50;
+const MAX_BATCH_BYTES = 24_000;
+const MAX_BATCH_LINES = 50;
 
 const bytes = (x: unknown) => new TextEncoder().encode(JSON.stringify(x)).length;
 

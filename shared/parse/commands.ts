@@ -85,7 +85,7 @@ const TABLE: [RegExp, CommandIntent][] = [
   [/^(start next|next patient|start next patient)$/i, { intent: "start_next" }],
 ];
 
-export function normalizeUtterance(text: string): string {
+function normalizeUtterance(text: string): string {
   return text
     .toLowerCase()
     .replace(/[.,!?;:"'।]+/g, " ")
@@ -111,10 +111,6 @@ export function parseYesNo(text: string): "yes" | "no" | "repeat" | null {
   if (hasYes) return "yes";
   if (content.length === 0) return "yes";
   return null;
-}
-
-export function hasWakeWord(text: string): boolean {
-  return WAKE_RE.test(text);
 }
 
 export function parseCommand(text: string, context: CommandContext): CommandIntent | null {

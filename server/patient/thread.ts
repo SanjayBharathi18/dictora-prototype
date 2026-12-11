@@ -91,7 +91,7 @@ function json(text: string): unknown {
   }
 }
 
-export function parseSources(text: string): ThreadSource[] {
+function parseSources(text: string): ThreadSource[] {
   const raw = json(text);
   if (!Array.isArray(raw)) return [];
   return raw.flatMap((s) => {
@@ -110,7 +110,7 @@ const orNull = <T>(schema: z.ZodType<T>, v: unknown): T | null => {
   return r.success ? r.data : null;
 };
 
-export function toMessage(r: ThreadRow): ThreadMessage {
+function toMessage(r: ThreadRow): ThreadMessage {
   const meta = parseMeta(r.meta_json);
   return {
     id: r.id,
@@ -218,5 +218,3 @@ export function createThread(db: Db) {
   };
   return thread;
 }
-
-export type Thread = ReturnType<typeof createThread>;

@@ -50,7 +50,7 @@ export type RecordItem = {
   demo: boolean;
 };
 
-export type RecordPatient = {
+type RecordPatient = {
   id: string;
   name: string;
   ageYears: number | null;
@@ -101,11 +101,6 @@ export function itemLabel(it: RecordItem, lang: LangCode = "en-IN") {
 /** An item's date for ordering: its own, else the day it was added. */
 export const itemDay = (i: Pick<RecordItem, "date" | "createdAt">): string =>
   i.date ?? i.createdAt.slice(0, 10);
-
-/** What the doctor said in a visit, as said: each transcript line by the doctor, in time order. */
-export function doctorLines(v: RecordVisit): TranscriptLine[] {
-  return v.transcript.filter((l) => l.speaker === "doctor");
-}
 
 /** A transcript line as one English sentence, with the original words when they differ. */
 export function lineText(l: TranscriptLine): string {

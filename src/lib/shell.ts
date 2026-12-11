@@ -65,7 +65,7 @@ export function useBrowserMic(cfg: AppConfig): void {
     ?.replaceWith(modeBadges(cfg, "Cloud speech is unavailable right now: the browser's speech recognition"));
 }
 
-export function modeBadges(
+function modeBadges(
   cfg: AppConfig,
   browserMicTitle = "No speech key: the browser's speech recognition",
 ): HTMLElement {

@@ -28,7 +28,7 @@ import { isChild, loadRecord, type Audience, type Planned } from "./features.ts"
  */
 
 /** The notice she answers; a new version asks again. */
-export const NOTICE_VERSION = 1;
+const NOTICE_VERSION = 1;
 
 export type SimilarInput = {
   patientId: string;

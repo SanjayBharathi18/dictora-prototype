@@ -78,7 +78,7 @@ export const SttKind = z.enum(["cloud", "browser", "typed"]);
 export type SttKind = z.infer<typeof SttKind>;
 
 /** Before the microphone opens (C4): the doctor's yes (her tap) and her own yes, by voice or tap. */
-export const RecordingConsent = z.object({
+const RecordingConsent = z.object({
   doctorAgreed: z.boolean(),
   given: z.boolean(),
   method: z.enum(["voice", "tap"]),
@@ -86,7 +86,7 @@ export const RecordingConsent = z.object({
   transcript: z.string().max(500).nullable(),
   language: LangCode,
 });
-export type RecordingConsent = z.infer<typeof RecordingConsent>;
+type RecordingConsent = z.infer<typeof RecordingConsent>;
 
 /** `POST /api/me/patients/:pid/recordings`: consent, then the recording item is opened. */
 export const RecordingStart = z.object({
@@ -137,7 +137,7 @@ export const RecordingInfo = z.object({
 export type RecordingInfo = z.infer<typeof RecordingInfo>;
 
 /** The file of an item, served through `requireAccess`. */
-export const ItemFile = z.object({ mime: z.string(), pages: z.number().nullable(), url: z.string() });
+const ItemFile = z.object({ mime: z.string(), pages: z.number().nullable(), url: z.string() });
 
 /** One record item as the patient app shows it (`GET /api/me/patients/:pid/items/:iid`). */
 export const ItemView = z.object({

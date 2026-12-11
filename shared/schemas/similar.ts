@@ -9,21 +9,21 @@ import { AGE_BANDS, BMI_BANDS, HBA1C_BANDS, KL_BANDS, SEXES, WIDE_AGE_BANDS } fr
  * (`similarPanel`) return. Codes and phrase keys only: each view renders them in its own language.
  */
 
-export const ProcedureCode = z.enum(["tkr", "thr"]);
+const ProcedureCode = z.enum(["tkr", "thr"]);
 
 /** The fixed intervals after surgery [P5.3]. */
 export const Interval = z.enum(["2w", "6w", "3m", "1y"]);
 export type Interval = z.infer<typeof Interval>;
 
 /** The standard scale (p5-privacy-law.md §1: a standard scale at fixed intervals, no narrative). */
-export const Walking = z.enum(["walker", "stick", "unaided"]);
-export type Walking = z.infer<typeof Walking>;
-export const Pain = z.enum(["severe", "moderate", "mild", "none"]);
-export type Pain = z.infer<typeof Pain>;
-export const Stairs = z.enum(["unable", "with_help", "independent"]);
-export type Stairs = z.infer<typeof Stairs>;
-export const Daily = z.enum(["needs_help", "some_help", "independent"]);
-export type Daily = z.infer<typeof Daily>;
+const Walking = z.enum(["walker", "stick", "unaided"]);
+type Walking = z.infer<typeof Walking>;
+const Pain = z.enum(["severe", "moderate", "mild", "none"]);
+type Pain = z.infer<typeof Pain>;
+const Stairs = z.enum(["unable", "with_help", "independent"]);
+type Stairs = z.infer<typeof Stairs>;
+const Daily = z.enum(["needs_help", "some_help", "independent"]);
+type Daily = z.infer<typeof Daily>;
 
 export const ProgressPoint = z.object({
   at: Interval,
@@ -96,7 +96,7 @@ export type Since = z.infer<typeof Since>;
 const KlShown = z.union([KlGrade, z.enum(KL_BANDS)]);
 
 /** A past case's fields as shown: generalised or not shown (null) by masking. */
-export const ShownFeaturesSchema = z.object({
+const ShownFeaturesSchema = z.object({
   ageBand: z.union([z.enum(AGE_BANDS), z.enum(WIDE_AGE_BANDS)]).nullable(),
   sex: z.enum(SEXES).nullable(),
   dxGroup: z.string().nullable(),
@@ -122,7 +122,7 @@ export const ShownCase = z.object({
 });
 export type ShownCase = z.infer<typeof ShownCase>;
 
-export const FeatureKey = z.enum([
+const FeatureKey = z.enum([
   "ageBand",
   "sex",
   "dxGroup",
@@ -151,7 +151,7 @@ export const FeatureRow = z.object({
 });
 export type FeatureRow = z.infer<typeof FeatureRow>;
 
-export const P5Status = z.enum([
+const P5Status = z.enum([
   "ok",
   "notice_required",
   "notice_pending",
@@ -161,7 +161,7 @@ export const P5Status = z.enum([
   "too_few",
   "excluded",
 ]);
-export type P5Status = z.infer<typeof P5Status>;
+type P5Status = z.infer<typeof P5Status>;
 
 export const SimilarResult = z.object({
   status: P5Status,

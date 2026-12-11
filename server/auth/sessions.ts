@@ -10,10 +10,10 @@ import type { Db } from "../db/connection.ts";
  */
 export type SessionKind = "patient" | "doctor";
 
-export const SESSION_COOKIE: Record<SessionKind, string> = { patient: "dx_pat", doctor: "dx_doc" };
+const SESSION_COOKIE: Record<SessionKind, string> = { patient: "dx_pat", doctor: "dx_doc" };
 
 /** Patients stay signed in for 30 days; a demo doctor for 12 hours. */
-export const SESSION_TTL_MS: Record<SessionKind, number> = {
+const SESSION_TTL_MS: Record<SessionKind, number> = {
   patient: 30 * 86_400_000,
   doctor: 12 * 3_600_000,
 };
@@ -70,8 +70,6 @@ export function createSessions(db: Db, now: () => number = Date.now) {
     },
   };
 }
-
-export type Sessions = ReturnType<typeof createSessions>;
 
 export function sessionToken(c: Context, kind: SessionKind): string | undefined {
   return getCookie(c, SESSION_COOKIE[kind]);

@@ -283,7 +283,7 @@ export function demoExtract(doc: DemoDoc, today: string): RecordExtract {
 // ------------------------------------------------------------------ rendering
 
 /** The day the committed renderings in `src/public/demo-docs/<key>.svg` show: the finale. */
-export const SAMPLE_DAY = "2026-12-13";
+const SAMPLE_DAY = "2026-12-13";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 

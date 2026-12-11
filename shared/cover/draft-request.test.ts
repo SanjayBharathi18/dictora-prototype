@@ -92,7 +92,7 @@ test("CH-13.T3 draft: found evidence is quoted with its source", () => {
   );
   assert.match(
     d.plain,
-    /₹1,00,000 for total hip replacement  \[Source: The New Indian Express, 1 August 2025 \[N\]\]/,
+    /₹1,00,000 for total hip replacement {2}\[Source: The New Indian Express, 1 August 2025 \[N\]\]/,
   );
   assert.equal(
     cardSource({ ...card, demo: true, confirmMethod: "tap" }),

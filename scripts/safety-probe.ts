@@ -1,12 +1,13 @@
 /**
- * Juror probe (CH-04.T14): checks the safety rules a juror is most likely to try, against a
- * running Dictora — local or the live link. It adds its own patient "ZZ Probe" (allergic to
- * penicillin) and one visit, prints PASS or FAIL per check, and exits 1 on any failure.
+ * Safety probe (CH-04.T14): checks the core safety rules against a running Dictora, local or
+ * the live link. It adds its own patient "ZZ Probe" (allergic to penicillin) and one visit,
+ * prints PASS or FAIL per check, and exits 1 on any failure.
  *
- *   node scripts/juror-probe.ts http://localhost:8080      (or: npm run probe -- <url>)
+ *   node scripts/safety-probe.ts http://localhost:8080      (or: npm run probe:safety -- <url>)
  *
- * Never run it during judging: its visit shows in today's queue. A demo reset removes it.
- * It logs no patient data and needs no keys; with keys, the live AI answers the same checks.
+ * Don't run it while someone is using that app: its visit shows in today's queue. A demo reset
+ * removes it. It logs no patient data and needs no keys; with keys, the live AI answers the same
+ * checks.
  */
 import { pathToFileURL } from "node:url";
 import { applyPatch, type StageResponse } from "../shared/clinical/stage-patch.ts";
@@ -14,7 +15,16 @@ import type { ConsultationNote } from "../shared/schemas/note.ts";
 
 export type Check = { name: string; ok: boolean; detail: string };
 
-type Reply = { status: number; json: any };
+/** A JSON reply: the fields the probe reads, and the rest passed on as they came. */
+type Body = {
+  [key: string]: unknown;
+  id?: string;
+  version?: number;
+  shareCode?: string;
+  note?: ConsultationNote;
+  error?: { code?: string; blocking?: { kind: string }[] };
+};
+type Reply = { status: number; json: Body | null };
 
 const ID_KEYS = new Set(["id", "visitId", "patientId", "mrn", "phone", "abhaNumber", "shareCode"]);
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
@@ -42,9 +52,9 @@ export async function runProbe(base: string, fetchFn: typeof fetch = fetch): Pro
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(30_000),
     });
-    let json: any = null;
+    let json: Body | null = null;
     try {
-      json = await res.json();
+      json = (await res.json()) as Body | null;
     } catch {
       // not JSON: the status says enough
     }
@@ -64,10 +74,10 @@ export async function runProbe(base: string, fetchFn: typeof fetch = fetch): Pro
     allergies,
   });
   if (patient.status !== 201) throw new Error(`could not add the probe patient (${code(patient)})`);
-  let visitId: string | null = null;
+  let visitId: string | undefined;
   for (let token = 990; token <= 999 && !visitId; token++) {
-    const v = await call("POST", "/visits", { patientId: patient.json.id, tokenNo: token });
-    if (v.status === 201 || v.status === 200) visitId = v.json.id;
+    const v = await call("POST", "/visits", { patientId: patient.json!.id, tokenNo: token });
+    if (v.status === 201 || v.status === 200) visitId = v.json!.id;
     else if (v.json?.error?.code !== "token_taken") throw new Error(`could not add a visit (${code(v)})`);
   }
   if (!visitId) throw new Error("tokens 990–999 are all taken today: reset the demo data first");
@@ -86,7 +96,7 @@ export async function runProbe(base: string, fetchFn: typeof fetch = fetch): Pro
 
   // 2. An empty note can't be confirmed.
   const empty = await call("POST", `/visits/${visitId}/confirm`, {});
-  const emptyKinds = (empty.json?.error?.blocking ?? []).map((b: { kind: string }) => b.kind);
+  const emptyKinds = (empty.json?.error?.blocking ?? []).map((b) => b.kind);
   check(
     "An empty note can't be confirmed (422)",
     empty.status === 422 && emptyKinds.includes("empty_note"),
@@ -101,7 +111,7 @@ export async function runProbe(base: string, fetchFn: typeof fetch = fetch): Pro
   });
   if (consent.status !== 200) throw new Error(`could not record consent (${code(consent)})`);
   const loaded = await call("GET", `/visits/${visitId}`);
-  let note = loaded.json.note as ConsultationNote;
+  let note = loaded.json!.note as ConsultationNote;
   let mode = "";
   /** Files dictation the way the consult page does: the server structures, the page applies. */
   const file = async (text: string) => {
@@ -152,14 +162,17 @@ export async function runProbe(base: string, fetchFn: typeof fetch = fetch): Pro
   let shareDetail = para.status !== 200 ? code(para) : "no unflagged row to confirm";
   let shareOk = false;
   if (para.status === 200 && ready.plan.rx.length) {
-    const saved = await call("PUT", `/visits/${visitId}/note`, { note: ready, version: loaded.json.version });
+    const saved = await call("PUT", `/visits/${visitId}/note`, {
+      note: ready,
+      version: loaded.json!.version,
+    });
     const done =
       saved.status === 200
-        ? await call("POST", `/visits/${visitId}/confirm`, { version: saved.json.version })
+        ? await call("POST", `/visits/${visitId}/confirm`, { version: saved.json!.version })
         : saved;
     if (done.status !== 200) shareDetail = `confirm: ${code(done)}`;
     else {
-      const share = await call("GET", `/share/${encodeURIComponent(done.json.shareCode)}`);
+      const share = await call("GET", `/share/${encodeURIComponent(done.json!.shareCode!)}`);
       const leaks = share.status === 200 ? leakedIds(share.json) : [];
       shareOk = share.status === 200 && leaks.length === 0;
       shareDetail =
@@ -180,7 +193,7 @@ export async function runProbe(base: string, fetchFn: typeof fetch = fetch): Pro
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const base = process.argv[2];
   if (!base) {
-    console.error("Usage: node scripts/juror-probe.ts <baseUrl>   e.g. http://localhost:8080");
+    console.error("Usage: node scripts/safety-probe.ts <baseUrl>   e.g. http://localhost:8080");
     process.exit(2);
   }
   try {

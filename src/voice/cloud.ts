@@ -281,7 +281,7 @@ function downsample(input: Float32Array, from: number, to: number): Float32Array
   return out;
 }
 
-export function encodeWav(pcm: Float32Array, rate: number): Blob {
+function encodeWav(pcm: Float32Array, rate: number): Blob {
   const buf = new ArrayBuffer(44 + pcm.length * 2);
   const v = new DataView(buf);
   const str = (o: number, s: string) => [...s].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));

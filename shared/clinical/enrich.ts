@@ -76,9 +76,7 @@ export function normalizeRx(raw: LlmRx): Omit<
   };
 }
 
-export function requiredFields(
-  rx: Pick<RxItem, "frequency" | "form">,
-): ("dose" | "frequency" | "duration")[] {
+function requiredFields(rx: Pick<RxItem, "frequency" | "form">): ("dose" | "frequency" | "duration")[] {
   if (rx.frequency === "SOS" || rx.frequency === "STAT") return ["dose", "frequency"];
   if (rx.form && TOPICAL.has(rx.form)) return ["frequency", "duration"];
   return ["dose", "frequency", "duration"];

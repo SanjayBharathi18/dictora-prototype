@@ -28,7 +28,7 @@ import {
 export const K = 5;
 
 /** Cases newer than this are left out ("leave out cases less than 6–12 months old"). */
-export const MIN_MONTHS = 6;
+const MIN_MONTHS = 6;
 
 /** A past case as stored in `outcome_case`, parsed. It has no name, date, doctor or free text at all. */
 export type OutcomeCase = {
@@ -58,7 +58,7 @@ export type OutcomeCase = {
  * ICD-10 3-character groups whose cases are never shown (p5-privacy-law.md §1: HIV Act s.8, Mental
  * Healthcare Act s.23, MTP Act s.5A, and good practice for the rest).
  */
-export const SENSITIVE_GROUPS: readonly (readonly [string, string])[] = [
+const SENSITIVE_GROUPS: readonly (readonly [string, string])[] = [
   ["A50", "A64"], // infections passed on sexually
   ["B20", "B24"], // HIV disease
   ["F01", "F99"], // mental illness, substance use, gender identity
@@ -110,7 +110,7 @@ export const LADDER = [
   "coarsen_time",
   "drop_comorbidities",
 ] as const;
-export type Level = (typeof LADDER)[number];
+type Level = (typeof LADDER)[number];
 
 /** What a case shows at one ladder level, time bucket included. */
 export type ShownQi = ShownFeatures & { since: Since };

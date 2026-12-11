@@ -67,7 +67,7 @@ const decode = (s: string) =>
   );
 
 /** MedlinePlus summary HTML → plain lines ("- " for list items), cut at a sentence end near 1200 characters. */
-export function plainSummary(html: string): string {
+function plainSummary(html: string): string {
   const text = decode(
     decode(html)
       .replace(/<li[^>]*>/gi, "\n- ")

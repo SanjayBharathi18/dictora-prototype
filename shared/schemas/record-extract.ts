@@ -33,14 +33,14 @@ export const ExtractLineKind = z.enum([
 ]);
 export type ExtractLineKind = z.infer<typeof ExtractLineKind>;
 
-export const ExtractMedicine = z.object({
+const ExtractMedicine = z.object({
   name: z.string().min(1).max(80),
   strength: z.string().max(40).nullable(),
   dose: z.string().max(40).nullable(),
   frequency: z.string().max(40).nullable(),
   duration: z.string().max(40).nullable(),
 });
-export type ExtractMedicine = z.infer<typeof ExtractMedicine>;
+type ExtractMedicine = z.infer<typeof ExtractMedicine>;
 
 export const ExtractLine = z.object({
   /** Unique within the item: "l1", "l2", … Chunk ids are built from it. */

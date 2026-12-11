@@ -100,11 +100,11 @@ export const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 export const ACCESS_ID_RE = /^[A-Za-z0-9_-]{32}$/;
 
 /** A guest (not signed in to Dictora) says who they are; shown to her as typed (B4). */
-export const GuestClaimer = z.object({
+const GuestClaimer = z.object({
   name: z.string().trim().min(2).max(80),
   hospital: z.string().trim().min(2).max(120),
 });
-export type GuestClaimer = z.infer<typeof GuestClaimer>;
+type GuestClaimer = z.infer<typeof GuestClaimer>;
 
 /**
  * `POST /api/record-access/claim`: the QR token (from `/record/?t=`) or the code she reads out. A code that
@@ -125,14 +125,14 @@ export const ClaimResult = z.object({ accessId: z.string(), status: ShareStatus 
 export type ClaimResult = z.infer<typeof ClaimResult>;
 
 /** Her basics, shown to the doctor once she has said yes. */
-export const SharedPatient = z.object({
+const SharedPatient = z.object({
   id: z.string(),
   name: z.string(),
   ageYears: z.number().nullable(),
   sex: z.enum(["M", "F", "O"]).nullable(),
   language: LangCode,
 });
-export type SharedPatient = z.infer<typeof SharedPatient>;
+type SharedPatient = z.infer<typeof SharedPatient>;
 
 /** `GET /api/record-access/:accessId/status`: where the share stands, for the doctor's page. */
 export const AccessStatus = z.object({
@@ -226,8 +226,8 @@ export const BriefLine = BriefSource.extend({
 });
 export type BriefLine = z.infer<typeof BriefLine>;
 
-export const LoopKind = z.enum(["test", "referral", "follow_up", "stopped", "watch"]);
-export type LoopKind = z.infer<typeof LoopKind>;
+const LoopKind = z.enum(["test", "referral", "follow_up", "stopped", "watch"]);
+type LoopKind = z.infer<typeof LoopKind>;
 
 /** What an earlier visit left open (R4.1): never the AI's own ideas (C1). */
 export const OpenLoop = BriefLine.extend({

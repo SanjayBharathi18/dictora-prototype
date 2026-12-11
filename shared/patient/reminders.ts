@@ -33,7 +33,7 @@ export type CheckinLite = {
   createdAt: string;
 };
 
-export const DUE_WINDOW_MS = 60 * 60_000;
+const DUE_WINDOW_MS = 60 * 60_000;
 const DEFAULT_COURSE_DAYS = 30;
 const DAY_MS = 86_400_000;
 

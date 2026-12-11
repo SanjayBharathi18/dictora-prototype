@@ -107,7 +107,7 @@ export function createAskYesNo(cfg: AppConfig) {
         let micFailed = false;
         let serviceFailed = false;
         show("listening", t("me.yesno.listening"));
-        let heard: string | null = null;
+        let heard: string | null;
         let english: string | null = null;
         if (how === "cloud") {
           const r = await listenOnceCloud(lang, LISTEN_MS, {

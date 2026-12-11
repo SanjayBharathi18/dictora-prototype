@@ -20,7 +20,7 @@ import {
  * see (`loadRecord`), so a doctor's chunks never hold a hidden entry.
  */
 
-export type ChunkKind =
+type ChunkKind =
   | "complaint"
   | "diagnosis"
   | "vitals"

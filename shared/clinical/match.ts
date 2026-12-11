@@ -1,7 +1,7 @@
 import { FORMULARY, LASA_PAIRS, type FormularyEntry } from "./formulary.ts";
 import { normalizeNumbers } from "../parse/numbers.ts";
 
-export function normalizeName(text: string): string {
+function normalizeName(text: string): string {
   return text
     .toLowerCase()
     .replace(/[^a-z0-9+ ]+/g, " ")

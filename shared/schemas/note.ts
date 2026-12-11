@@ -3,7 +3,7 @@ import { z } from "zod";
 export const Provenance = z.enum(["ai", "rules", "scripted", "intake", "doctor"]);
 export type Provenance = z.infer<typeof Provenance>;
 
-export const FlagKind = z.enum([
+const FlagKind = z.enum([
   "missing_field",
   "sound_alike",
   "not_in_formulary",
@@ -12,7 +12,7 @@ export const FlagKind = z.enum([
   "duplicate",
   "untranslated",
 ]);
-export type FlagKind = z.infer<typeof FlagKind>;
+type FlagKind = z.infer<typeof FlagKind>;
 
 export const Flag = z.object({
   kind: FlagKind,
@@ -246,7 +246,7 @@ export const ConsultationNote = z.object({
 });
 export type ConsultationNote = z.infer<typeof ConsultationNote>;
 
-export function emptyVitals(): Vitals {
+function emptyVitals(): Vitals {
   return {
     bpSystolic: null,
     bpDiastolic: null,

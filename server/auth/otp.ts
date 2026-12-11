@@ -53,5 +53,3 @@ export function createOtp(db: Db, now: () => number = Date.now, secret: Buffer =
     },
   };
 }
-
-export type Otp = ReturnType<typeof createOtp>;

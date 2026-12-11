@@ -513,5 +513,3 @@ export function createAssistant(d: Deps, opts: { askRecord?: typeof askRecord } 
   };
   return assistant;
 }
-
-export type Assistant = ReturnType<typeof createAssistant>;
