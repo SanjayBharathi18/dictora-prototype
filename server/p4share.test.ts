@@ -17,7 +17,7 @@ import { askRecord, RULES_LEAD_IN } from "./record/ask.ts";
 import { labelDate } from "../shared/record/provenance.ts";
 import { panelInput, procedureOf } from "./record/panels.ts";
 import { demoRecord } from "../shared/record/demo-record.ts";
-import { todayIst } from "./db/repos.ts";
+import { istDay } from "../shared/time/days.ts";
 
 /** CH-10: sharing her record, the doctor's side and the brief, through the API. */
 
@@ -1060,7 +1060,7 @@ test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", as
   assert.equal(row.created_by, `share:${sid}`);
   assert.equal(row.demo, 0);
   assert.equal(row.hidden, 0);
-  assert.equal(row.item_date, todayIst());
+  assert.equal(row.item_date, istDay());
 
   // It is in her own record, with its label, and in what the doctor sees.
   const mine = await her.call("GET", "/api/me/patients/p-meenakshi/record");
@@ -1075,7 +1075,7 @@ test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", as
 
   // Her log names it.
   const views = (await her.call("GET", `${shares()}/${sid}/views`)).json.views;
-  assert.ok(views.some((v: any) => v.what === "note" && v.date === todayIst()));
+  assert.ok(views.some((v: any) => v.what === "note" && v.date === istDay()));
 
   assert.equal((await guest.call("POST", `${access}/notes`, { text: " " })).status, 400);
   assert.equal((await guest.call("POST", `${access}/notes`, { text: "x".repeat(4001) })).status, 400);
@@ -1102,7 +1102,7 @@ test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 50
   assert.equal(v.patientId, MEENAKSHI.pid);
   assert.equal(v.hospitalId, "h-banyan");
   assert.equal(v.doctorId, "d-vikram");
-  assert.equal(v.visitDate, todayIst());
+  assert.equal(v.visitDate, istDay());
   assert.equal(v.status, "waiting");
 
   // The same day, the same open visit.

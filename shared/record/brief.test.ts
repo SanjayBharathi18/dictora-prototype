@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildBrief, durationDays, problemWords, sameProblem } from "./brief.ts";
-import { addDays, demoRecord, hba1cReport } from "./demo-record.ts";
+import { demoRecord, hba1cReport } from "./demo-record.ts";
+import { addDays } from "../time/days.ts";
 import { extractLine } from "../schemas/record-extract.ts";
 import type { BriefLine } from "../schemas/record.ts";
 

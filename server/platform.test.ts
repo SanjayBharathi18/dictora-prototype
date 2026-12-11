@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
 import { FEATURE_MIGRATIONS, openDb } from "./db/connection.ts";
-import { createRepos, nowIso, todayIst } from "./db/repos.ts";
+import { createRepos, nowIso } from "./db/repos.ts";
+import { istDay } from "../shared/time/days.ts";
 import { FEATURE_SEEDS, seedFeatures, seedIfEmpty } from "./db/seed.ts";
 import { createLimits } from "./guard.ts";
 import { DICTIONARIES } from "../shared/i18n/t.ts";
@@ -641,7 +642,7 @@ test("CH-09 today: doses from her confirmed prescriptions at the demo clock's ti
   const b = s.browser();
   const me = await signIn(b, IRFAN_PHONE);
   const pid = me.json.profiles[0].patientId as string;
-  const day = todayIst();
+  const day = istDay();
   const at = `${day}T20:10:00+05:30`;
   const t = await b.call("GET", `/api/me/patients/${pid}/today?now=${encodeURIComponent(at)}`);
   assert.equal(t.status, 200);

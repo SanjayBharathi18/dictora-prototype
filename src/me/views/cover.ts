@@ -8,13 +8,13 @@ import {
   cleanLast4,
   confirmPrompt,
   coverQuery,
-  istDate,
   LAST4_RE,
   procedureChoice,
   SCHEMES,
   type CardDraft,
 } from "../../../shared/cover/page.ts";
 import { dateText } from "../../../shared/cover/format.ts";
+import { istDay } from "../../../shared/time/days.ts";
 import type {
   CardInput,
   ChecklistItem,
@@ -467,7 +467,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
         byText(c),
         " · ",
         tr(c.confirmMethod === "voice" ? "p3.card.confirmedVoice" : "p3.card.confirmedTap", {
-          date: dateText(istDate(c.confirmedAt), lang),
+          date: dateText(istDay(c.confirmedAt), lang),
         }),
       ),
       h(

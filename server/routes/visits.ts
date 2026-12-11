@@ -13,7 +13,8 @@ import {
 } from "../../shared/schemas/api.ts";
 import { ApiError, body, deadline, notFound, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
-import { nowIso, todayIst } from "../db/repos.ts";
+import { nowIso } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { runStage } from "../ai/stage-runner.ts";
 import { visitInstructions } from "../platform/record.ts";
 import { blockingIssues } from "../../shared/clinical/gates.ts";
@@ -60,7 +61,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     // No ?date= → every day's visits (newest day first); `date` in the reply is then today.
     // Stats are always for one day: today, or the day asked for (BUG-089).
     // Only the visits of the signed-in doctor's hospital; with no doctor, the default one (CH-09.R1.4).
-    const today = todayIst();
+    const today = istDay();
     d.repos.visits.sweepNoShows(today);
     const hospitalId = scopeHospitalId(c, d);
     const date = c.req.query("date") || undefined;
@@ -80,7 +81,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const input = await body(c, CreateVisitInput);
     const { patientId } = input;
     if (!d.repos.patients.get(patientId)) throw notFound("Patient");
-    const today = todayIst();
+    const today = istDay();
     // The visit is the signed-in doctor's, at their hospital; with no doctor, the default ones (CH-09.R1.4).
     const signed = doctorSession(c, d);
     const at = {
@@ -323,7 +324,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
   });
 
   r.get("/pharmacy", (c) => {
-    const date = c.req.query("date") || todayIst(); // "?date=" is today too (BUG-081 a)
+    const date = c.req.query("date") || istDay(); // "?date=" is today too (BUG-081 a)
     const rows = d.repos.visits
       .listByDate(date, undefined, scopeHospitalId(c, d))
       .filter((q) => q.visit.status === "done")
@@ -345,7 +346,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
   });
 
   r.get("/nursing", (c) => {
-    const date = c.req.query("date") || todayIst(); // "?date=" is today too (BUG-081 a)
+    const date = c.req.query("date") || istDay(); // "?date=" is today too (BUG-081 a)
     const q = NursingQuery.safeParse({ status: c.req.query("status") });
     if (!q.success)
       throw new ApiError(400, "invalid_query", "Unknown task status.", "Use status=pending or status=done.");

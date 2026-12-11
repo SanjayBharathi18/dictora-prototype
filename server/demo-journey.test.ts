@@ -9,6 +9,7 @@ import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { createThread } from "./patient/thread.ts";
 import { emptyNote } from "../shared/schemas/note.ts";
+import { istDay } from "../shared/time/days.ts";
 import { FORMULARY_BY_ID } from "../shared/clinical/formulary.ts";
 import { plannedProcedures } from "../shared/record/procedures.ts";
 import { BANYAN_TREE, MEENAKSHI, VIKRAM } from "../shared/demo/meenakshi.ts";
@@ -24,8 +25,6 @@ import {
   TIME_SKIP_LABEL,
 } from "../shared/demo/knee-journey.ts";
 
-const IST_MS = 5.5 * 3600_000;
-const istDay = (iso: string) => new Date(Date.parse(iso) + IST_MS).toISOString().slice(0, 10);
 const STEP = "/api/demo/journey/after-surgery";
 
 function setup(env: Record<string, string> = {}, opts: { seed?: boolean } = {}) {

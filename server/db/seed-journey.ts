@@ -6,6 +6,7 @@ import { refreshFlags } from "../../shared/clinical/stage-patch.ts";
 import { ConsultationNote } from "../../shared/schemas/note.ts";
 import type { Visit } from "../../shared/schemas/api.ts";
 import { plannedProcedures } from "../../shared/record/procedures.ts";
+import { daysBetween } from "../../shared/time/days.ts";
 import { BANYAN_TREE, MEENAKSHI, VIKRAM } from "../../shared/demo/meenakshi.ts";
 import {
   DISCHARGE_VISIT,
@@ -60,8 +61,7 @@ function castPresent(d: SeedDeps): boolean {
  * (the live consult of beat 4, made "today"). Its own audit events stay as they happened.
  */
 function moveVisit(d: SeedDeps, v: Visit, to: string, kind: JourneyVisitKind): void {
-  const shift =
-    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${v.visitDate}T00:00:00Z`)) / DAY_MS) * DAY_MS;
+  const shift = daysBetween(v.visitDate, to)! * DAY_MS;
   const at = (iso: string | null) => (iso ? new Date(Date.parse(iso) + shift).toISOString() : null);
   const consent = v.consent ? { ...v.consent, at: at(v.consent.at) } : null;
   d.db

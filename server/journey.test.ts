@@ -2,7 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
 import { openDb } from "./db/connection.ts";
-import { createRepos, todayIst } from "./db/repos.ts";
+import { createRepos } from "./db/repos.ts";
+import { istDay } from "../shared/time/days.ts";
 import { seedIfEmpty } from "./db/seed.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
@@ -78,7 +79,7 @@ const AMMA = `/api/me/patients/${MEENAKSHI.patientId}`;
 /** Dr Vikram's reply in beat 7, dictated with Wispr Flow (the runbook's words). */
 const VIKRAM_REPLY =
   "Do not take the old diclofenac. For pain, take paracetamol 650 after food; tramadol only if the pain is severe.";
-const at = (hhmm: string) => encodeURIComponent(`${todayIst()}T${hhmm}:00+05:30`);
+const at = (hhmm: string) => encodeURIComponent(`${istDay()}T${hhmm}:00+05:30`);
 
 describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => {
   const s = setup();

@@ -6,7 +6,7 @@ import {
   type RecordExtract,
 } from "../schemas/record-extract.ts";
 import type { DemoDocKey } from "../schemas/sources.ts";
-import { shiftDate } from "./sources.ts";
+import { addDays } from "../time/days.ts";
 
 /**
  * The demo documents (CH-11, P4.8): fictional papers that come pre-read, labelled demo (C9). Each has
@@ -265,7 +265,7 @@ export function abhaItemId(key: DemoDocKey, patientId: string): string {
 
 /** The date printed on the document (YYYY-MM-DD), for a seed that runs on `today`. */
 export function demoDate(doc: DemoDoc, today: string): string {
-  return typeof doc.date === "string" ? doc.date : shiftDate(today, -doc.date.daysAgo);
+  return typeof doc.date === "string" ? doc.date : addDays(today, -doc.date.daysAgo);
 }
 
 /** What the AI would have read from the document. */

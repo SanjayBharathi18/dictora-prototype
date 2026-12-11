@@ -3,11 +3,11 @@ import { toast } from "../../lib/toast.ts";
 import { canSpeak } from "../../voice/speak.ts";
 import { doseLine, doseWhat } from "../../../shared/patient/dose-line.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
+import { istDay, istTime } from "../../../shared/time/days.ts";
 import type { CheckinAnswer, Dose, DoseStatus, Today } from "../../../shared/schemas/platform.ts";
 import type { ViewCtx } from "../ctx.ts";
 import { routeHref } from "../router.ts";
 
-const IST_MS = 330 * 60_000;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 /** The demo clock's time, for this tab only. */
 const DEMO_TIME_KEY = "dictora:me.demoTime";
@@ -48,9 +48,6 @@ function store(key: string, value?: string | null): string | null {
   }
   return null;
 }
-
-const istDay = (ms: number) => new Date(ms + IST_MS).toISOString().slice(0, 10);
-const istTime = (iso: string) => new Date(Date.parse(iso) + IST_MS).toISOString().slice(11, 16);
 
 /** The browser lets a page speak only after a tap on it; before that, she taps Play (BUG-037). */
 function mayAutoSpeak(): boolean {

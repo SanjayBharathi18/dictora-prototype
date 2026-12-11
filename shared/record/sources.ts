@@ -108,12 +108,6 @@ export function isPastDate(date: string, today: string): boolean {
   return d.toISOString().slice(0, 10) === date && date <= today && date >= "1900-01-01";
 }
 
-/** `date` moved by `days` (YYYY-MM-DD; negative goes back). */
-export function shiftDate(date: string, days: number): string {
-  const t = Date.parse(`${date}T00:00:00Z`) + days * 86_400_000;
-  return new Date(t).toISOString().slice(0, 10);
-}
-
 const clean = (s: string | null | undefined, max: number): string | null => {
   const v = s?.replace(/\s+/g, " ").trim();
   return v ? v.slice(0, max) : null;

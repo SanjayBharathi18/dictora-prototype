@@ -8,7 +8,7 @@ import { createRecord, visitInstructions } from "../platform/record.ts";
 import { log } from "../log.ts";
 import { maskedPhone, normalizePhone } from "../../shared/patient/phone.ts";
 import { dosesForDay, followUpsDue } from "../../shared/patient/reminders.ts";
-import { todayIst } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { LangCode } from "../../shared/schemas/api.ts";
 import {
   CheckinInput,
@@ -181,7 +181,7 @@ export function meRoutes(d: Deps, limits: Limits) {
   r.get("/me/patients/:pid/today", (c) => {
     const { profile } = access(c);
     const now = nowOf(c);
-    const day = todayIst(new Date(now));
+    const day = istDay(new Date(now));
     const plans = record.plans(profile.patientId);
     return c.json({
       now: new Date(now).toISOString(),

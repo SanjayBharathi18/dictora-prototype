@@ -4,7 +4,7 @@ import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.
 import { clientIp, type Limits } from "../guard.ts";
 import { requireAccess } from "../auth/guard.ts";
 import { createAccounts } from "../platform/accounts.ts";
-import { todayIst } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { log } from "../log.ts";
 import {
   addDemoItem,
@@ -175,7 +175,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       log("error", "upload_write_failed", { message: err instanceof Error ? err.message : String(err) });
       throw new ApiError(500, "storage_failed", "The file could not be saved.", "Try again in a moment.");
     }
-    const date = input.date && isPastDate(input.date, todayIst()) ? input.date : null;
+    const date = input.date && isPastDate(input.date, istDay()) ? input.date : null;
     const title = uploadTitle(input.docType, mime, "not_read");
     let row: ItemRow;
     try {
@@ -239,7 +239,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       const doc = demoDocOf(parseExtract(row.extract_json));
       const patient = d.repos.patients.get(profile.patientId);
       if (doc && patient && row.item_date) {
-        const svg = demoPaper(doc, row.item_date, patient, todayIst());
+        const svg = demoPaper(doc, row.item_date, patient, istDay());
         try {
           writeItemFile(root, row.file_path, svg);
         } catch {
@@ -294,7 +294,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       patientId: profile.patientId,
       patient,
       createdBy: accountId,
-      today: todayIst(),
+      today: istDay(),
     });
     d.repos.audit.add(
       null,
@@ -337,7 +337,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       patient,
       masked: maskAbha(digits),
       linkedBy: accountId,
-      today: todayIst(),
+      today: istDay(),
     });
     // The number itself is never stored or logged: only its last 4 digits, in the link.
     d.repos.audit.add(
@@ -401,7 +401,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     const out = await readUpload(
       d.llm!,
       { bytes, mime: mime.data, docType, pages: row.pages },
-      todayIst(),
+      istDay(),
       signal,
     );
     let after: ItemRow | null;
@@ -500,7 +500,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
         title: title("summarised"),
         date: row.item_date,
         place: session.place,
-        today: todayIst(),
+        today: istDay(),
       },
       deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS),
     );
@@ -580,7 +580,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
         patientId: pid,
         kind: "recording",
         title: recordingTitle(doctor, place, "open"),
-        date: todayIst(),
+        date: istDay(),
         source: "patient_recording",
         author: null,
         filePath: null,

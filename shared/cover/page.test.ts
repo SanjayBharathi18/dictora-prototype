@@ -4,7 +4,6 @@ import {
   cleanLast4,
   confirmPrompt,
   coverQuery,
-  istDate,
   procedureChoice,
   SCHEMES,
   spacedDigits,
@@ -82,10 +81,4 @@ test("CH-13.T6 page: a card's name as the page says it is understood when she sa
   for (const { code: lang } of LANGUAGES)
     for (const scheme of SCHEMES)
       assert.equal(parseCover(t(`p3.scheme.${scheme}`, lang)).scheme, scheme, `${scheme} ${lang}`);
-});
-
-test("CH-13.T6 page: a confirmation time shows its date in India", () => {
-  assert.equal(istDate("2026-12-10T19:00:00.000Z"), "2026-12-11");
-  assert.equal(istDate("2026-12-10T08:00:00.000Z"), "2026-12-10");
-  assert.equal(istDate("2026-12-10"), "2026-12-10");
 });

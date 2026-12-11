@@ -1,5 +1,6 @@
 import { ApiError, type Deps } from "../http.ts";
-import { nowIso, todayIst } from "../db/repos.ts";
+import { nowIso } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { createHospitals } from "../platform/hospitals.ts";
 import { createAccounts } from "../platform/accounts.ts";
 import { packages } from "./packages.ts";
@@ -289,7 +290,7 @@ export function createCover(d: Deps) {
       return coverAnswers({
         lang: input.lang,
         audience: input.audience,
-        today: todayIst(),
+        today: istDay(),
         patient: { name: p.name, ageYears: p.ageYears, sex: p.sex },
         asked: input.asked,
         hospital: input.hospitalId ? cover.hospital(input.hospitalId) : null,

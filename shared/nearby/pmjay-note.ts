@@ -1,5 +1,6 @@
 import { findProcedures, plannedProcedures, type ProcedureId } from "../record/procedures.ts";
 import type { ConsultationNote } from "../schemas/note.ts";
+import { daysBetween } from "../time/days.ts";
 
 /**
  * The PM-JAY note on P1 (CH-14.R6.1). PM-JAY covers up to 3 days before and 15 days after hospitalisation,
@@ -10,17 +11,6 @@ import type { ConsultationNote } from "../schemas/note.ts";
 
 const PMJAY_DAYS_AFTER = 15;
 export const PMJAY_SOURCE_URL = "https://www.pib.gov.in/PressNoteDetails.aspx?NoteId=153181&ModuleId=3";
-
-/** Whole calendar days from one `YYYY-MM-DD` date to another; null when either is not a date. */
-export function daysBetween(from: string, to: string): number | null {
-  const day = (s: string) => {
-    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-    return m ? Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) / 86_400_000 : null;
-  };
-  const a = day(from);
-  const b = day(to);
-  return a === null || b === null ? null : b - a;
-}
 
 /**
  * The procedure behind the note: the first one the visit's note names (its diagnosis, advice, referral or findings

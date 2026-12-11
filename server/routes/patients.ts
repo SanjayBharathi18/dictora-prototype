@@ -10,7 +10,7 @@ import { LlmQuickAdd } from "../../shared/schemas/llm.ts";
 import { parseQuickAdd } from "../../shared/parse/quick-add.ts";
 import { body, deadline, notFound, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
-import { todayIst } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { amountText, rxDisplayName } from "../../shared/clinical/readback.ts";
 import { groundQuickAdd, quickAddPrompt } from "../ai/quick-add.ts";
 import { log } from "../log.ts";
@@ -76,7 +76,7 @@ export function patientRoutes(d: Deps, limits: Limits) {
 export function summary(d: Deps, patientId: string, hospitalId?: string): PatientSummary | null {
   const patient = d.repos.patients.get(patientId);
   if (!patient) return null;
-  const last = d.repos.visits.lastConfirmed(patientId, todayIst(), hospitalId);
+  const last = d.repos.visits.lastConfirmed(patientId, istDay(), hospitalId);
   return {
     patient,
     lastVisit: last

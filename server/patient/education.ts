@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { z } from "zod";
 import { ApiError, type Deps } from "../http.ts";
 import { log } from "../log.ts";
-import { todayIst } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { platformPrompt } from "../ai/platform-prompts.ts";
 import { createThread, parseMeta } from "./thread.ts";
 import { translateChecked } from "./translate.ts";
@@ -224,7 +224,7 @@ export function createEducation(
                 english: c.english,
                 mode: "live",
                 sources: [
-                  source(page, false, todayIst(now())),
+                  source(page, false, istDay(now())),
                   { type: "phrase", key: "p2.say.educationWarning" },
                 ],
                 meta: { answerKind: "education", ...(topicId ? { topicId } : {}), method: input.method },

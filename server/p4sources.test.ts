@@ -9,8 +9,7 @@ import { createRepos } from "./db/repos.ts";
 import { resetDemo, seedFeatures, seedIfEmpty } from "./db/seed.ts";
 import { MEENAKSHI_ABHA_MASKED } from "./db/seed-p4sources.ts";
 import { MEENAKSHI_VISITS } from "../shared/demo/meenakshi.ts";
-import { shiftDate } from "../shared/record/sources.ts";
-import { todayIst } from "./db/repos.ts";
+import { addDays, istDay } from "../shared/time/days.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
 import { bodyLimitFor } from "./hardening.ts";
@@ -499,7 +498,7 @@ test("CH-11 seed: Karthik sees her X-ray (demo) with its impression lines, the o
   const sep = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-2")!;
   const xray: any = byId.get("ri-m-xray");
   assert.equal(xray.title, "X-ray report, both knees");
-  assert.equal(xray.date, shiftDate(shiftDate(todayIst(), -sep.daysAgo), 3), "just after the Sep visit");
+  assert.equal(xray.date, addDays(addDays(istDay(), -sep.daysAgo), 3), "just after the Sep visit");
   assert.equal(xray.demo, true);
   assert.equal(xray.extractMode, "demo");
   assert.equal(xray.kind, "upload");
@@ -809,7 +808,7 @@ test("CH-11 her recording with zero keys: consent first, words in batches, kept 
   const entry = rec.json.entries.find((e: any) => e.id === item.id);
   assert.equal(entry.label.text, "Words from your recording · not checked by a doctor");
   assert.match(entry.summary, /^முழங்கால் வலி/);
-  assert.equal(entry.date, todayIst());
+  assert.equal(entry.date, istDay());
   const row = s.db
     .prepare("SELECT text, source, extract_mode FROM record_item WHERE id = ?")
     .get(item.id) as any;

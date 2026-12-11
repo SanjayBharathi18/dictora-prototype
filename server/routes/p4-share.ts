@@ -6,7 +6,8 @@ import { ApiError, body, createRateLimiter, deadline, type Deps } from "../http.
 import { clientIp, type Limits } from "../guard.ts";
 import { doctorSession, requireAccess } from "../auth/guard.ts";
 import { log } from "../log.ts";
-import { nowIso, todayIst } from "../db/repos.ts";
+import { nowIso } from "../db/repos.ts";
+import { istDay } from "../../shared/time/days.ts";
 import { createHospitals } from "../platform/hospitals.ts";
 import { similarPanel } from "../similar/panel.ts";
 import { coverPanel } from "../cover/panel.ts";
@@ -298,7 +299,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     const { live, extraction } = await liveLoops(d, rec.visits, deadline(c, EXTRACT_MS), allow);
     const viewerHospital = s.claimer_kind === "doctor" ? s.claimer_hospital_id : null;
     const brief: Brief = buildBrief(rec, {
-      today: todayIst(),
+      today: istDay(),
       live,
       since: briefSince(d, rec, viewerHospital),
       extraction,
@@ -371,7 +372,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     const input = await body(c, GuestNote);
     if (!notesPerShare(s.id)) throw tooMany("notes", 3600);
     const id = `item-${randomUUID()}`;
-    const today = todayIst();
+    const today = istDay();
     const name = s.claimer_name ?? "";
     const hospital = s.claimer_hospital ?? "";
     d.db
@@ -422,7 +423,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
         "Add a note to her record instead.",
       );
     await body(c, z.object({}));
-    const today = todayIst();
+    const today = istDay();
     const open = d.db
       .prepare(
         `SELECT id FROM visit WHERE patient_id = ? AND hospital_id = ? AND doctor_id = ? AND visit_date = ?

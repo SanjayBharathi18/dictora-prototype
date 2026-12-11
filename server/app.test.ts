@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
 import { openDb } from "./db/connection.ts";
-import { createRepos, todayIst } from "./db/repos.ts";
+import { createRepos } from "./db/repos.ts";
+import { istDay } from "../shared/time/days.ts";
 import { seedIfEmpty } from "./db/seed.ts";
 import { loadPrompts } from "./ai/prompts.ts";
 import { createApp } from "./app.ts";
@@ -491,7 +492,7 @@ test("BUG-089: stats are today's, and a visit left waiting on an earlier day bec
   const { call, repos } = setup();
   const before = await call("GET", "/api/queue");
   const patientId = before.json.visits[0].patient.id as string;
-  const yesterday = todayIst(new Date(Date.now() - 86_400_000));
+  const yesterday = istDay(new Date(Date.now() - 86_400_000));
   const old = repos.visits.create(patientId, 77, yesterday);
   assert.equal(old.status, "waiting");
 
@@ -533,7 +534,7 @@ test("BUG-100: one unreadable note fails only its own visit", async () => {
   // A patient whose last confirmed note is unreadable can still be found.
   const look = await call("POST", "/api/patients/lookup", { phone: "9845012345" });
   const ramesh = look.json.matches[0];
-  const last = repos.visits.lastConfirmed(ramesh.patient.id, todayIst())!;
+  const last = repos.visits.lastConfirmed(ramesh.patient.id, istDay())!;
   repos.db.prepare("UPDATE note SET data_json = '{oops' WHERE visit_id = ?").run(last.visit.id);
   const again = await call("POST", "/api/patients/lookup", { phone: "9845012345" });
   assert.equal(again.status, 200);
@@ -707,13 +708,13 @@ test("BUG-077: confirming a visit that was never started records no consult time
     tokenNo: 14,
   });
   const visitId = visit.json.id as string; // still waiting: never started
-  const before = (await call("GET", `/api/queue?date=${todayIst()}`)).json.stats;
+  const before = (await call("GET", `/api/queue?date=${istDay()}`)).json.stats;
   await fileDiagnosis(call, visitId);
   const ok = await call("POST", `/api/visits/${visitId}/confirm`, {});
   assert.equal(ok.status, 200, JSON.stringify(ok.json));
   assert.equal(ok.json.visit.status, "done");
   assert.equal(ok.json.visit.durationSeconds, null);
-  const after = (await call("GET", `/api/queue?date=${todayIst()}`)).json.stats;
+  const after = (await call("GET", `/api/queue?date=${istDay()}`)).json.stats;
   assert.equal(after.done, before.done + 1);
   assert.equal(after.avgConsultSec, before.avgConsultSec, "no made-up 1-second consult in the average");
   assert.equal(after.minutesSavedToday, before.minutesSavedToday);
@@ -783,8 +784,8 @@ test("BUG-099: a visit and its note are created together or not at all", () => {
   repos.db.exec(
     "CREATE TRIGGER no_note BEFORE INSERT ON note BEGIN SELECT RAISE(ABORT, 'note insert failed'); END;",
   );
-  assert.throws(() => repos.visits.create(patientId, 555, todayIst()), /note insert failed/);
-  assert.equal(repos.visits.byToken(todayIst(), 555), null, "no visit is left without a note");
+  assert.throws(() => repos.visits.create(patientId, 555, istDay()), /note insert failed/);
+  assert.equal(repos.visits.byToken(istDay(), 555), null, "no visit is left without a note");
 });
 
 test("BUG-099: a batch of transcript segments is stored whole or not at all", async () => {
@@ -1005,7 +1006,7 @@ test("BUG-011: seeded visits arrive before they start, and start and finish on t
 test("BUG-101: stats are counted in SQL with the same rules as before", async () => {
   const { call, repos } = setup();
   const visitId = await newRamesh(call);
-  const today = todayIst();
+  const today = istDay();
   const before = (await call("GET", "/api/queue")).json.stats;
   repos.audit.add(visitId, "ai_fill", { stage: "plan", items: 4 });
   repos.audit.add(visitId, "edit", { field: "dose", aiFilled: true });
@@ -1036,7 +1037,7 @@ test("BUG-101: the all-days queue lists the latest visits and says how many ther
   const q = await call("GET", "/api/queue");
   assert.equal(q.json.total, repos.visits.count());
   assert.equal(q.json.visits.length, Math.min(repos.visits.count(), 500));
-  const day = await call("GET", `/api/queue?date=${todayIst()}`);
+  const day = await call("GET", `/api/queue?date=${istDay()}`);
   assert.equal(day.json.total, day.json.visits.length);
 });
 

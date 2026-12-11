@@ -64,9 +64,3 @@ export function confirmPrompt(c: CardDraft, tr: (key: string, vars?: Vars) => st
   if (c.last4) return tr("p3.card.confirmLast4", { scheme, last4: spacedDigits(c.last4) });
   return tr("p3.card.confirmScheme", { scheme });
 }
-
-/** An ISO time → its date in India (YYYY-MM-DD): a card confirmed at 1 a.m. IST shows that day. */
-export function istDate(iso: string): string {
-  const ms = Date.parse(iso);
-  return Number.isNaN(ms) ? iso.slice(0, 10) : new Date(ms + 330 * 60_000).toISOString().slice(0, 10);
-}
