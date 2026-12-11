@@ -96,7 +96,17 @@ CREATE INDEX thread_doctor ON thread_message(doctor_id, kind, status);
    should I take the blood thinner?" is a record question); activity questions ("can I start walking?") go to
    the doctor; "what is X?" is a record question when X is hers, else education (blood thinner and pain classes
    map to their saved topics). Medicine names are matched exactly, never by the formulary's fuzzy fallback.
-9. The talk view builds keys through `p2(…)` because `src/me/strings.test.ts` checks the core dictionary only;
+9. **Templates (rules mode):** a medicine answer gives the newest prescription of each matching medicine, grouped
+   by visit, with "this course ended on …" once a set duration has passed, then the doctor's advice that names it,
+   quoted ("Stop diclofenac…"). "Next visit" gives each doctor's latest follow-up (a newer visit to the same doctor
+   replaces it), the date worked out from the visit, a condition quoted as written. Other questions get at most
+   three lines sharing their words; uploads and recordings keep "not checked by a doctor" in the text. Nothing
+   found is said plainly, with the offer to send the question. A forward's quotes: stop advice first, then other
+   advice, then the rows; when the doctor may not see the medicine's visit (C18), nothing is guessed in its place.
+10. **Translation check:** digits (doses, days, dates, 108) and medicine names in English letters must survive, and
+   no number may be added; a number word in the English ("a tablet") may become a word; `checkFaithful` on the rows
+   the English names must find no problem the English itself does not have.
+11. The talk view builds keys through `p2(…)` because `src/me/strings.test.ts` checks the core dictionary only;
    `src/me/views/talk.test.ts` checks the `p2.*` keys. The home view's "Dr X replied" needs CH-09's `home.ts`.
 
 ## UI and states

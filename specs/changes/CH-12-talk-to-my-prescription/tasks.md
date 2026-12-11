@@ -23,7 +23,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: fixtures in 7 languages and Hinglish/Tanglish classify; the merge never lowers `treatment`.
   - Satisfies: R2.1, R2.2, R7.1
 
-- [ ] **T4 — Record lines, templates, text checks**
+- [x] **T4 — Record lines, templates, text checks**
   - Files: `shared/patient/{record-lines,answer-templates,faithful-text}.ts` (+ tests), `shared/i18n/ui/p2.ts`
   - Done when: "when do I take the blood thinner?" in Tamil gives the apixaban row with its source; next visit;
     passages; nothing found; the diclofenac quote for "old pain tablet"; the forward target.
@@ -84,3 +84,8 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   when/how/next visit → record; "what is" + topic → education; her own medicine → record), drug classes and
   names in 7 languages (no fuzzy brand guesses: "pain" is not "Pan"), the ten saved topics with their English
   search terms, and better / same / worse.
+- 2026-12-11 — T4 done: her record as citable lines (doctor's own words quoted, plan item ids, C18 visibility),
+  rules-mode answers (newest prescription per medicine with an ended course said, the doctor's stop advice
+  quoted; each doctor's latest follow-up; up to three matching lines, uploads labelled "not checked by a
+  doctor"; nothing found → offer to send), forward target and quotes (the August diclofenac stop first), and the
+  translation check (digits and English-letter names kept; `checkFaithful` no worse than the English).
