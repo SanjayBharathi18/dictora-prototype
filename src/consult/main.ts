@@ -1,12 +1,10 @@
 import "../styles/consult.css";
-import QRCode from "qrcode";
 import { initShell } from "../lib/shell.ts";
-import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
+import { api } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
-import { shareLink } from "../lib/share-link.ts";
 import { $, param } from "../lib/dom.ts";
 import { toast } from "../lib/toast.ts";
-import { canSpeak, speak, stopSpeaking } from "../voice/speak.ts";
+import { stopSpeaking } from "../voice/speak.ts";
 import { createStore } from "./store.ts";
 import { adjacentStage, stepTo, type Stage } from "./stages.ts";
 import { initialState, keepWrittenUp, openVisit, restoreTranscript } from "./load.ts";
@@ -19,6 +17,7 @@ import { createConversation } from "./conversation.ts";
 import { createConsent } from "./consent.ts";
 import { createReadBack } from "./readback.ts";
 import { createConfirm } from "./confirm.ts";
+import { createSend } from "./send.ts";
 import { createAddedLog, TAB_SECTIONS } from "./last-added.ts";
 import type { Handlers } from "./handlers.ts";
 import { createDictationBoxes, isDictationStage } from "./dictation.ts";
@@ -26,7 +25,6 @@ import { createDock } from "./dock.ts";
 import { createRenderer } from "./render.ts";
 import { createVoice } from "./voice.ts";
 import type { CommandIntent } from "../../shared/parse/commands.ts";
-import { normalizeMobile, sendLink, shareMessage } from "../../shared/clinical/share-message.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
 import type { Patient, LangCode } from "../../shared/schemas/api.ts";
 
@@ -104,9 +102,8 @@ const readBack = createReadBack({
   goto,
   structure: filing.structure,
 });
-const confirm = createConfirm({ cfg, store, voice, readBack, goto, loadDone });
-
-let qrDataUrl: string | null = null;
+const send = createSend({ cfg, store, audit });
+const confirm = createConfirm({ cfg, store, voice, readBack, goto, loadDone: send.loadDone });
 
 const handlers: Handlers = {
   goto: (s) => goto(s),
@@ -124,16 +121,16 @@ const handlers: Handlers = {
   answer: (a) => readBack.answer(a),
   skipReadBack: () => readBack.skip(),
   confirm: () => void confirm(),
-  play: (lang) => void playInstructions(lang).catch(() => undefined), // the card shows the error
-  retryInstructions: (lang) => void loadInstructions(lang).catch(() => undefined),
-  print: (doc) => openPrint(doc),
+  play: (lang) => void send.playInstructions(lang).catch(() => undefined), // the card shows the error
+  retryInstructions: (lang) => void send.loadInstructions(lang).catch(() => undefined),
+  print: (doc) => send.print(doc),
   nextPatient: () => (location.href = "/"),
   lastVisit: () => void lastVisit.read(),
   repeatRx: () => lastVisit.repeatRx(),
-  send: (channel, phone) => void sendToPatient(channel, phone),
+  send: (channel, phone) => void send.send(channel, phone),
 };
 
-const render = createRenderer({ boxes, dock, handlers, qr: () => qrDataUrl });
+const render = createRenderer({ boxes, dock, handlers, qr: send.qr });
 
 $("#talk-process").addEventListener("click", () => void conversation.writeUp());
 store.subscribe(render);
@@ -141,7 +138,7 @@ keepWrittenUp(store, visitId);
 render(store.get());
 document.getElementById("consult")?.setAttribute("aria-busy", "false");
 goto(store.get().stage);
-if (store.get().locked) void loadDone().catch(() => undefined);
+if (store.get().locked) void send.loadDone().catch(() => undefined);
 
 document.addEventListener("keydown", (e) => {
   if (document.querySelector("dialog[open]")) return; // a dialog has the keyboard (BUG-059)
@@ -303,11 +300,11 @@ async function runCommand(cmd: CommandIntent): Promise<void> {
       break;
     }
     case "print":
-      if (s.locked) openPrint("rx");
+      if (s.locked) send.print("rx");
       else toast("Confirm the consultation first, then print.");
       break;
     case "play_patient":
-      if (s.locked) await playInstructions(s.patient.preferredLanguage);
+      if (s.locked) await send.playInstructions(s.patient.preferredLanguage);
       else toast("Confirm first — then the instructions are spoken to the patient.");
       break;
     case "send":
@@ -334,138 +331,4 @@ function needConsent(): void {
     tone: "warn",
   });
   goto("consent");
-}
-
-async function loadDone(): Promise<void> {
-  const s = store.get();
-  const shareUrl = s.ui.shareUrl ?? (s.visit.shareCode ? shareLink(cfg, s.visit.shareCode) : null);
-  if (shareUrl) {
-    store.ui({ shareUrl });
-    qrDataUrl = await QRCode.toDataURL(shareUrl, {
-      margin: 1,
-      width: 264,
-      color: { dark: "#0f1e2a", light: "#ffffff" },
-    });
-  }
-  // A failure shows in the instructions card with a Retry button; the message still goes out without it.
-  await loadInstructions(s.patient.preferredLanguage).catch(() => undefined);
-  refreshMessage();
-}
-
-function refreshMessage(): void {
-  const s = store.get();
-  store.ui({
-    message: shareMessage({
-      note: s.note,
-      patientName: s.patient.name,
-      clinic: cfg.clinic.name,
-      doctor: cfg.doctor.name,
-      date: new Date(s.visit.confirmedAt ?? Date.now()).toLocaleDateString("en-IN"),
-      instructions: s.ui.instructions?.text ?? null,
-      shareUrl: s.ui.shareUrl,
-    }),
-  });
-}
-
-async function sendToPatient(channel: "whatsapp" | "sms" | "copy", phoneRaw: string): Promise<void> {
-  const s = store.get();
-  if (!s.ui.message) refreshMessage();
-  const msg = store.get().ui.message ?? "";
-  const sent = () => audit("send_rx", { channel });
-  // Never throws: on a plain-http network address there is no clipboard at all.
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(msg);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  if (channel === "copy") {
-    if (await copy()) {
-      sent(); // a copied message is a sent one too (BUG-053)
-      store.ui({ sent: "Message copied — paste it into any chat app." });
-    } else {
-      toast("Could not copy. Select the message preview and copy it.", { tone: "warn" });
-    }
-    return;
-  }
-  const phone = normalizeMobile(phoneRaw);
-  if (!phone) {
-    toast("Enter the patient's 10-digit mobile number.", { tone: "warn" });
-    document.getElementById("send-phone")?.focus();
-    return;
-  }
-  if (phone !== s.patient.phone) {
-    void api<Patient>("PATCH", `/patients/${s.patient.id}`, { phone })
-      .then((patient) => store.set({ patient }))
-      .catch(() => undefined);
-  }
-  sent();
-  // Copied first, while this tab has focus: WhatsApp can open a chat without a long message, and
-  // a computer may have no SMS app, so the doctor can paste it instead (BUG-054).
-  const copied = await copy();
-  const ios =
-    /iP(?:hone|ad|od)/.test(navigator.userAgent) ||
-    (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
-  const link = sendLink(channel, phone, msg, ios);
-  if (channel === "whatsapp") {
-    window.open(link, "_blank", "noopener");
-    store.ui({
-      sent: `WhatsApp opened for +91 ${phone} with the prescription — tap Send there.${copied ? " If the message is missing or cut short, paste it: it is copied." : ""}`,
-    });
-  } else {
-    location.href = link;
-    store.ui({
-      sent: copied
-        ? `SMS app asked to open for +91 ${phone}. If nothing opened, paste the copied message into any app.`
-        : `SMS app asked to open for +91 ${phone} with the prescription.`,
-    });
-  }
-}
-
-async function loadInstructions(lang: string): Promise<string> {
-  const s = store.get();
-  store.ui({ instructionsError: null });
-  try {
-    const r = await api<{ text: string }>(
-      "POST",
-      "/ai/instructions",
-      { visitId: s.visit.id, language: lang },
-      { timeoutMs: AI_TIMEOUT_MS },
-    );
-    store.ui({ instructions: { lang, text: r.text } });
-    if (store.get().locked) refreshMessage();
-    return r.text;
-  } catch (err) {
-    store.ui({
-      instructionsError:
-        err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not load the patient instructions.",
-    });
-    throw err;
-  }
-}
-
-async function playInstructions(lang: string): Promise<void> {
-  const s = store.get();
-  const text = s.ui.instructions?.lang === lang ? s.ui.instructions.text : await loadInstructions(lang);
-  audit("play_patient", { lang });
-  if (!(await canSpeak(lang))) {
-    toast(
-      `No ${languageName(lang)} voice on this device — show the text to the patient, or use the take-home QR on their phone.`,
-      { tone: "warn", ms: 7000 },
-    );
-    return;
-  }
-  const r = await speak(text, lang, { rate: 0.9 });
-  if (r.blocked)
-    toast("The browser blocked sound on this page — click anywhere on it once, then try again.", {
-      tone: "warn",
-      ms: 7000,
-    });
-}
-
-function openPrint(doc: string): void {
-  audit("print", { doc });
-  window.open(`/print/?visit=${store.get().visit.id}&doc=${doc}`, "_blank", "noopener");
 }
