@@ -158,6 +158,29 @@ function doctorPicker(cfg: AppConfig): HTMLElement {
   );
 }
 
+/**
+ * CH-12: a signed-in doctor's inbox of patient questions and emergency alerts, with the open count
+ * (`[data-inbox-count]`, which the inbox page refreshes after a reply).
+ */
+function inboxLink(page: PageName): HTMLElement {
+  const count = h("span", { class: "chip danger", "data-inbox-count": "", hidden: true });
+  const a = h(
+    "a",
+    { href: "/inbox/", "aria-current": page === "inbox" ? "page" : null },
+    icon("message"),
+    "Inbox",
+    count,
+  );
+  void api<{ open: number }>("GET", "/doctor/inbox/count")
+    .then(({ open }) => {
+      count.hidden = open === 0;
+      replace(count, String(open));
+      a.title = open ? `${open} waiting for you` : "No questions waiting";
+    })
+    .catch(() => undefined); // no count; the link still works
+  return a;
+}
+
 function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
   el.className = "app-header";
   const link = (href: string, label: string, name: PageName, ic: Parameters<typeof icon>[0]) =>
@@ -200,6 +223,7 @@ function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
       link("/", "Queue", "queue", "users"),
       link("/pharmacy/", "Pharmacy", "pharmacy", "pill"),
       link("/nursing/", "Nursing", "nursing", "syringe"),
+      cfg.signedInDoctor ? inboxLink(page) : null,
     ),
     h(
       "div",

@@ -52,7 +52,7 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   - Done when: ask by voice or text, every reply kind rendered and spoken, opt-in, forward, feeling, new replies.
   - Satisfies: R1.2, R3.4, R4.3, R4.4, R5.1, R5.2, R6.4, R7.1, R8.3
 
-- [ ] **T9 — Inbox page and header badge**
+- [x] **T9 — Inbox page and header badge**
   - Files: `src/inbox/*`, `src/lib/shell.ts`
   - Done when: a signed-in doctor sees alerts and questions, replies by mic, Flow or typing after the preview.
   - Satisfies: R6.1–R6.3, R6.5
@@ -105,3 +105,8 @@ Rules: one task = one commit (`feat(CH-12.Tn): …`), in order. `npm run check`,
   thread: record answers with Rules/Live badge and source labels, the red 108 (and 14416) call buttons, "sent to
   Dr X", the search offer with Yes/No, general information in its own colour with the MedlinePlus credit, "Send
   to my doctor" when nothing was found; each answer has Play, and nothing is said while the mic is open.
+- 2026-12-11 — T9 done: `/inbox/` — sign-in hint without a doctor; new alerts, open questions, then the rest, each
+  with her words, the English (or "not translated"), who asked and the record lines with their labels; reply in
+  English by the mic (cloud, else browser), Wispr Flow or typing; Preview shows her language and the
+  back-translation (zero keys: the English-with-a-note line), Send needs an up-to-date preview; Mark as seen for
+  alerts. The header shows Inbox with the open count for a signed-in doctor (the one allowed `shell.ts` change).
