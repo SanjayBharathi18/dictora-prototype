@@ -16,8 +16,7 @@ The finale tells one story in ten beats ([platform.md](../../product/platform.md
 from her GP's referral to the evening after her knee replacement. CH-09 to CH-15 built the pieces. This change
 makes the story run from a reset, adds the demo controls that skip time to after surgery and set the clock to
 8 PM, proves the beats in one API test and one browser path, and writes the runbook and the docs the user tests
-and presents from. The guided coach-mark tour waits for the redesign [A4]; this is the data and the controls it
-will stand on.
+and presents from. The guided coach-mark tour that was to follow the redesign [A4] is dropped (11 Dec, A9).
 
 ## Users and moment
 
@@ -33,7 +32,7 @@ will stand on.
 - **In:** the journey seed (start state), the After surgery step and its status, the Demo steps box, the journey
   API test, one Playwright spec, the runbook, the docs fold (C13), a strings test over every dictionary, a
   production-like start check.
-- **Out:** the coach-mark tour (after the redesign); a second scripted consult (design D1); new feature logic.
+- **Out:** the coach-mark tour (dropped on 11 Dec, A9); a second scripted consult (design D1); new feature logic.
 
 ## Requirements (EARS)
 
@@ -75,7 +74,7 @@ will stand on.
 
 ### CH-16.R4 The journey as one API test
 - **R4.1** THE SYSTEM SHALL have `server/journey.test.ts`: zero keys, beats 1–10 in order on one app instance,
-  then share revoke → 403 and the Hindi tour.
+  then share revoke → 403 and the Hindi tour (the tour part dropped on 11 Dec, A9).
 - **R4.2** Beat 7 SHALL show the blood-thinner question answered from the seeded discharge visit with its
   source, and the forwarded question → Dr Vikram's inbox → his reply → she sees it; beat 8 the education
   opt-in and an emergency phrase (fixed 108 reply, an alert); beat 10 the 8 PM check-in in his "since last

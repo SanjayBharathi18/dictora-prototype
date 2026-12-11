@@ -29,10 +29,10 @@ The full gap list is in the [server audit](../discovery/audits/server-audit-2026
 
 | Level | Tool | Scope | When |
 |---|---|---|---|
-| Unit | `node --test` (`shared/**/*.test.ts`; `src/**/*.test.ts` once CH-06.T1 or CH-04.T7 adds the glob) | Parsers (`shared/parse/*`), clinical rules (`shared/clinical/*`), read-back text, faithfulness, schemas. Pure client helpers (structure queue, `lastIn`, `percentile`, `mergeNotes`, tour runner) | Every change to `shared/`. Write the failing test first for bugs |
+| Unit | `node --test` (`shared/**/*.test.ts`, `src/**/*.test.ts`) | Parsers (`shared/parse/*`), clinical rules (`shared/clinical/*`), read-back text, faithfulness, schemas. Pure client helpers (structure queue, `lastIn`, `percentile`, `mergeNotes`) | Every change to `shared/`. Write the failing test first for bugs |
 | API | `node --test` (`server/app.test.ts`, in-memory SQLite) | Routes, gates (consent, confirm 422, version 409, locked 423), idempotency, limits (413/403/415), usage caps, new intake and interpret routes | Every server change |
 | API with fakes | Same, plus a **fake `LlmCall`** in `Deps.llm` and `llmMode: "live"`, or a fake `Speech` client | Live-branch grounding, value checks, decimal vitals, model fallback, speech error mapping. None exist today; CH-04.T2 and T9 add the first ones | Every change to `server/ai/*` or `server/speech.ts` |
-| E2E | Playwright, fake mic, mocked speech routes (CH-08) | Judge tour (Tamil + Hindi), zero-key boot, intake, interpreter, confirm gate UI | Before every merge to `main` |
+| E2E | Playwright, fake mic, mocked speech routes (CH-08) | The knee journey's browser path (`e2e/patient-today.spec.ts`), zero-key boot, intake, interpreter, confirm gate UI | Before every merge to `main` |
 | Probe | `npm run probe -- <baseUrl>` (`scripts/juror-probe.ts`, CH-04.T14) | What a juror might try: off-formulary allergy, Hinglish Rx, consent gate, share response, empty confirm | Locally after each merge; on the live link at T-24 h and on the show morning. **Never during judging** |
 | Manual voice | Humans, real mics and networks | §2 matrix | Daily 10–12 Dec; full pass on 12 Dec |
 | Field | Volunteers | [field-validation.md](../product/field-validation.md) | 10–12 Dec |
@@ -103,7 +103,7 @@ From the server audit, Appendix A.6, each with its owner:
 | Overrides keyed by value; a legacy override never hides an allergy | CH-04.T3 |
 | Off-formulary penicillin (Cloxacillin, Penicillin V) → red allergy flag | CH-04.T3 |
 | `todayIst` at 18:29 and 18:31 UTC | CH-04.T9 |
-| Every scripted stage in `shared/demo/script.ts` survives grounding with zero drops | CH-04.T2 |
+| The sample consultation in `shared/demo/script.ts` survives grounding with zero drops | CH-04.T2 |
 | Migration v1 → v2 on a v1 database file | The first change that adds a migration (CH-01.T5 or CH-02.T1) |
 
 ## 4. Clean-clone smoke test (C7) — run on 12 Dec and after CH-01
@@ -113,7 +113,7 @@ git clone https://github.com/SanjayBharathi18/dictora-prototype.git /tmp/dictora
 cd /tmp/dictora-clean
 docker compose up --build          # no .env
 # expect: http://localhost:8080 shows the queue, "Demo data" + "Rules mode" + "Browser mic" badges
-# expect: Start judge tour runs to the end
+# expect: the knee journey runs (specs/quality/knee-journey-runbook.md)
 docker compose down -v
 ```
 

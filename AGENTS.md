@@ -44,9 +44,7 @@ file that **owns** the fact wins, and you fix the other file.
 | Screen-by-screen spec and wireframes | [docs/screens.md](docs/screens.md) |
 | Printed and shared documents (Rx, lab slip, nursing sheet, patient sheet) | [docs/documents.md](docs/documents.md) |
 | Build order, tiers, acceptance tests | [docs/plan.md](docs/plan.md) |
-| Seed patients, the scripted demo consultation, judge tour, video script | [docs/demo.md](docs/demo.md) |
-| Kick-off prompt for building the whole prototype | [prompts/build-prompt.md](prompts/build-prompt.md) |
-| Detailed instruction prompt for the backend core | [prompts/backend-core-prompt.md](prompts/backend-core-prompt.md) |
+| Seed patients, the sample consultation, the demo story (the knee journey), video plan, deck outline | [docs/demo.md](docs/demo.md) |
 | Set up Wispr Flow (humans) | [guides/wispr-flow-setup.md](guides/wispr-flow-setup.md) |
 | Set up Docker, run locally, deploy the live link (humans) | [guides/docker-setup.md](guides/docker-setup.md) |
 | Prerequisites and accounts checklist (humans) | [guides/setup-checklist.md](guides/setup-checklist.md) |
@@ -79,8 +77,8 @@ file that **owns** the fact wins, and you fix the other file.
 6. **Wispr Flow does real work** (see [docs/integration.md](docs/integration.md)). Every
    dictation field accepts Wispr Flow text. Do not hide or remove that path.
 7. **The app must run with zero API keys.** With no keys (no `.env`, or
-   keys that fail) it uses the scripted demo, the rule-based parsers and the browser
-   mic, and shows the "Demo data" / "Rules mode" / "Browser mic" badges.
+   keys that fail) it uses the rule-based parsers and the browser mic, and shows the
+   "Demo data" / "Rules mode" / "Browser mic" badges.
    Never show scripted or rule output as live AI output.
 8. **Docker first.** `docker compose up --build` must start the full app on
    `http://localhost:8080` after every merged change.
@@ -108,7 +106,7 @@ The look is defined in [docs/design.md](docs/design.md).
 | Validation | **zod** v4 | One schema per shape, in `shared/` |
 | Storage | SQLite via **better-sqlite3** | File in `DATA_DIR` (Docker volume `/data`). Re-seeded demo data on empty DB |
 | LLM | Google Gemini via REST (`fetch`, no SDK) | Model from `LLM_MODEL` (default `gemini-3.5-flash-lite`) + `LLM_FALLBACK_MODELS`. Fallback: rule-based parsers |
-| Voice in | Cloud Indian-language speech service (in-app mic, server-side key) · **Wispr Flow** desktop dictation into every box · Web Speech API (fallback) · scripted (demo) | `src/voice/cloud.ts` → `/api/speech/transcribe`; see [docs/integration.md](docs/integration.md) |
+| Voice in | Cloud Indian-language speech service (in-app mic, server-side key) · **Wispr Flow** desktop dictation into every box · Web Speech API (fallback) | `src/voice/cloud.ts` → `/api/speech/transcribe`; see [docs/integration.md](docs/integration.md) |
 | Voice out | Cloud text-to-speech for the patient's language · browser `speechSynthesis` fallback, behind `speak()` | `/api/speech/speak` |
 | Tests | `node --test` for units, Playwright for one end-to-end path | |
 | Format | Prettier defaults | |
@@ -137,7 +135,7 @@ The look is defined in [docs/design.md](docs/design.md).
 - [ ] Works through `docker compose up --build` on a clean machine.
 - [ ] Works with **no API keys** (demo/rules path) and with keys (live path).
 - [ ] `npm run check` (tsc), `npm test`, `npm run format:check` pass.
-- [ ] The judge tour in [docs/demo.md](docs/demo.md) still runs end to end.
+- [ ] The knee journey ([docs/demo.md](docs/demo.md) §3) still runs end to end: `server/journey.test.ts` passes.
 - [ ] Docs updated if a fact changed (in the file that owns it).
 
 ## Workflow

@@ -10,17 +10,15 @@ owns: stage contracts, LLM output schemas, enrichment rules, missing-field rules
 ## 1. Shape of the pipeline
 
 ```
-text (cloud STT / Wispr Flow / Web Speech / typed / scripted)
+text (cloud STT / Wispr Flow / Web Speech / typed)
   │
   ├─► live mode only: rules parser in the browser (shared/parse/*) ── instant draft,
   │     provenance "rules"; the server's result replaces exactly these drafts
   │
   └─► POST /api/ai/structure → stage runner (server/ai/stage-runner.ts)
-        scripted flag or LLM_MODE=scripted → demo fixture (Q&A only, when the text is the
-                          demo conversation from shared/demo/script.ts)
         mode = live     → Gemini, system prompt = prompts/runtime/_common.md + <stage>.md;
                           user text through promptText() (server/ai/prompt-input.ts)
-        otherwise       → rules parser (also when there is no fixture or Gemini fails)
+        otherwise       → rules parser (also when Gemini fails)
         │
         ▼ zod-validate LLM output (Llm<Stage>)
         ▼ guard, every mode (shared/clinical/verify.ts): drop items whose sourceText was not
@@ -31,8 +29,8 @@ text (cloud STT / Wispr Flow / Web Speech / typed / scripted)
 ```
 
 The browser works out the flags again when it applies a patch, and the server again on
-confirm. `mode` is `live` only when Gemini answered and `scripted` only when a fixture
-answered; anything else came from the rules and says "Rules mode".
+confirm. `mode` is `live` only when Gemini answered; anything else came from the rules and says
+"Rules mode".
 
 The **guard** is the "never invent" enforcement. An item is kept only if its `sourceText`
 was said as one stretch: the whole quote is in the input, or it shares a run of at least
@@ -47,8 +45,7 @@ found in what was said", "<drug>: couldn't find <field> <value> in what was said
 
 **promptText.** Text from the user or the note goes into the prompt through `promptText()`:
 a `<` that could open or close a tag (also the full-width `＜` and small `﹤`) becomes `‹`, so
-dictated words can never change the prompt's tags. Scripted matching and grounding use
-the raw text.
+dictated words can never change the prompt's tags. Grounding uses the raw text.
 
 ## 2. Stages
 

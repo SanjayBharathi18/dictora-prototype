@@ -1,6 +1,6 @@
 import type { Repos } from "./repos.ts";
 import { nowIso, todayIst } from "./repos.ts";
-import type { Patient, PatientInput } from "../../shared/schemas/api.ts";
+import type { PatientInput } from "../../shared/schemas/api.ts";
 import { DEMO_PHONE } from "../../shared/demo/script.ts";
 import type { Db } from "./connection.ts";
 import { addDoneVisit, buildNote, daysAgo, type SeedDeps } from "./seed-helpers.ts";
@@ -239,23 +239,4 @@ function seedRound2(repos: Repos): void {
     }
     repos.audit.add(null, "seed", { at: nowIso() }, "system");
   })();
-}
-
-/** Token the scripted tour uses: 14 (as in the story) when free today, else the first free token from 901. */
-export const TOUR_TOKEN = 14;
-
-/**
- * Prepares a judge tour without touching anyone else's data (BUG-064): no visit is deleted.
- * Returns the demo patient (so the tour never depends on lookup timing, BUG-015) and a free token.
- */
-export function prepareTour(repos: Repos): { patient: Patient; tokenNo: number } | null {
-  const patient = repos.patients.lookup({ phone: DEMO_PHONE, abha: null, name: null, age: null })[0];
-  if (!patient) return null;
-  const today = todayIst();
-  let tokenNo = TOUR_TOKEN;
-  if (repos.visits.byToken(today, tokenNo)) {
-    tokenNo = 901;
-    while (repos.visits.byToken(today, tokenNo)) tokenNo++;
-  }
-  return { patient, tokenNo };
 }

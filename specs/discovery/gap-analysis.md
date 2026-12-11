@@ -7,6 +7,9 @@ owns: capability gap matrix, shared prerequisites, capacity vs scope, minimum wi
 
 # Gap analysis, 9 Dec 2026
 
+> **Since 11 Dec** CH-06 (the stage demo and its tour engine) is dropped with the judge tour (A9). The rows and
+> plans below that rely on the tour or CH-06 are void.
+
 Inputs:
 - [current-state.md](current-state.md) (what exists)
 - [finale-prd.md](../product/finale-prd.md) (what we want)

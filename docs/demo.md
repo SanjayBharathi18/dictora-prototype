@@ -1,8 +1,8 @@
 ---
 title: Demo
-purpose: Seed data, the scripted demo consultation, the judge tour steps, the video script and the deck outline.
-read-when: Building seed data, fixtures, the scripted voice source, the judge tour, or preparing the video/deck.
-owns: seed patients, scripted consultation script, judge tour steps and timings, video script, deck outline
+purpose: Seed data, the sample consultation the tests use, the demo story (the knee journey), the video plan and the deck outline.
+read-when: Building seed data or test fixtures, or preparing the demo, the video or the deck.
+owns: seed patients, the sample consultation, the demo story, the video plan, deck outline
 ---
 
 # Demo
@@ -17,7 +17,7 @@ Doctor: **Dr Ananya Rao**, MBBS, MD (General Medicine), Reg. KMC 12345 (fictiona
 | 11 | Priya Sharma | 29 F | Hinglish (hi-IN) | 9000000011 | — | **Done** (2 min 12 s), Dx viral fever |
 | 12 | Mohammed Irfan | 52 M | Hindi | 9000000012 | T2DM, HTN; last visit 28 days ago (token 9): Metformin 500 BD, Telmisartan 40 OD | **Done** (3 min 05 s) |
 | 13 | Suresh Gowda | 38 M | Kannada | 9000000013 | — | Waiting |
-| 14 | **Ramesh Kumar** | 45 M | Hindi/Bhojpuri | 9845012345 | Allergy: penicillin; last visit 49 days ago (token 22): URTI, Paracetamol + Cetirizine | Not in the queue: the tour's quick add brings him in on token 14, or the first free token from 901 (**judge tour patient**, revisit) |
+| 14 | **Ramesh Kumar** | 45 M | Hindi/Bhojpuri | 9845012345 | Allergy: penicillin; last visit 49 days ago (token 22): URTI, Paracetamol + Cetirizine | Not in today's queue: a returning patient to add by voice ("Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi"); his phone number finds his record (revisit) |
 | 15 | Lakshmi | 62 F | Tamil | 9000000015 | Hypothyroidism (chronic condition; no medicine is stored) | Waiting |
 | 16 | Anjali Das | 24 F | Bengali | 9000000016 | — | Waiting |
 
@@ -39,24 +39,17 @@ a past visit starts at 09:30 IST + (token mod 60) × 8 min, so a token from 501 
 the seed time (never before 00:30 IST); each patient arrives 5–20 min before the start,
 and the confirm time is the start plus the consult time shown above.
 
-## 2. Scripted consultation (`shared/demo/script.ts`)
+## 2. The sample consultation (`shared/demo/script.ts`)
 
-`DEMO` holds the tour's texts: `quickAdd`, `consentAnswer`, `talk` (lines of
-`{ speaker, lang, text }`), `examine`, `diagnose`, `plan`, `fix`, `allergyTry` and
-`qaOutput`. The scripted voice (`src/voice/scripted.ts`) shows the words one by one as
-interim text: the conversation at 5.5 words/s, the consent answer at 3 words/s and the
-read-back answers at 2 words/s. Each conversation line then becomes a final segment.
-The doctor's dictations are typed into the boxes letter by letter (source `scripted`).
-
-There is no `fixtures/` folder. The only scripted AI answer is `DEMO.qaOutput`, used
-for the Q&A stage when the text is exactly the rendered `DEMO.talk`
-(`server/ai/stage-runner.ts`). Every other scripted dictation goes to the live AI when
-there is a key, else to the rules ("Rules draft"; [integration.md](integration.md) §3).
-
-The judge tour always runs in **Hindi** (whatever the header's "Patients speak" setting).
+`DEMO` holds the Round 2 sample consultation, Ramesh's visit: `talk` (lines of `{ speaker, lang, text }`),
+`examine`, `diagnose`, `plan`, `fix`, `allergyTry`, and `qaOutput`, a model-style Q&A answer for `talk`. No page
+plays it, and no stage answers from it. The tests use it as their standard example: `server/app.test.ts` runs the
+whole consult through the API in Rules mode, and the grounding tests check that `qaOutput` and the rules results
+survive the guard. To show the doctor's consult by hand, say, dictate or type these lines: with zero keys the
+rules file them ("Rules draft"; [integration.md](integration.md) §3), with a key the live AI does.
 
 **Q&A tab — consent (patient, hi-IN)** — the Hindi consent text is spoken, then:
-- Pt: "हाँ जी, ठीक है।"
+- Pt: "हाँ जी, ठीक है।" (or the doctor taps "Patient agreed")
 
 **Q&A tab — conversation (Hinglish, hi-IN)**
 1. Dr: "Namaste Ramesh ji, batayiye kya taklif hai?"
@@ -68,12 +61,13 @@ The judge tour always runs in **Hindi** (whatever the header's "Patients speak" 
 7. Dr: "Pichli baar penicillin se allergy hui thi na?"
 8. Pt: "Haan ji, rash aa gaya tha."
 
-→ Expected: the conversation as Doctor / Patient turns in English (original words
+→ With live AI: the conversation as Doctor / Patient turns in English (original words
 below each), chief complaint, and a Clinical Q&A summary: fever 4 days worse at night · dry cough, severe sore throat, painful
-swallowing · took Dolo (paracetamol) 2 days with some relief · penicillin allergy (rash).
+swallowing · took Dolo (paracetamol) 2 days with some relief · penicillin allergy (rash). In Rules mode: the four
+questions, each with its answer in the words said.
 Chip: "Allergy mentioned: penicillin (on file)".
 
-**Diagnosis tab (Dr, one dictation; Wispr Flow or mic in the live version)**
+**Diagnosis tab (Dr, one dictation: Wispr Flow, the mic or typed)**
 - "BP 140 by 90, pulse 88, temp 100.2, SpO2 97, throat congested, tonsils enlarged, no exudate, chest clear. Acute pharyngitis. Rule out strep throat."
 
 → Findings bullets (Vitals line + exam findings) and Diagnosis bullets (Acute pharyngitis; Rule out: strep throat).
@@ -99,12 +93,12 @@ Chip: "Allergy mentioned: penicillin (on file)".
 - App: "All medicines confirmed. Say confirm to finish."
 
 **Confirm**
-- Dr: "Dictora confirm." → Send tab opens with the real elapsed time (about 2½ min in the tour).
+- Dr: "Dictora confirm." → Send tab opens with the real elapsed time.
 
 **Send tab**
 - WhatsApp message preview for Ramesh (+91 98450 12345): instructions in Hindi, English
-  medicine schedule, tests, follow-up, "Listen again" link, banner. The tour does not
-  open WhatsApp; the instructions below are spoken.
+  medicine schedule, tests, follow-up, "Listen again" link, banner. The instructions below
+  can be played to him.
 
 **Patient instructions (hi-IN, spoken)**
 > नमस्ते रमेश जी।
@@ -114,33 +108,9 @@ Chip: "Allergy mentioned: penicillin (on file)".
 > 5 दिन बाद फिर से दिखाने आएँ। बुखार न उतरे तो पहले आएँ।
 > — डॉ. अनन्या राव। कोई शक हो तो फार्मासिस्ट या डॉक्टर से पूछें।
 
-## 3. Judge tour (target 3:00, max 3:30)
+## 3. The demo story: the knee journey
 
-How the tour behaves:
-
-- It always uses the seeded Ramesh Kumar (with the penicillin allergy), taken from `POST /api/demo/tour`, and token 14, or the next free token from 901 when 14 is already used today. It never deletes a visit, so several judges can run it on the shared link.
-- Each beat waits for its result before the next one. If a beat does not produce what the script needs (a request fails, the allergy flag is missing, confirm is blocked), the tour stops at that step, says why, and never shows "complete".
-- Exit, Close, a reload or going back to the queue ends the tour. It never restarts by itself.
-
-Coach-mark texts are in `src/home/main.ts` (steps 1–2) and `src/consult/main.ts` (steps 3–9).
-
-| # | Time | Screen | What the judge sees | Coach-mark text |
-|---|---|---|---|---|
-| 1 | 0:00 | Queue | Stats tiles, 6 patients | "A busy OPD: patients waiting with tokens. Every minute saved per patient means more patients seen before the OPD closes." |
-| 2 | 0:15 | Add patient | Quick-add fills by voice; returning patient found | "Ramesh arrives. The doctor adds him by voice — Dictora fills the form and finds his old record by phone number." |
-| 3 | 0:35 | Q&A — consent | Hindi consent spoken; "हाँ जी" heard | "Consent first — Dictora asks the patient in their own language (picked once in the header) and listens for “yes”." |
-| 4 | 0:50 | Q&A — conversation | Hindi transcript streams; conversation written up in English, turn by turn | "Q&A: doctor and patient just talk — here in Hindi. Speech is transcribed and translated live; on stop Dictora writes the conversation up in English, turn by turn." |
-| 5 | 1:25 | Diagnosis | One dictation → Findings bullets (vitals + exam) and Diagnosis bullets | "Diagnosis: the doctor speaks findings and the diagnosis in one go. They become bullet points. Dictora never suggests a diagnosis." |
-| 6 | 1:40 | Plan | Tests, nursing order, advice, follow-up auto-filed; medicines go to Prescription | "Plan: one breath → tests, an injection for the nurse, advice and follow-up, each filed automatically. Medicines said in the same breath go to the Prescription tab." |
-| 7 | 1:55 | Prescription | Cetirizine amber; amoxicillin → red allergy flag; "Dictora delete last"; Cetirizine fixed by voice | "Prescription: Cetirizine is flagged amber — dose and duration were not said. Safety check: if the doctor adds amoxicillin, Dictora flags a red allergy clash (Ramesh is allergic to penicillin)." |
-| 8 | 2:25 | Prescription | Read-back of each medicine + "yes"; Confirm | "Every medicine is read back aloud for the doctor's “yes”. Nothing is final until the doctor confirms." |
-| 9 | 2:45 | Send | WhatsApp message in Hindi; instructions spoken; print / nurse board / pharmacy / QR | "Send: the prescription goes to Ramesh's phone on WhatsApp — in Hindi, with the schedule in English and a link to hear it again. The instructions are also spoken to him now." |
-
-End card: "Try it live" · "A5 Rx" · "Nurse board" · "Pharmacy".
-
-### 3.1 The knee journey (the patient platform)
-
-Next to the Hindi tour, the platform demo follows Meenakshi in ten beats (platform.md §5): her son sets her
+The demo follows Meenakshi in ten beats (platform.md §5): her son sets her
 app to Tamil (1); she shares her record with Dr Vikram by her spoken yes (2); he asks her record (3) and
 dictates the TKR plan in a consult (4); "People like me" after her yes to the notice (5); "Is it covered by
 PM-JAY?" with the demo card (6); the **After surgery** demo step (7: the planning visit 20 days back and the
@@ -151,24 +121,15 @@ and an emergency phrase with the fixed 108 reply and alerts (8); "My medicines n
 take it?", "How is your knee today? Better", and the doctor's "Since her last visit" (10). The exact clicks, words and windows are in the
 [knee journey runbook](../specs/quality/knee-journey-runbook.md); the same beats run as
 `server/journey.test.ts`. The patient app home shows a **Demo steps** box in demo mode (After surgery, "Set the
-demo clock to 8 PM", the runbook). Reset first; After surgery stays until the next reset.
+demo clock to 8 PM", the runbook).
 
-## 4. Video script (2:30–3:00, public link)
+Reset first: `npm run seed` with the server stopped, or `POST /api/demo/reset` (on a hosted deployment only with
+the demo admin code; the runbook's §0 has the command). No page has a reset button. After surgery stays until the
+next reset.
 
-| Time | Visual | Narration (record with good mic; English, with real Hinglish audio in the consult) |
-|---|---|---|
-| 0:00 | OPD crowd photo/stock (licensed) → handwritten Rx close-up | "In India's OPDs, a doctor sees up to 150 patients a day — and spends a big part of each visit writing by hand." |
-| 0:12 | Text: "2–3 min per patient · illegible Rx · patients sent home unseen" | "Prescriptions get misread. Patients who speak Kannada or Tamil get lost in translation. And high token numbers go home unseen." |
-| 0:22 | Logo: Dictora — "The doctor talks. Dictora writes. The patient understands." | "Dictora is a voice scribe for OPD doctors." |
-| 0:30 | Live: quick-add by voice with Wispr Flow (show the Flow pill on screen) | "The doctor adds a patient by voice. Returning patients are found instantly." |
-| 0:42 | Live consent in Hindi | "Consent comes first, in the patient's own language." |
-| 0:52 | Live Hindi conversation → English Doctor / Patient turns | "Doctor and patient just talk. Dictora turns it into a clean English history, keeping the original words." |
-| 1:15 | Diagnosis tab: findings + diagnosis dictated with Wispr Flow | "While examining, the doctor speaks the findings and diagnosis — hands stay on the patient." |
-| 1:35 | Plan: one breath → tests, injection filed; Prescription: amber flag, voice fix, allergy red flag | "One sentence becomes a prescription, a lab order and a nursing task. Missing doses and allergy clashes are flagged — Dictora never suggests medicines." |
-| 2:05 | Read-back + "Dictora confirm" | "Every medicine is read back for a yes. Nothing is final until the doctor confirms." |
-| 2:18 | Send tab: WhatsApp message in Hindi; A5 Rx, lab slip, nurse board, pharmacy, Hindi voice + QR on a phone | "The pharmacist gets a typed prescription. The nurse gets the injection order. The patient hears the schedule in Hindi — and can replay it at home." |
-| 2:38 | Stats tile + pilot targets | "Our pilot targets: 30% shorter consultations, 70% fewer pharmacy calls, half as many patients sent home unseen." |
-| 2:50 | Repo + live link + "Built hands-free with Wispr Flow" | "Dictora. Built for Bharat, built by voice." |
+## 4. Video
+
+The marketing video (1–2 minutes, decision A2) follows the knee journey. Its script is written with the redesign.
 
 ## 5. Deck outline (8–10 slides, "On your theme")
 

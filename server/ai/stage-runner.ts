@@ -11,7 +11,6 @@ import { splitFindingsAndDiagnosis } from "../../shared/parse/diagnose-split.ts"
 import { checkRxValues, checkVitals, groundList } from "../../shared/clinical/verify.ts";
 import { toPatch, type StageResponse } from "../../shared/clinical/stage-patch.ts";
 import { findDrugs } from "../../shared/clinical/match.ts";
-import { DEMO, renderTranscript, sameText } from "../../shared/demo/script.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
 import { log } from "../log.ts";
 import type { LlmCall } from "./llm.ts";
@@ -34,14 +33,9 @@ export function rulesFor(stage: StageName, text: string): Raw {
   }
 }
 
-function scriptedFor(stage: StageName, text: string): Raw | null {
-  if (stage === "qa" && sameText(text, renderTranscript(DEMO.talk))) return DEMO.qaOutput;
-  return null;
-}
-
 /**
  * The model's input. User and note text goes through promptText(), so it can't close or open a
- * tag (BUG-088). Scripted matching and grounding use the raw text.
+ * tag (BUG-088). Grounding uses the raw text.
  */
 function renderInput(stage: StageName, raw: string, patient: Patient, note: ConsultationNote): string {
   const text = promptText(raw);
@@ -74,7 +68,8 @@ function renderInput(stage: StageName, raw: string, patient: Patient, note: Cons
 export async function runStage(args: {
   stage: StageName;
   text: string;
-  scripted: boolean;
+  /** Ignored: no stage has a scripted answer any more (CH-17). Requests may still send the flag. */
+  scripted?: boolean;
   mode: "live" | "rules" | "scripted";
   patient: Patient;
   note: ConsultationNote;
@@ -84,16 +79,12 @@ export async function runStage(args: {
 }): Promise<StageResponse> {
   const started = performance.now();
   const warnings: string[] = [];
-  // "scripted" only when a demo fixture answered and "live" only when the model did. Anything else
-  // came from the rules parser and says so, whatever LLM_MODE is (BUG-080).
-  let mode: StageResponse["mode"] = "rules";
+  // "live" only when the model answered. Anything else came from the rules parser and says so,
+  // whatever LLM_MODE is (BUG-080).
+  let mode: "live" | "rules" = "rules";
   let raw: Raw | null = null;
 
-  if (args.scripted || args.mode === "scripted") {
-    raw = scriptedFor(args.stage, args.text);
-    if (raw) mode = "scripted";
-  }
-  if (!raw && args.mode === "live" && args.llm) {
+  if (args.mode === "live" && args.llm) {
     try {
       raw = await args.llm({
         system: args.prompts[args.stage],
@@ -110,7 +101,7 @@ export async function runStage(args: {
   if (!raw) raw = rulesFor(args.stage, args.text);
 
   raw = ground(args.stage, raw, args.text, warnings);
-  const provenance = mode === "live" ? "ai" : mode === "scripted" ? "scripted" : "rules";
+  const provenance = mode === "live" ? "ai" : "rules";
   const patch = toPatch(
     args.stage,
     raw,

@@ -38,7 +38,7 @@ their own language.
 | Dictation | Text the doctor speaks for a section (via Wispr Flow or the mic) | `Dictation` |
 | Voice command | A short spoken instruction to the app ("Dictora, next") | `VoiceCommand` |
 | Read-back | The app reads each medicine aloud; the doctor says "yes" or corrects | `ReadBack` |
-| AI draft | A value Dictora filled (live AI, the rules, the scripted demo or intake) that the doctor has not edited. It has a violet marker until the note is confirmed | `provenance` other than `"doctor"` (`ai`, `rules`, `scripted`, `intake`) |
+| AI draft | A value Dictora filled (live AI, the rules or intake) that the doctor has not edited. It has a violet marker until the note is confirmed | `provenance` other than `"doctor"` (`ai`, `rules`, `scripted`, `intake`) |
 | Confirm | The doctor's final approval; locks the note | `confirmedAt` |
 | Flag | A warning on a value. On an Rx row: missing field, not in our list, sound-alike drug, unusual strength, duplicate, allergy. On a Q&A answer: not translated (Rules mode), low confidence | `Flag` |
 | Take-home link | A QR/short link where the patient can replay instructions | `shareCode` |
@@ -52,7 +52,7 @@ their own language.
 | **Lakshmi**, 62, homemaker | Speaks only Tamil | Answer in Tamil; instructions in Tamil |
 | **Sister Mary**, OPD nurse | Gives injections, nebulisation, takes vitals | A clear list of what to do for which token |
 | **Imran**, hospital pharmacist | Dispenses 400 Rx/day | Typed Rx, generic names, full dose/frequency/duration |
-| **Judge** | 3 minutes, a laptop, maybe no mic permission | A guided tour that works with no mic and no setup |
+| **Judge** | 3 minutes, a laptop, maybe no mic permission | A live link that works with no mic and no setup: the knee journey on demo data, with taps and typing wherever voice is offered |
 
 ## 3. End-to-end user flow
 
@@ -128,8 +128,8 @@ end to end on the live link and in Docker.
 - Prescription tab with read-back; confirm; duration recorded; Send tab (WhatsApp / SMS link, copy).
 - Outputs: A5 prescription (print/PDF), lab requisition slip, nursing task board, pharmacy view.
 - Patient instructions in the patient's language with Play (cloud voice; browser voice fallback).
-- Wispr Flow dictation works in every text field; in-app mic via the cloud speech service, Web Speech fallback; scripted demo.
-- Judge tour. Works with zero keys.
+- Wispr Flow dictation works in every text field; in-app mic via the cloud speech service, Web Speech fallback.
+- Works with zero keys (rules and demo data, labelled).
 
 ### Tier 2 — Wow features (do after Tier 1 is solid)
 

@@ -100,7 +100,7 @@ demo data and already open to staff pages (BUG-085).
 |---|---|---|
 | Unit | Seed visits keep their own day with tokens from 501 (BUG-127) | `server/demo-journey.test.ts` |
 | API | Step: adds both visits; moves a live consult; idempotent; 404 / 403 / 409; label in status | `server/demo-journey.test.ts` |
-| API | Start state, beats 1–10 in order, revoke → 403, Hindi tour | `server/journey.test.ts` |
+| API | Start state, beats 1–10 in order, revoke → 403, Hindi tour (dropped on 11 Dec, A9) | `server/journey.test.ts` |
 | Unit | Every key of every dictionary in 7 languages; every key the app names exists | `src/me/strings.test.ts` |
 | E2E | Sign-in → Amma → record → visit → instructions → "Did you take it?" by tap | `e2e/patient-today.spec.ts` |
 | Manual | The ten beats, zero keys | `specs/quality/knee-journey-runbook.md` |

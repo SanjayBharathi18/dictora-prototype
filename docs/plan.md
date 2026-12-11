@@ -83,6 +83,8 @@ duration saved; A5 PDF looks right; Hindi instructions play; nurse board shows t
 
 ## M5 — Judge tour, polish, deploy (target: 3–4 h)
 
+> Round 2 history: the judge tour was removed on 11 Dec 2026 (decision A9, CH-17); the demo story is now the knee journey ([demo.md](demo.md) §3).
+
 - Judge tour overlay driving the scripted source ([demo.md](demo.md) §3).
 - Stats: minutes saved, % AI fields edited (from audit).
 - `/flow-dictionary.txt`.

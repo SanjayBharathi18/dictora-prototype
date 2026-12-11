@@ -25,13 +25,13 @@ Each principle is testable.
 | **C3** | **Every medicine is read back** and gets a "yes", or is explicitly accepted ("as directed"). | Read-back test; confirm blocks `readback_pending` |
 | **C4** | **Consent before recording.** No microphone capture of a patient (consult or intake) before consent is captured and logged. | Consent audit event exists before the first transcript segment |
 | **C5** | **The patient hears it in their language, faithfully.** Patient-facing text (consent, intake questions, instructions, interpreter output) is in the patient's language. Medicine names and numbers must survive translation: the faithfulness check, or a back-translation shown to the doctor. | Faithfulness unit tests; interpreter back-translation visible |
-| **C6** | **Banner on every clinical screen and printout:** "Doctor-verified record. AI-assisted transcription." Machine interpretation is labelled as such. | Visual check in the judge tour |
+| **C6** | **Banner on every clinical screen and printout:** "Doctor-verified record. AI-assisted transcription." Machine interpretation is labelled as such. | Visual check in the knee journey ([quality/knee-journey-runbook.md](quality/knee-journey-runbook.md)) |
 
 ## B. The hackathon gate (the build is not judged if these fail)
 
 | ID | Principle | Test |
 |---|---|---|
-| **C7** | **One command, zero keys.** `docker compose up --build` on a clean machine shows the app on `http://localhost:8080` with **no `.env` and no keys**. Missing keys degrade to rules / browser mic / scripted demo, with honest badges. Never a crash or a blank page. | Clean-clone smoke test (see [quality/test-strategy.md](quality/test-strategy.md) §4) |
+| **C7** | **One command, zero keys.** `docker compose up --build` on a clean machine shows the app on `http://localhost:8080` with **no `.env` and no keys**. Missing keys degrade to rules / browser mic, with honest badges. Never a crash or a blank page. | Clean-clone smoke test (see [quality/test-strategy.md](quality/test-strategy.md) §4) |
 | **C8** | **No secrets in git.** No API key in the repo, its history, the browser bundle or logs. The Round 2 committed speech key is rotated and removed (CH-01). | `git grep` secret scan in CI or pre-push; bundle grep |
 | **C9** | **Public, honest, ours.** The repo is public. Commits are small and carry a spec ID. Third-party code is credited. We never present scripted or rules output as live AI. Demo data is always labelled as demo: pharmacy stock, cover data for fictional hospitals, synthetic patients, the on-screen OTP, ABHA records, and the fictional hospitals and doctors themselves. | Badge logic test; README "How we used AI"; demo badge on every demo-data view |
 
@@ -48,7 +48,7 @@ Each principle is testable.
 | ID | Principle | Test |
 |---|---|---|
 | **C13** | **Follow the house style** in [AGENTS.md](../AGENTS.md) §Code rules: no UI framework, factories over classes, zod at every boundary, pure parsers with tests, timeouts on every outbound call, CSS tokens only, one JSON log line per request. | `npm run check`, `npm test`, `npm run format:check` |
-| **C14** | **The demo path is sacred.** Before any merge to `main`, the judge tour runs end to end and the zero-key Docker start works. After the **code freeze** (12 Dec, 22:00 IST, unless the organizers' rules say otherwise) only fixes from the demo runbook go in. | [quality/demo-runbook.md](quality/demo-runbook.md) pre-flight |
+| **C14** | **The demo path is sacred.** Before any merge to `main`, the knee journey runs end to end (`server/journey.test.ts`) and the zero-key Docker start works. After the **code freeze** (12 Dec, 22:00 IST, unless the organizers' rules say otherwise) only fixes from the demo runbook go in. | [quality/demo-runbook.md](quality/demo-runbook.md) pre-flight |
 
 ## E. The patient platform (from 10 Dec 2026; never relax)
 
@@ -72,6 +72,6 @@ Each principle is testable.
 - [ ] Voice path + fallback + all visible states (C10, C11)
 - [ ] Latency within budget or loading state shown (C12)
 - [ ] npm run check · npm test · npm run format:check pass
-- [ ] Judge tour runs end to end (C14)
+- [ ] The knee journey runs end to end: `server/journey.test.ts` (C14)
 - [ ] Owning docs/ file updated
 ```

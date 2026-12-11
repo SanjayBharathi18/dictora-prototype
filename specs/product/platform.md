@@ -27,7 +27,7 @@ pass are C1–C21 in [constitution.md](../constitution.md).
 - **Nothing is cut** [A5]. Build all five ideas and the foundation they stand on.
 - **Claude builds; the user tests and steers** [A3]. One change at a time, one commit per task, on `feat/platform`
   [A7]. Nothing is pushed without asking.
-- **The demo is one journey** [P4.10]: Meenakshi's knee (§5). Seed data, tests and the tour all follow it.
+- **The demo is one journey** [P4.10]: Meenakshi's knee (§5). Seed data, tests and the video all follow it.
 
 ## 2. Who uses it
 
@@ -79,8 +79,8 @@ change that builds it owns the detailed requirements.
   records from "other hospitals", labelled "ABHA (demo)". There is no real ABDM integration.
 
 **Doctors and hospitals** [B8]
-- New `hospital` and `doctor` tables. The env clinic becomes the default hospital, so the Round 2 flows and the
-  Hindi tour keep working unchanged [B6].
+- New `hospital` and `doctor` tables. The env clinic becomes the default hospital, so the Round 2 flows keep
+  working unchanged [B6].
 - Doctors use a demo sign-in: pick a fictional doctor from a list, labelled "Demo sign-in". The queue and consult
   screens show that doctor's hospital; with no doctor signed in, they behave exactly as today.
 
@@ -343,7 +343,7 @@ her language, the doctor's reply stays in English with a note, and speech uses t
 4. **Uploads:** her X-ray report ("severe tricompartmental OA, right knee, KL grade IV") and an old 2019
    discharge summary (cataract surgery, ABHA demo).
 
-**Beats** (the tour and the video are drafted from this later [A2]):
+**Beats** (the video is drafted from this later [A2]):
 
 | # | Beat | Feature |
 |---|---|---|
@@ -482,12 +482,12 @@ id, and are never served without a session that can see the item.
 - **Stays** [B6]:
   - The queue, consult, confirm, read-back, printouts, the pharmacy and nursing boards, and the take-home page.
     They keep working and stay tested.
-  - The Hindi judge tour still runs (C14).
   - The consult screen is how Dictora visits enter the record.
 - **Parked** [A8]: CH-02 (voice intake), CH-03 (interpreter), CH-05 (voice edits) and CH-07 (speech cost), until
   P1–P5 work.
-- **Re-scoped** [A8]: CH-06's tour engine and CH-08's end-to-end tests are retargeted to Meenakshi's journey in
-  CH-16.
+- **Re-scoped** [A8]: CH-08's end-to-end tests are retargeted to Meenakshi's journey in CH-16.
+- **Dropped** [A9]: the judge tour and the idea behind it (no guided tour, coach marks or scripted consult, also
+  not after the redesign), CH-06's stage demo, and the "Reset demo data" button (CH-17).
 - **Superseded:** [north-star.md](north-star.md) and ADR-006. The care thread lives on inside P2 [A6].
 
 ## 9. Build plan
@@ -501,7 +501,7 @@ id, and are never served without a session that can see the item.
 | 5 | **CH-15** P5 · Patients like this one | Similarity, masking, k-check, 150 synthetic cases, doctor and patient views | CH-09 (∥) |
 | 6 | **CH-13** P3 · Is it covered here | PM-JAY facts and rules, card (photo and voice), four answers, checklist and draft, eligibility | CH-09 (∥) |
 | 7 | **CH-14** P1 · My medicines nearby | Pincode, real pharmacies, demo stock, real prices, ranking, call, directions, send ahead | CH-09 (∥) |
-| 8 | **CH-16** The knee journey | Full seed (discharge visit, check-ins), the tour on CH-06's engine, Playwright journey e2e (CH-08), runbook | All |
+| 8 | **CH-16** The knee journey | Full seed (discharge visit, check-ins), Playwright journey e2e (CH-08), runbook | All |
 
 After the build: the user rethinks the look and feel, then the redesign, then the 1–2 minute marketing video
 [A2, A4].

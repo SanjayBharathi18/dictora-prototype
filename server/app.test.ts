@@ -87,7 +87,7 @@ test("demo flow: structure, gate, fix, read back, confirm", async () => {
   const patient = { allergies: loaded.json.patient.allergies as string[] };
 
   const apply = async (stage: string, text: string) => {
-    const r = await call("POST", "/api/ai/structure", { visitId, stage, text, scripted: true });
+    const r = await call("POST", "/api/ai/structure", { visitId, stage, text });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const res = r.json as StageResponse;
     note = applyPatch(note, res.patch, patient).note;
@@ -97,9 +97,9 @@ test("demo flow: structure, gate, fix, read back, confirm", async () => {
     return res;
   };
 
-  await consent(call, visitId); // the tour asks for consent before the conversation
+  await consent(call, visitId); // the patient's consent comes before the conversation (C4)
   const qa = await apply("qa", renderTranscript(DEMO.talk));
-  assert.equal(qa.mode, "scripted");
+  assert.equal(qa.mode, "rules");
   assert.equal(note.qa.length, 4);
   await apply("findings", DEMO.examine);
   assert.equal(note.findings.vitals.bpSystolic, 140);
@@ -252,32 +252,6 @@ test("config: on/off and mode values are case-insensitive (BUG-081)", () => {
   assert.equal(loadConfig({ DEMO_MODE: "ON" } as NodeJS.ProcessEnv).DEMO_MODE, true);
 });
 
-test("judge tour never deletes a visit; a second tour gets a free token (BUG-064, BUG-015)", async () => {
-  const { call } = setup();
-  const first = await call("POST", "/api/demo/tour");
-  assert.equal(first.status, 200);
-  assert.equal(first.json.patient.phone, "9845012345");
-  assert.deepEqual(first.json.patient.allergies, ["penicillin"]);
-  assert.equal(first.json.tokenNo, 14);
-  const v1 = await call("POST", "/api/visits", {
-    patientId: first.json.patient.id,
-    tokenNo: first.json.tokenNo,
-  });
-  assert.equal(v1.status, 201);
-  const second = await call("POST", "/api/demo/tour");
-  assert.equal(second.json.tokenNo, 901, "token 14 is taken, so the next tour uses 901");
-  const v2 = await call("POST", "/api/visits", {
-    patientId: second.json.patient.id,
-    tokenNo: second.json.tokenNo,
-  });
-  assert.equal(v2.status, 201);
-  assert.equal(
-    (await call("GET", `/api/visits/${v1.json.id}`)).status,
-    200,
-    "the first tour's visit survives",
-  );
-});
-
 test("demo reset needs the admin code on a hosted deployment (BUG-064)", async () => {
   const local = setup();
   assert.equal((await local.call("POST", "/api/demo/reset")).status, 200);
@@ -299,6 +273,13 @@ test("demo reset needs the admin code on a hosted deployment (BUG-064)", async (
   assert.equal((await noCode.call("POST", "/api/demo/reset", undefined, { "x-demo-admin": "" })).status, 403);
 });
 
+test("CH-17.R1.2: there is no judge tour route", async () => {
+  const { call } = setup();
+  const r = await call("POST", "/api/demo/tour");
+  assert.equal(r.status, 404);
+  assert.equal(r.json.error.code, "not_found");
+});
+
 test("BUG-008: confirming an empty note returns 422 empty_note", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
@@ -314,7 +295,7 @@ test("BUG-003: the patient's conversation needs consent; the doctor's dictation 
   const { call } = setup();
   const visitId = await newRamesh(call);
   const structure = (stage: string, text: string) =>
-    call("POST", "/api/ai/structure", { visitId, stage, text, scripted: true, source: "scripted" });
+    call("POST", "/api/ai/structure", { visitId, stage, text, source: "typed" });
 
   const qa = await structure("qa", renderTranscript(DEMO.talk));
   assert.equal(qa.status, 409);
@@ -358,8 +339,7 @@ test("BUG-003 / BUG-028: a confirmed visit keeps its consent and takes no more f
     visitId,
     stage: "diagnosis",
     text: DEMO.diagnose,
-    scripted: true,
-    source: "scripted",
+    source: "typed",
   });
   const note = applyPatch(loaded.json.note, res.json.patch, { allergies: [] }).note;
   await call("PUT", `/api/visits/${visitId}/note`, { note, version: loaded.json.version });
@@ -376,8 +356,7 @@ test("BUG-003 / BUG-028: a confirmed visit keeps its consent and takes no more f
     visitId,
     stage: "plan",
     text: DEMO.plan,
-    scripted: true,
-    source: "scripted",
+    source: "typed",
   });
   assert.equal(late.status, 423);
   assert.equal(late.json.error.code, "locked");
@@ -422,8 +401,7 @@ test("BUG-070: allergy overrides need a reason, and a refused confirm writes no 
     visitId,
     stage: "plan",
     text: DEMO.allergyTry,
-    scripted: true,
-    source: "scripted",
+    source: "typed",
   });
   const note = applyPatch(loaded.json.note, res.json.patch, {
     allergies: loaded.json.patient.allergies,
@@ -488,13 +466,16 @@ test("BUG-086: other sites cannot change data", async () => {
 
 test("BUG-086: a hosted deployment accepts only its own origin", async () => {
   const { app } = setup({ PUBLIC_URL: "https://dictora.example.app", DEMO_ADMIN_CODE: "team-code" });
-  const tour = (headers: Record<string, string>) =>
-    app.request("/api/demo/tour", {
+  // The admin code is right every time, so only the origin decides.
+  const reset = (headers: Record<string, string>) =>
+    app.request("/api/demo/reset", {
       method: "POST",
-      headers: { "content-type": "application/json", ...headers },
+      headers: { "content-type": "application/json", "x-demo-admin": "team-code", ...headers },
     });
-  assert.equal((await tour({ origin: "http://localhost:5173" })).status, 403);
-  assert.equal((await tour({ origin: "https://dictora.example.app", host: "internal:8080" })).status, 200);
+  const foreign = await reset({ origin: "http://localhost:5173" });
+  assert.equal(foreign.status, 403);
+  assert.equal(((await foreign.json()) as any).error.code, "cross_site");
+  assert.equal((await reset({ origin: "https://dictora.example.app", host: "internal:8080" })).status, 200);
   const page = await app.request("/api/config");
   assert.match(page.headers.get("content-security-policy") ?? "", /frame-ancestors 'none'/);
   assert.equal(page.headers.get("x-frame-options"), "DENY");
@@ -633,8 +614,7 @@ async function fileDiagnosis(call: ReturnType<typeof setup>["call"], visitId: st
     visitId,
     stage: "diagnosis",
     text: DEMO.diagnose,
-    scripted: true,
-    source: "scripted",
+    source: "typed",
   });
   assert.equal(res.status, 200, JSON.stringify(res.json));
   const note = applyPatch(loaded.json.note, res.json.patch, { allergies: [] }).note;

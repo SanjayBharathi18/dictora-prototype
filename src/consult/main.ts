@@ -4,10 +4,9 @@ import { initShell, useBrowserMic } from "../lib/shell.ts";
 import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { shareLink } from "../lib/share-link.ts";
-import { $, h, icon, param, replace } from "../lib/dom.ts";
+import { $, h, param } from "../lib/dom.ts";
 import { askText } from "../lib/ask.ts";
 import { toast } from "../lib/toast.ts";
-import { createCoach, takeTourHandoff, tourLocked, type Coach } from "../lib/coach.ts";
 import { getCount, setPref } from "../lib/prefs.ts";
 import { createDictationBox, type DictationBox, type DictationSource } from "../voice/dictation-box.ts";
 import { createMicDock } from "../voice/mic-dock.ts";
@@ -29,7 +28,6 @@ import {
 import { earcon } from "../voice/earcons.ts";
 import { createSttFallback } from "../voice/stt-fallback.ts";
 import { micProblem } from "../voice/mic-errors.ts";
-import { playWords, wait } from "../voice/scripted.ts";
 import { createStore, STAGES, type Segment, type Stage, type State } from "./store.ts";
 import { createAddedLog, itemsIn, TAB_SECTIONS, type Section } from "./last-added.ts";
 import {
@@ -60,7 +58,7 @@ import { normalizeRx, rxFlagKey } from "../../shared/clinical/enrich.ts";
 import { matchDrugName } from "../../shared/clinical/match.ts";
 import { frequencyFromPattern, patternFromFrequency } from "../../shared/parse/rx-line.ts";
 import { CONSENT_TEXT, languageName } from "../../shared/i18n/languages.ts";
-import { DEMO, renderTranscript } from "../../shared/demo/script.ts";
+import { renderTranscript } from "../../shared/demo/script.ts";
 import type { LastVisit, Patient, Visit, LangCode, SegmentOut } from "../../shared/schemas/api.ts";
 import type { ConsultationNote, Flag, RxItem } from "../../shared/schemas/note.ts";
 import type { StageName } from "../../shared/schemas/llm.ts";
@@ -87,17 +85,11 @@ if (loaded.visit.status === "waiting") {
 }
 
 /**
- * The judge tour plays a scripted Hindi consultation, whatever language is picked. It runs only when
- * the queue page has just handed this visit over: a reload never replays it (BUG-013).
- */
-const tourStart = takeTourHandoff(visitId);
-const touring = tourStart === "start";
-/**
  * The language this patient speaks drives consent, speech and instructions. Opening a visit never
  * rewrites it: the header picker follows the patient instead (BUG-043). The app UI stays English.
  */
 let patientLangCode: LangCode = loaded.patient.preferredLanguage;
-const patientLang = (): LangCode => (touring ? "hi-IN" : patientLangCode);
+const patientLang = (): LangCode => patientLangCode;
 const picker = document.getElementById("patient-lang") as HTMLSelectElement | null;
 if (picker) picker.value = patientLang();
 
@@ -252,7 +244,6 @@ let pendingAnswer: ((a: "yes" | "no") => void) | null = null;
 let readingBack = false;
 let undoSnapshot: ConsultationNote | null = null;
 let qrDataUrl: string | null = null;
-let coach: Coach | null = null;
 /** Filing order, so "Dictora delete last" removes the newest item on the current tab (BUG-035). */
 const addedLog = createAddedLog();
 /** The read-back in progress; leaving the Prescription tab cancels it (BUG-038). */
@@ -300,7 +291,6 @@ goto(initialStage, { silent: true });
 if (store.get().locked) void loadDone().catch(() => undefined);
 
 document.addEventListener("keydown", (e) => {
-  if (tourLocked()) return; // the tour is playing: use its Pause / Exit buttons (BUG-039)
   if (document.querySelector("dialog[open]")) return; // a dialog has the keyboard (BUG-059)
   if (e.key === "F2") {
     e.preventDefault();
@@ -340,7 +330,7 @@ document.addEventListener("keyup", (e) => {
 window.addEventListener("patientlang", (e) => {
   const s = store.get();
   const lang = (e as CustomEvent<LangCode>).detail;
-  if (s.locked || touring || lang === patientLangCode) {
+  if (s.locked || lang === patientLangCode) {
     if (picker) picker.value = patientLang();
     return;
   }
@@ -359,10 +349,6 @@ window.addEventListener("patientlang", (e) => {
       toast("Could not change the patient's language. Try again.", { tone: "danger" });
     });
 });
-
-if (touring) void runTour();
-else if (tourStart === "interrupted")
-  toast("The judge tour stopped. Start it again from the queue.", { tone: "warn" });
 
 function render(s: State): void {
   for (const box of Object.values(boxes)) box.textarea.disabled = s.locked;
@@ -806,7 +792,7 @@ function onTalkText(text: string, source: DictationSource): void {
   }
 }
 
-async function processTalk(scripted = false): Promise<void> {
+async function processTalk(): Promise<void> {
   const s = store.get();
   const from = s.processedSegments;
   const upTo = s.segments.length;
@@ -821,10 +807,10 @@ async function processTalk(scripted = false): Promise<void> {
   const blocks = fresh.map((x) =>
     renderTranscript([{ speaker: x.speaker, lang: x.lang, text: x.text, english: x.english }]),
   );
-  const source = scripted ? "scripted" : cfg.sttProvider === "cloud" ? "cloud" : "webspeech";
+  const source = cfg.sttProvider === "cloud" ? "cloud" : "webspeech";
   let done = from;
   for (const w of transcriptWindows(blocks)) {
-    if (!(await structure("qa", w.text, source, scripted))) break;
+    if (!(await structure("qa", w.text, source))) break;
     done = from + w.end;
   }
   if (done < upTo && store.get().processedSegments === upTo) store.set({ processedSegments: done });
@@ -852,7 +838,7 @@ async function onDictation(stage: DictStage, text: string, source: DictationSour
       body = text.slice(prefix[0].length);
     } else targets = ["plan"];
   }
-  await structureMany(targets, body, source, source === "scripted");
+  await structureMany(targets, body, source);
 }
 
 function quickRules(stage: StageName, text: string) {
@@ -861,13 +847,8 @@ function quickRules(stage: StageName, text: string) {
   return parseDiagnosis(splitFindingsAndDiagnosis(text).diagnosis);
 }
 
-function structure(
-  stage: StageName,
-  text: string,
-  source: DictationSource | "webspeech",
-  scripted: boolean,
-): Promise<boolean> {
-  return structureMany([stage], text, source, scripted);
+function structure(stage: StageName, text: string, source: DictationSource | "webspeech"): Promise<boolean> {
+  return structureMany([stage], text, source);
 }
 
 const structureQueue = createStructureQueue();
@@ -881,7 +862,6 @@ async function structureMany(
   stages: StageName[],
   text: string,
   source: DictationSource | "webspeech",
-  scripted: boolean,
 ): Promise<boolean> {
   if (!editable()) return false;
   const s = store.get();
@@ -889,7 +869,7 @@ async function structureMany(
   // Live mode shows the quick rules drafts at once. Their ids are kept, so the real result (or an
   // error) takes back exactly these drafts and nothing else.
   const quickIds = new Set<string>();
-  if (cfg.llmMode === "live" && !scripted && !stages.includes("qa")) {
+  if (cfg.llmMode === "live" && !stages.includes("qa")) {
     let quick = s.note;
     for (const st of stages) {
       const patch = toPatch(st, quickRules(st, text), "rules", () => crypto.randomUUID(), patient, quick);
@@ -912,7 +892,7 @@ async function structureMany(
       api<StageResponse>(
         "POST",
         "/ai/structure",
-        { visitId: s.visit.id, stage, text, scripted, source },
+        { visitId: s.visit.id, stage, text, source },
         { timeoutMs: AI_TIMEOUT_MS },
       ),
     ),
@@ -1110,13 +1090,13 @@ function cancelConsent(): void {
   stopSpeaking();
 }
 
-async function askConsent(scriptedAnswer?: string): Promise<void> {
+async function askConsent(): Promise<void> {
   if (consentAsk || consentSaving) return;
   const ask = new AbortController();
   consentAsk = ask;
   store.ui({ busy: "consent" });
   try {
-    await askConsentOnce(ask.signal, scriptedAnswer);
+    await askConsentOnce(ask.signal);
   } catch (err) {
     toast(err instanceof ApiErr ? `${err.message} ${err.hint}` : "Could not save the consent. Try again.", {
       tone: "danger",
@@ -1128,7 +1108,7 @@ async function askConsent(scriptedAnswer?: string): Promise<void> {
   }
 }
 
-async function askConsentOnce(signal: AbortSignal, scriptedAnswer?: string): Promise<void> {
+async function askConsentOnce(signal: AbortSignal): Promise<void> {
   const lang = patientLang();
   const said = await speakOut(CONSENT_TEXT[lang], lang);
   if (signal.aborted) return;
@@ -1146,14 +1126,7 @@ async function askConsentOnce(signal: AbortSignal, scriptedAnswer?: string): Pro
     micFailed = true;
     showMicProblem(err);
   };
-  if (scriptedAnswer) {
-    dock.setState("listening", "Listening for the patient's answer…", "");
-    await playWords(scriptedAnswer, (t) => (dock.el.querySelector(".mic-sub")!.textContent = `“${t}”`), {
-      wordsPerSec: 3,
-      onLevel: (v) => dock.setLevel(v),
-    });
-    heard = scriptedAnswer;
-  } else if (cfg.sttProvider === "cloud") {
+  if (cfg.sttProvider === "cloud") {
     dock.setState("listening", "Listening for the patient's answer…", "Yes / no in their language");
     earcon.start();
     const t = await listenOnceCloud(lang, 7000, {
@@ -1498,11 +1471,7 @@ function skipReadBack(): void {
   toast("Read-back skipped — this is recorded in the audit log.", { tone: "warn" });
 }
 
-function waitAnswer(
-  timeoutMs: number,
-  signal: AbortSignal,
-  scripted?: "yes" | "no",
-): Promise<"yes" | "no" | null> {
+function waitAnswer(timeoutMs: number, signal: AbortSignal): Promise<"yes" | "no" | null> {
   return new Promise((resolve) => {
     let done = false;
     const listening = new AbortController();
@@ -1518,18 +1487,6 @@ function waitAnswer(
     if (signal.aborted) return finish(null);
     signal.addEventListener("abort", cancel, { once: true });
     pendingAnswer = (a) => finish(a);
-    if (scripted) {
-      dock.setState("listening", "Listening for yes / no…", "");
-      void playWords(
-        scripted === "yes" ? "Yes." : "No.",
-        (t) => (dock.el.querySelector(".mic-sub")!.textContent = `“${t}”`),
-        { wordsPerSec: 2, onLevel: (v) => dock.setLevel(v) },
-      ).then(() => {
-        dock.setState("idle", micLabel("review"), "");
-        finish(scripted);
-      });
-      return;
-    }
     if (cfg.sttProvider === "cloud" || speechRecognitionAvailable()) {
       dock.setState("listening", "Say yes / haan — or no", "Or tap ✓ / Change");
       earcon.start();
@@ -1543,14 +1500,13 @@ function waitAnswer(
   });
 }
 
-async function runReadBack(scripted?: { answers: ("yes" | "no")[] }): Promise<void> {
+async function runReadBack(): Promise<void> {
   if (readingBack) return;
   readingBack = true;
   stopMic();
   const abort = new AbortController();
   readBackAbort = abort;
   const signal = abort.signal;
-  let answerIdx = 0;
   try {
     for (let guard = 0; guard < 12 && !signal.aborted; guard++) {
       const s = store.get();
@@ -1578,7 +1534,7 @@ async function runReadBack(scripted?: { answers: ("yes" | "no")[] }): Promise<vo
         const flag = rx.flags.find((f) => f.kind === "missing_field")!;
         dock.setState("listening", `Say the ${flag.field} for ${rxDisplayName(rx)}`, "");
         let said: string | null = null;
-        if ((cfg.sttProvider === "cloud" || speechRecognitionAvailable()) && !scripted) {
+        if (cfg.sttProvider === "cloud" || speechRecognitionAvailable()) {
           earcon.start();
           said = await hear("en-IN", 7000, "dictation", signal);
           earcon.stop();
@@ -1586,7 +1542,7 @@ async function runReadBack(scripted?: { answers: ("yes" | "no")[] }): Promise<vo
         dock.setState("idle", micLabel("review"), "");
         if (signal.aborted) return;
         if (said) {
-          await structure("plan", `${rx.generic ?? rx.drugSpoken} ${said}`, "webspeech", false);
+          await structure("plan", `${rx.generic ?? rx.drugSpoken} ${said}`, "webspeech");
           continue;
         }
         store.ui({
@@ -1598,7 +1554,7 @@ async function runReadBack(scripted?: { answers: ("yes" | "no")[] }): Promise<vo
         });
         return;
       }
-      const ans = tapped ?? (await waitAnswer(5000, signal, scripted?.answers[answerIdx++]));
+      const ans = tapped ?? (await waitAnswer(5000, signal));
       if (signal.aborted) return;
       if (ans === "yes") {
         mutate((n) => {
@@ -1631,7 +1587,7 @@ async function runReadBack(scripted?: { answers: ("yes" | "no")[] }): Promise<vo
   }
 }
 
-/** Resolves true only once the visit is confirmed and locked (the tour stops otherwise, BUG-014). */
+/** Resolves true only once the visit is confirmed and locked (BUG-014). */
 async function confirm(): Promise<boolean> {
   const s = store.get();
   if (s.locked) return true;
@@ -1834,175 +1790,4 @@ function openPrint(doc: string): void {
     () => undefined,
   );
   window.open(`/print/?visit=${store.get().visit.id}&doc=${doc}`, "_blank", "noopener");
-}
-
-async function runTour(): Promise<void> {
-  coach = createCoach(() => location.reload());
-  const c = coach;
-  let beat = 3;
-  const step = async (n: number, text: string, voiceNote: string, ms = 0) => {
-    beat = n;
-    c.step(n, text, voiceNote);
-    if (ms) await wait(ms);
-    await c.gate();
-  };
-  // Every beat waits for its result (the dictation boxes resolve after filing). If the result is not
-  // what the script needs, the tour stops at that beat and says why (BUG-014). Waits are pacing only.
-  const expect = (ok: boolean, reason: string): void => {
-    if (!ok) throw new Error(reason, { cause: "tour" });
-  };
-  const rx = () => store.get().note.plan.rx;
-  const clashes = () => rx().filter((r) => r.flags.some((f) => f.kind === "allergy"));
-  const named = (re: RegExp) => rx().find((r) => re.test(`${r.generic ?? ""} ${r.drugSpoken}`));
-  /** The row the step talks about, scrolled above the coach card and the mic dock (BUG-057). */
-  const showRow = (id: string) =>
-    document.querySelector(`[data-rx="${id}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  try {
-    if (!store.get().visit.consent) {
-      goto("consent");
-      await step(
-        3,
-        "Consent first — Dictora asks the patient in their own language (picked once in the header) and listens for “yes”.",
-        "Text-to-speech in the patient's language; the answer is heard by voice.",
-        600,
-      );
-      await askConsent(DEMO.consentAnswer);
-      expect(store.get().visit.consent?.given === true, "the patient's consent was not recorded.");
-      await wait(1200);
-    }
-    goto("talk");
-    await step(
-      4,
-      "Q&A: doctor and patient just talk — here in Hindi. Speech is transcribed and translated live; on stop Dictora writes the conversation up in English, turn by turn.",
-      "Ambient conversation capture in the patient's language, translated to English.",
-      800,
-    );
-    store.set({ speaker: "unknown" });
-    dock.setState("listening", "Listening · Hindi · demo", "Scripted voices — try it live after the tour");
-    for (const line of DEMO.talk) {
-      store.set({ speaker: line.speaker });
-      await playWords(line.text, (t) => ($("#interim").textContent = t), {
-        wordsPerSec: 5.5,
-        onLevel: (v) => dock.setLevel(v),
-      });
-      $("#interim").textContent = "";
-      addSegment({
-        speaker: line.speaker,
-        lang: line.lang,
-        text: line.text,
-        at: new Date().toISOString(),
-        source: "scripted",
-      });
-      await wait(250);
-    }
-    dock.setState("idle", micLabel("talk"), "");
-    await processTalk(true);
-    expect(store.get().note.qa.length > 0, "the conversation was not written up.");
-    await wait(3000);
-    await c.gate();
-
-    goto("diagnose");
-    await step(
-      5,
-      "Diagnosis: the doctor speaks findings and the diagnosis in one go. They become bullet points. Dictora never suggests a diagnosis.",
-      "Dictate with the mic or Wispr Flow (hold Ctrl+Win) into the box.",
-      600,
-    );
-    await boxes.diagnose.type(`${DEMO.examine} ${DEMO.diagnose}`, "scripted", 11);
-    expect(store.get().note.diagnosis.length > 0, "the diagnosis was not filed.");
-    await wait(2400);
-    await c.gate();
-
-    goto("plan");
-    await step(
-      6,
-      "Plan: one breath → tests, an injection for the nurse, advice and follow-up, each filed automatically. Medicines said in the same breath go to the Prescription tab.",
-      "Auto-filing router.",
-      400,
-    );
-    await boxes.plan.type(DEMO.plan, "scripted", 9);
-    expect(Boolean(named(/cetirizine/i)), "the medicines in the plan were not filed.");
-    await wait(3200);
-    await c.gate();
-
-    goto("review", { silent: true });
-    await step(
-      7,
-      "Prescription: Cetirizine is flagged amber — dose and duration were not said. Safety check: if the doctor adds amoxicillin, Dictora flags a red allergy clash (Ramesh is allergic to penicillin).",
-      "Checks the doctor's own words against the patient record.",
-      400,
-    );
-    await boxes.review.type(DEMO.allergyTry, "scripted", 14);
-    const clash = clashes()[0];
-    expect(
-      clash !== undefined,
-      "amoxicillin was not flagged. Check that Ramesh's record still lists the penicillin allergy.",
-    );
-    showRow(clash!.id);
-    await wait(2400);
-    c.step(
-      7,
-      "The doctor says “Dictora delete last”, then fixes Cetirizine by voice — the amber flag clears.",
-      "",
-    );
-    // Filing is awaited, so the clash row is the newest one; never delete anything else.
-    if (rx().at(-1)?.id === clash!.id) await onDictation("review", "Dictora delete last", "scripted");
-    else deleteItem("rx", clash!.id);
-    expect(clashes().length === 0, "the amoxicillin row was not removed.");
-    await wait(1400);
-    await boxes.review.type(DEMO.fix, "scripted", 18);
-    const cetirizine = named(/cetirizine/i);
-    if (cetirizine) showRow(cetirizine.id);
-    expect(
-      cetirizine !== undefined && !cetirizine.flags.some((f) => f.kind === "missing_field"),
-      "Cetirizine still has a missing dose or duration.",
-    );
-    await wait(2000);
-    await c.gate();
-
-    await step(
-      8,
-      "Every medicine is read back aloud for the doctor's “yes”. Nothing is final until the doctor confirms.",
-      "Spoken read-back + spoken “Dictora confirm”.",
-      500,
-    );
-    // One scripted "yes" per row, so the tour never opens the real microphone.
-    await runReadBack({ answers: rx().map(() => "yes" as const) });
-    expect(blockingIssues(store.get().note).length === 0, "some medicines still need a check.");
-    await wait(600);
-    expect(await confirm(), "the prescription was not confirmed.");
-    await wait(800);
-    await step(
-      9,
-      "Send: the prescription goes to Ramesh's phone on WhatsApp — in Hindi, with the schedule in English and a link to hear it again. The instructions are also spoken to him now.",
-      "Patient-language text-to-speech and a WhatsApp/SMS message.",
-      300,
-    );
-    await playInstructions(store.get().patient.preferredLanguage);
-    c.finish(
-      h(
-        "div",
-        { class: "row" },
-        h("a", { class: "btn primary", href: "/" }, icon("mic"), "Try it live"),
-        h(
-          "a",
-          { class: "btn", href: `/print/?visit=${store.get().visit.id}&doc=rx`, target: "_blank" },
-          "A5 Rx",
-        ),
-        h("a", { class: "btn", href: "/nursing/" }, "Nurse board"),
-        h("a", { class: "btn", href: "/pharmacy/" }, "Pharmacy"),
-      ),
-    );
-  } catch (err) {
-    if (err instanceof DOMException) return; // speech was cut off because the tour was exited
-    const scripted = err instanceof Error && err.cause === "tour";
-    if (!scripted) console.error(err);
-    const reason = scripted
-      ? (err as Error).message
-      : err instanceof ApiErr
-        ? `${err.message} ${err.hint}`
-        : "something went wrong.";
-    c.stop(`The tour stopped at step ${beat}: ${reason}`);
-    toast(`The tour stopped at step ${beat}. You can continue by hand.`, { tone: "warn" });
-  }
 }

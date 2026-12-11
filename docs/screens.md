@@ -21,7 +21,7 @@ language ([voice-flows.md](voice-flows.md) §2.0).
 
 Every page shows a card instead of a blank page when it can't start: "Can't reach
 Dictora" with a Retry button (server down, venue Wi-Fi login), or "This page couldn't
-open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (§9).
+open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (§8).
 
 | Page | Path | Who | Primary action |
 |---|---|---|---|
@@ -32,9 +32,9 @@ open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (�
 | Pharmacy | `/pharmacy/` | Pharmacist | Mark dispensed |
 | Nursing board | `/nursing/` | Nurse | Mark done |
 | Intake kiosk (Tier 2, not built) | `/intake/?token=` | Patient | Answer by voice |
-| Patient app (CH-09 on) | `/me/#/<view>` | Patient, her family | Today's doses: "Did you take it?" (§10) |
-| Shared record | `/record/` (`?t=` from her QR) | The next doctor | Ask her to share, then read the brief (§11) |
-| Doctor inbox | `/inbox/` | Signed-in doctor | Reply, after the preview (§12) |
+| Patient app (CH-09 on) | `/me/#/<view>` | Patient, her family | Today's doses: "Did you take it?" (§9) |
+| Shared record | `/record/` (`?t=` from her QR) | The next doctor | Ask her to share, then read the brief (§10) |
+| Doctor inbox | `/inbox/` | Signed-in doctor | Reply, after the preview (§11) |
 
 `doc=all` prints every sheet the visit has, one per page; an unknown `doc` prints the Rx
 (BUG-053; sheets in [documents.md](documents.md)).
@@ -43,7 +43,7 @@ open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (�
 
 ```
 ┌ The doctor talks. Dictora writes. The patient understands. ─────────────────────────┐
-│  ▶ Start judge tour (3 min, no mic needed)      [ + Add patient by voice ]            │
+│  [ + Add patient by voice ]                                                           │
 ├─ Today ───────────────────────────────────────────────────────────────────────────────┤
 │ [ Waiting 2 ] [ Seen today 1 ] [ Avg consultation (min:s) 2:41 ]                      │
 │ [ Saved today vs 4-min baseline 1 min ] [ AI fields edited by doctor 6% ]             │
@@ -61,8 +61,6 @@ open" (`src/lib/boot.ts`). A failure with no message of its own shows a toast (�
 - New tokens are still per day: the Add dialog proposes the next free token for today.
 - A visit still waiting on an earlier day becomes **No-show** (no button: add the patient to today's queue instead). In consultation → **Resume**; waiting → **Start** (the next waiting row is the primary, teal button); done → **View**.
 - There are no voice commands on the queue page; "Dictora start next" works inside a consultation.
-- Judge tour button visible only when `DEMO_MODE=on`. A double click starts one tour. The queue page never resumes a tour by itself; coming back to it mid-tour ends the tour.
-- "Reset demo data" shows when `DEMO_MODE=on` on a local run. On the hosted link it is hidden unless the page is opened with `?admin=1`, and it asks for the admin code.
 
 ### 1.1 Add patient dialog (`<dialog>`)
 
@@ -112,8 +110,8 @@ record" (other tabs). There are no language pills; the language comes from the h
 ### 2.1 Q&A — consent gate
 
 - Consent text in the patient language (big) with the English below. **Play & listen for
-  answer** speaks it and then listens in answer mode; nothing plays by itself (the judge
-  tour asks on its own). Flow and timings: [voice-flows.md](voice-flows.md) §8.
+  answer** speaks it and then listens in answer mode; nothing plays by itself. Flow and timings:
+  [voice-flows.md](voice-flows.md) §8.
 - Result: green "Consent given (voice, Hindi, 10:42) — “haan”" → the conversation view
   opens after 0.9 s. Declined → red chip, and the Diagnosis tab opens after 0.9 s.
 - Secondary: "Patient agreed (tap)", "Patient declined". After a decision the first
@@ -315,23 +313,7 @@ message.
   shows recognised text; "Yes, correct" / "Say again".
 - End: "Thank you. Please wait for token 14." No medical advice.
 
-## 8. Judge tour overlay
-
-- A small coach-mark card at the bottom-left: "Judge tour · step n of 9", one sentence
-  explaining what is happening and **where voice is used**, a progress bar, **Pause** /
-  **Resume** and **Exit tour**. There is no Next button: the tour moves on by itself.
-- While the tour plays, the rest of the page is locked (inert) and the keyboard shortcuts
-  do nothing, so a stray click can't break it. The lock ends when the tour ends.
-- While the card shows, toasts move to the top centre so they don't cover it (BUG-057).
-  At ≤ 1180 px wide or ≤ 820 px tall the card is narrower (360 px). Below 1180 px the
-  consult panels get extra bottom padding, so rows scroll clear of the card and the mic dock.
-- If a step fails, the card says "Judge tour · stopped" with the reason and "You can carry
-  on by hand, or start the tour again from the queue." It never claims "complete".
-- The scripted voice source drives the mic UI exactly like a live mic (interim text,
-  level meter animation, earcons), with a "Demo data" badge visible at all times.
-- Steps listed in [demo.md](demo.md) §3.
-
-## 9. Empty and error states
+## 8. Empty and error states
 
 | Case | Shows |
 |---|---|
@@ -347,7 +329,7 @@ message.
 | Print before confirm | Print buttons hidden; "Confirm the consultation first, then print." |
 | Any other failure without its own message | Toast with the server's message and hint, or "Something went wrong. Try again."; the same message at most once every 4 s; a cancel stays quiet |
 
-## 10. Patient app `/me/` (CH-09; features CH-10 to CH-15)
+## 9. Patient app `/me/` (CH-09; features CH-10 to CH-15)
 
 Phone first and installable (`me.webmanifest`). One page, hash-routed (`#/<view>?a=b`), every view in the
 account's app language (7 languages; Settings → "Language of the app, for me") and spoken in her language (the
@@ -369,7 +351,7 @@ views show the banner. Strings live in `shared/i18n/ui/` (`me.*`, then one prefi
 | `#/cover` (CH-13) | **Is it covered by PM-JAY?**: hospital, operation (her planned one with its label), card (photo, **Use the demo card**, say it, or tap and last 4) → four answers, eligibility, checklist, the desk's draft (Print, Copy), sources; "Indicative only; the scheme decides." "Ask by voice, step by step" runs the missing steps |
 | `#/similar` (CH-15) | **People like me**: the notice first ("Before we compare": what is compared, no names, groups of 5 or more, no medicines; **Hear it and answer**; family reads or plays it to her). After her yes: summary, Play, her compared details with labels, up to 8 de-identified cases (% similar, progress), "Stop comparing my record". Demo and de-identified chips on every state |
 
-## 11. Shared record `/record/` (CH-10, for the next doctor)
+## 10. Shared record `/record/` (CH-10, for the next doctor)
 
 Claim: a signed-in Dictora doctor types her 6-digit code (or opens her QR's `?t=` link) → **Ask her to share**;
 anyone else also gives a name and hospital (guest). "Waiting for approval" polls until she answers. After her
@@ -380,7 +362,7 @@ mic; quoted answers with sources), her timeline, the panels "Patients like this 
 here" (CH-13), and **Start a consult** (a Dictora doctor: a visit at their hospital, **See her today**) or **Add
 a note** (a guest). Any later 403 (she stopped sharing, 24 h over) replaces the page with its reason.
 
-## 12. Doctor inbox `/inbox/` (CH-12)
+## 11. Doctor inbox `/inbox/` (CH-12)
 
 Without a doctor session: a hint to use **Demo sign-in**. Signed in: new emergency alerts first ("Emergency
 alert", red, her words, **Mark as seen**), then questions ("Waiting for your reply"), then the rest. Each question shows her words, the English (or "not

@@ -91,12 +91,12 @@ Organisers' method:
 | **Voice is essential, not decoration** | Every step is voice: consent, intake (CH-02), conversation and interpretation (CH-03), dictation, Rx, commands, read-back, patient instructions | [voice-flows.md](voice-flows.md) |
 | **Theme fit** | Healthcare access: symptom intake in the patient's language, an English summary for the doctor, instructions spoken in the patient's language | [specs/product/finale-strategy.md](../specs/product/finale-strategy.md) |
 | **Use of Wispr Flow** | Flow is the doctor's dictation engine in every field (burst detection, Flow chip, dictionary pack); the team builds by voice | [integration.md](integration.md) |
-| **Works end to end** | Live link (Live AI after CH-01) + Docker that starts with zero keys + scripted judge tour | [specs/quality/demo-runbook.md](../specs/quality/demo-runbook.md) |
+| **Works end to end** | Live link (Live AI after CH-01) + Docker that starts with zero keys + the knee journey, also run as a test (`server/journey.test.ts`) | [specs/quality/knee-journey-runbook.md](../specs/quality/knee-journey-runbook.md) |
 | **Real users** | Field sessions with elders, doctors and a pharmacist | [specs/product/field-validation.md](../specs/product/field-validation.md) |
 | **Safety and trust** | Never suggests, grounding, read-back, LASA and allergy flags, confirm gate, consent, audio never stored | [concept.md](concept.md) |
 | **Business** | One beachhead, a pricing model, cost per consult | [specs/product/unit-economics.md](../specs/product/unit-economics.md) |
 
-The 3-minute judge path: [demo.md](demo.md) §3 (Round 2, Hindi) and CH-06 (finale story, Tamil).
+The judge path: the knee journey ([demo.md](demo.md) §3 and the [runbook](../specs/quality/knee-journey-runbook.md)).
 
 ## Submission checklist (finale; adjust when the Round 3 rules are published)
 
