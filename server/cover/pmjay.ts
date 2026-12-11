@@ -12,7 +12,7 @@ import {
   type CoverItem,
   type CoverVisit,
 } from "../../shared/cover/pmjay-rules.ts";
-import { ITEM_SOURCE } from "../../shared/record/item-label.ts";
+import { itemLabel } from "../../shared/record/item-label.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import { RecordItemKind } from "../../shared/schemas/platform.ts";
@@ -59,6 +59,7 @@ type ItemRow = {
   source: string;
   author: string | null;
   extract_json: string | null;
+  extract_mode: string | null;
   hidden: number;
   created_at: string;
 };
@@ -233,7 +234,7 @@ export function createCover(d: Deps) {
     items(patientId: string, lang: LangCode, audience: "doctor" | "patient"): CoverItem[] {
       const rows = d.db
         .prepare(
-          "SELECT id, kind, title, item_date, source, author, extract_json, hidden, created_at FROM record_item WHERE patient_id = ?",
+          "SELECT id, kind, title, item_date, source, author, extract_json, extract_mode, hidden, created_at FROM record_item WHERE patient_id = ?",
         )
         .all(patientId) as ItemRow[];
       return rows
@@ -242,15 +243,23 @@ export function createCover(d: Deps) {
         .flatMap((r) => {
           const kind = RecordItemKind.safeParse(r.kind);
           if (!kind.success) return [];
-          const meta = { doctor: r.author, hospital: r.source, date: r.item_date };
+          const extract = parseExtract(r.extract_json);
+          const item = {
+            kind: kind.data,
+            author: r.author,
+            source: r.source,
+            date: r.item_date,
+            extractMode: r.extract_mode,
+            extract,
+          };
           return [
             {
               id: r.id,
               title: r.title,
               date: r.item_date,
-              label: sourceLabel(ITEM_SOURCE[kind.data], meta, lang),
-              labelEn: sourceLabel(ITEM_SOURCE[kind.data], meta, "en-IN").text,
-              extract: parseExtract(r.extract_json),
+              label: itemLabel(item, lang),
+              labelEn: itemLabel(item, "en-IN").text,
+              extract,
             },
           ];
         });

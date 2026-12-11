@@ -129,6 +129,19 @@ test("an item read neither live nor from a demo file gives no read-out", () => {
   assert.equal(r.record.items[0]!.extract, null);
 });
 
+test("C9: her recording kept as words only is labelled as her words, never as an AI summary", () => {
+  const s = setup();
+  s.db.prepare("DELETE FROM record_item WHERE patient_id = ?").run(PID);
+  s.db
+    .prepare(
+      `INSERT INTO record_item (id, patient_id, kind, title, item_date, source, text, extract_mode, hidden, demo, created_at)
+       VALUES ('ri-words', ?, 'recording', 'Visit recording', '2026-11-02', 'Her recording', ?, 'none', 0, 0, ?)`,
+    )
+    .run(PID, "My right knee hurts on the stairs.", nowIso());
+  const item = loadRecord(s.d, PID, "patient", "en-IN")!.record.items[0]!;
+  assert.equal(item.label.text, "Words from your recording · not checked by a doctor");
+});
+
 // --- T4: schema and synthetic cohort
 
 type CaseRow = {

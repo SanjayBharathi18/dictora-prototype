@@ -1,6 +1,6 @@
 import type { Deps } from "../http.ts";
 import { createHospitals } from "../platform/hospitals.ts";
-import { ITEM_SOURCE } from "../../shared/record/item-label.ts";
+import { itemLabel } from "../../shared/record/item-label.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import { plannedProcedures } from "../../shared/record/procedures.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
@@ -70,15 +70,22 @@ export function loadRecord(
       const kind = RecordItemKind.safeParse(r.kind);
       if (!kind.success) return [];
       const read = r.extract_mode === "live" || r.extract_mode === "demo";
+      const extract = parseExtract(r.extract_json);
       return [
         {
-          label: sourceLabel(
-            ITEM_SOURCE[kind.data],
-            { doctor: r.author, hospital: r.source, date: r.item_date },
+          label: itemLabel(
+            {
+              kind: kind.data,
+              author: r.author,
+              source: r.source,
+              date: r.item_date,
+              extractMode: r.extract_mode,
+              extract,
+            },
             lang,
           ),
           title: r.title,
-          extract: read ? parseExtract(r.extract_json) : null,
+          extract: read ? extract : null,
           text: r.text,
         },
       ];
