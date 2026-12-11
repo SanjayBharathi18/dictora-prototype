@@ -451,3 +451,37 @@ or the patient's phone.
 | 19 | Plan | "delete last" | removes the newest Plan item (test, nursing, advice, follow-up, referral), never an Rx row |
 | 20 | Read-back / consent | "ji nahi", "जी नहीं" | no |
 | 21 | Read-back / consent | "haan na" | yes ("na" as a tag) |
+
+## 13. The patient app (`/me/`, CH-09 to CH-15)
+
+The patient app listens and speaks in **her** language (the profile's), whatever language the app's text is in.
+The mic opens only after a tap, and nothing is spoken while it is open (code rule 7).
+
+| Step | Voice | Fallback | States |
+|---|---|---|---|
+| Her yes or no: share her record, invite family, record a visit, the P5 notice, "Did you take it?" | `askYesNo`: the question spoken in her language, then the mic with `parseYesNo` | Big Yes / No buttons | speaking, listening, processing, heard, unclear, no mic |
+| Ask about my medicines (`#/talk`, CH-12) | Big mic in her language (cloud speech with its English line, else Web Speech) | Text box: typing or Wispr Flow | idle, listening, processing ("Thinking…"), heard, unclear, no mic, sending, error |
+| "Search trusted health sites?", "How is your knee today?" (CH-12) | `askYesNo` / the mic with `parseYesNo`, `parseFeeling` (better, same, worse in 7 languages) | Big buttons | as `askYesNo` |
+| Hear an answer, a reply, today's doses | `ctx.speak` (cloud voice, else the browser's) | The text, with a "no voice" note | speaking, blocked (tap Play) |
+| The doctor's reply (`/inbox/`, CH-12) | Mic, English (cloud dictation, else Web Speech) | Wispr Flow or typing | idle, listening, transcribing, no mic |
+| Home pincode (`#/nearby`, CH-14) | Say it; read back digit by digit, "Save it?" | Type it | listening, processing, heard, unclear, no mic |
+| Is it covered (`#/cover`, CH-13) | "Ask by voice, step by step": hospital, operation, card, then the answer is played | Pickers and buttons | speaking, listening, processing, heard, unclear, no mic, "Reading the card…" |
+| Record a visit (`#/record-visit`, CH-11) | The mic's lines (cloud, else Web Speech), saved as she speaks | Typed lines | recording, transcribing, "N lines saved", "Not saved yet, retrying" |
+
+**Emergencies first (C17).** Every question, typed or said, goes through the emergency rules
+(`shared/patient/emergency.ts`: 10 kinds, 7 languages, own script and English letters) before any AI call or
+translation; the speech service's English gets a second check. A match gives only the fixed reply, shown and
+spoken ("This could be an emergency. Go to the nearest hospital now or call 108.", plus Tele-MANAS 14416 for
+self-harm), with call buttons, and alerts the doctors of her visits. Only a plain negation next to the phrase
+("no chest pain", "நெஞ்சு வலி இல்லை") lets the question go on.
+
+Utterances for tests (CH-12, the knee journey):
+
+| Said | Expected |
+|---|---|
+| "இரத்தம் உறைதல் மாத்திரை எப்போது?" | record: the apixaban row of her latest prescription that has it, with its source |
+| "Can I take my old pain tablet?" / "பழைய வலி மாத்திரை சாப்பிடலாமா?" | treatment: forwarded, never answered |
+| "What is DVT?" | education: "Search trusted health sites?" first; nothing is fetched before her yes |
+| "நெஞ்சு வலிக்குது" | emergency (chest pain): the fixed 108 reply and alerts |
+| "no chest pain" | not an emergency: goes on to intent |
+| "பரவாயில்லை" | feeling: better |

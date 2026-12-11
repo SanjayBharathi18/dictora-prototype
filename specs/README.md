@@ -95,11 +95,11 @@ The build order and the reasoning are in [product/finale-prd.md](product/finale-
 | CH-09 | Accounts, hospitals and the record: phone + OTP, profiles and family, hospitals and doctors, the patient app shell, the timeline with labels and hiding, UI text in 7 languages, reminders | **Must** | **Done** (11 Dec) | [folder](changes/CH-09-accounts-and-record/) | — |
 | CH-10 | P4 · Share and the next-doctor brief: QR sharing with approval, guest view, brief, open loops, ask the record | **Must** | **Done** (merged `87394ce`, integration `5b528ea`) | [folder](changes/CH-10-next-doctor-brief/) | CH-09 |
 | CH-11 | Record sources: uploads read by AI, the patient's own recordings, ABHA (demo) | **Must** | **Done** (merged `9e2c811`) | [folder](changes/CH-11-record-sources/) | CH-09 |
-| CH-12 | P2 · Talk to my prescription: emergencies, answers with sources, ask my doctor, education, check-ins | **Must** | In progress (wave 1, parallel) | [folder](changes/CH-12-talk-to-my-prescription/) | CH-09 (codes against the CH-10 ask-engine contract) |
+| CH-12 | P2 · Talk to my prescription: emergencies, answers with sources, ask my doctor, education, check-ins | **Must** | **Done** (merged `da41eaa`, integration `45684a5`) | [folder](changes/CH-12-talk-to-my-prescription/) | CH-09 (codes against the CH-10 ask-engine contract) |
 | CH-13 | P3 · Is it covered here: PM-JAY 70+ in Karnataka, four answers, checklist, desk | **Must** | **Done** (merged `10a9f2e`) | [folder](changes/CH-13-is-it-covered/) | CH-09 |
 | CH-14 | P1 · My medicines nearby: real pharmacies, demo stock, prices, send ahead | **Must** | **Done** (merged `c432a4c`) | [folder](changes/CH-14-medicines-nearby/) | CH-09 |
 | CH-15 | P5 · Patients like this one: similarity, masking, k-check, synthetic cohort | **Must** | **Done** (merged `b3c1e77`) | [folder](changes/CH-15-patients-like-me/) | CH-09 |
-| CH-16 | The knee journey: full seed, tour, end-to-end test, runbook | **Must** | In progress (`feat/ch16`): Phase A done (T1–T8); Phase B (beats 7, 8, 10 with CH-12) open | [folder](changes/CH-16-knee-journey/) | All of the above |
+| CH-16 | The knee journey: full seed, tour, end-to-end test, runbook | **Must** | In progress (`feat/ch16`): T1–T11 done; T12 (final gate) open | [folder](changes/CH-16-knee-journey/) | All of the above |
 
 Status values: `Proposed` → `Approved` → `In progress` → `Merged` (or `Cut`, `Parked`, `Re-scoped`).
 

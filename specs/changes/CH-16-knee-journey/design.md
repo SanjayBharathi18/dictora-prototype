@@ -116,9 +116,13 @@ demo data and already open to staff pages (BUG-085).
   CH-09's record.ts: a gap for the redesign. The Demo chip already marks each Banyan Tree visit.
 - **D4 · Strings.** `shared/i18n/t.ts` is not ours: the box uses its own `createT` on the `journey`
   dictionary; registering it in `DICTIONARIES` is a two-line diff in the report.
-- **D5 · Beat 7 (Phase B).** The forwarded question is "Can I stop the blood thinner?": it goes to Dr Vikram,
-  whose discharge Rx names apixaban. "Can I take my old pain tablet?" goes to Dr Ananya Rao, who stopped the
-  diclofenac (CH-12 routing; platform.md's beat 7 text names Dr Vikram for it).
+- **D5 · Beat 7: who replies (settled in Phase B, by test).** CH-12 forwards a treatment question to the latest
+  visit whose prescription or advice names the medicine. Before After surgery, "Can I take my old pain tablet?"
+  goes to Dr Ananya Rao, who stopped the diclofenac. After it, the discharge (paracetamol, tramadol) is the
+  latest such visit, so the same question goes to **Dr Vikram**, with her GP's "stop the diclofenac" quoted
+  first: platform.md's beat 7 as written. The demo and the runbook use it; "Can I stop the blood thinner?" also
+  goes to Dr Vikram (the apixaban row) and is the runbook's alternative. Both are pinned in
+  `server/demo-journey.test.ts`; the journey test replies to the first.
 
 ## Docs touched (exact docs/system.md additions)
 
@@ -131,4 +135,5 @@ demo data and already open to staff pages (BUG-085).
 - **§4.1 errors:** `admin_only` (403) and `demo_patient_missing` (409) also come from After surgery.
 - **§8 tests:** `npm run test:e2e` (Playwright, Chromium, own server on `E2E_PORT`, default 8126, its own data
   folder reset by the spec, zero keys; not in `npm test`).
-- Plus the folded facts of CH-09 to CH-15 (and CH-12 in Phase B) from their own docs-touched sections.
+- Plus the folded facts of CH-09 to CH-15 (and CH-12 in Phase B) from their own docs-touched sections, and
+  CH-12's voice path in docs/voice-flows.md §13 (a section for the patient app).

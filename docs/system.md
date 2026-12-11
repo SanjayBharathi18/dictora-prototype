@@ -60,13 +60,16 @@ dictora/
 │  ├─ schemas/   note.ts (ConsultationNote) llm.ts (LLM outputs) api.ts (requests, patient, visit)
 │  │             platform.ts (accounts, profiles, timeline, doses) ask.ts (ask-engine contract)
 │  │             record-extract.ts (text read from record items); one file per feature: record.ts (share, brief;
-│  │             CH-10) sources.ts (CH-11) cover.ts (CH-13) nearby.ts (CH-14) similar.ts (CH-15)
+│  │             CH-10) sources.ts (CH-11) patient.ts (thread, inbox; CH-12) cover.ts (CH-13) nearby.ts (CH-14)
+│  │             similar.ts (CH-15)
 │  ├─ parse/     numbers words findings diagnosis diagnose-split rx-line plan-router carries-on commands quick-add qa-rules  (+ *.test.ts)
 │  ├─ clinical/  formulary (drugs, LASA, tests) match (fuzzy) enrich (flags) allergy readback gates verify (grounding guard; ground.ts re-exports it) faithful stage-patch share-message (+ *.test.ts)
 │  ├─ i18n/      languages (codes, consent text) instructions (patient-language templates + advice phrasebook)
 │  │             t.ts + ui/{core,p4share,p4sources,p2,p3,p1,p5}.ts (patient-app text in 7 languages, CH-09)
 │  │             ui/journey.ts (the Demo steps box, CH-16; its own translator until it joins DICTIONARIES)
 │  ├─ patient/   phone (normalise to 10 digits) reminders (doses for a day) dose-line (spoken dose phrase)
+│  │             emergency intent drug-classes feeling topics phrases record-lines answer-templates
+│  │             faithful-text verify-summary (talk to my prescription, CH-12; record-fixture.ts is test data)
 │  ├─ record/    provenance (the six source labels, C19) procedures (curated TKR/THR, plannedProcedures)
 │  │             view brief open-loops test-names share-ui qr (share and the brief, CH-10)
 │  │             chunks retrieve verify-answer (ask the record, CH-10) sources demo-files demo-record (CH-11)
@@ -88,7 +91,8 @@ dictora/
 │  ├─ record/  record.ts (her record per audience) share.ts (the share state machine) since.ts (since last visit)
 │  │           ask.ts (ask engine) extract.ts (stops and watch-fors) panels.ts (CH-10)
 │  │           items.ts read-upload.ts summarise-recording.ts abha-demo.ts (CH-11)
-│  ├─ patient/ since-thread.ts                                          ← stub until CH-12
+│  ├─ patient/ assistant.ts (the ask pipeline) thread.ts (thread_message) inbox.ts translate.ts education.ts
+│  │           record-data.ts since-thread.ts data/medlineplus.json (saved MedlinePlus topics) (CH-12)
 │  ├─ cover/   pmjay.ts (P3 service) packages.ts + pmjay-packages.json read-card.ts panel.ts (CH-13)
 │  ├─ nearby/  pharmacies.ts (P1 service) reference.ts data/ (JSON + licence README) (CH-14)
 │  ├─ similar/ similar.ts features.ts panel.ts (P5, CH-15)
@@ -105,14 +109,15 @@ dictora/
    ├─ print/     A5 Rx · lab slip · nursing sheet · patient sheet (?doc=rx|lab|nursing|patient)
    ├─ patient/   take-home instructions (?code=)
    ├─ me/        the patient app (CH-09): one page, hash-routed views in views/ (sign-in, profiles, home/today,
-   │             record, visit, family, settings, share, upload with sources/, record-visit, nearby, cover, similar;
-   │             talk is a stub until CH-12) and views/demo-steps.ts (the Demo steps box on home, demo mode, CH-16)
+   │             record, visit, family, settings, share, upload with sources/, record-visit, talk + talk-text,
+   │             nearby, cover, similar), views/demo-steps.ts (the Demo steps box on home, demo mode) and
+   │             views/replies-chip.ts ("Dr X replied" on home) (CH-16)
    ├─ record/    the shared record for doctor B (CH-10): claim, wait for her yes, brief, ask, timeline, source
    │             dialogs, consult or guest note; panel-similar (CH-15) and panel-cover (CH-13)
-   ├─ inbox/     the doctor inbox (stub until CH-12)
+   ├─ inbox/     the doctor inbox (CH-12): inbox-view (alerts, questions, the reply with its preview) inbox-text
    ├─ pharmacy/  nursing/
    ├─ voice/     dictation-box burst (Wispr Flow burst detection) live-text cloud (chunked mic → /api/speech) level (noise gate) stt-fallback webspeech speak mic-dock mic-errors (mic error → title + hint) scripted earcons
-   ├─ lib/       dom api boot (start-up error card) shell (header, "Patients speak" picker) coach toast format prefs refresh (board auto-refresh) share-link
+   ├─ lib/       dom api boot (start-up error card) shell (header, "Patients speak" picker, Shared record, Inbox + count) coach toast format prefs refresh (board auto-refresh) share-link
    ├─ styles/    tokens base components home consult boards print
    └─ public/    favicon.svg me.webmanifest me-icon.svg (the patient app is installable)
 ```
@@ -241,6 +246,7 @@ Feature tables (SQL in `server/db/migrations/<feature>.ts`; every foreign key to
 | | `visit_extract` | Stopped medicines and watch-fors the LLM found in a visit's doctor text, per note version (`live` or `failed`) |
 | `p4sources` (CH-11) | `abha_link` | The demo ABHA link: the last 4 digits only, never the number |
 | | `recording_session` | Her recording of a visit: the doctor's agreement, her consent (method, words, language), the STT used, progress (`last_seq`, `line_count`), never audio; the lines are its `record_item` |
+| `p2` (CH-12) | `thread_message` | Her conversation with the assistant: `question`, `answer` (`mode` live/rules/saved/fixed, `sources_json`), `forward` (to `doctor_id`, status open/replied), `reply` (English, `translated`, `back_translation`, `seen_at`), `alert` (one per doctor, status new/seen), `feeling` (better/same/worse); `demo` marks the seeded demo thread |
 | `p3` (CH-13) | `patient_cover` | Her PM-JAY card: scheme, last 4 characters only, how it was captured, who confirmed it and when. The photo and full number are never stored |
 | | `pmjay_package` | The curated packages (TKR ₹65,000 and THR ₹1 lakh, AB-ArK [N]), loaded from `server/cover/pmjay-packages.json`. `hospital.pmjay_json` is `{ empanelled: string[], pilotNoReferral: boolean, desk: string }` (demo data) |
 | `p1` (CH-14) | `pincode`, `pharmacy`, `medicine_price` | Reference data from `server/nearby/data/` (OpenStreetMap, PMBI, NPPA), loaded by the seed |
@@ -267,7 +273,8 @@ each seeded confirmed visit. The platform adds `family_added`, `family_removed` 
 `share_claimed`, `share_approved`, `share_declined`, `share_revoked`, `share_guest_note`, `share_consult`
 (CH-10); `record_upload`, `record_read`, `record_demo_file`, `abha_linked`, `recording_consent`,
 `recording_summary`, `recording_discarded` (CH-11); `cover_card_saved`, `cover_card_removed` (CH-13); `p5_query`,
-`p5_notice` (CH-15); `demo_time_skip` (CH-16, actor `demo`: `{ label, kind, made: "added" | "moved", from }`).
+`p5_notice` (CH-15); `p2_emergency`, `p2_forward`, `p2_reply`, `p2_education` (CH-12); `demo_time_skip` (CH-16,
+actor `demo`: `{ label, kind, made: "added" | "moved", from }`).
 Their payloads carry ids, counts and methods, never her words.
 
 Stats (`GET /api/queue`), always for one day:
@@ -426,6 +433,18 @@ accepts `Idempotency-Key`: a repeat with the same key gets the first answer back
 | `POST …/recordings` | `{ consent: { doctorAgreed, given, method, transcript, language }, language, stt, doctor?, place? }` → `201 { item }` | Her recording of a visit: the doctor's agreement and her yes first (`400 consent_required`) |
 | `POST …/recordings/:iid/lines` | `{ seq, stt, lines: { text, english? }[1..50] }` → `{ ok, lineCount, duplicate }` | `409 recording_closed`, `413 recording_too_long` (200,000 characters) |
 | `POST …/recordings/:iid/finish` | `{ durationSec }` → `{ item, discarded, reason }` | Summarised with a key (grounded lines), else the words only; nothing said → discarded |
+| **P2 · talk to my prescription (CH-12)** | | Shapes in `shared/schemas/patient.ts`; `?lang=` sets the reply language (else the asking account's app language, else hers) |
+| `GET /api/me/patients/:pid/thread` | → `{ messages: ThreadMessage[], feeling: { today, ask: "knee" \| "hip" \| "general" }, unseenReplies }` | Her thread, oldest first |
+| `POST /api/me/patients/:pid/ask` | `{ text ≤ 1000, method: "voice" \| "typed", heardEnglish? }` → `{ question, replies, next: "offer_education" \| "offer_forward" \| null }` | Emergency rules first (no AI, no limit: the fixed 108 reply and an alert for each doctor of her confirmed visits), then intent: a record answer (the ask engine with a key, else templates, "Rules mode"), a forward to her doctor (the latest visit whose prescription or advice names the medicine, else her latest doctor), an offer to search, or "other". AI rate limit on outbound calls only |
+| `POST …/thread/:qid/education` | `{ yes, method }` → `{ replies }` | After her yes only: MedlinePlus live (with a key) or the saved copy, warned and credited. `404`, `409 not_offered` |
+| `POST …/thread/:qid/forward` | `{}` → `{ replies }` | Sends a question that was offered to her doctor. `404`, `409 not_forwardable` |
+| `POST …/thread/:mid/seen` | → `{ ok }` | A doctor's reply she has seen |
+| `POST /api/me/patients/:pid/feelings` | `{ feeling: "better" \| "same" \| "worse", method }` → `{ ok, id }` | "How is your knee today?", once a day |
+| `GET /api/doctor/inbox` | → `{ items: InboxItem[] }` | Forwards and alerts addressed to the signed-in doctor (others' rows: 404). `401 auth_required` |
+| `GET /api/doctor/inbox/count` | → `{ open }` | Open forwards + unseen alerts (the header's Inbox count) |
+| `POST /api/doctor/inbox/:id/preview` | `{ text ≤ 2000 }` → `{ lang, translated, backTranslation, mode: "live" \| "same" \| "none" \| "unfaithful", token }` | The reply in her language and back, before sending; zero keys: `none` (she gets the English with a note). AI rate limit |
+| `POST /api/doctor/inbox/:id/reply` | `{ text, source: "voice" \| "wispr" \| "typed", translated, backTranslation, token }` → `{ item }` | Stored only with the preview's token (HMAC of id, text, translation, back-translation), so she gets exactly what he saw. `409 preview_stale` |
+| `POST /api/doctor/inbox/:id/seen` | → `{ ok }` | An alert he has seen |
 | **Cover (CH-13)** | | Prefix `/api/me/patients/:pid` |
 | `GET …/cover/start?lang=` | → `CoverStart { hospitals[], procedures[], planned, defaultHospitalId, card, ageYears, readCard, demoCard }` | `400 invalid_query` |
 | `GET …/cover?hospital=&procedure=&lang=` | → `CoverResult` (audience `patient`) | `procedure` is an id or her words (≤ 200). Four answers (cashless here, the procedure, the package, pre-authorisation), the referral found, a checklist, the desk's draft, sources; "Indicative only; the scheme decides." (C21). `404 not_found` (hospital) |
@@ -481,6 +500,7 @@ followUp, referral }`. Items carry ids, provenance and their flags.
 | 409 | `not_confirmed` | Patient instructions asked for before confirm |
 | 409 | `demo_patient_missing` | Tour started without the demo patient; After surgery without Meenakshi, Banyan Tree or Dr Vikram (CH-16) |
 | 409 | `share_used` / `code_expired` / `share_not_pending` / `share_closed` | Share already claimed / code older than 15 min / answer to a share not waiting for one / revoke of a closed share (CH-10) |
+| 409 | `not_offered` / `not_forwardable` / `preview_stale` | Education answer for a question that was not offered it / forward of an emergency or an already forwarded question / a reply's translation without a matching preview (CH-12) |
 | 409 | `too_many_uploads` / `not_readable` / `already_read` / `recording_closed` | 50 uploads / read asked for a demo, ABHA or open item / read twice / lines after finish (CH-11) |
 | 413 | `payload_too_large` | Body over the route's limit (§7) |
 | 413 | `file_too_large` / `recording_too_long` | Upload over 6 MB / a recording over 200,000 characters (CH-11) |
@@ -574,11 +594,15 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
   `share_claimed`, `share_decided`, `share_revoked`, `share_guest_note`, `share_consult`, `ask_verified`,
   `ask_failed`, `extract_failed`, `record_file_refused` (CH-10); `upload_stored`, `upload_read`,
   `upload_write_failed`, `demo_file_write_failed`, `abha_linked`, `recording_started`, `recording_summary`
-  (CH-11); `cover_card_read`, `cover_parse` (CH-13); `p5_case_unreadable` (CH-15); `demo_after_surgery`
-  (CH-16: `changed` and the visits' kinds only). Phone numbers are masked (`90xxxxxx21`).
+  (CH-11); `p2_ask`, `p2_emergency`, `p2_reply`, `p2_intent_failed`, `p2_ask_record_failed`,
+  `p2_translation_failed`, `p2_translation_rejected`, `p2_education_live_failed` (CH-12); `cover_card_read`,
+  `cover_parse` (CH-13); `p5_case_unreadable` (CH-15); `demo_after_surgery` (CH-16: `changed` and the number of
+  visits only). Phone numbers are masked (`90xxxxxx21`).
 - Doctor-side paths carry an `accessId`: the request log redacts it (`/api/record-access/***/…`, BUG-125;
   `/claim` stays readable); questions and notes are never logged (CH-10). P1 never logs her pincode; places and
-  prices are reference data, stock is demo (CH-14).
+  prices are reference data, stock is demo (CH-14). P2 logs intent, mode and timings only; her words, the
+  doctor's reply and the topic term are never logged (CH-12). The only outbound call P2 adds is the MedlinePlus
+  web service (`wsearch.nlm.nih.gov`, the English topic term alone, 5 s timeout), after her yes and with a key.
 - No audio stored. Audio chunks pass through the server to the speech service and are
   dropped. Transcripts and notes stay in the container's volume. Uploaded files live in `DATA_DIR/uploads/`
   and are served only to her, her family and a doctor she shares with (CH-11).
@@ -610,7 +634,8 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
   | P5 similar | `GET /me/patients/:pid/similar` | 30 |
 
   The AI limit also counts her visit's instructions, "Ask her record", the brief's LLM calls (over it: rules
-  only), reading an upload, the card photo and the card words when the LLM runs. Per-feature limits (per 10 minutes): new share codes 10 per
+  only), reading an upload, the card photo and the card words when the LLM runs, and P2's outbound calls (an
+  ask, a search, a reply preview). The emergency rules and the fixed 108 reply run before any limit. Per-feature limits (per 10 minutes): new share codes 10 per
   account, claims 20 per client, guest notes 10 per share per hour; uploads 20, demo files 30, ABHA links 10,
   recordings 20 and recording updates 600 per client.
 
@@ -630,7 +655,7 @@ box's paste/input bursts so the rest of the app treats Flow text like any other 
 | Unit (`node --test`) | All parsers in `shared/parse/` with the utterances in [voice-flows.md](voice-flows.md) §12 and [ai-pipeline.md](ai-pipeline.md) §6; `readback.ts`; enrich (formulary, LASA, allergy, missing fields); grounding (`verify.ts`); faithfulness (`faithful.ts`); confirm gates; patient-language templates; zod schemas |
 | Browser modules (`node --test`, `src/**/*.test.ts`) | Pure client modules: merge, structure queue, delete-last, share link, burst detection, live text, noise gate, STT fallback, Web Speech restarts, cloud recorder start/stop and chunk timeouts, mic error messages |
 | Server | Routes with an in-memory SQLite; LLM client and model chain with a fake fetch; speech client and its error mapping; rate limits; logging; quick-add grounding; stage runner; 409 version conflict; confirm 422; patient PATCH changes only sent fields |
-| Platform (server) | One file per feature: `platform.test.ts` (accounts, profiles, record, doses, the scaffold, CH-09), `p4share.test.ts` (share, brief, ask, panels, CH-10), `p4sources.test.ts` (CH-11), `cover.test.ts` (CH-13), `nearby.test.ts` (P1 routes, ranking, demo-stock guarantees, CH-14), `similar.test.ts` (CH-15), `demo-journey.test.ts` (start state, After surgery, CH-16) |
+| Platform (server) | One file per feature: `platform.test.ts` (accounts, profiles, record, doses, the scaffold, CH-09), `p4share.test.ts` (share, brief, ask, panels, CH-10), `p4sources.test.ts` (CH-11), `p2.test.ts` (ask, emergencies, forwards, inbox, education, CH-12), `cover.test.ts` (CH-13), `nearby.test.ts` (P1 routes, ranking, demo-stock guarantees, CH-14), `similar.test.ts` (CH-15), `demo-journey.test.ts` (start state, After surgery, CH-16) |
 | Journey (`server/journey.test.ts`) | The knee journey's ten beats as API calls on one zero-key app, in order, then revoke → 403 and the Hindi tour ([runbook](../specs/quality/knee-journey-runbook.md) §3) |
 | Patient app strings (`src/me/strings.test.ts`) | Every key of every dictionary in all 7 languages with the same placeholders; every key the patient app names is in a dictionary |
 | Scripts | `scripts/secrets-check.test.ts`; `scripts/juror-probe.test.ts` runs the juror probe against the app with zero keys |

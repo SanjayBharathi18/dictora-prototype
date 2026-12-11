@@ -48,7 +48,7 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
   - Files: `src/lib/shell.ts`, `src/me/views/replies-chip.ts`, `src/me/views/home.ts` (one line);
     BUG-128: `src/styles/components.css`, `e2e/doctor-header.spec.ts`, `specs/discovery/bug-backlog.md`.
   - Satisfies: R6.1
-- [ ] **T11 — Fold CH-12's docs; final runbook** (`docs(CH-16)`)
+- [x] **T11 — Fold CH-12's docs; final runbook** (`docs(CH-16)`)
   - Satisfies: R6.1, R6.2
 - [ ] **T12 — Final gate**: `check`, `test`, `format:check`, `secrets:check`; a production-like start
   (production packages only, fresh `DATA_DIR`) and the journey by curl.
@@ -92,3 +92,7 @@ and `npm run format:check`. Phase A runs without CH-12; Phase B starts after `gi
 - 2026-12-11 · T10 · the doctor header's **Shared record** link (before CH-12's Inbox); "Dr X replied" on her home
   (one chip per doctor with an unseen reply, to `#/talk`). The smoke test found BUG-128 (the demo header wider
   than 1280 px, badges off screen): logged, fixed in CSS, Playwright test; both e2e tests pass.
+- 2026-12-11 · T11 · CH-12 folded: system.md (layout, `thread_message`, the eleven routes, three codes, logging
+  and limits), screens.md (`#/talk`, `/inbox/`, the header), voice-flows.md §13 (the patient app), ai-pipeline.md
+  (intent, answer, education, emergencies first), demo.md, README, codebase map, status board. Runbook final:
+  beats 7, 8 and 10 with exact words, who replies (Dr Vikram), zero keys versus keys. D5 settled.

@@ -29,7 +29,8 @@ allergy, right-knee osteoarthritis; three GP visits with Dr Ananya Rao (about 4,
 report (KL grade IV), an old prescription and two ABHA records (demo); home pincode 560011. **Karthik**, her son,
 9000000022: family access with her recorded yes. **Dr Vikram Shetty**, MS (Orthopaedics), at **Banyan Tree
 Orthopaedic Hospital** (`h-banyan`, Jayanagar, PM-JAY empanelled for orthopaedics; tokens from 501). Synthetic
-P5 cases, demo pharmacy stock and the demo PM-JAY card are labelled Demo.
+P5 cases, demo pharmacy stock, the demo PM-JAY card and one seeded question and answer in her thread (about her
+sugar tablet, October) are labelled Demo.
 
 Past visits are dated relative to the seed day (49 and 28 days back), so the "last visit"
 dates move with the calendar. Every seeded visit has real times on its own day (BUG-011):
@@ -143,9 +144,11 @@ Next to the Hindi tour, the platform demo follows Meenakshi in ten beats (platfo
 app to Tamil (1); she shares her record with Dr Vikram by her spoken yes (2); he asks her record (3) and
 dictates the TKR plan in a consult (4); "People like me" after her yes to the notice (5); "Is it covered by
 PM-JAY?" with the demo card (6); the **After surgery** demo step (7: the planning visit 20 days back and the
-discharge 7 days back, labelled "Demo: time skipped to after surgery"); her questions about the discharge
-medicines (7, 8; CH-12); "My medicines nearby" (9); the evening "Did you take it?" and the doctor's "Since her
-last visit" (10). The exact clicks, words and windows are in the
+discharge 7 days back, labelled "Demo: time skipped to after surgery"); in Tamil she asks when to take the
+blood thinner and gets his discharge row, quoted, and "Can I take my old pain tablet?" goes to **Dr Vikram**
+(his discharge prescribes paracetamol and tramadol), who replies from his inbox (7); "What is DVT?" after her yes,
+and an emergency phrase with the fixed 108 reply and alerts (8); "My medicines nearby" (9); the evening "Did you
+take it?", "How is your knee today? Better", and the doctor's "Since her last visit" (10). The exact clicks, words and windows are in the
 [knee journey runbook](../specs/quality/knee-journey-runbook.md); the same beats run as
 `server/journey.test.ts`. The patient app home shows a **Demo steps** box in demo mode (After surgery, "Set the
 demo clock to 8 PM", the runbook). Reset first; After surgery stays until the next reset.
