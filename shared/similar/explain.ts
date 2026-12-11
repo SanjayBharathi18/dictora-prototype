@@ -140,6 +140,13 @@ export function caseSpeech(c: ShownCase, lang: LangCode): string {
   return parts.join(" ");
 }
 
+/** A heading said as a sentence, so the voice pauses after it (speak() splits at full stops). */
+function sentence(text: string, lang: LangCode): string {
+  const s = text.trim();
+  if (!s || /[.!?।]$/.test(s)) return s;
+  return `${s}${lang === "hi-IN" || lang === "bn-IN" ? "।" : "."}`;
+}
+
 /**
  * What Play says: the heading (`intro`, already in her language), the summary, then the first `maxCases`
  * cases, and how many more are on the screen. Fixed phrases only.
@@ -149,7 +156,7 @@ export function spokenText(
   lang: LangCode,
   maxCases = 3,
 ): string {
-  const parts = [r.intro];
+  const parts = [sentence(r.intro, lang)];
   if (r.summary) parts.push(phraseText(summaryPhrase(r.summary), lang));
   for (const c of r.cases.slice(0, maxCases)) parts.push(caseSpeech(c, lang));
   if (r.cases.length > maxCases) parts.push(t("p5.say.more", lang, { m: r.cases.length - maxCases }));

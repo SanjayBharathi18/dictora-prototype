@@ -203,5 +203,9 @@ test("Play says fixed phrases only, in her language, with nothing left untransla
   assert.match(ta, /[\u0B80-\u0BFF]/);
   assert.equal(ta.match(/நோயாளி \d:/g)?.length, 3, "three cases are spoken");
   assert.match(ta, /மேலும் 2 பேர் திரையில் உள்ளனர்\.$/);
-  assert.equal(spokenText({ intro: "X", summary: null, cases: [] }, "en-IN"), "X");
+  // The heading ends as a sentence, so the voice pauses before the summary.
+  assert.match(ta, /^பன்யன் ட்ரீ\. இங்கு/);
+  assert.match(spokenText({ intro: "बन्यन ट्री", summary, cases: [] }, "hi-IN"), /^बन्यन ट्री। /);
+  assert.equal(spokenText({ intro: "X", summary: null, cases: [] }, "en-IN"), "X.");
+  assert.equal(spokenText({ intro: "X?", summary: null, cases: [] }, "en-IN"), "X?");
 });

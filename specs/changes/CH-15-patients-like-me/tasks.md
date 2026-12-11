@@ -31,7 +31,7 @@ and `npm run format:check`.
   - Done when: API tests pass for notice → ok as Karthik, declined, doctor pending, hidden, summary view, too
     few, other hospital, no consent, no ids/dates/medicines in cases.
   - Satisfies: R2.1, R2.2, R3.2, R5.2–R5.4, R6.1
-- [ ] **T6 — Patient view `#/similar`**
+- [x] **T6 — Patient view `#/similar`**
   - Files: `src/me/views/similar.ts`, `shared/i18n/ui/p5.ts` (view strings).
   - Done when: the notice is spoken and answered by voice or tap; Play speaks Tamil fixed phrases; every state
     renders; smoke-tested on port 8115 as Karthik.
@@ -70,3 +70,12 @@ and `npm run format:check`.
   minute per client), `similarPanel` for CH-10, `P5_PATIENT_VIEW`. API tests: notice → ok as Karthik, too few
   at City District, bad queries, access, declined, doctor pending/ok/guest/hidden, summary view, eligibility,
   child, rate limit. 10 tests.
+- 2026-12-11: T6 done. `#/similar`: demo and de-identified chips on every state; the notice (itemised, spoken,
+  answered by voice or tap, auto-opened after a tap; family records her answer); declined with "Change my
+  answer"; no operation, no hospital, too few (the reason only, with Play), under 18; ok with the hospital and
+  operation and their source, the summary, Play (fixed phrases, then "not advice"), "Play in தமிழ்" for family
+  reading in English, up to 8 cases with % similar, like you / different, time since surgery and the progress
+  table, her compared details with source labels, "some hidden", "medicines never used", one-tap stop. 57 view
+  strings in 7 languages. Play's heading now ends as a sentence. Smoke-tested on 8115 as Karthik: notice → yes →
+  25 similar, "18 walked with a stick or better by 6 weeks", 8 cases at Banyan Tree; City District too few; bad
+  links 400/404; stop → declined → yes again; nothing of hers in the server log.

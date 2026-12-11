@@ -120,6 +120,20 @@ reached. Never stored: names, dates, doctors, free text, medicines. The seed del
   hospital and procedure (with source label), summary, Play, her compared details with labels, up to 8 cases
   (% similar, same/different, time since surgery, progress table), "some hidden", "medicines never used",
   withdraw. `summary` view: summary only. Every string via a typed `p5.*` key.
+  - The notice names the operation and itemises the details compared (age, sex, condition, side, X-ray grade,
+    diabetes, blood pressure, BMI, HbA1c), says no names, groups of k or more, no medicines, stop any time
+    (p5-privacy-law.md §2: data itemised, purpose, withdrawal). It names no hospital: her answer is per patient.
+    For family, a line asks them to read or play it to her first and record her answer.
+  - Withdraw is one tap ("Stop comparing my record") with no extra question, as easy as saying yes (DPDP
+    s.6(4)); the declined state offers "Change my answer", which asks the notice again.
+  - When family reads the app in another language (Karthik in English), "Play in தமிழ்" says the same fixed
+    phrases in her language (`speak(text, herLang)`); her own Play uses `ctx.speak`.
+  - Play ends with "This is what happened to other patients, not advice for you. Ask your doctor" (C16).
+  - Hospital and operation pickers show in `ok` and `too_few` only, and live in the route
+    (`#/similar?hospital=&procedure=`); a link she can't use (400/404) toasts and opens the usual one.
+  - The demo label shows when the reply says demo or the app runs in demo mode, so it is on every state.
+  - The view calls `p(key: P5Key)` (wrapping `ctx.t`), so the compiler checks every `p5.*` key.
+    `src/me/strings.test.ts` checks only the core dictionary, so the view writes no literal `t("p5.…")`.
 - **Panel** (English): same data, a procedure select, raw-English state lines for doctor-only states.
 
 ## Error handling
