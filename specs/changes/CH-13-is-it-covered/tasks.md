@@ -36,8 +36,8 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
     (+ test).
   - Done when: as Karthik, demo card → TKR at Banyan Tree → the answer, by tap and by voice; Tamil plays.
   - Satisfies: R2.2, R2.4, R2.5, R6.1
-- [ ] **T7 — Doctor panel `renderCover`**
-  - Files: `src/record/panel-cover.ts`.
+- [x] **T7 — Doctor panel `renderCover`**
+  - Files: `src/record/panel-cover.ts`, `shared/i18n/ui/p3.ts`.
   - Satisfies: R6.2
 - [ ] **T8 — Smoke test and log**
   - Files: this file.
@@ -87,3 +87,10 @@ Rules: one task = one commit (`feat(CH-13.T<n>): …`), in order. Each passes `n
   the answer. The picks live in the URL, so a language change redraws the same answer. 73 UI keys × 7 languages.
   `shared/cover/page.ts`: the pure helpers. 9 tests (every p3 key the page names exists; each card name in 7
   languages is understood when said back; the read-back with the last 4 digit by digit).
+- 2026-12-11: T7 done. `src/record/panel-cover.ts`: `renderCover(host, ctx)` reads
+  `GET /api/record-access/:accessId/cover?procedure=` (CH-10 serves it from `coverPanel`) and shows the same four
+  answers compactly in the answer's language (English for a doctor): each line with its [P]/[N] source and date, its
+  record label and its demo or "not known" mark; eligibility, the checklist (with "n of m papers") and the draft
+  request (with Print) fold away; it ends "Indicative only; the scheme decides" with the desk. No access id: a hint,
+  no request; 401/403, 404 and other failures each say so. It loads only the p3 dictionary, so the doctor's page
+  stays small. 7 more keys × 7 languages; the key-scan test covers the panel.
