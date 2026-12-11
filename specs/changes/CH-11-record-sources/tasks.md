@@ -13,7 +13,7 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
     (+test), `src/public/demo-docs/*.svg`.
   - Done when: every demo extract parses, every line is on its printed page, the helpers are tested.
   - Satisfies: R1.2, R2.1, R2.3, R3.1, R4.4
-- [ ] **T2 — Store, list, view and serve uploads**
+- [x] **T2 — Store, list, view and serve uploads**
   - Files: `server/db/migrations/p4sources.ts`, `server/record/items.ts`, `server/routes/p4-sources.ts`,
     `server/hardening.ts`, `server/p4sources.test.ts`.
   - Done when: a zero-key upload is stored, "not read", in the timeline, its file served only with access.
@@ -57,3 +57,5 @@ Rules: one task = one commit (`feat(CH-11.T<n>): …`), in order. Each passes `n
 
 - T1: shapes (`shared/schemas/sources.ts`), pure helpers and five fictional demo documents rendered as
   text-on-paper SVG; 16 new tests (344 in all).
+- T2: migration (`abha_link`, `recording_session`), `server/record/items.ts`, upload, list, item and file
+  routes, the 8 MB body limit for uploads; 3 API tests (347 in all).

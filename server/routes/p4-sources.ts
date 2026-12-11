@@ -1,17 +1,231 @@
-import { Hono } from "hono";
-import type { Deps } from "../http.ts";
-import type { Limits } from "../guard.ts";
+import { Hono, type Context } from "hono";
+import { randomUUID } from "node:crypto";
+import { ApiError, body, createRateLimiter, type Deps } from "../http.ts";
+import { clientIp, type Limits } from "../guard.ts";
+import { requireAccess } from "../auth/guard.ts";
+import { createAccounts } from "../platform/accounts.ts";
+import { todayIst } from "../db/repos.ts";
+import { log } from "../log.ts";
+import {
+  createItems,
+  dataRoot,
+  demoDocOf,
+  demoPaper,
+  filePathFor,
+  itemSummary,
+  itemView,
+  readItemFile,
+  removeItemFile,
+  writeItemFile,
+  type ItemRow,
+} from "../record/items.ts";
+import { isPastDate, pdfPageCount, sniffMime, uploadTitle } from "../../shared/record/sources.ts";
+import { LangCode } from "../../shared/schemas/api.ts";
+import { parseExtract } from "../../shared/schemas/record-extract.ts";
+import type { Profile } from "../../shared/schemas/platform.ts";
+import {
+  MAX_PDF_PAGES,
+  MAX_UPLOAD_BASE64,
+  MAX_UPLOAD_BYTES,
+  UploadInput,
+} from "../../shared/schemas/sources.ts";
+
+/** Her own uploads per profile: enough for a life's papers, not a disk-filler. */
+export const MAX_UPLOADS = 50;
 
 /**
- * CH-11 (record sources: uploads, recordings, ABHA (demo)): this feature's API. Owned by CH-11; empty
- * until it is built (CH-09 scaffold).
- *
- * `server/app.ts` mounts this router once, under `/api`, after the core routes. Write the paths in full
- * (e.g. `/me/patients/:pid/uploads`). Every `/me/patients/:pid/*` route calls `requireAccess(c, d, pid)`
- * from `server/auth/guard.ts` first; a doctor-side route calls `doctorSession` or `requireDoctor`. Build
- * this feature's own data access from `d.db` in `server/<feature>/`.
+ * CH-11: the sources of her record. Uploads (photo or PDF, read by AI when there is a key), demo files,
+ * ABHA (demo) and her own recordings of a visit. Every `/me/patients/:pid/*` route calls `requireAccess`
+ * first, so family can add papers too; hiding stays hers (CH-09's PATCH, self only, C18).
  */
 export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
+  const accounts = createAccounts(d.db);
+  const items = createItems(d.db);
+  const root = dataRoot(d.cfg.DATA_DIR);
+
+  /** The LLM can read files and summarise words: a key, and the live mode. */
+  const serverCanRead = () => d.llm !== null && d.cfg.llmMode === "live";
+
+  const perClient = (limit: number, windowMs: number, what: string) => {
+    const allow = createRateLimiter(limit, windowMs);
+    return (c: Context): void => {
+      if (!allow(clientIp(c, d.cfg.trustProxy)))
+        throw new ApiError(429, "rate_limited", `Too many ${what}.`, "Wait a few minutes and try again.");
+    };
+  };
+  const uploadLimit = perClient(20, 10 * 60_000, "uploads");
+
+  /** The profile behind `:pid`, after the access check (401, then 403). */
+  const access = (c: Context): { accountId: string; profile: Profile } => {
+    const pid = c.req.param("pid") ?? "";
+    const { accountId } = requireAccess(c, d, pid);
+    return { accountId, profile: accounts.profile(accountId, pid)! };
+  };
+
+  /** `?lang=` when given (400 if unknown), else the account's own language, else hers (as CH-09). */
+  const langOf = (c: Context, accountId: string, p: Profile): LangCode => {
+    const q = c.req.query("lang");
+    if (q) {
+      const l = LangCode.safeParse(q);
+      if (!l.success)
+        throw new ApiError(400, "invalid_query", "Unknown language.", "Pick a language from the list.");
+      return l.data;
+    }
+    const a = accounts.get(accountId);
+    return (a ? accounts.out(a).uiLanguage : null) ?? p.language;
+  };
+
+  const itemNotFound = () =>
+    new ApiError(404, "not_found", "Record item not found.", "Go back to the record and open it again.");
+
+  const item = (p: Profile, itemId: string): ItemRow => {
+    const row = items.get(p.patientId, itemId);
+    if (!row) throw itemNotFound();
+    return row;
+  };
+
+  const view = (row: ItemRow, lang: LangCode) => {
+    const v = itemView(row, { lang, serverCanRead: serverCanRead(), session: items.session(row.id) });
+    if (!v) throw itemNotFound();
+    return v;
+  };
+
+  // R1.2: the file is checked by its bytes, stored under DATA_DIR and kept "not read" until it is read.
+  r.post("/me/patients/:pid/uploads", async (c) => {
+    const { accountId, profile } = access(c);
+    uploadLimit(c);
+    const tooLarge = () =>
+      new ApiError(
+        413,
+        "file_too_large",
+        "That file is larger than 6 MB.",
+        "Take a photo of each page instead, or send a smaller PDF.",
+      );
+    // Said before the body is read: a file over 6 MB is "too large", not an invalid field.
+    if (Number(c.req.header("content-length") ?? 0) > MAX_UPLOAD_BASE64 + 4096) throw tooLarge();
+    const input = await body(c, UploadInput);
+    const bytes = Buffer.from(input.data, "base64");
+    if (bytes.length > MAX_UPLOAD_BYTES) throw tooLarge();
+    const mime = sniffMime(bytes);
+    if (!mime)
+      throw new ApiError(
+        415,
+        "unsupported_file",
+        "That file is not a photo or a PDF.",
+        "Send a photo (JPEG, PNG or WebP) or a PDF.",
+      );
+    const pages = mime === "application/pdf" ? pdfPageCount(bytes) : 1;
+    if (pages !== null && pages > MAX_PDF_PAGES)
+      throw new ApiError(
+        422,
+        "too_many_pages",
+        `That PDF has ${pages} pages. The most is ${MAX_PDF_PAGES}.`,
+        "Send the pages that matter as photos, or a shorter PDF.",
+        { pages, maxPages: MAX_PDF_PAGES },
+      );
+    if (items.uploadCount(profile.patientId) >= MAX_UPLOADS)
+      throw new ApiError(
+        409,
+        "too_many_uploads",
+        `This record already holds ${MAX_UPLOADS} uploads.`,
+        "Hide or keep the ones you have; more can't be added here yet.",
+      );
+    const id = `ri-${randomUUID()}`;
+    const rel = filePathFor(id, mime);
+    try {
+      writeItemFile(root, rel, bytes);
+    } catch (err) {
+      log("error", "upload_write_failed", { message: err instanceof Error ? err.message : String(err) });
+      throw new ApiError(500, "storage_failed", "The file could not be saved.", "Try again in a moment.");
+    }
+    const date = input.date && isPastDate(input.date, todayIst()) ? input.date : null;
+    const title = uploadTitle(input.docType, mime, "not_read");
+    let row: ItemRow;
+    try {
+      row = items.insert({
+        id,
+        patientId: profile.patientId,
+        kind: "upload",
+        title,
+        date,
+        source: "ai_read_upload",
+        author: null,
+        filePath: rel,
+        mime,
+        pages,
+        text: null,
+        // Not read yet: what she said the paper is, and no lines (extract_mode none, contracts.md).
+        extract: { docType: input.docType, title, date, facility: null, author: null, lines: [] },
+        extractMode: "none",
+        demo: false,
+        createdBy: accountId,
+      });
+    } catch (err) {
+      removeItemFile(root, rel);
+      throw err;
+    }
+    d.repos.audit.add(
+      null,
+      "record_upload",
+      { patientId: profile.patientId, itemId: id, mime, pages, bytes: bytes.length },
+      `account:${accountId}`,
+    );
+    return c.json({ item: view(row, langOf(c, accountId, profile)) }, 201);
+  });
+
+  // R5.1: her items (uploads, ABHA records, recordings, guest notes), newest first, without their lines.
+  r.get("/me/patients/:pid/items", (c) => {
+    const { accountId, profile } = access(c);
+    const lang = langOf(c, accountId, profile);
+    const list = items.list(profile.patientId).flatMap((row) => {
+      const s = itemSummary(row, { lang, serverCanRead: serverCanRead(), session: items.session(row.id) });
+      return s ? [s] : [];
+    });
+    return c.json({ items: list, canRead: serverCanRead() });
+  });
+
+  // R5.2: one item, with what was read from it and its source label.
+  r.get("/me/patients/:pid/items/:iid", (c) => {
+    const { accountId, profile } = access(c);
+    return c.json(view(item(profile, c.req.param("iid")), langOf(c, accountId, profile)));
+  });
+
+  // R1.6: the file itself, only to a session that can see the item.
+  r.get("/me/patients/:pid/items/:iid/file", (c) => {
+    const { profile } = access(c);
+    const row = item(profile, c.req.param("iid"));
+    if (!row.file_path) throw itemNotFound();
+    let bytes = readItemFile(root, row.file_path);
+    if (!bytes && row.demo === 1) {
+      // A demo paper is made from its document, so a missing one is made again.
+      const doc = demoDocOf(parseExtract(row.extract_json));
+      const patient = d.repos.patients.get(profile.patientId);
+      if (doc && patient && row.item_date) {
+        const svg = demoPaper(doc, row.item_date, patient, todayIst());
+        try {
+          writeItemFile(root, row.file_path, svg);
+        } catch {
+          // served from memory this time
+        }
+        bytes = Buffer.from(svg, "utf8");
+      }
+    }
+    if (!bytes)
+      throw new ApiError(
+        404,
+        "file_missing",
+        "The file of this item is missing.",
+        "Upload the paper again; what was read from it is kept.",
+      );
+    const ext = row.file_path.split(".").pop() ?? "bin";
+    return c.body(new Uint8Array(bytes), 200, {
+      "content-type": row.mime ?? "application/octet-stream",
+      "content-length": String(bytes.length),
+      "content-disposition": `inline; filename="${row.id}.${ext}"`,
+      "cache-control": "private, no-store",
+    });
+  });
+
   return r;
 }
