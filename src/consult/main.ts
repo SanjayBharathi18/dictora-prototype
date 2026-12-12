@@ -36,7 +36,7 @@ import { createVoice } from "./voice.ts";
 const cfg = await boot(() => initShell("consult"));
 const visitId = param("visit");
 if (!visitId) {
-  location.href = "/";
+  location.href = "/doctor/";
   throw new Error("no visit");
 }
 
@@ -135,7 +135,7 @@ const handlers: Handlers = {
   play: (lang) => void send.playInstructions(lang).catch(() => undefined), // the card shows the error
   retryInstructions: (lang) => void send.loadInstructions(lang).catch(() => undefined),
   print: (doc) => send.print(doc),
-  nextPatient: () => (location.href = "/"),
+  nextPatient: () => (location.href = "/doctor/"),
   lastVisit: () => void lastVisit.read(),
   repeatRx: () => lastVisit.repeatRx(),
   send: (channel, phone) => void send.send(channel, phone),

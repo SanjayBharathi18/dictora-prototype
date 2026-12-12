@@ -1,0 +1,209 @@
+/* Role-flow prototype (CH-18). Only what the existing components do not already give. */
+
+.role-hero {
+  text-align: center;
+  padding: var(--s-5) 0 var(--s-2);
+}
+.role-grid {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.role-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  text-decoration: none;
+  color: inherit;
+  border: 2px solid transparent;
+}
+.role-card:hover,
+.role-card:focus-visible {
+  border-color: var(--c-primary);
+}
+.role-card .btn {
+  margin-top: auto;
+  align-self: flex-start;
+}
+.role-icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--c-primary-tint);
+  color: var(--c-primary);
+}
+.role-steps {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+}
+
+.role-tag {
+  font-weight: 600;
+  padding: var(--s-1) var(--s-3);
+  border-radius: var(--r-full);
+  background: var(--c-primary-tint);
+  color: var(--c-primary-strong);
+}
+.role-tag[data-role="doctor"] {
+  background: var(--c-info-tint);
+  color: var(--c-info);
+}
+.role-tag[data-role="pharmacy"] {
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+}
+
+.flow-head {
+  align-items: flex-start;
+  gap: var(--s-4);
+  flex-wrap: wrap;
+}
+.crumbs {
+  display: flex;
+  gap: var(--s-2);
+  font-size: var(--t-sm);
+  color: var(--c-ink-3);
+  flex-wrap: wrap;
+}
+.crumbs .sep {
+  opacity: 0.6;
+}
+.wrap {
+  flex-wrap: wrap;
+}
+.lead {
+  font-size: var(--t-lg);
+}
+
+.info {
+  display: grid;
+  gap: var(--s-3);
+  margin: 0;
+}
+.info-row {
+  display: grid;
+  grid-template-columns: 9rem 1fr;
+  gap: var(--s-3);
+}
+.info-row dt {
+  color: var(--c-ink-3);
+  font-weight: 600;
+}
+.info-row dd {
+  margin: 0;
+}
+@media (max-width: 560px) {
+  .info-row {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+}
+
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--s-3);
+}
+.timeline li {
+  display: grid;
+  grid-template-columns: 8rem 1fr;
+  gap: var(--s-3);
+  align-items: start;
+}
+.timeline .when {
+  color: var(--c-ink-3);
+  padding-top: var(--s-3);
+  font-size: var(--t-sm);
+}
+.tl-card {
+  text-decoration: none;
+  color: inherit;
+}
+.tl-card:hover {
+  border-color: var(--c-primary);
+}
+@media (max-width: 560px) {
+  .timeline li {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .timeline .when {
+    padding-top: 0;
+  }
+}
+
+.stepper {
+  list-style: none;
+  display: flex;
+  gap: var(--s-2);
+  margin: 0;
+  padding: 0;
+  flex-wrap: wrap;
+}
+.stepper li {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: var(--s-2) var(--s-3);
+  border-radius: var(--r-full);
+  background: var(--c-surface-2);
+  color: var(--c-ink-3);
+  font-size: var(--t-sm);
+}
+.stepper li span {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--c-surface);
+  font-weight: 600;
+}
+.stepper li.now {
+  background: var(--c-primary);
+  color: #fff;
+}
+.stepper li.done {
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+}
+
+.columns {
+  display: grid;
+  gap: var(--s-4);
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  align-items: start;
+}
+.col {
+  display: grid;
+  gap: var(--s-3);
+}
+.board-card {
+  text-decoration: none;
+  color: inherit;
+}
+.stat-link {
+  display: flex;
+  gap: var(--s-2);
+  align-items: center;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 600;
+}
+.stat-link:hover {
+  border-color: var(--c-primary);
+}
+.chip.warn {
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+}
+.btn.danger {
+  background: var(--c-danger);
+  color: #fff;
+}

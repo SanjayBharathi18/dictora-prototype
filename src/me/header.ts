@@ -4,6 +4,7 @@ import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
 import type { Profile } from "../../shared/schemas/platform.ts";
 import type { Vars } from "../../shared/i18n/t.ts";
 import { relationText } from "./relations.ts";
+import { setRole } from "../lib/role.ts";
 
 /**
  * The patient app's header: the brand, whose record is open, the language switcher and the honest
@@ -49,6 +50,7 @@ export function renderHeader(
         h("span", { class: "visually-hidden" }, t("me.language")),
         select,
       ),
+      h("a", { class: "btn sm", href: "/", onclick: () => setRole(null) }, icon("users"), "Switch role"),
     ),
     o.patient
       ? h(

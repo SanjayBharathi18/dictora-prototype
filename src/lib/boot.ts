@@ -39,7 +39,9 @@ function showBootError(err: unknown): void {
         "div",
         { class: "row" },
         h("button", { class: "btn primary", type: "button", onclick: () => location.reload() }, "Retry"),
-        location.pathname === "/" ? null : h("a", { class: "btn ghost", href: "/" }, "Back to the queue"),
+        location.pathname === "/doctor/"
+          ? null
+          : h("a", { class: "btn ghost", href: "/" }, "Back to the start page"),
       ),
     ),
   );

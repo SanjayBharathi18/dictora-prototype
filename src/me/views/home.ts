@@ -32,6 +32,7 @@ const TILES: { view: string; key: string; icon: IconName }[] = [
   { view: "record-visit", key: "me.tile.recordVisit", icon: "mic" },
   { view: "talk", key: "me.tile.talk", icon: "message" },
   { view: "nearby", key: "me.tile.nearby", icon: "mapPin" },
+  { view: "orders", key: "me.tile.orders", icon: "pill" },
   { view: "cover", key: "me.tile.cover", icon: "shield" },
   { view: "similar", key: "me.tile.similar", icon: "handshake" },
   { view: "family", key: "me.tile.family", icon: "users" },

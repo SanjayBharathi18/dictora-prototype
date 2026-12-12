@@ -17,6 +17,8 @@ import { p4SourcesRoutes } from "./routes/p4-sources.ts";
 import { p2AssistantRoutes } from "./routes/p2-assistant.ts";
 import { p3CoverRoutes } from "./routes/p3-cover.ts";
 import { p1NearbyRoutes } from "./routes/p1-nearby.ts";
+import { orderRoutes } from "./routes/orders.ts";
+import { doctorPatientRoutes } from "./routes/doctor-patients.ts";
 import { p5SimilarRoutes } from "./routes/p5-similar.ts";
 import { demoJourneyRoutes } from "./routes/demo-journey.ts";
 import { doctorSession } from "./auth/guard.ts";
@@ -178,6 +180,8 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   api.route("/", p3CoverRoutes(d, limits));
   api.route("/", p1NearbyRoutes(d, limits));
   api.route("/", p5SimilarRoutes(d, limits));
+  api.route("/", orderRoutes(d, limits));
+  api.route("/", doctorPatientRoutes(d, limits));
   // The knee journey's demo steps (CH-16): demo mode only; hosted, the reset's admin code.
   api.route(
     "/",

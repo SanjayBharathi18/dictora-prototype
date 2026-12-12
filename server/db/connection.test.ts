@@ -31,7 +31,7 @@ test("CH-09.T1: a fresh database gets the platform tables", () => {
   // Every feature list is empty until its change appends to it.
   assert.deepEqual(
     FEATURE_MIGRATIONS.map((f) => f.feature),
-    ["p4share", "p4sources", "p2", "p3", "p1", "p5"],
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "orders"],
   );
 });
 

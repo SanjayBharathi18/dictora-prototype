@@ -219,8 +219,37 @@ export function nearbyCards(ctx: ViewCtx, p1: ViewCtx["t"], data: NearbyResponse
     );
   };
 
+  // CH-18: she sends this prescription to this pharmacy; the pharmacy sees it on its orders board.
+  const sendOrder = async (place: NearbyPharmacy, btn: HTMLButtonElement, slot: HTMLElement) => {
+    if (!data.visit) return;
+    btn.disabled = true;
+    try {
+      await ctx.api("POST", `/me/patients/${encodeURIComponent(ctx.patient.patientId)}/orders`, {
+        visitId: data.visit.id,
+        pharmacyId: place.id,
+        pharmacyName: place.name,
+      });
+      replace(
+        slot,
+        h("span", { class: "chip done" }, icon("check"), p1("order.sent", { name: place.name })),
+        h("a", { class: "btn sm", href: "#/orders" }, p1("order.view")),
+      );
+    } catch {
+      btn.disabled = false;
+      toast(ctx.t("me.error"), { tone: "danger" });
+    }
+  };
+
   const placeCard = (place: NearbyPharmacy) => {
     const panel = h("div", { class: "stack" });
+    const orderSlot = h("div", { class: "row" });
+    const orderBtn = h(
+      "button",
+      { class: "btn primary", type: "button", onclick: () => void sendOrder(place, orderBtn, orderSlot) },
+      icon("send"),
+      p1("order"),
+    );
+    orderSlot.append(orderBtn);
     return h(
       "article",
       { class: "card stack", "data-id": place.id },
@@ -283,6 +312,7 @@ export function nearbyCards(ctx: ViewCtx, p1: ViewCtx["t"], data: NearbyResponse
             )
           : null,
       ),
+      data.prescription ? orderSlot : null,
       panel,
       h(
         "p",

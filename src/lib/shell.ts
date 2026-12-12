@@ -10,9 +10,10 @@ import { toast } from "./toast.ts";
 import { h, icon, replace } from "./dom.ts";
 import { getPatientLang, getPref, setPatientLang, setPref } from "./prefs.ts";
 import { configureVoice } from "../voice/speak.ts";
+import { enterRole, ROLE_HOME, setRole, type Role } from "./role.ts";
 
 export type PageName =
-  "queue" | "consult" | "pharmacy" | "nursing" | "print" | "patient" | "record" | "inbox";
+  "queue" | "patients" | "consult" | "pharmacy" | "nursing" | "print" | "patient" | "record" | "inbox";
 
 // A failure with no handler of its own (a board button, the allergy add, a lookup) still tells
 // the user, instead of failing silently. A cancel on purpose stays quiet, and the same message is
@@ -30,7 +31,21 @@ function reportUnhandled(e: PromiseRejectionEvent): void {
   toast(text, { tone: "danger" });
 }
 
+/** Which role's screens a page belongs to (CH-18). The patient share page is public and has none. */
+const PAGE_ROLE: Partial<Record<PageName, Role>> = {
+  queue: "doctor",
+  patients: "doctor",
+  consult: "doctor",
+  nursing: "doctor",
+  print: "doctor",
+  record: "doctor",
+  inbox: "doctor",
+  pharmacy: "pharmacy",
+};
+
 export async function initShell(page: PageName, opts: { banner?: boolean } = {}): Promise<AppConfig> {
+  const pageRole = PAGE_ROLE[page];
+  if (pageRole) enterRole(pageRole);
   window.addEventListener("unhandledrejection", reportUnhandled);
   if (getPref("largeText", "off") === "on") document.documentElement.classList.add("large-text");
   const cfg = await api<AppConfig>("GET", "/config");
@@ -181,6 +196,7 @@ function inboxLink(page: PageName): HTMLElement {
 
 function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
   el.className = "app-header";
+  const role: Role = PAGE_ROLE[page] ?? "doctor";
   const link = (href: string, label: string, name: PageName, ic: Parameters<typeof icon>[0]) =>
     h("a", { href, "aria-current": page === name ? "page" : null }, icon(ic), label);
   const sound = h("button", {
@@ -213,26 +229,35 @@ function renderHeader(el: HTMLElement, cfg: AppConfig, page: PageName): void {
   });
   replace(
     el,
-    h("a", { class: "brand", href: "/" }, h("span", { class: "mark" }, icon("mic")), "Dictora"),
-    h("span", { class: "where" }, `${cfg.clinic.name} · ${cfg.clinic.department} · ${cfg.doctor.name}`),
+    h("a", { class: "brand", href: ROLE_HOME[role] }, h("span", { class: "mark" }, icon("mic")), "Dictora"),
     h(
-      "nav",
-      { "aria-label": "Main" },
-      link("/", "Queue", "queue", "users"),
-      link("/pharmacy/", "Pharmacy", "pharmacy", "pill"),
-      link("/nursing/", "Nursing", "nursing", "syringe"),
-      // CH-16: the record a patient shares with this doctor (claim by her code or QR; a guest may claim too).
-      link("/record/", "Shared record", "record", "qr"),
-      cfg.signedInDoctor ? inboxLink(page) : null,
+      "span",
+      { class: "where" },
+      role === "pharmacy"
+        ? `Pharmacy · ${cfg.clinic.name}`
+        : `${cfg.clinic.name} · ${cfg.clinic.department} · ${cfg.doctor.name}`,
     ),
+    role === "pharmacy"
+      ? h("nav", { "aria-label": "Pharmacy" }, link("/pharmacy/", "Orders", "pharmacy", "pill"))
+      : h(
+          "nav",
+          { "aria-label": "Doctor" },
+          link("/patients/", "Patients", "patients", "users"),
+          link("/doctor/", "Queue", "queue", "clipboard"),
+          link("/nursing/", "Nursing", "nursing", "syringe"),
+          // CH-16: the record a patient shares with this doctor (claim by her code or QR; a guest may claim too).
+          link("/record/", "Shared record", "record", "qr"),
+          cfg.signedInDoctor ? inboxLink(page) : null,
+        ),
     h(
       "div",
       { class: "header-tools" },
-      page === "patient" ? null : languagePicker(cfg),
-      cfg.demo && page !== "patient" ? doctorPicker(cfg) : null,
+      page === "patient" || role === "pharmacy" ? null : languagePicker(cfg),
+      cfg.demo && page !== "patient" && role !== "pharmacy" ? doctorPicker(cfg) : null,
       modeBadges(cfg),
       sound,
       large,
+      h("a", { class: "btn sm", href: "/", onclick: () => setRole(null) }, icon("users"), "Switch role"),
     ),
   );
 }

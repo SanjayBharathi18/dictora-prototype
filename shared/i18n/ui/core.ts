@@ -764,6 +764,15 @@ export const ui: Dict = {
     "bn-IN": "আমার ওষুধ নিয়ে জিজ্ঞাসা করুন",
     "mr-IN": "माझ्या औषधांबद्दल विचारा",
   },
+  "me.tile.orders": {
+    "hi-IN": "मेरे ऑर्डर",
+    "kn-IN": "ನನ್ನ ಆರ್ಡರ್‌ಗಳು",
+    "ta-IN": "என் ஆர்டர்கள்",
+    "te-IN": "నా ఆర్డర్లు",
+    "bn-IN": "আমার অর্ডার",
+    "mr-IN": "माझ्या ऑर्डर",
+    "en-IN": "My orders",
+  },
   "me.tile.nearby": {
     "en-IN": "My medicines nearby",
     "hi-IN": "पास में मेरी दवाइयाँ",

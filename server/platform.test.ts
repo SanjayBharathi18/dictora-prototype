@@ -694,7 +694,7 @@ test("CH-09 scaffold: each feature's router, seed, migrations, strings and panel
   // Migrations: one list per feature, each run to its end (schema_migration counts them).
   assert.deepEqual(
     FEATURE_MIGRATIONS.map((f) => f.feature),
-    ["p4share", "p4sources", "p2", "p3", "p1", "p5"],
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "orders"],
   );
   const ran = s.db.prepare("SELECT version FROM schema_migration WHERE feature = ?");
   for (const f of FEATURE_MIGRATIONS)

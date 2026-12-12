@@ -6,6 +6,8 @@ import { autoRefresh } from "../lib/refresh.ts";
 import { $, h, icon, replace } from "../lib/dom.ts";
 import { fmtTime } from "../lib/format.ts";
 import { toast } from "../lib/toast.ts";
+import { createOrdersBoard } from "./orders.ts";
+import "../styles/roles.css";
 import { canSpeak, speak } from "../voice/speak.ts";
 import { durationLabel, formAbbrev, rxDisplayName, timingLabel } from "../../shared/clinical/readback.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
@@ -131,5 +133,7 @@ async function mark(id: string, field: "dispensed" | "teachback"): Promise<void>
   await load();
 }
 
-await boot(load);
-autoRefresh(load);
+const orders = createOrdersBoard($("#orders"));
+const loadAll = () => Promise.all([load(), orders.load()]).then(() => undefined);
+await boot(loadAll);
+autoRefresh(loadAll);

@@ -11,8 +11,15 @@
     <header id="app-header"></header>
     <div id="app-banner"></div>
     <main class="page">
+      <section class="stack" aria-labelledby="orders-title">
+        <div class="row between">
+          <h1 id="orders-title">Pharmacy · orders from patients</h1>
+          <p class="muted">Patients send their prescription here. Refreshes every 10 s.</p>
+        </div>
+        <div id="orders"></div>
+      </section>
       <div class="row between">
-        <h1>Pharmacy · confirmed prescriptions</h1>
+        <h2>Confirmed prescriptions today (walk-in)</h2>
         <p class="muted">Typed, complete prescriptions — newest first. Refreshes every 10 s.</p>
       </div>
       <div class="board" id="board"></div>

@@ -7,7 +7,7 @@ import { expect, test } from "@playwright/test";
 test("BUG-128: the doctor header fits 1280 and 1024 with Dr Vikram signed in; the badges show", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/doctor/");
   expect((await page.request.post("/api/auth/doctor", { data: { doctorId: "d-vikram" } })).ok()).toBe(true);
   for (const width of [1280, 1024]) {
     await page.setViewportSize({ width, height: width === 1280 ? 800 : 768 });

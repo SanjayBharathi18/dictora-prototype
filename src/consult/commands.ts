@@ -128,7 +128,7 @@ export function createCommands(deps: {
         else toast("Confirm the prescription first, then send it.");
         break;
       case "start_next":
-        location.href = "/";
+        location.href = "/doctor/";
         break;
       case "yes":
       case "no":

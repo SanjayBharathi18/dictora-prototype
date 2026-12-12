@@ -7,6 +7,7 @@ import { migrations as p2 } from "./migrations/p2.ts";
 import { migrations as p3 } from "./migrations/p3.ts";
 import { migrations as p1 } from "./migrations/p1.ts";
 import { migrations as p5 } from "./migrations/p5.ts";
+import { migrations as orders } from "./migrations/orders.ts";
 
 export type Db = Database.Database;
 
@@ -99,6 +100,7 @@ export const FEATURE_MIGRATIONS: readonly FeatureMigrations[] = [
   { feature: "p3", migrations: p3 },
   { feature: "p1", migrations: p1 },
   { feature: "p5", migrations: p5 },
+  { feature: "orders", migrations: orders },
 ];
 
 export function openDb(dataDir: string, file = "dictora.db"): Db {

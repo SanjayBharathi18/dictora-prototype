@@ -24,7 +24,7 @@ test("doctor: queue → consent by tap → Wispr Flow dictation → read-back by
   const tab = (name: string) => page.locator("#tabs").getByRole("button", { name });
 
   await test.step("the queue: start a waiting patient", async () => {
-    await page.goto("/");
+    await page.goto("/doctor/");
     const row = page.locator("#queue tbody tr").filter({ hasText: "Suresh Gowda" });
     await expect(row).toHaveCount(1);
     await expect(row).toContainText("Waiting");
