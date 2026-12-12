@@ -9,7 +9,14 @@ import { daysAgo } from "./seed-helpers.ts";
 import { createSessions } from "../auth/sessions.ts";
 import { ConsultationNote } from "../../shared/schemas/note.ts";
 import { DEMO_PHONE } from "../../shared/demo/script.ts";
-import { BANYAN_TREE, KARTHIK, MEENAKSHI, MEENAKSHI_VISITS, VIKRAM } from "../../shared/demo/meenakshi.ts";
+import {
+  BANYAN_TREE,
+  DEMO_DESKS,
+  KARTHIK,
+  MEENAKSHI,
+  MEENAKSHI_VISITS,
+  VIKRAM,
+} from "../../shared/demo/meenakshi.ts";
 
 /* CH-09.T9: the platform seed (R7): hospitals, doctors, Meenakshi, Karthik and three GP visits. */
 
@@ -31,6 +38,7 @@ test("CH-09.T9 seed: the hospitals and doctors of the story", () => {
     empanelled: ["orthopaedics"],
     pilotNoReferral: false,
     desk: "Arogya Mitra desk, ground floor",
+    deskText: DEMO_DESKS.banyan,
   });
   const city = one<Record<string, unknown>>(db, "SELECT * FROM hospital WHERE id = 'h-default'");
   assert.equal(city["name"], "City District Hospital");

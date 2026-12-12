@@ -256,7 +256,10 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     const [r] = a.json.replies;
     assert.deepEqual([r.answerKind, r.mode, r.lang], ["record", "rules", "ta-IN"]);
     assert.ok(r.text.startsWith("Dr Vikram Shetty எழுதிய மருந்துச் சீட்டிலிருந்து"), r.text);
-    assert.ok(r.text.includes("APIXABAN 2.5 — 1 மாத்திரை, காலை மற்றும் இரவு, 14 நாட்கள்."), r.text);
+    assert.ok(
+      r.text.includes("APIXABAN 2.5 — 1 மாத்திரை, காலை மற்றும் இரவு, 14 நாட்கள், இரத்தம் உறைவதைத் தடுக்கும் மருந்து."),
+      r.text,
+    );
     assert.deepEqual(
       [r.sources[0].visitId, r.sources[0].itemId, r.sources[0].doctor],
       [DISCHARGE_VISIT_ID, "j-dis-rx-apixaban", "Dr Vikram Shetty"],

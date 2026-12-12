@@ -2,7 +2,8 @@ import type { Deps } from "../http.ts";
 import { nowIso } from "../db/repos.ts";
 import { istDay } from "../../shared/time/days.ts";
 import { createRecord } from "../platform/record.ts";
-import { hasReference, loadReference } from "./reference.ts";
+import { DEMO_SOURCE, hasReference, loadReference } from "./reference.ts";
+import { rxInstructionLine } from "../../shared/i18n/instructions.ts";
 import { t } from "../../shared/i18n/t.ts";
 import { directionsUrl, phoneLinks } from "../../shared/nearby/contact.ts";
 import { demoInStock } from "../../shared/nearby/demo-stock.ts";
@@ -14,6 +15,8 @@ import { rxLine } from "../../shared/nearby/send-ahead.ts";
 import { procedureById } from "../../shared/record/procedures.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
+import type { RxItem } from "../../shared/schemas/note.ts";
+import type { OrderStatus } from "../../shared/schemas/orders.ts";
 import type {
   Home,
   HomeInput,
@@ -67,6 +70,34 @@ type PriceDbRow = {
   notes: string | null;
 };
 
+/**
+ * Each source as the data writes it, with its name in the 7 languages (BUG-185): the English of each key is the
+ * source as written, so English answers are unchanged. A source not listed (OpenStreetMap, a name) stays as written.
+ */
+export const SOURCE_KEYS: Readonly<Record<string, string>> = {
+  [DEMO_SOURCE]: "p1.src.demo",
+  "PMBI Jan Aushadhi Kendra locator (janaushadhi.gov.in)": "p1.src.kendras",
+  "NPPA Pharma Sahi Daam (IPDMS) brand MRP": "p1.src.brandMrp",
+  "NPPA ceiling price under DPCO 2013 (Pharma Sahi Daam)": "p1.src.ceiling",
+  "PMBI (Pharmaceuticals & Medical Devices Bureau of India), Jan Aushadhi product MRP list": "p1.src.jaMrp",
+};
+
+const sourceName = (source: string, lang: LangCode): string => {
+  const key = SOURCE_KEYS[source];
+  return key ? t(key, lang) : source;
+};
+
+/**
+ * How to take a row, in her language (BUG-180): her visit view's line (`rxInstructionLine`) without the name, which
+ * the card shows above it. The pharmacy still gets the English `rxLine`.
+ */
+function howToTake(rx: RxItem, lang: LangCode): string {
+  const line = rxInstructionLine(rx, lang);
+  const at = line.indexOf(" — ");
+  const rest = (at < 0 ? line : line.slice(at + 3)).trim();
+  return /[\p{L}\p{N}]/u.test(rest) ? rest : "";
+}
+
 export function createNearby(d: Deps) {
   const record = createRecord(d);
 
@@ -75,7 +106,8 @@ export function createNearby(d: Deps) {
     if (!hasReference(d.db)) loadReference(d.db);
   };
 
-  const prices = (): PriceRow[] =>
+  /** The price list; each source named in her language (it is shown, never matched on). */
+  const prices = (lang: LangCode): PriceRow[] =>
     (d.db.prepare("SELECT * FROM medicine_price ORDER BY id").all() as PriceDbRow[]).map((r) => ({
       itemKey: r.item_key,
       generic: r.generic,
@@ -89,7 +121,7 @@ export function createNearby(d: Deps) {
       brand: r.brand,
       manufacturer: r.manufacturer,
       productName: r.product_name,
-      source: r.source,
+      source: sourceName(r.source, lang),
       sourceUrl: r.source_url,
       asOf: r.as_of,
       sourceDate: r.source_date,
@@ -145,7 +177,7 @@ export function createNearby(d: Deps) {
       const plan = visitId ? plans.find((p) => p.visitId === visitId) : plans[0];
       if (visitId && !plan) return null;
 
-      const list = prices();
+      const list = prices(lang);
       const priced = [...new Set(list.map((p) => p.itemKey))];
       // One item per product: rows with the same key count once, their lines joined.
       const items: (NearbyItem & { rank: RankItem })[] = [];
@@ -153,8 +185,13 @@ export function createNearby(d: Deps) {
         const k = itemKey(rx);
         const rank: RankItem = { id: rx.id, key: k.key, brand: k.brand, priced: resolveKey(k, priced) };
         const same = items.find((x) => stockKey(x.rank) === stockKey(rank));
+        const how = howToTake(rx, lang);
+        const note = rx.instructions?.trim() || null;
         if (same) {
           same.asPrescribed += `; ${rxLine(rx)}`;
+          same.howToTake = [same.howToTake, how].filter(Boolean).join(" ");
+          if (note && !same.doctorNote?.split("; ").includes(note))
+            same.doctorNote = same.doctorNote ? `${same.doctorNote}; ${note}` : note;
           continue;
         }
         items.push({
@@ -163,6 +200,8 @@ export function createNearby(d: Deps) {
           name: itemName(rx, k),
           brand: k.brand,
           asPrescribed: rxLine(rx),
+          howToTake: how,
+          doctorNote: note,
           priced: rank.priced,
           ceiling: ceilingFor(rank, list),
           rank,
@@ -193,6 +232,21 @@ export function createNearby(d: Deps) {
             }[]
           ).map((r) => [`${r.pharmacy_id}\u0000${r.item_key}`, r.in_stock === 1]),
         );
+        // Her open orders of this prescription: the ones POST /orders sends back instead of a new one (BUG-182).
+        const open = new Map(
+          (
+            d.db
+              .prepare(
+                `SELECT id, pharmacy_id, status FROM rx_order
+                 WHERE visit_id = ? AND patient_id = ? AND status IN ('new','accepted','ready') ORDER BY created_at`,
+              )
+              .all(plan.visitId, profile.patientId) as {
+              id: string;
+              pharmacy_id: string;
+              status: OrderStatus;
+            }[]
+          ).map((o) => [o.pharmacy_id, { id: o.id, status: o.status }]),
+        );
         const ranked = rankPharmacies(
           places,
           items.map((x) => x.rank),
@@ -220,10 +274,11 @@ export function createNearby(d: Deps) {
           missing: r.missing,
           totalInr: r.totalInr,
           unpriced: r.unpriced,
-          source: r.place.source,
+          source: sourceName(r.place.source, lang),
           sourceRef: r.place.source_ref,
           demo: r.place.demo === 1,
           directionsUrl: directionsUrl(r.place.lat, r.place.lng),
+          order: open.get(r.place.id) ?? null,
         }));
       }
 

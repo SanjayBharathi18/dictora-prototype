@@ -99,7 +99,7 @@ export const ui: Dict = {
     "mr-IN": "डेमो डेटा",
   },
   "me.badge.rules": {
-    "en-IN": "Rules mode",
+    "en-IN": "Rules mode (no AI)",
     "hi-IN": "नियम मोड (AI नहीं)",
     "kn-IN": "ನಿಯಮ ಮೋಡ್ (AI ಇಲ್ಲ)",
     "ta-IN": "விதி முறை (AI இல்லை)",
@@ -160,6 +160,15 @@ export const ui: Dict = {
     "te-IN": "ప్రొఫైల్ మార్చండి",
     "bn-IN": "প্রোফাইল বদলান",
     "mr-IN": "प्रोफाइल बदला",
+  },
+  "me.switchRole": {
+    "en-IN": "Switch role",
+    "hi-IN": "भूमिका बदलें",
+    "kn-IN": "ಪಾತ್ರ ಬದಲಿಸಿ",
+    "ta-IN": "பங்கை மாற்று",
+    "te-IN": "పాత్ర మార్చండి",
+    "bn-IN": "ভূমিকা বদলান",
+    "mr-IN": "भूमिका बदला",
   },
   "me.speaking": {
     "en-IN": "Speaking…",
@@ -903,7 +912,7 @@ export const ui: Dict = {
     "en-IN": "Hide from doctors",
     "hi-IN": "डॉक्टरों से छिपाएँ",
     "kn-IN": "ವೈದ್ಯರಿಂದ ಮರೆಮಾಡಿ",
-    "ta-IN": "மருத்துவர்களிடமிருந்து மறைக்கவும்",
+    "ta-IN": "மருத்துவர்களிடம் மறைக்கவும்",
     "te-IN": "డాక్టర్ల నుండి దాచండి",
     "bn-IN": "ডাক্তারদের থেকে লুকান",
     "mr-IN": "डॉक्टरांपासून लपवा",

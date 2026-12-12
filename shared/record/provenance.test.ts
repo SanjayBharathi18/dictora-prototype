@@ -74,3 +74,28 @@ test("a recording with only her words never claims an AI summary (C9)", () => {
   );
   assert.match(sourceLabel("patient_recording", { summarised: false }, "ta-IN").text, /சொற்கள்/);
 });
+
+test("a doctor she shares with reads “her upload” and “her recording”; she reads “your” (C19)", () => {
+  const doctor = { reader: "doctor" as const };
+  assert.equal(
+    sourceLabel("ai_read_upload", doctor).text,
+    "Read by AI from her upload · not checked by a doctor",
+  );
+  assert.equal(
+    sourceLabel("patient_recording", doctor).text,
+    "AI summary of her recording · not checked by a doctor",
+  );
+  assert.equal(
+    sourceLabel("patient_recording", { ...doctor, summarised: false }).text,
+    "Words from her recording · not checked by a doctor",
+  );
+  assert.equal(
+    sourceLabel("ai_read_upload", { reader: "patient" }).text,
+    "Read by AI from your upload · not checked by a doctor",
+  );
+  // The other labels name no reader: the same words for both.
+  const m = { doctor: "Dr Ananya Rao", hospital: "City District Hospital", date: "2026-08-12" };
+  for (const key of SourceKey.options)
+    if (key !== "ai_read_upload" && key !== "patient_recording")
+      assert.equal(sourceLabel(key, { ...m, reader: "doctor" }).text, sourceLabel(key, m).text, key);
+});

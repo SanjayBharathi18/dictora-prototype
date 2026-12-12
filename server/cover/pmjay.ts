@@ -258,8 +258,8 @@ export function createCover(d: Deps) {
               id: r.id,
               title: r.title,
               date: r.item_date,
-              label: itemLabel(item, lang),
-              labelEn: itemLabel(item, "en-IN").text,
+              label: itemLabel(item, lang, audience),
+              labelEn: itemLabel(item, "en-IN", audience).text,
               extract,
             },
           ];

@@ -55,8 +55,8 @@ Dictora **never suggests** a diagnosis or a medicine. It records and formats wha
 No install and no setup. Use Chrome or Edge.
 
 1. Open **[dictora-prototype-production.up.railway.app](https://dictora-prototype-production.up.railway.app/)**.
-2. Follow the [knee journey runbook](specs/quality/knee-journey-runbook.md): Meenakshi's knee replacement in ten steps, from her son's phone (`/me/`) to the doctor's screen.
-3. Or try the doctor's consult yourself: click **Add patient by voice** to start with a new patient (or open a waiting patient from the queue). Pick the language in **Patients speak**, allow the microphone, and go through the tabs: **Q&A → Diagnosis → Plan → Prescription → Send**.
+2. Follow the [knee journey runbook](https://github.com/SanjayBharathi18/dictora-prototype/blob/main/specs/quality/knee-journey-runbook.md): Meenakshi's knee replacement in ten steps, from her son's phone (`/me/`) to the doctor's screen.
+3. Or try the doctor's consult yourself: choose **Doctor** on the start page, then click **Add patient by voice** to start with a new patient (or open a waiting patient from the queue). Pick the language in **Patients speak**, allow the microphone, and go through the tabs: **Q&A → Diagnosis → Plan → Prescription → Send**.
 
 All patients and data in the demo are made up.
 
@@ -64,12 +64,7 @@ All patients and data in the demo are made up.
 
 You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22.18 or later.
 
-1. Get the code:
-
-   ```sh
-   git clone https://github.com/SanjayBharathi18/dictora-prototype.git
-   cd dictora-prototype
-   ```
+1. Get the code: clone this repository, then open its folder in a terminal.
 
 2. Make your settings file, then open `.env` and add the AI key as the comments in the file explain:
 
@@ -98,8 +93,7 @@ You need [Docker](https://docs.docker.com/get-docker/), or Node.js 22.18 or late
 
 ## More
 
-- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output: an item that was not said is dropped, and a prescription number or vital that was not said is removed and flagged for the doctor. On the patient side, AI reads photographed reports and card photos, summarises her recordings, answers questions about her record with quotes and translates the answers; code keeps only what it finds in the sources, checks every number and medicine name in a translation, and never lets the AI answer an emergency or a treatment question. With no key, the same screens use rules and demo data, labelled as such. In the build, the team used AI coding agents with the specs in [`AGENTS.md`](AGENTS.md) and [`docs/`](docs/). A team member can explain every part.
-- **Wispr Flow.** Every dictation box also takes text from Wispr Flow, so the doctor can dictate with it instead of the in-app microphone. See [`docs/integration.md`](docs/integration.md).
-- **Docs.** The design, the voice flows and the setup guides are in [`docs/`](docs/) and [`guides/`](guides/).
-- **Contributing.** Setup, scripts, the spec workflow and the checks CI runs on every push (type check, lint, dead-code check, tests, format, secrets, build, browser tests) are in [`CONTRIBUTING.md`](CONTRIBUTING.md). Security reports: [`SECURITY.md`](SECURITY.md).
+- **How we used AI.** In the product, AI models transcribe and translate the speech and turn it into the structured record. Code validates every output: an item that was not said is dropped, and a prescription number or vital that was not said is removed and flagged for the doctor. On the patient side, AI reads photographed reports and card photos, summarises her recordings, answers questions about her record with quotes and translates the answers; code keeps only what it finds in the sources, checks every number and medicine name in a translation, and never lets the AI answer an emergency or a treatment question. With no key, the same screens use rules and demo data, labelled as such. In the build, the team used AI coding agents, working from the team's written specs (not included in this repository). A team member can explain every part.
+- **Wispr Flow.** Every dictation box also takes text from Wispr Flow, so the doctor can dictate with it instead of the in-app microphone.
+- **Checks.** CI runs these on every push, and they run the same on your computer: type check (`npm run check`), lint (`npm run lint`), dead-code check (`npm run knip`), tests (`npm test`), format (`npm run format:check`), secrets (`npm run secrets:check`), theme tokens (`npm run css:check`), build (`npm run build`) and browser tests (`npm run test:e2e`). Security reports: [`SECURITY.md`](SECURITY.md).
 - **Licence.** MIT ([`LICENSE`](LICENSE)). Third-party: Lucide icons (ISC), Inter and Noto fonts (OFL), the qrcode library (MIT). Pharmacy places and pincode centres © OpenStreetMap contributors (ODbL 1.0); Jan Aushadhi Kendras and prices from PMBI and NPPA ([server/nearby/data/README.md](server/nearby/data/README.md)). General health information: MedlinePlus health topic summaries, courtesy of the U.S. National Library of Medicine (public domain), each shown with its link and never as advice from Dictora ([server/patient/data/medlineplus.json](server/patient/data/medlineplus.json)).

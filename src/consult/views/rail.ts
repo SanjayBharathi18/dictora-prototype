@@ -1,8 +1,18 @@
 import { h, icon, replace } from "../../lib/dom.ts";
 import { fmtDate, fmtTime, sexLabel } from "../../lib/format.ts";
 import { languageName, nativeName } from "../../../shared/i18n/languages.ts";
+import { rxBrief } from "../../../shared/clinical/rx-brief.ts";
+import type { RxItem } from "../../../shared/schemas/note.ts";
 import type { State } from "../store.ts";
 import type { Handlers } from "../handlers.ts";
+
+/**
+ * A last-visit medicine: the name may wrap, but its strength, pattern and duration each stay on one line
+ * ("1-1-1" never breaks after a hyphen, "10" never leaves "days"; BUG-168).
+ */
+function keepParts([name, ...rest]: string[]): (string | HTMLElement)[] {
+  return [name ?? "", ...rest.flatMap((p) => [" ", h("span", {}, p)])];
+}
 
 /** The patient card beside the steps: allergies, chronic conditions and the last visit. */
 export function renderRail(el: HTMLElement, s: State, hd: Handlers): void {
@@ -71,7 +81,7 @@ export function renderRail(el: HTMLElement, s: State, hd: Handlers): void {
               h(
                 "ul",
                 {},
-                lv.rx.map((r) => h("li", {}, r)),
+                (lv.rxItems as RxItem[]).map((r) => h("li", {}, keepParts(rxBrief(r)))),
               ),
               s.locked
                 ? null

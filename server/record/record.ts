@@ -120,7 +120,7 @@ export function loadRecord(d: Deps, patientId: string, audience: AskAudience): R
 
 const SUMMARY_MAX = 140;
 
-/** The record as timeline entries, newest first, each with its one label (as in her own timeline, R4.1). */
+/** The record as timeline entries for the doctor she shares with, newest first, each with its one label (R4.1). */
 export function timelineOf(record: RecordView, lang: LangCode = "en-IN"): TimelineEntry[] {
   const visits = record.visits.map((v) => {
     const diagnoses = v.note.diagnosis.map((x) => x.text);
@@ -150,7 +150,7 @@ export function timelineOf(record: RecordView, lang: LangCode = "en-IN"): Timeli
       title: it.title,
       hospital: it.kind === "upload" || it.kind === "recording" ? null : it.source,
       doctor: it.author,
-      label: itemLabel(it, lang),
+      label: itemLabel(it, lang, "doctor"),
       summary: clip(text, SUMMARY_MAX),
       hidden: it.hidden,
       demo: it.demo,
@@ -210,7 +210,7 @@ export function sharedItem(record: RecordView, itemId: string, lang: LangCode = 
     date: it.date,
     source: it.source,
     author: it.author,
-    label: itemLabel(it, lang),
+    label: itemLabel(it, lang, "doctor"),
     text: it.text,
     extract: it.extract,
     extractMode: it.extractMode,

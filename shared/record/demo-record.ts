@@ -1,4 +1,5 @@
-import { MEENAKSHI, MEENAKSHI_PATIENT, MEENAKSHI_VISITS } from "../demo/meenakshi.ts";
+import { DISCHARGE_VISIT, PLANNING_VISIT } from "../demo/knee-journey.ts";
+import { BANYAN_TREE, MEENAKSHI, MEENAKSHI_PATIENT, MEENAKSHI_VISITS, VIKRAM } from "../demo/meenakshi.ts";
 import { ConsultationNote } from "../schemas/note.ts";
 import { extractLine, type RecordExtract } from "../schemas/record-extract.ts";
 import { addDays } from "../time/days.ts";
@@ -50,6 +51,42 @@ export function demoRecord(today = "2026-12-11"): RecordView {
     items: [],
     hiddenCount: 0,
   };
+}
+
+/**
+ * Her record after the "After surgery" demo step (CH-16): the GP visits, then Dr Vikram Shetty's planning visit
+ * (20 days back: "I advise a right total knee replacement") and his discharge visit (7 days back: "Status post
+ * right total knee replacement"), at Banyan Tree. Fictional (C9).
+ */
+export function kneeRecord(today = "2026-12-12"): RecordView {
+  const record = demoRecord(today);
+  const banyan = [PLANNING_VISIT, DISCHARGE_VISIT].map((j): RecordVisit => {
+    const date = addDays(today, -j.daysAgo);
+    return {
+      id: j.id,
+      date,
+      confirmedAt: `${date}T06:30:00.000Z`,
+      hospitalId: BANYAN_TREE.id,
+      hospital: BANYAN_TREE.name,
+      department: BANYAN_TREE.department,
+      doctorId: VIKRAM.id,
+      doctor: VIKRAM.name,
+      specialty: VIKRAM.specialty,
+      hidden: false,
+      demo: true,
+      noteVersion: 1,
+      note: ConsultationNote.parse(j.note),
+      transcript: j.transcript.map((l, i) => ({
+        speaker: l.speaker,
+        lang: l.lang,
+        text: l.text,
+        english: l.english,
+        at: `${date}T06:${String(i).padStart(2, "0")}:00.000Z`,
+      })),
+    };
+  });
+  record.visits = [...banyan, ...record.visits].sort((a, b) => b.date.localeCompare(a.date));
+  return record;
 }
 
 /** A lab report upload with an HbA1c line, as CH-11 would store it read by AI. */

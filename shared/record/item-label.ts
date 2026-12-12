@@ -1,7 +1,7 @@
 import type { LangCode } from "../schemas/api.ts";
 import type { RecordItemKind, SourceKey, SourceLabel } from "../schemas/platform.ts";
 import type { RecordExtract } from "../schemas/record-extract.ts";
-import { sourceLabel } from "./provenance.ts";
+import { sourceLabel, type LabelReader } from "./provenance.ts";
 
 /**
  * The one source label of a record item (C19): her timeline, the doctor she shares with, the assistant's
@@ -35,15 +35,20 @@ const summarised = (it: Pick<LabelledItem, "extractMode" | "extract">): boolean 
 
 /**
  * A record item's label in `lang`. A recording claims an AI summary only when the LLM read it into lines;
- * otherwise it says "Words from your recording" (CH-11, C9).
+ * otherwise it says "Words from your recording" (CH-11, C9). A doctor she shares with reads "her" for "your".
  */
-export function itemLabel(it: LabelledItem, lang: LangCode = "en-IN"): SourceLabel {
+export function itemLabel(
+  it: LabelledItem,
+  lang: LangCode = "en-IN",
+  reader: LabelReader = "patient",
+): SourceLabel {
   return sourceLabel(
     ITEM_SOURCE[it.kind],
     {
       doctor: it.author,
       hospital: it.source,
       date: it.date,
+      reader,
       ...(it.kind === "recording" ? { summarised: summarised(it) } : {}),
     },
     lang,

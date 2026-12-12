@@ -7,9 +7,9 @@ import { $, h, icon, replace } from "../lib/dom.ts";
 import { fmtTime } from "../lib/format.ts";
 import { toast } from "../lib/toast.ts";
 import { createOrdersBoard } from "./orders.ts";
+import { medicineLines } from "./rx-view.ts";
 import "../styles/roles.css";
 import { canSpeak, speak } from "../voice/speak.ts";
-import { durationLabel, formAbbrev, rxDisplayName, timingLabel } from "../../shared/clinical/readback.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
 import type { Patient, Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
@@ -53,26 +53,7 @@ function card(r: Row): HTMLElement {
     h(
       "ol",
       { class: "rx-lines" },
-      r.note.plan.rx.map((x) =>
-        h(
-          "li",
-          {},
-          h("strong", {}, `${formAbbrev(x.form)} ${rxDisplayName(x)} ${x.strength ?? ""}`),
-          x.brand ? ` (${x.brand})` : "",
-          h(
-            "div",
-            { class: "muted small" },
-            [
-              x.dose,
-              x.frequency === "SOS" ? "when needed" : (x.pattern ?? x.frequency),
-              timingLabel(x.timing),
-              durationLabel(x),
-            ]
-              .filter((p) => p && p !== "—")
-              .join(" · "),
-          ),
-        ),
-      ),
+      r.note.plan.rx.map((x) => h("li", {}, medicineLines(x, { brand: true }))),
     ),
     h(
       "div",
@@ -110,12 +91,18 @@ function card(r: Row): HTMLElement {
     h(
       "div",
       { class: "row" },
+      // The button is an action, like "Mark dispensed": "Patient repeated dosage ✓" read as done already (BUG-177).
       r.visit.teachBackAt
         ? h("span", { class: "chip verified" }, icon("check"), "Teach-back done")
         : h(
             "button",
-            { class: "btn sm", type: "button", onclick: () => void mark(r.visit.id, "teachback") },
-            "Patient repeated dosage ✓",
+            {
+              class: "btn sm",
+              type: "button",
+              title: "Tap when the patient has repeated how to take each medicine",
+              onclick: () => void mark(r.visit.id, "teachback"),
+            },
+            "Mark teach-back done",
           ),
       r.visit.dispensedAt
         ? h("span", { class: "chip verified" }, icon("check"), "Dispensed")

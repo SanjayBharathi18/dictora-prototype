@@ -50,6 +50,11 @@ test("chunks: record items as text pieces and extracted lines, with the item's l
   assert.equal(lines[0]!.id, "i:item-hba1c:l1");
   assert.equal(lines[0]!.sourceKey, "ai_read_upload");
   assert.equal(lines[0]!.label, "Read by AI from your upload · not checked by a doctor");
+  assert.equal(
+    chunksFor(rec, "en-IN", "doctor").find((c) => c.itemId === "item-hba1c")!.label,
+    "Read by AI from her upload · not checked by a doctor",
+    "the doctor she shares with asks her record: her upload",
+  );
   assert.equal(lines[0]!.text, "Glycated haemoglobin (HbA1c) 7.9 % (reference 4.0-5.6), high");
 
   // A note with text and no extract: the title leads the first piece.

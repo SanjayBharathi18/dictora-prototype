@@ -6,6 +6,7 @@ import {
   ALargeSmall,
   ArrowLeft,
   ArrowRight,
+  Ban,
   CalendarClock,
   Check,
   CheckCircle,
@@ -58,6 +59,8 @@ const ICONS = {
   text: ALargeSmall,
   left: ArrowLeft,
   right: ArrowRight,
+  /** Stop sharing: a square (`stop`) reads as an empty checkbox there (BUG-187). */
+  ban: Ban,
   calendar: CalendarClock,
   check: Check,
   checkCircle: CheckCircle,
@@ -89,6 +92,7 @@ const ICONS = {
   settings: Settings,
   share: Share2,
   shield: ShieldCheck,
+  /** Stops a microphone or a recording. */
   stop: Square,
   stethoscope: Stethoscope,
   syringe: Syringe,

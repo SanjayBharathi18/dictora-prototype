@@ -27,7 +27,12 @@ export async function render(ctx: ViewCtx): Promise<void> {
               h("h3", {}, o.pharmacyName),
               h("span", { class: "chip info" }, p1(`orders.s.${o.status}`)),
             ),
-            h("p", { class: "small muted" }, `${fmtDate(o.createdAt)} · ${fmtTime(o.createdAt)}`),
+            // In her language, as her other screens write dates (BUG-181).
+            h(
+              "p",
+              { class: "small muted" },
+              `${fmtDate(o.createdAt, ctx.lang)} · ${fmtTime(o.createdAt, ctx.lang)}`,
+            ),
             o.missingNames.length
               ? h(
                   "p",

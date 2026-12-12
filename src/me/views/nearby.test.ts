@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { ui } from "../../../shared/i18n/ui/p1.ts";
 import { NearbyStatus, PlaceKind } from "../../../shared/schemas/nearby.ts";
+import { OrderStatus } from "../../../shared/schemas/orders.ts";
 
 /** `t()` shows a missing key as itself, so a typo would put "p1.…" on her screen: each key must exist. */
 test("every p1 key the Nearby view uses is in the P1 dictionary", () => {
@@ -15,6 +16,7 @@ test("every p1 key the Nearby view uses is in the P1 dictionary", () => {
     ...PlaceKind.options.map((k) => `p1.kind.${k}`),
     ...["stock", "exact"].map((r) => `p1.reason.${r}`),
     ...NearbyStatus.options.filter((s) => s !== "ok").map((s) => `p1.status.${s}`),
+    ...OrderStatus.options.map((s) => `p1.orders.s.${s}`),
   ];
   assert.deepEqual(
     [...used, ...built].filter((k) => !(k in ui)),

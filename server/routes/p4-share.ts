@@ -246,6 +246,17 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     return c.json(res);
   });
 
+  /** Her visit today with this doctor at this hospital that is not confirmed yet (waiting or in the consult). */
+  const openVisitId = (patientId: string, hospitalId: string, doctorId: string): string | null => {
+    const row = d.db
+      .prepare(
+        `SELECT id FROM visit WHERE patient_id = ? AND hospital_id = ? AND doctor_id = ? AND visit_date = ?
+           AND status IN ('waiting', 'in_consultation') ORDER BY arrived_at DESC LIMIT 1`,
+      )
+      .get(patientId, hospitalId, doctorId, istDay()) as { id: string } | undefined;
+    return row?.id ?? null;
+  };
+
   /**
    * Where the share stands, polled by the doctor's page while she answers. Always 200 with the state; her
    * name and age only once she has said yes (that read is logged).
@@ -255,6 +266,11 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     const approved = s.status === "approved";
     const p = approved ? d.repos.patients.get(s.patient_id) : null;
     if (approved) shares.logView(s.id, "status");
+    const open =
+      approved && s.claimer_kind === "doctor" && s.claimer_hospital_id && s.claimer_doctor_id
+        ? openVisitId(s.patient_id, s.claimer_hospital_id, s.claimer_doctor_id)
+        : null;
+    const openVisit = open ? d.repos.visits.get(open) : null;
     const res: AccessStatus = {
       status: s.status,
       expiresAt: approved
@@ -268,6 +284,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
         : null,
       canConsult: approved && s.claimer_kind === "doctor",
       canNote: approved && s.claimer_kind === "guest",
+      openVisit: openVisit ? { visitId: openVisit.id, tokenNo: openVisit.tokenNo } : null,
     };
     return c.json(res);
   });
@@ -424,14 +441,9 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
       );
     await body(c, z.object({}));
     const today = istDay();
-    const open = d.db
-      .prepare(
-        `SELECT id FROM visit WHERE patient_id = ? AND hospital_id = ? AND doctor_id = ? AND visit_date = ?
-           AND status IN ('waiting', 'in_consultation') ORDER BY arrived_at DESC LIMIT 1`,
-      )
-      .get(s.patient_id, doc.hospital.id, doc.doctor.id, today) as { id: string } | undefined;
+    const open = openVisitId(s.patient_id, doc.hospital.id, doc.doctor.id);
     const visit = open
-      ? d.repos.visits.get(open.id)!
+      ? d.repos.visits.get(open)!
       : d.repos.visits.create(s.patient_id, hospitals.nextToken(doc.hospital.id, today), today, undefined, {
           hospitalId: doc.hospital.id,
           doctorId: doc.doctor.id,

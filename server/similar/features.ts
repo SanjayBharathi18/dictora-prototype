@@ -83,6 +83,7 @@ export function loadRecord(
               extract,
             },
             lang,
+            audience,
           ),
           title: r.title,
           extract: read ? extract : null,

@@ -1,7 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildBrief, durationDays, problemWords, sameProblem } from "./brief.ts";
-import { demoRecord, hba1cReport } from "./demo-record.ts";
+import { demoRecord, hba1cReport, kneeRecord } from "./demo-record.ts";
+import { DEMO_DOCS, demoExtract } from "./demo-files.ts";
+import type { DemoDocKey } from "../schemas/sources.ts";
+import type { RecordItem } from "./view.ts";
 import { addDays } from "../time/days.ts";
 import { extractLine } from "../schemas/record-extract.ts";
 import type { BriefLine } from "../schemas/record.ts";
@@ -88,7 +91,11 @@ test("brief: an upload adds its results and diagnoses, and closes the HbA1c loop
       ["Poor glycaemic control", "ai_read_upload", "item-hba1c"],
     ],
   );
-  assert.equal(b.results[0]!.label, "Read by AI from your upload · not checked by a doctor");
+  assert.equal(
+    b.results[0]!.label,
+    "Read by AI from her upload · not checked by a doctor",
+    "the brief is for the doctor she shares with: her upload, not “your”",
+  );
   assert.ok(b.problems.some((p) => p.text === "Diabetic peripheral neuropathy" && p.itemId === "item-hba1c"));
   assert.ok(!b.loops.some((l) => l.kind === "test"));
 });
@@ -164,6 +171,72 @@ test("brief: medicines that ended, were stopped, or were a single dose are not c
   assert.equal(durationDays("SOS"), null);
 });
 
+test("brief: after surgery, one line per medicine: the latest prescription wins, whoever wrote it", () => {
+  const today = "2026-12-12";
+  const b = buildBrief(kneeRecord(today), { today, since: null, extraction: "rules" });
+  assert.deepEqual(
+    b.medicines.map((m) => m.text.split(" ")[0]),
+    ["Apixaban", "Paracetamol", "Pantoprazole", "Calcium", "Tramadol", "Amlodipine", "Metformin"],
+    "the discharge list, each drug once",
+  );
+  const metformin = b.medicines.find((m) => m.text.startsWith("Metformin"))!;
+  assert.equal(metformin.visitId, "v-meenakshi-discharge", "Dr Vikram's “continue as before” stands");
+  assert.deepEqual(
+    metformin.also.map((s) => [s.visitId, s.quote]),
+    [["v-meenakshi-3", "Metformin 500 twice a day after food for 3 months"]],
+    "the GP's course it continues, still running on 5 Dec, is its other source",
+  );
+  const apixaban = b.medicines.find((m) => m.text.startsWith("Apixaban"))!;
+  assert.deepEqual(apixaban.also, [], "a drug prescribed once has no other source");
+});
+
+test("brief: after surgery the knee replacement is done (the discharge), with the plan it carried out", () => {
+  const today = "2026-12-12";
+  const b = buildBrief(kneeRecord(today), { today, since: null, extraction: "rules" });
+  const p = b.procedure!;
+  assert.deepEqual(
+    [p.id, p.side, p.status, p.source.visitId, p.source.quote, p.source.chunkId],
+    [
+      "tkr",
+      "right",
+      "done",
+      "v-meenakshi-discharge",
+      "Status post right total knee replacement",
+      "v:v-meenakshi-discharge:dx:j-dis-dx-tkr",
+    ],
+  );
+  assert.deepEqual(
+    [p.planned?.visitId, p.planned?.date, p.planned?.quote, p.planned?.chunkId],
+    [
+      "v-meenakshi-tkr-plan",
+      "2026-11-22",
+      "I advise a right total knee replacement",
+      "v:v-meenakshi-tkr-plan:adv:j-plan-advice-tkr",
+    ],
+  );
+  // Before the discharge, the planning visit is the newest: the same procedure, planned.
+  const before = kneeRecord(today);
+  before.visits = before.visits.filter((v) => v.id !== "v-meenakshi-discharge");
+  const planned = buildBrief(before, { today, since: null, extraction: "rules" }).procedure!;
+  assert.deepEqual(
+    [planned.status, planned.side, planned.source.visitId, planned.planned],
+    ["planned", "right", "v-meenakshi-tkr-plan", null],
+  );
+});
+
+test("brief: an end date only when the doctor gave a duration", () => {
+  const today = "2026-12-12";
+  const b = buildBrief(kneeRecord(today), { today, since: null, extraction: "rules" });
+  const detail = (drug: string) => b.medicines.find((m) => m.text.startsWith(drug))!.detail;
+  assert.equal(detail("Apixaban"), "As of 5 Dec 2026 · Dr Vikram Shetty · course to 18 Dec 2026");
+  for (const drug of ["Tramadol", "Amlodipine", "Metformin"])
+    assert.equal(
+      detail(drug),
+      "As of 5 Dec 2026 · Dr Vikram Shetty · no duration given",
+      `${drug}: SOS or “continue as before”, so no end date of our own`,
+    );
+});
+
 test("brief: problems merge by name, not by a shared word", () => {
   const same = (a: string, b: string) => sameProblem(problemWords(a), problemWords(b));
   assert.ok(same("T2DM", "Type 2 diabetes mellitus"));
@@ -184,4 +257,57 @@ test("brief: problems merge by name, not by a shared word", () => {
     kind: "rule_out",
   });
   assert.ok(!brief(rec).problems.some((p) => p.text === "Gout"), "a rule-out is not a problem");
+});
+
+test("brief: a condition on her file does not count as a visit that noted it", () => {
+  const b = brief(kneeRecord(TODAY));
+  const detail = (text: string) => b.problems.find((p) => p.text === text)?.detail;
+  // Written at the September and October visits; her file has them too, checked with her latest visit (the
+  // discharge, 4 Dec here), which never noted them.
+  assert.equal(detail("Hypertension"), "Noted at 2 visits, 12 Sep 2026 to 12 Oct 2026 · on her file");
+  assert.equal(
+    detail("Type 2 diabetes mellitus"),
+    "Noted at 2 visits, 12 Sep 2026 to 12 Oct 2026 · on her file",
+  );
+  assert.equal(detail("Status post right total knee replacement"), "Noted 4 Dec 2026");
+});
+
+/** One of her ABHA (demo) papers, as the record holds it. */
+function abhaPaper(key: DemoDocKey): RecordItem {
+  const doc = DEMO_DOCS[key];
+  const extract = demoExtract(doc, TODAY);
+  return {
+    id: `abha-${key}`,
+    kind: doc.kind,
+    title: doc.title,
+    date: extract.date,
+    createdAt: `${TODAY}T09:00:00.000Z`,
+    source: doc.facility,
+    author: doc.author,
+    text: doc.body.join("\n"),
+    extract,
+    extractMode: "demo",
+    hasFile: false,
+    mime: null,
+    pages: null,
+    hidden: false,
+    demo: true,
+  };
+}
+
+test("brief: a paper's “Diagnosis:” field name is not part of the problem; its quote keeps it", () => {
+  const rec = demoRecord(TODAY);
+  const paper = abhaPaper("abha-cataract");
+  paper.extract!.lines.push(
+    extractLine({ id: "l9", kind: "diagnosis", text: "Provisional diagnosis - dry eye, left eye" }),
+  );
+  rec.items = [paper];
+  const lines = brief(rec).problems.filter((p) => p.itemId === paper.id);
+  assert.deepEqual(
+    lines.map((p) => [p.text, p.quote]),
+    [
+      ["Age-related cataract, right eye", "Diagnosis: Age-related cataract, right eye"],
+      ["dry eye, left eye (provisional)", "Provisional diagnosis - dry eye, left eye"],
+    ],
+  );
 });

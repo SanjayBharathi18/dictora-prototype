@@ -56,7 +56,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
             e.summary,
           )
         : e.summary
-          ? h("p", { class: "small" }, e.summary)
+          ? h("p", { class: "small me-summary" }, e.summary)
           : null,
       h(
         "div",

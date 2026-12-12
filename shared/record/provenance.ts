@@ -14,13 +14,28 @@ import { t } from "../i18n/t.ts";
  *   ai_read_upload     Read by AI from your upload · not checked by a doctor
  *   abha_demo          ABHA record (demo) · hospital · date
  *   guest_note         Note by Dr X (guest, hospital) · not through Dictora
+ *
+ * A doctor she shares with reads "her upload" and "her recording" instead (English: doctor screens are English).
  */
+
+/** Who reads the label: her, or her family, in the app ("your upload"), or a doctor she shares with ("her upload"). */
+export type LabelReader = "patient" | "doctor";
+
+/** Her own sources as the doctor she shares with reads them (English only). */
+const FOR_DOCTOR = {
+  ai_read_upload: "Read by AI from her upload · not checked by a doctor",
+  patient_recording: "AI summary of her recording · not checked by a doctor",
+  patient_recording_words: "Words from her recording · not checked by a doctor",
+} as const;
+
 export type SourceMeta = {
   doctor?: string | null;
   hospital?: string | null;
   date?: string | null;
   /** Recordings: false when only her words were kept (no AI summary), so the label never claims one (C9). */
   summarised?: boolean;
+  /** Who reads it; default her. */
+  reader?: LabelReader;
 };
 
 /** "2026-08-12" → "12 Aug 2026" (in the language's own month names). Not a date: as given. */
@@ -53,12 +68,16 @@ export function sourceLabel(key: SourceKey, meta: SourceMeta = {}, lang: LangCod
       case "transcript":
         return join(t(`label.${key}`, lang), meta.doctor, date);
       case "patient_recording":
+        if (meta.reader === "doctor")
+          return meta.summarised === false
+            ? FOR_DOCTOR.patient_recording_words
+            : FOR_DOCTOR.patient_recording;
         return t(
           meta.summarised === false ? "label.patient_recording_words" : "label.patient_recording",
           lang,
         );
       case "ai_read_upload":
-        return t(`label.${key}`, lang);
+        return meta.reader === "doctor" ? FOR_DOCTOR.ai_read_upload : t(`label.${key}`, lang);
       case "abha_demo":
         return join(t("label.abha_demo", lang), meta.hospital, date);
       case "guest_note": {

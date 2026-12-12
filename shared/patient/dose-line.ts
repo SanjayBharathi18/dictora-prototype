@@ -8,8 +8,8 @@ import { WORDS } from "../i18n/instructions.ts";
  * words (`WORDS`), never free text, so it needs no AI and no translation service. The medicine name
  * stays as the doctor wrote it.
  *
- *   ta-IN: "இரவு 8 மணி மருந்து: Metformin 500, 1 மாத்திரை, சாப்பிட்ட பிறகு. மருந்து சாப்பிட்டீர்களா?"
- *   en-IN: "The night dose at 8 o'clock: Metformin 500, 1 tablet, after food. Did you take it?"
+ *   ta-IN: "இரவு 8 மணி மருந்து: Metformin 500 — 1 மாத்திரை, சாப்பிட்ட பிறகு. மருந்து சாப்பிட்டீர்களா?"
+ *   en-IN: "The night dose at 8 o'clock: Metformin 500 — 1 tablet, after food. Did you take it?"
  */
 export function doseLine(
   dose: Pick<Dose, "dueAt" | "medicine" | "strength" | "dose" | "timing">,
@@ -18,7 +18,8 @@ export function doseLine(
   return `${doseWhat(dose, lang)} ${t("say.didYouTake", lang)}`;
 }
 
-/** The dose without the question: when, what, how much, and with food or not. */
+/** The dose without the question: when, what, how much, and with food or not. A dash after the strength, as on
+    the visit page: "Amlodipine 5 — 1 tablet", not "Amlodipine 5, 1 tablet" (BUG-148). */
 export function doseWhat(
   dose: Pick<Dose, "dueAt" | "medicine" | "strength" | "dose" | "timing">,
   lang: LangCode,
@@ -30,5 +31,6 @@ export function doseWhat(
   const name = [dose.medicine, dose.strength?.replace(/\s*(mg|mcg|ml|g|%)$/i, "")].filter(Boolean).join(" ");
   const amount = dose.dose ? dose.dose.replace(/tablets?/, w.tablet).replace(/capsules?/, w.capsule) : "";
   const timing = dose.timing && dose.timing !== "any" ? w[dose.timing] : "";
-  return `${head} ${[name, amount, timing].filter(Boolean).join(", ")}${w.stop}`;
+  const how = [amount, timing].filter(Boolean).join(", ");
+  return `${head} ${[name, how].filter(Boolean).join(" — ")}${w.stop}`;
 }

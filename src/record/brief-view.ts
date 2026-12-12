@@ -1,7 +1,14 @@
 import { h, icon } from "../lib/dom.ts";
 import { labelDate } from "../../shared/record/provenance.ts";
-import type { Brief, BriefLine, BriefSource, LineMode, OpenLoop } from "../../shared/schemas/record.ts";
-import type { OpenSource } from "./source.ts";
+import type {
+  Brief,
+  BriefLine,
+  BriefProcedure,
+  BriefSource,
+  LineMode,
+  OpenLoop,
+} from "../../shared/schemas/record.ts";
+import { labelChip, type OpenSource } from "./source.ts";
 
 /** "Rules mode" or "AI-found" beside a line found by the rules regex or the LLM (C7, C9); nothing for a note field. */
 function modeChip(mode: LineMode): HTMLElement | null {
@@ -63,7 +70,7 @@ export function briefView(brief: Brief, open: OpenSource): HTMLElement {
         h("span", { class: "row" }, modeChip(l.mode), sourceButton(l)),
       ),
       l.detail ? h("p", { class: "small" }, l.detail) : null,
-      h("p", { class: "small muted" }, l.label),
+      h("p", { class: "row" }, labelChip(l.sourceKey, l.label)),
       l.also.length
         ? h(
             "details",
@@ -74,9 +81,11 @@ export function briefView(brief: Brief, open: OpenSource): HTMLElement {
               `Also in ${l.also.length} more source${l.also.length === 1 ? "" : "s"}`,
             ),
             h(
-              "ul",
-              {},
-              l.also.map((a) => h("li", { class: "small" }, a.label, " ", sourceButton(a, "Open"))),
+              "div",
+              { class: "stack" },
+              l.also.map((a) =>
+                h("p", { class: "row" }, labelChip(a.sourceKey, a.label), sourceButton(a, "Open")),
+              ),
             ),
           )
         : null,
@@ -87,7 +96,7 @@ export function briefView(brief: Brief, open: OpenSource): HTMLElement {
       "section",
       { class: "card stack" },
       h("h2", {}, icon(ic), ` ${title}`),
-      items.length ? h("ul", {}, items) : h("p", { class: "muted" }, empty),
+      items.length ? h("ul", { class: "me-lines" }, items) : h("p", { class: "muted" }, empty),
     );
 
   const loopLead = (l: OpenLoop) =>
@@ -140,6 +149,36 @@ export function briefView(brief: Brief, open: OpenSource): HTMLElement {
         ),
       ]
     : [h("p", { class: "muted" }, "No visit to count from.")];
+
+  // Planned, or done ("Status post right TKR"): a done one is never shown as a plan; its plan is linked.
+  const procedureCard = (p: BriefProcedure) => {
+    const plan = p.status === "done" ? p.planned : null;
+    return h(
+      "section",
+      { class: "card stack", "data-status": p.status },
+      h("h2", {}, icon("clipboard"), p.status === "done" ? " Procedure done" : " Planned procedure"),
+      h(
+        "p",
+        { class: "row between" },
+        h("strong", {}, `${p.name}${p.side ? ` (${p.side})` : ""}`),
+        sourceButton(p.source),
+      ),
+      p.status === "done"
+        ? h("p", { class: "small" }, `Her notes record it as done: “${p.source.quote}”`)
+        : null,
+      h("p", { class: "row" }, labelChip(p.source.sourceKey, p.source.label)),
+      plan
+        ? h(
+            "p",
+            { class: "row between small" },
+            ["Planned", plan.date ? labelDate(plan.date) : null, plan.doctor ? `by ${plan.doctor}` : null]
+              .filter(Boolean)
+              .join(" "),
+            sourceButton(plan, "Open"),
+          )
+        : null,
+    );
+  };
 
   const p = brief.procedure;
   return h(
@@ -226,20 +265,7 @@ export function briefView(brief: Brief, open: OpenSource): HTMLElement {
           h("h2", {}, icon("calendar"), " Since her last visit"),
           sinceBody,
         ),
-        p
-          ? h(
-              "section",
-              { class: "card stack" },
-              h("h2", {}, icon("clipboard"), " Planned procedure"),
-              h(
-                "p",
-                { class: "row between" },
-                h("strong", {}, `${p.name}${p.side ? ` (${p.side})` : ""}`),
-                sourceButton(p.source),
-              ),
-              h("p", { class: "small muted" }, p.source.label),
-            )
-          : null,
+        p ? procedureCard(p) : null,
       ),
     ),
   );

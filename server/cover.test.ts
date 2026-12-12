@@ -467,6 +467,10 @@ test("CH-13.T5 the doctor panel: English, the doctor's hospital, and never a hid
   });
   assert.equal(panel.lang, "en-IN", "the doctor reads English");
   assert.equal(panel.audience, "doctor");
+  // Her X-ray report, as the doctor reads it: her upload, not “your upload”, here and in the desk's draft.
+  const xray = panel.checklist.find((c) => c.id === "xray")!;
+  assert.equal(xray.record?.label.text, "Read by AI from her upload · not checked by a doctor");
+  assert.ok(!panel.draft?.plain.includes("your upload"), "the draft from the doctor panel never says “your”");
   assert.equal(panel.hospital?.id, "h-banyan");
   const keysOf = (r: CoverResult) => r.answers.flatMap((a) => a.lines.map((l) => l.key));
   assert.ok(keysOf(panel).includes("p3.a2.referralFound"));

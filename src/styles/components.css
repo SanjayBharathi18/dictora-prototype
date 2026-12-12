@@ -31,7 +31,7 @@
   height: 32px;
   border-radius: var(--r-sm);
   background: var(--c-primary);
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 .app-header .where {
@@ -232,7 +232,7 @@
 .btn.primary {
   background: var(--c-primary);
   border-color: var(--c-primary);
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 .btn.primary:hover {
@@ -242,7 +242,7 @@
 .btn.verified {
   background: var(--c-verified);
   border-color: var(--c-verified);
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 .btn.danger {
@@ -500,7 +500,7 @@ select.text {
 
 .field input.ai-filled {
   border-color: var(--c-ai);
-  box-shadow: inset 3px 0 0 var(--c-ai);
+  box-shadow: var(--mark-ai);
 }
 
 .form-grid {
@@ -525,9 +525,10 @@ select.text {
   font-weight: 600;
 }
 
-.seg button[aria-pressed="true"] {
+.seg button[aria-pressed="true"],
+.seg button[aria-selected="true"] {
   background: var(--c-primary);
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 /* Dialog */
@@ -541,7 +542,7 @@ dialog {
 }
 
 dialog::backdrop {
-  background: rgb(15 30 42 / 0.45);
+  background: var(--c-backdrop);
 }
 
 dialog.ask-dialog {
@@ -577,7 +578,7 @@ dialog > .dialog-body {
 .dictation textarea:focus {
   outline: none;
   border-color: var(--c-primary);
-  box-shadow: 0 0 0 3px var(--c-primary-tint);
+  box-shadow: var(--shadow-focus);
 }
 
 .dictation .hint {
@@ -635,7 +636,7 @@ kbd {
   place-items: center;
   cursor: pointer;
   background: var(--c-primary);
-  color: #fff;
+  color: var(--c-on-fill);
   transition: background var(--m-base);
 }
 
@@ -775,7 +776,7 @@ kbd {
   padding: var(--s-3) var(--s-4);
   border-radius: var(--r-md);
   background: var(--c-ink);
-  color: #fff;
+  color: var(--c-on-fill);
   box-shadow: var(--shadow);
   animation: rise var(--m-base) ease-out;
 }
@@ -784,8 +785,8 @@ kbd {
   margin-left: auto;
   min-height: 32px;
   background: transparent;
-  color: #fff;
-  border-color: rgb(255 255 255 / 0.5);
+  color: var(--c-on-fill);
+  border-color: var(--c-on-fill-line);
 }
 
 .toast.warn {
@@ -805,7 +806,7 @@ kbd {
 
 /* Provenance */
 .ai-draft {
-  box-shadow: inset 3px 0 0 var(--c-ai);
+  box-shadow: var(--mark-ai);
 }
 
 .ai-tag {

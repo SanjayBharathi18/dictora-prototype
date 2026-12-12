@@ -420,6 +420,11 @@ test("CH-10 the visible record: hidden visits and items never reach the doctor",
     "v-meenakshi-3",
   ]);
   assert.ok(tl.json.entries.every((e: any) => e.hidden === false && e.label.text));
+  assert.equal(
+    tl.json.entries.find((e: any) => e.id === "item-xray").label.text,
+    "Read by AI from her upload · not checked by a doctor",
+    "the doctor reads her upload, not “your upload”",
+  );
   assert.ok(!JSON.stringify(tl.json).includes("Something she keeps"));
 
   // A hidden visit or item can't be opened by id either.
@@ -443,6 +448,7 @@ test("CH-10 the visible record: hidden visits and items never reach the doctor",
   const item = await doc.call("GET", `${access}/items/item-xray`);
   assert.equal(item.status, 200);
   assert.equal(item.json.label.key, "ai_read_upload");
+  assert.equal(item.json.label.text, "Read by AI from her upload · not checked by a doctor");
   assert.equal(item.json.file, null);
 
   // Her log names what was opened, with the visit's date.
@@ -599,6 +605,7 @@ test("CH-10 the brief: Meenakshi's case on one screen, every line with its sourc
   assert.ok(!after.loops.some((l: any) => l.kind === "test"));
   assert.equal(after.results[0].itemId, "item-hba1c");
   assert.equal(after.results[0].sourceKey, "ai_read_upload");
+  assert.equal(after.results[0].label, "Read by AI from her upload · not checked by a doctor");
 });
 
 test("CH-10 since last visit counts from her last visit at the viewer's hospital (R7.2)", async () => {
@@ -1022,8 +1029,18 @@ test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", as
 test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 501 (R6.1)", async () => {
   const s = setup();
   const { her, doc, access, sid } = await approved(s);
+  assert.equal(
+    (await doc.call("GET", `${access}/status`)).json.openVisit,
+    null,
+    "no visit for her today yet",
+  );
   const started = await doc.call("POST", `${access}/consult`, {});
   assert.equal(started.status, 201, JSON.stringify(started.json));
+  // The page then says her token is open, not "the next token".
+  assert.deepEqual((await doc.call("GET", `${access}/status`)).json.openVisit, {
+    visitId: started.json.visitId,
+    tokenNo: 501,
+  });
   assert.equal(started.json.tokenNo, 501);
   assert.equal(started.json.url, `/consult/?visit=${started.json.visitId}`);
   const v = s.repos.visits.get(started.json.visitId)!;
@@ -1037,6 +1054,10 @@ test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 50
   const again = await doc.call("POST", `${access}/consult`, {});
   assert.equal(again.status, 200);
   assert.equal(again.json.visitId, started.json.visitId);
+  // Once confirmed, it is no longer open: a new consult would be a new token.
+  s.db.prepare("UPDATE visit SET status = 'done' WHERE id = ?").run(started.json.visitId);
+  assert.equal((await doc.call("GET", `${access}/status`)).json.openVisit, null);
+  s.db.prepare("UPDATE visit SET status = 'waiting' WHERE id = ?").run(started.json.visitId);
 
   // It is in his queue, and the consult screen opens it.
   const queue = await doc.call("GET", "/api/queue");

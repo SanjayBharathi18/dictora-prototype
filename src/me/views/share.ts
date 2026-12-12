@@ -293,7 +293,9 @@ export async function render(ctx: ViewCtx): Promise<void> {
           : h("p", { class: "small muted" }, dateTimeText(sh.decidedAt ?? sh.createdAt, ctx.lang)),
       sh.claimer ? logOf(sh) : null,
       sh.status === "approved" || sh.status === "open"
-        ? button("danger", "stop", sh.status === "open" ? s("code.cancel") : s("stop"), () => stop(sh))
+        ? sh.status === "open"
+          ? button("danger", "x", s("code.cancel"), () => stop(sh))
+          : button("danger", "ban", s("stop"), () => stop(sh))
         : null,
     );
 

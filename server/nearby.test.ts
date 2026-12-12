@@ -5,13 +5,17 @@ import type { Db } from "./db/connection.ts";
 import { nowIso } from "./db/repos.ts";
 import { resetDemo, seedFeatures } from "./db/seed.ts";
 import { addDoneVisit, daysAgo, freeToken } from "./db/seed-helpers.ts";
-import { createNearby } from "./nearby/pharmacies.ts";
-import { DEMO_PINCODE, HOSPITAL_PHARMACY_ID, readReference } from "./nearby/reference.ts";
+import { createNearby, SOURCE_KEYS } from "./nearby/pharmacies.ts";
+import { DEMO_PINCODE, DEMO_SOURCE, HOSPITAL_PHARMACY_ID, readReference } from "./nearby/reference.ts";
 import { BANYAN_TREE, KARTHIK, MEENAKSHI, MEENAKSHI_VISITS, VIKRAM } from "../shared/demo/meenakshi.ts";
+import { rxInstructionLine } from "../shared/i18n/instructions.ts";
+import { t } from "../shared/i18n/t.ts";
+import { LANGUAGES } from "../shared/i18n/languages.ts";
 import { haversineKm } from "../shared/nearby/geo.ts";
 import { itemKey, resolveKey, type RxLike } from "../shared/nearby/item-key.ts";
 import { rankPharmacies, type RankPlace } from "../shared/nearby/rank.ts";
 import { phoneLinks } from "../shared/nearby/contact.ts";
+import type { LangCode } from "../shared/schemas/api.ts";
 import { NearbyResponse } from "../shared/schemas/nearby.ts";
 import { emptyNote, type RxItem } from "../shared/schemas/note.ts";
 import { count, logged, setup, signIn } from "./test/kit.ts";
@@ -347,6 +351,45 @@ test("CH-14.R7.2: labels and the distance note in her language; an unknown langu
   assert.deepEqual([bad.status, bad.json.error.code], [400, "invalid_query"]);
 });
 
+test("BUG-180: how to take each medicine is in her language; the pharmacy's text stays English", async () => {
+  const s = setup();
+  const b = s.browser();
+  await signIn(b, KARTHIK.phone);
+  const rows = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-1")!.note.plan.rx;
+  const get = async (lang: string) =>
+    NearbyResponse.parse((await b.call("GET", `${AMMA}/nearby?visitId=v-meenakshi-1&lang=${lang}`)).json);
+  const ta = await get("ta-IN");
+  // Her visit view's words (rxInstructionLine), without the name the card already shows above them.
+  const said = (lang: LangCode) => rows.map((rx) => rxInstructionLine(rx, lang).replace(/^.*? — /, ""));
+  assert.deepEqual(
+    ta.items.map((i) => i.howToTake),
+    said("ta-IN"),
+  );
+  for (const i of ta.items) {
+    assert.match(i.howToTake, /மாத்திரை/);
+    assert.doesNotMatch(i.howToTake, /tablet|food|SOS|\bOD\b|PARACETAMOL|PANTOPRAZOLE/i);
+  }
+  // The doctor's own note, as written, for its own line.
+  assert.deepEqual(
+    ta.items.map((i) => i.doctorNote),
+    ["Not more than 3 tablets a day", "Before breakfast"],
+  );
+  // The pharmacy reads the send-ahead text in English, whatever her language.
+  assert.equal(
+    ta.items[0]!.asPrescribed,
+    "Paracetamol 650 mg tablet · 1 tablet — SOS, After food, 15 days (Not more than 3 tablets a day)",
+  );
+  const en = await get("en-IN");
+  assert.deepEqual(
+    en.items.map((i) => i.asPrescribed),
+    ta.items.map((i) => i.asPrescribed),
+  );
+  assert.deepEqual(
+    en.items.map((i) => i.howToTake),
+    said("en-IN"),
+  );
+});
+
 test("CH-14.R1.4: another prescription by visitId; not hers or unknown is a 404", async () => {
   const s = setup();
   const b = s.browser();
@@ -564,4 +607,122 @@ test("CH-14.R6.1: three days after her knee replacement, the discharge list and 
   const ta = (await b.call("GET", `${AMMA}/nearby?lang=ta-IN`)).json;
   assert.equal(ta.pmjay.procedure, "முழங்கால் மூட்டு மாற்று அறுவை சிகிச்சை");
   assert.match(ta.pmjay.text, /PM-JAY/);
+});
+
+test("BUG-180: two rows of the same product are one item, each row's words kept", async () => {
+  const s = setup();
+  const note = emptyNote();
+  note.plan.rx = [
+    dischargeRx("p1", "Paracetamol", "650 mg", { pattern: "1-0-0", instructions: "With milk" }),
+    dischargeRx("p2", "Paracetamol", "650 mg", { pattern: "0-0-1", instructions: "With milk" }),
+  ];
+  const date = daysAgo(1);
+  addDoneVisit(s.repos, MEENAKSHI.patientId, date, freeToken(s.repos, date, 7), 600, note, {
+    id: "v-test-twice",
+    hospitalId: BANYAN_TREE.id,
+    doctorId: VIKRAM.id,
+  });
+  const b = s.browser();
+  await signIn(b, KARTHIK.phone);
+  const res = NearbyResponse.parse(
+    (await b.call("GET", `${AMMA}/nearby?visitId=v-test-twice&lang=ta-IN`)).json,
+  );
+  assert.equal(res.items.length, 1);
+  const [one] = res.items;
+  const words = note.plan.rx.map((rx) => rxInstructionLine(rx, "ta-IN").replace(/^.*? — /, ""));
+  assert.equal(one!.howToTake, words.join(" "));
+  assert.equal(one!.doctorNote, "With milk", "the same note once");
+  assert.equal(one!.asPrescribed.split("; ").length, 2);
+});
+
+test("BUG-182: a place she already sent this prescription to says so, until that order is closed", async () => {
+  const s = setup();
+  const b = s.browser();
+  await signIn(b, MEENAKSHI.phone);
+  const nearby = async (q = "") => NearbyResponse.parse((await b.call("GET", `${AMMA}/nearby${q}`)).json);
+  const first = await nearby();
+  assert.ok(first.pharmacies.every((p) => p.order === null));
+  const top = first.pharmacies[0]!;
+  const send = () =>
+    b.call("POST", `${AMMA}/orders`, {
+      visitId: first.visit!.id,
+      pharmacyId: top.id,
+      pharmacyName: top.name,
+    });
+  const sent = await send();
+  assert.equal(sent.status, 201);
+
+  // After a reload: sent there, and only there.
+  const after = await nearby();
+  assert.deepEqual(after.pharmacies[0]!.order, { id: sent.json.id, status: "new" });
+  assert.ok(after.pharmacies.slice(1).every((p) => p.order === null));
+  // Her other prescriptions were not sent there.
+  assert.ok((await nearby("?visitId=v-meenakshi-1")).pharmacies.every((p) => p.order === null));
+
+  // The pharmacy moves it on: still open, with its status.
+  assert.equal(
+    (await s.call("POST", `/api/pharmacy/orders/${sent.json.id}`, { status: "accepted" })).status,
+    200,
+  );
+  assert.deepEqual((await nearby()).pharmacies[0]!.order, { id: sent.json.id, status: "accepted" });
+  // Closed (declined): she may send it again, which is a new order.
+  assert.equal(
+    (await s.call("POST", `/api/pharmacy/orders/${sent.json.id}`, { status: "declined" })).status,
+    200,
+  );
+  assert.equal((await nearby()).pharmacies[0]!.order, null);
+  const again = await send();
+  assert.equal(again.status, 201);
+  assert.notEqual(again.json.id, sent.json.id);
+  assert.deepEqual((await nearby()).pharmacies[0]!.order, { id: again.json.id, status: "new" });
+});
+
+/** Every source a response names: the places', their prices' and the price caps'. */
+const sourcesOf = (r: NearbyResponse): string[] => [
+  ...new Set([
+    ...r.pharmacies.map((p) => p.source),
+    ...r.pharmacies.flatMap((p) => p.items.flatMap((i) => (i.price ? [i.price.source] : []))),
+    ...r.items.flatMap((i) => (i.ceiling ? [i.ceiling.source] : [])),
+  ]),
+];
+
+test("BUG-185: the places' and prices' sources in her language; in English, as the research files write them", async () => {
+  const s = setup();
+  const b = s.browser();
+  await signIn(b, KARTHIK.phone);
+  const get = async (lang: LangCode) =>
+    NearbyResponse.parse((await b.call("GET", `${AMMA}/nearby?lang=${lang}`)).json);
+  const ref = readReference();
+  const written = new Set([
+    ...ref.places.map((p) => p.source),
+    ...ref.prices.map((p) => p.source),
+    DEMO_SOURCE,
+  ]);
+  const en = sourcesOf(await get("en-IN"));
+  assert.ok(en.length >= 5, en.join(" | "));
+  for (const src of en) assert.ok(written.has(src), src);
+
+  const ta = await get("ta-IN");
+  // Names stay as written (OpenStreetMap, NPPA, PMBI, DPCO 2013, Pharma Sahi Daam…); the words around them are hers.
+  const names =
+    /OpenStreetMap|NPPA|PMBI|DPCO|IPDMS|Pharma Sahi Daam|Pharmaceuticals & Medical Devices Bureau of India|Dictora|janaushadhi\.gov\.in|MRP/g;
+  for (const src of sourcesOf(ta)) assert.doesNotMatch(src.replace(names, ""), /[A-Za-z]{3,}/, src);
+  assert.equal(ta.pharmacies.find((p) => p.id === HOSPITAL_PHARMACY_ID)!.source, "Dictora டெமோ (கற்பனையானது)");
+  assert.equal(ta.pharmacies[0]!.source, "OpenStreetMap");
+});
+
+test("BUG-185: each research source has its name in the 7 languages, the English as written", () => {
+  const ref = readReference();
+  const sources = new Set([
+    ...ref.places.map((p) => p.source),
+    ...ref.prices.map((p) => p.source),
+    DEMO_SOURCE,
+  ]);
+  sources.delete("OpenStreetMap"); // a name
+  for (const src of sources) {
+    const key = SOURCE_KEYS[src];
+    assert.ok(key, `${src}: no p1.src key`);
+    assert.equal(t(key, "en-IN"), src);
+    for (const { code } of LANGUAGES) assert.notEqual(t(key, code), key, `${key} ${code}`);
+  }
 });

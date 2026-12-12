@@ -10,6 +10,7 @@ import type {
   PharmacyItem,
   PriceRef,
 } from "../../../shared/schemas/nearby.ts";
+import type { OrderStatus, PatientOrder } from "../../../shared/schemas/orders.ts";
 import type { ViewCtx } from "../ctx.ts";
 
 /** Cards shown per list before "Show more". */
@@ -29,10 +30,11 @@ const ios = () =>
   (navigator.userAgent.includes("Macintosh") && navigator.maxTouchPoints > 1);
 
 /**
- * What `#/nearby` shows of her prescription and the places (CH-14): each medicine as prescribed with its
- * price cap; each place with its items, real prices and their sources, "demo stock", Call, Directions and
- * Send ahead (the share sheet, else WhatsApp, SMS or Copy; nothing is sent by itself); and the best match as
- * one sentence of fixed phrases. `p1` reads the view's own `p1.*` keys.
+ * What `#/nearby` shows of her prescription and the places (CH-14): each medicine, how to take it in her
+ * language and the doctor's note as written, with its price cap; each place with its items, real prices and
+ * their sources, "demo stock", Call, Directions and Send ahead (the share sheet, else WhatsApp, SMS or Copy;
+ * nothing is sent by itself); and the best match as one sentence of fixed phrases. `p1` reads the view's own
+ * `p1.*` keys.
  */
 export function nearbyCards(ctx: ViewCtx, p1: ViewCtx["t"], data: NearbyResponse) {
   const { lang } = ctx;
@@ -123,7 +125,10 @@ export function nearbyCards(ctx: ViewCtx, p1: ViewCtx["t"], data: NearbyResponse
             "li",
             { "data-item": i.id },
             h("strong", {}, i.name),
-            h("p", { class: "small muted" }, i.asPrescribed),
+            // How to take it in her language; the doctor's own note as written (BUG-180). The English line
+            // (asPrescribed) is only for the pharmacy's send-ahead text.
+            i.howToTake ? h("p", { class: "small" }, i.howToTake) : null,
+            i.doctorNote ? h("p", { class: "small muted" }, i.doctorNote) : null,
             i.ceiling
               ? h(
                   "p",
@@ -219,37 +224,55 @@ export function nearbyCards(ctx: ViewCtx, p1: ViewCtx["t"], data: NearbyResponse
     );
   };
 
-  // CH-18: she sends this prescription to this pharmacy; the pharmacy sees it on its orders board.
+  /** Her order of this prescription is with this place: where it stands, and her orders (BUG-182). */
+  const orderSent = (place: NearbyPharmacy, status: OrderStatus, slot: HTMLElement) =>
+    replace(
+      slot,
+      h("span", { class: "chip done" }, icon("check"), p1("order.sent", { name: place.name })),
+      status === "new" ? null : h("span", { class: "chip info" }, p1(`orders.s.${status}`)),
+      h("a", { class: "btn sm", href: "#/orders" }, p1("order.view")),
+    );
+
+  // CH-18: she sends this prescription to this pharmacy; the pharmacy sees it on its orders board. An order
+  // still open there comes back as it is.
   const sendOrder = async (place: NearbyPharmacy, btn: HTMLButtonElement, slot: HTMLElement) => {
     if (!data.visit) return;
     btn.disabled = true;
     try {
-      await ctx.api("POST", `/me/patients/${encodeURIComponent(ctx.patient.patientId)}/orders`, {
-        visitId: data.visit.id,
-        pharmacyId: place.id,
-        pharmacyName: place.name,
-      });
-      replace(
-        slot,
-        h("span", { class: "chip done" }, icon("check"), p1("order.sent", { name: place.name })),
-        h("a", { class: "btn sm", href: "#/orders" }, p1("order.view")),
+      const order = await ctx.api<PatientOrder>(
+        "POST",
+        `/me/patients/${encodeURIComponent(ctx.patient.patientId)}/orders`,
+        { visitId: data.visit.id, pharmacyId: place.id, pharmacyName: place.name },
       );
+      orderSent(place, order.status, slot);
     } catch {
       btn.disabled = false;
       toast(ctx.t("me.error"), { tone: "danger" });
     }
   };
 
+  /** The price of one pack of each item in the total; it says when that is not every medicine (BUG-183). */
+  const totalText = (place: NearbyPharmacy, total: number) => {
+    const n = place.has - place.unpriced;
+    return n === place.of
+      ? p1("total", { total: inr(total) })
+      : p1("total.some", { n, of: place.of, total: inr(total) });
+  };
+
   const placeCard = (place: NearbyPharmacy) => {
     const panel = h("div", { class: "stack" });
     const orderSlot = h("div", { class: "row" });
-    const orderBtn = h(
-      "button",
-      { class: "btn primary", type: "button", onclick: () => void sendOrder(place, orderBtn, orderSlot) },
-      icon("send"),
-      p1("order"),
-    );
-    orderSlot.append(orderBtn);
+    // Already sent here (an open order, even from before a reload): say so instead of offering it again.
+    if (place.order) orderSent(place, place.order.status, orderSlot);
+    else {
+      const orderBtn = h(
+        "button",
+        { class: "btn primary", type: "button", onclick: () => void sendOrder(place, orderBtn, orderSlot) },
+        icon("send"),
+        p1("order"),
+      );
+      orderSlot.append(orderBtn);
+    }
     return h(
       "article",
       { class: "card stack", "data-id": place.id },
@@ -281,7 +304,7 @@ export function nearbyCards(ctx: ViewCtx, p1: ViewCtx["t"], data: NearbyResponse
         place.items.map((it) => itemRow(place, it)),
       ),
       place.totalInr !== null
-        ? h("p", {}, h("strong", { class: "num" }, p1("total", { total: inr(place.totalInr) })))
+        ? h("p", {}, h("strong", { class: "num" }, totalText(place, place.totalInr)))
         : null,
       place.unpriced ? h("p", { class: "small muted" }, p1("unpriced", { n: place.unpriced })) : null,
       h(

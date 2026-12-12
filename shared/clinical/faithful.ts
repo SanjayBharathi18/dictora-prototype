@@ -74,7 +74,7 @@ function rxNumbers(rx: RxItem): number[] {
   ];
 }
 
-/** Numbers a line that names no medicine may hold: any number in the confirmed plan. */
+/** Numbers a line that names no medicine may hold: any number in the confirmed plan, test names ("B12") too. */
 function allowedNumbers(note: ConsultationNote): Set<number> {
   const fu = note.plan.followUp;
   return new Set([
@@ -82,6 +82,8 @@ function allowedNumbers(note: ConsultationNote): Set<number> {
     ...(fu?.afterValue != null ? [fu.afterValue] : []),
     ...numbersIn(fu?.condition ?? ""),
     ...note.plan.advice.flatMap((a) => numbersIn(a.text)),
+    ...note.plan.investigations.flatMap((i) => numbersIn(i.name)),
+    ...numbersIn(note.plan.referral?.to ?? ""),
   ]);
 }
 

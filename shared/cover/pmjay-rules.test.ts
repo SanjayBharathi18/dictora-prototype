@@ -14,7 +14,8 @@ import { FACTS } from "./pmjay-facts.ts";
 import { t } from "../i18n/t.ts";
 import { LANGUAGES } from "../i18n/languages.ts";
 import { sourceLabel } from "../record/provenance.ts";
-import { MEENAKSHI_VISITS } from "../demo/meenakshi.ts";
+import { DEMO_DESKS, MEENAKSHI_VISITS } from "../demo/meenakshi.ts";
+import { DISCHARGE_VISIT, PLANNING_VISIT } from "../demo/knee-journey.ts";
 import { emptyNote, type ConsultationNote } from "../schemas/note.ts";
 import { extractLine } from "../schemas/record-extract.ts";
 import type { LangCode } from "../schemas/api.ts";
@@ -31,7 +32,12 @@ const BANYAN: CoverHospital = {
   name: "Banyan Tree Orthopaedic Hospital",
   ownership: "private",
   demo: true,
-  pmjay: { empanelled: ["orthopaedics"], pilotNoReferral: false, desk: "Arogya Mitra desk, ground floor" },
+  pmjay: {
+    empanelled: ["orthopaedics"],
+    pilotNoReferral: false,
+    desk: "Arogya Mitra desk, ground floor",
+    deskText: DEMO_DESKS.banyan,
+  },
 };
 const CITY: CoverHospital = {
   id: "h-default",
@@ -408,7 +414,7 @@ test("CH-13.T3 no card: eligibility and the enrolment steps in her language", ()
     ],
   );
   assert.match(r.eligibility.lines[1]!.text, /வயது 72/);
-  assert.match(r.eligibility.lines[2]!.text, /₹5 lakh/);
+  assert.match(r.eligibility.lines[2]!.text, /₹5 லட்சம்/);
   assert.match(r.eligibility.lines[8]!.text, /\+91 72908 23838/);
   assert.deepEqual(r.eligibility.closing, r.closing);
   assert.equal(r.checklist[0]!.status, "missing");
@@ -546,4 +552,56 @@ test("CH-13.T3 the procedure: an id, her words in any script, or the planned one
   });
   assert.equal(resolveProcedure(null, planned).procedure?.id, "tkr");
   assert.equal(resolveProcedure("  ", null).status, "no_procedure");
+});
+
+test("BUG-184: the desk and ₹5 lakh are in her language; the desk's draft stays English", () => {
+  for (const lang of LANGS) {
+    const r = coverAnswers(demoInput(lang, { card: null }));
+    const where = r.answers[3]!.lines.find((l) => l.key === "p3.a4.where")!.text;
+    const topup = r.eligibility!.lines.find((l) => l.key === "p3.elig.topup")!.text;
+    assert.match(where, /Banyan Tree Orthopaedic Hospital/, lang);
+    assert.match(topup, /₹5\b/, lang);
+    if (lang === "en-IN") {
+      assert.equal(where, "At Banyan Tree Orthopaedic Hospital: Arogya Mitra desk, ground floor.");
+      assert.match(topup, /₹5 lakh a year/);
+    } else {
+      assert.ok(where.includes(DEMO_DESKS.banyan[lang]), `${lang}: ${where}`);
+      assert.doesNotMatch(where.replace("Banyan Tree Orthopaedic Hospital", ""), /[A-Za-z]{3,}/, lang);
+      assert.doesNotMatch(topup, /lakh/i, lang);
+    }
+    assert.match(r.draft!.to, /^To: Arogya Mitra desk, ground floor \(demo\), Banyan Tree/, lang);
+  }
+  assert.equal(
+    coverAnswers(demoInput("ta-IN")).answers[3]!.lines.find((l) => l.key === "p3.a4.where")!.text,
+    "Banyan Tree Orthopaedic Hospital-இல்: ஆரோக்ய மித்ரா உதவி மையம், தரைத் தளம்.",
+  );
+  // A hospital that gives its desk only in English: as written.
+  const plain = { ...BANYAN, pmjay: { ...BANYAN.pmjay, deskText: undefined } };
+  assert.match(
+    coverAnswers(demoInput("ta-IN", { hospital: plain })).answers[3]!.lines.find(
+      (l) => l.key === "p3.a4.where",
+    )!.text,
+    /: Arogya Mitra desk, ground floor\.$/,
+  );
+});
+
+test("after surgery: the planned procedure and the doctor's note come from the plan, not the discharge", () => {
+  const at = { hospital: BANYAN, doctor: "Dr Vikram Shetty" };
+  const visits = [
+    visit(DISCHARGE_VISIT.id, DISCHARGE_VISIT.daysAgo, DISCHARGE_VISIT.note, "en-IN", at),
+    visit(PLANNING_VISIT.id, PLANNING_VISIT.daysAgo, PLANNING_VISIT.note, "en-IN", at),
+    ...gpVisits("en-IN"),
+  ];
+  const planned = findPlanned(visits, "en-IN")!;
+  assert.deepEqual(
+    [planned.visitId, planned.sourceText, planned.side],
+    [PLANNING_VISIT.id, "Right total knee replacement", "right"],
+    "“Status post right total knee replacement” is done, not planned",
+  );
+  const note = coverAnswers(demoInput("en-IN", { visits })).checklist.find((c) => c.id === "doctor_note")!;
+  assert.deepEqual(
+    [note.status, note.record?.id, note.record?.quote],
+    ["have", PLANNING_VISIT.id, "Right total knee replacement"],
+    "the note advising the operation is the planning visit's",
+  );
 });

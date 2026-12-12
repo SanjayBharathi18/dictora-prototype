@@ -4,6 +4,7 @@ import { fmtDate, sexLabel } from "../lib/format.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
 import type { Patient, Visit } from "../../shared/schemas/api.ts";
 import type { SessionItem } from "../../shared/schemas/doctor-patients.ts";
+import { sessionTitle } from "./session-title.ts";
 import { crumbs, pageHead } from "./ui.ts";
 
 const STATUS: Record<Visit["status"], string> = {
@@ -64,7 +65,7 @@ export async function render(main: HTMLElement, id: string): Promise<void> {
             h(
               "a",
               { class: "card stack tl-card", href: `#/session/${s.visit.id}` },
-              h("strong", {}, s.chiefComplaint ?? "No complaint recorded"),
+              h("strong", {}, sessionTitle(s.chiefComplaint, s.visit.status)),
               s.diagnosis.length ? h("span", { class: "muted" }, s.diagnosis.join(" · ")) : null,
               h(
                 "span",

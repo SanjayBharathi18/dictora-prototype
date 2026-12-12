@@ -12,7 +12,7 @@ import type {
 } from "../schemas/record.ts";
 import { extractLineText, itemChunkId, rxText, visitChunkId } from "./chunks.ts";
 import { itemSource, openLoops, visitSource, type LiveLoop } from "./open-loops.ts";
-import { plannedProcedures, procedureById } from "./procedures.ts";
+import { doneProcedures, plannedProcedures, procedureById, type PlannedProcedure } from "./procedures.ts";
 import { labelDate, sourceLabel } from "./provenance.ts";
 import { testKeysIn } from "./test-names.ts";
 import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
@@ -23,8 +23,11 @@ import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "./v
  *
  *   problems     diagnoses across visits (not differential or rule-out), merged by name, newest wording first;
  *                long-term conditions mentioned in visits or on her file; diagnosis lines read from items
- *   medicines    the latest prescription per drug from each doctor, as of its date, minus finished courses
- *                and drugs a doctor stopped on or after it; current medicine lines of items
+ *   medicines    one line per drug: its latest prescription, whoever wrote it (a visit's, or a medicine line
+ *                read from an item), as of its date, minus finished courses and drugs a doctor stopped on or
+ *                after it; an older prescription still running on that date is its other source ("also").
+ *                A row with no duration (SOS, "continue as before") counts for 30 days, as her reminders do,
+ *                and shows no end date: "no duration given"
  *   allergies    on her file, and any mentioned in a visit
  *   results      lab values and impressions read from items; findings that name a test; BP and sugar readings
  *   loops        `open-loops.ts`
@@ -112,6 +115,18 @@ export function sameProblem(a: Set<string>, b: Set<string>): boolean {
 
 type Problem = { words: Set<string>; text: string; sources: BriefSource[]; dates: string[]; onFile: boolean };
 
+/** A paper's field name before its diagnosis: "Diagnosis:", "Final diagnosis -", "Impression:". */
+const DX_FIELD =
+  /^\s*(?:(final|provisional|clinical|discharge|primary)\s+)?(?:diagnos[ie]s|dx|impression)\s*[:–—-]\s*/i;
+
+/** "Diagnosis: Age-related cataract, right eye" → the problem without the field name; provisional when it says so. */
+function paperDiagnosis(text: string): { text: string; provisional: boolean } {
+  const m = DX_FIELD.exec(text);
+  const rest = m ? text.slice(m[0].length).trim() : "";
+  if (!m || !rest) return { text: text.trim(), provisional: false };
+  return { text: rest, provisional: m[1]?.toLowerCase() === "provisional" };
+}
+
 function problems(record: RecordView): BriefLine[] {
   const list: Problem[] = [];
   const add = (text: string, source: BriefSource, opts: { onFile?: boolean; display?: string } = {}) => {
@@ -121,7 +136,8 @@ function problems(record: RecordView): BriefLine[] {
     if (same) {
       if (!same.sources.some((s) => s.visitId === source.visitId && s.itemId === source.itemId))
         same.sources.push(source);
-      if (source.date) same.dates.push(source.date);
+      // Her file is cited with her latest visit, which may never have noted it: not a visit that noted it.
+      if (source.date && !opts.onFile) same.dates.push(source.date);
       same.onFile ||= !!opts.onFile;
       return;
     }
@@ -144,17 +160,23 @@ function problems(record: RecordView): BriefLine[] {
   }
   for (const it of record.items)
     for (const l of it.extract?.lines ?? [])
-      if (l.kind === "diagnosis") add(l.text, itemSource(it, l.text, itemChunkId(it.id, l.id)));
+      if (l.kind === "diagnosis") {
+        const dx = paperDiagnosis(l.text);
+        add(dx.text, itemSource(it, l.text, itemChunkId(it.id, l.id)), {
+          display: dx.provisional ? `${dx.text} (provisional)` : dx.text,
+        });
+      }
   for (const c of record.patient.chronic) add(c, fileSource(record, c), { onFile: true });
 
   return list.map((p, i) => {
     const dates = [...new Set(p.dates)].sort();
-    const detail =
+    const noted =
       dates.length > 1
         ? `Noted at ${dates.length} visits, ${labelDate(dates[0]!)} to ${labelDate(dates.at(-1)!)}`
         : dates.length === 1
           ? `Noted ${labelDate(dates[0]!)}`
-          : "On her file";
+          : null;
+    const detail = noted ? `${noted}${p.onFile ? " · on her file" : ""}` : "On her file";
     const [first, ...also] = p.sources;
     return line(`problem:${i + 1}`, p.text, first!, { detail, also });
   });
@@ -170,6 +192,9 @@ export function durationDays(text: string | null): number | null {
   return Math.ceil(Number(m[1]) * per);
 }
 
+/** One prescription of a drug, from a visit or an item: when, until when it counts, and its line. */
+type Prescribed = { at: string; key: string; drug: string; last: string; line: BriefLine };
+
 function medicines(record: RecordView, loops: OpenLoop[], today: string): BriefLine[] {
   const stoppedOn = new Map<string, string>();
   for (const l of loops)
@@ -178,25 +203,27 @@ function medicines(record: RecordView, loops: OpenLoop[], today: string): BriefL
       if ((stoppedOn.get(k) ?? "") < l.date) stoppedOn.set(k, l.date);
     }
   const isStopped = (drug: string, since: string) => (stoppedOn.get(drug.toLowerCase()) ?? "") >= since;
-  const seen = new Set<string>();
-  const out: { at: string; line: BriefLine }[] = [];
+  const all: Prescribed[] = [];
   for (const v of record.visits) {
     for (const rx of v.note.plan.rx) {
       if (rx.frequency === "STAT") continue; // a single dose, not a current medicine
       const drug = (rx.generic ?? rx.drugSpoken).trim();
-      const key = `${v.doctorId ?? v.doctor ?? v.hospitalId}|${drug.toLowerCase()}`;
-      if (seen.has(key)) continue; // a newer prescription from this doctor stands
-      seen.add(key);
+      // No duration (SOS, "continue as before"): current for her reminders' 30 days, but no end date is shown.
       const last = addDays(v.date, courseDays(rx) - 1);
-      if (last < today || isStopped(drug, v.date)) continue;
-      out.push({
+      const until = rx.durationValue != null && rx.durationValue > 0 ? `course to ${labelDate(last)}` : null;
+      all.push({
         at: v.date,
+        key: drug.toLowerCase(),
+        drug,
+        last,
         line: line(
           `medicine:${v.id}:${rx.id}`,
           rxText(rx),
           visitSource(v, rx.sourceText, visitChunkId(v.id, `rx:${rx.id}`)),
           {
-            detail: `As of ${labelDate(v.date)}${v.doctor ? ` · ${v.doctor}` : ""} · course to ${labelDate(last)}`,
+            detail: [`As of ${labelDate(v.date)}`, v.doctor, until ?? "no duration given"]
+              .filter(Boolean)
+              .join(" · "),
           },
         ),
       });
@@ -207,23 +234,35 @@ function medicines(record: RecordView, loops: OpenLoop[], today: string): BriefL
     for (const l of it.extract?.lines ?? []) {
       const m = l.medicine;
       if (l.kind !== "medicine" || !m) continue;
-      const key = `item:${it.author ?? it.source}|${m.name.toLowerCase()}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      const last = addDays(start, (durationDays(m.duration) ?? 30) - 1);
-      if (last < today || isStopped(m.name, start)) continue;
       const text = [m.name, m.strength, m.dose, m.frequency, m.duration ? `for ${m.duration}` : null]
         .filter(Boolean)
         .join(", ");
-      out.push({
+      all.push({
         at: start,
+        key: m.name.trim().toLowerCase(),
+        drug: m.name.trim(),
+        last: addDays(start, (durationDays(m.duration) ?? 30) - 1),
         line: line(`medicine:${it.id}:${l.id}`, text, itemSource(it, l.text, itemChunkId(it.id, l.id)), {
           detail: `As of ${labelDate(start)}${it.author ? ` · ${it.author}` : ` · ${it.source}`}`,
         }),
       });
     }
   }
-  return out.sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.line);
+  // Newest first (a visit before an item of the same day): the first prescription of a drug stands, whoever
+  // wrote it. An older one still running on that day is what it continues or replaces: its other source.
+  const latest = new Map<string, Prescribed>();
+  for (const p of all.sort((a, b) => b.at.localeCompare(a.at))) {
+    const stands = latest.get(p.key);
+    if (!stands) latest.set(p.key, p);
+    else if (
+      p.last >= stands.at &&
+      (p.line.visitId !== stands.line.visitId || p.line.itemId !== stands.line.itemId)
+    ) {
+      const { sourceKey, label, visitId, itemId, quote, date, doctor, chunkId } = p.line;
+      stands.line.also.push({ sourceKey, label, visitId, itemId, quote, date, doctor, chunkId });
+    }
+  }
+  return [...latest.values()].filter((p) => p.last >= today && !isStopped(p.drug, p.at)).map((p) => p.line);
 }
 
 // ---------------------------------------------------------------- allergies
@@ -320,16 +359,13 @@ function results(record: RecordView): BriefLine[] {
 
 // ---------------------------------------------------------------- procedure
 
-function procedure(record: RecordView): BriefProcedure | null {
-  const v = record.visits[0];
-  const planned = v ? plannedProcedures(v.note)[0] : undefined;
-  const p = planned ? procedureById(planned.id) : null;
-  if (!v || !planned || !p) return null;
+/** The note line a procedure was found in (diagnosis, advice, referral or findings), as its source. */
+function procedureSource(v: RecordVisit, found: PlannedProcedure): BriefSource {
   const n = v.note;
-  const dx = n.diagnosis.find((d) => d.text === planned.sourceText);
-  const adv = n.plan.advice.find((a) => a.text === planned.sourceText);
-  const ref = n.plan.referral && planned.sourceText.startsWith(n.plan.referral.to) ? n.plan.referral : null;
-  const source = dx
+  const dx = n.diagnosis.find((d) => d.text === found.sourceText);
+  const adv = n.plan.advice.find((a) => a.text === found.sourceText);
+  const ref = n.plan.referral && found.sourceText.startsWith(n.plan.referral.to) ? n.plan.referral : null;
+  return dx
     ? visitSource(v, dx.sourceText, visitChunkId(v.id, `dx:${dx.id}`))
     : adv
       ? visitSource(v, adv.sourceText, visitChunkId(v.id, `adv:${adv.id}`))
@@ -337,10 +373,38 @@ function procedure(record: RecordView): BriefProcedure | null {
         ? visitSource(v, ref.sourceText, visitChunkId(v.id, "ref"))
         : visitSource(
             v,
-            planned.sourceText,
-            n.findings.notes === planned.sourceText ? visitChunkId(v.id, "findings") : null,
+            found.sourceText,
+            n.findings.notes === found.sourceText ? visitChunkId(v.id, "findings") : null,
           );
-  return { id: p.id, name: p.name, side: planned.side, source };
+}
+
+/**
+ * The procedure of the newest visit: one it plans, else one it says was done ("Status post right total knee
+ * replacement"), with the newest earlier visit that planned it (the same side, or no side named).
+ */
+function procedure(record: RecordView): BriefProcedure | null {
+  const [v, ...earlier] = record.visits;
+  if (!v) return null;
+  const planned = plannedProcedures(v.note)[0];
+  const done = planned ? undefined : doneProcedures(v.note)[0];
+  const found = planned ?? done;
+  const p = found ? procedureById(found.id) : null;
+  if (!found || !p) return null;
+  const sameSide = (x: PlannedProcedure) => !x.side || !found.side || x.side === found.side;
+  const plan = done
+    ? earlier.flatMap((w) => {
+        const x = plannedProcedures(w.note).find((q) => q.id === done.id && sameSide(q));
+        return x ? [procedureSource(w, x)] : [];
+      })[0]
+    : undefined;
+  return {
+    id: p.id,
+    name: p.name,
+    side: found.side,
+    source: procedureSource(v, found),
+    status: done ? "done" : "planned",
+    planned: plan ?? null,
+  };
 }
 
 export type BriefInput = {

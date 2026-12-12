@@ -34,8 +34,10 @@ export const HospitalPmjay = z.object({
   empanelled: z.array(z.string()).default([]),
   /** One of the four Bengaluru pilot hospitals that need no referral (research §2). */
   pilotNoReferral: z.boolean().default(false),
-  /** Where its Arogya Mitra desk is. */
+  /** Where its Arogya Mitra desk is, in English: the desk's draft is in English. */
   desk: z.string().nullable().default(null),
+  /** The same, in the languages the hospital gives it; her answers use hers, else `desk` (BUG-184). */
+  deskText: z.partialRecord(LangCode, z.string()).optional(),
 });
 export type HospitalPmjay = z.infer<typeof HospitalPmjay>;
 

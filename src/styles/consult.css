@@ -42,6 +42,11 @@
   font-size: var(--t-sm);
 }
 
+/* A medicine's strength, pattern and duration each stay on one line (BUG-168). */
+.last-visit li span {
+  white-space: nowrap;
+}
+
 .small {
   font-size: var(--t-sm);
 }
@@ -109,7 +114,7 @@
 
 .tab[aria-current="step"] .tab-num {
   background: var(--c-primary);
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 .tab-num .icon {
@@ -119,7 +124,7 @@
 }
 
 .tab[aria-current="step"] .tab-num .icon {
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 .consult-body {
@@ -270,6 +275,11 @@ ol.plain {
   grid-template-columns: 32px 1fr auto;
   gap: var(--s-2);
   align-items: baseline;
+}
+
+/* The empty transcript's hint is a sentence, not a turn: no who / said / time columns (BUG-166). */
+.transcript li.empty-line {
+  display: block;
 }
 
 .transcript li.pending .said {
@@ -477,11 +487,11 @@ ol.plain {
 }
 
 .rx-table tr.flag-amber td:first-child {
-  box-shadow: inset 4px 0 0 var(--c-warn-line);
+  box-shadow: var(--mark-warn);
 }
 
 .rx-table tr.flag-red td:first-child {
-  box-shadow: inset 4px 0 0 var(--c-danger);
+  box-shadow: var(--mark-danger);
 }
 
 .rx-table tr.flag-red > td {
@@ -489,7 +499,7 @@ ol.plain {
 }
 
 .rx-table tr.ai-draft:not(.flag-amber):not(.flag-red) td:first-child {
-  box-shadow: inset 3px 0 0 var(--c-ai);
+  box-shadow: var(--mark-ai);
 }
 
 .rx-table tr.reading > td {
@@ -624,6 +634,7 @@ ol.plain {
 @media (max-width: 1180px) {
   .consult-body {
     grid-template-columns: 1fr;
+    align-content: start;
   }
   .dock-area {
     position: fixed;
@@ -645,6 +656,15 @@ ol.plain {
   }
   .panel {
     padding-bottom: 180px;
+  }
+  /* Consent comes first (hard rule 5): on this short card the dock in the corner covered the English
+     sentence and "Patient agreed (tap)", so here it follows the card instead (BUG-165). */
+  .dock-area[data-stage="consent"] {
+    position: static;
+    justify-items: end;
+  }
+  .panel[data-stage="consent"] {
+    padding-bottom: var(--s-5);
   }
 }
 
@@ -718,7 +738,7 @@ ol.plain {
 }
 
 .turn.ai-draft {
-  box-shadow: inset 3px 0 0 var(--c-ai);
+  box-shadow: var(--mark-ai);
 }
 
 .turn-who {

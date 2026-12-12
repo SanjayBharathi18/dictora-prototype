@@ -64,7 +64,9 @@ export async function askRecord(d: Deps, input: AskInput): Promise<AskResult> {
   const nothing: AskResult = { answer: "", citations: [], mode: "rules", unanswerable: true, passages: [] };
   const record = loadRecord(d, input.patientId, input.audience);
   if (!record) return nothing;
-  const top = retrieve(input.question, chunksFor(record), ASK_PASSAGES).map((r) => r.chunk);
+  const top = retrieve(input.question, chunksFor(record, "en-IN", input.audience), ASK_PASSAGES).map(
+    (r) => r.chunk,
+  );
   if (!top.length) return nothing;
   const passages = top.map(passage);
   const rules: AskResult = {

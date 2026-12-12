@@ -85,7 +85,8 @@ export async function renderRecord(
     askView(access, cfg, open),
     actionsView(access, cfg, status, () => void loadTimeline()),
     timelineHost,
-    h("div", { class: "columns" }, similar, cover),
+    // One under the other: side by side, the short similar panel left a tall empty column beside the cover one.
+    h("div", { class: "stack" }, similar, cover),
   );
 
   const brief = await access.call<Brief>("GET", "/brief").catch((err: unknown) => {
@@ -102,5 +103,11 @@ export async function renderRecord(
     procedure: brief?.procedure?.id ?? null,
     lang: "en-IN",
   };
+  // Cover (pre-authorisation, papers) is for a planned procedure; once her notes record it as done, hide it.
+  if (brief?.procedure?.status === "done") {
+    cover.remove();
+    await renderSimilar(similar, ctx);
+    return;
+  }
   await Promise.all([renderSimilar(similar, ctx), renderCover(cover, ctx)]);
 }

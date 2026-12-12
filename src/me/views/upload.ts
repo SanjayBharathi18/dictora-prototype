@@ -40,7 +40,7 @@ function uploadError(err: unknown, ctx: ViewCtx, tt: TT): string {
 
 /**
  * `#/upload` (CH-11.R1, R2, R3): she (or her family) adds a photo or PDF of a paper from any hospital. It
- * is stored at once, then read by AI when the server has a key ("Not read: AI reading needs a key" when
+ * is stored at once, then read by AI when the server has a key ("Not read: AI reading is not switched on here" when
  * not). Demo mode adds "Try a demo file" and ABHA (demo). `#/upload?item=` opens one item.
  */
 export async function render(ctx: ViewCtx): Promise<void> {

@@ -26,6 +26,21 @@
   --c-info: #1f5fae;
   --c-info-tint: #e6effa;
 
+  /* Text and icons on a filled colour: the brand mark, filled buttons, the active step, the mic, the toast. */
+  --c-on-fill: #fff;
+  --c-on-fill-line: rgb(255 255 255 / 0.5);
+  /* Behind an open dialog. */
+  --c-backdrop: rgb(15 30 42 / 0.45);
+
+  /* Printed documents stay black on white whatever the screen look (docs/documents.md). */
+  --c-paper: #fff;
+  --c-paper-ink: #000;
+  --c-paper-ink-2: #333;
+  --c-paper-ink-3: #444;
+  --c-paper-line: #999;
+  --c-paper-line-strong: #777;
+  --c-paper-well: #f0f0f0;
+
   --f-ui:
     "Inter Variable", "Inter", "Noto Sans", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Kannada",
     "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", system-ui, sans-serif;
@@ -52,6 +67,12 @@
   --r-full: 999px;
 
   --shadow: 0 8px 24px rgb(15 30 42 / 0.12);
+  /* Focus halo of a dictation box. */
+  --shadow-focus: 0 0 0 3px var(--c-primary-tint);
+  /* Left-edge marks. In any look they keep their meaning: violet = AI draft, amber = check it, red = stop. */
+  --mark-ai: inset 3px 0 0 var(--c-ai);
+  --mark-warn: inset 4px 0 0 var(--c-warn-line);
+  --mark-danger: inset 4px 0 0 var(--c-danger);
 
   --m-fast: 120ms;
   --m-base: 200ms;

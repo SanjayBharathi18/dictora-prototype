@@ -11,7 +11,7 @@ import { parseQuickAdd } from "../../shared/parse/quick-add.ts";
 import { body, deadline, notFound, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
 import { istDay } from "../../shared/time/days.ts";
-import { amountText, rxDisplayName } from "../../shared/clinical/readback.ts";
+import { rxBrief } from "../../shared/clinical/rx-brief.ts";
 import { groundQuickAdd, quickAddPrompt } from "../ai/quick-add.ts";
 import { log } from "../log.ts";
 import { scopeHospitalId } from "../auth/guard.ts";
@@ -83,16 +83,8 @@ export function summary(d: Deps, patientId: string, hospitalId?: string): Patien
       ? {
           date: last.visit.visitDate,
           diagnosis: last.note.diagnosis.map((x) => x.text),
-          rx: last.note.plan.rx.map((x) =>
-            [
-              rxDisplayName(x),
-              x.strength,
-              x.pattern,
-              x.durationValue != null ? amountText(x.durationValue, x.durationUnit) : null,
-            ]
-              .filter(Boolean)
-              .join(" "),
-          ),
+          // How often and how long, with SOS and "as directed" (BUG-167); the read-out says the same.
+          rx: last.note.plan.rx.map((x) => rxBrief(x).join(" ")),
           rxItems: last.note.plan.rx,
         }
       : null,

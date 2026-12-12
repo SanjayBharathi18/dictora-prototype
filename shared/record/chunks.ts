@@ -3,7 +3,7 @@ import type { RxItem, Vitals } from "../schemas/note.ts";
 import type { SourceKey } from "../schemas/platform.ts";
 import type { ExtractLine } from "../schemas/record-extract.ts";
 import { amountText, frequencyLabel, timingLabel } from "../clinical/readback.ts";
-import { sourceLabel } from "./provenance.ts";
+import { sourceLabel, type LabelReader } from "./provenance.ts";
 import { lineText, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
 import { ITEM_SOURCE, itemLabel } from "./item-label.ts";
 
@@ -201,9 +201,9 @@ function visitChunks(v: RecordVisit, lang: LangCode): Chunk[] {
   return out;
 }
 
-function itemChunks(it: RecordItem, lang: LangCode): Chunk[] {
+function itemChunks(it: RecordItem, lang: LangCode, reader: LabelReader): Chunk[] {
   const key = ITEM_SOURCE[it.kind];
-  const label = itemLabel(it, lang).text;
+  const label = itemLabel(it, lang, reader).text;
   const base = { sourceKey: key, label, date: it.date, doctor: it.author, itemId: it.id };
   const out: Chunk[] = [];
   const text = pieces(it.text ?? "");
@@ -248,11 +248,18 @@ function fileChunks(record: RecordView, lang: LangCode): Chunk[] {
   ];
 }
 
-/** Every chunk of the record: her file, visits (newest first), then items; labels in `lang` (English for the engine). */
-export function chunksFor(record: RecordView, lang: LangCode = "en-IN"): Chunk[] {
+/**
+ * Every chunk of the record: her file, visits (newest first), then items; labels in `lang` (English for the
+ * engine), for her or for the doctor she shares with ("her upload").
+ */
+export function chunksFor(
+  record: RecordView,
+  lang: LangCode = "en-IN",
+  reader: LabelReader = "patient",
+): Chunk[] {
   return [
     ...fileChunks(record, lang),
     ...record.visits.flatMap((v) => visitChunks(v, lang)),
-    ...record.items.flatMap((i) => itemChunks(i, lang)),
+    ...record.items.flatMap((i) => itemChunks(i, lang, reader)),
   ];
 }

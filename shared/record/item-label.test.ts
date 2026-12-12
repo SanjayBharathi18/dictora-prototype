@@ -57,3 +57,14 @@ test("other items keep their own label, with the hospital and date where it has 
     "Read by AI from your upload · not checked by a doctor",
   );
 });
+
+test("the doctor she shares with reads her items as hers, not “your”", () => {
+  assert.equal(
+    itemLabel(recording({ kind: "upload" }), "en-IN", "doctor").text,
+    "Read by AI from her upload · not checked by a doctor",
+  );
+  assert.equal(
+    itemLabel(recording(), "en-IN", "doctor").text,
+    "Words from her recording · not checked by a doctor",
+  );
+});

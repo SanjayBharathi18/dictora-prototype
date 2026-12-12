@@ -38,6 +38,7 @@ table.data td .chip.waiting,
 table.data td .chip.in_consultation,
 table.data td .chip.no_show {
   margin-left: 0;
+  white-space: nowrap; /* "Done · 8 min" stays on one line (BUG-173) */
 }
 
 table.data td.actions {
@@ -55,7 +56,7 @@ table.data td.actions {
 button.listening {
   background: var(--c-record);
   border-color: var(--c-record);
-  color: #fff;
+  color: var(--c-on-fill);
 }
 
 .match-card {

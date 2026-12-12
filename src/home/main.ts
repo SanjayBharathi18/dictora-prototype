@@ -3,7 +3,7 @@ import { initShell, useBrowserMic } from "../lib/shell.ts";
 import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { $, h, icon, replace } from "../lib/dom.ts";
-import { fmtDate, fmtDuration, sexLabel } from "../lib/format.ts";
+import { fmtDate, fmtDuration, fmtMinutes, sexLabel } from "../lib/format.ts";
 import { toast } from "../lib/toast.ts";
 import { createDictationBox, type DictationSource } from "../voice/dictation-box.ts";
 import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
@@ -12,7 +12,7 @@ import { micProblem } from "../voice/mic-errors.ts";
 import { getPatientLang } from "../lib/prefs.ts";
 import { earcon } from "../voice/earcons.ts";
 import { createSttFallback } from "../voice/stt-fallback.ts";
-import { LANGUAGES, languageName } from "../../shared/i18n/languages.ts";
+import { LANGUAGES, languageLabel, languageName } from "../../shared/i18n/languages.ts";
 import { parseQuickAdd } from "../../shared/parse/quick-add.ts";
 import type { LlmQuickAdd } from "../../shared/schemas/llm.ts";
 import type { Patient, PatientSummary, QueueRow, QueueStats, Visit } from "../../shared/schemas/api.ts";
@@ -24,7 +24,7 @@ const dialog = $("#add-dialog") as HTMLDialogElement;
 const lookupEl = $("#lookup-result");
 const errorEl = $("#add-error");
 const langSelect = form.elements.namedItem("language") as HTMLSelectElement;
-for (const l of LANGUAGES) langSelect.append(h("option", { value: l.code }, `${l.name} · ${l.native}`));
+for (const l of LANGUAGES) langSelect.append(h("option", { value: l.code }, languageLabel(l.code)));
 
 let rows: QueueRow[] = [];
 let today = "";
@@ -150,7 +150,12 @@ function renderQueue(): void {
       const v = r.visit;
       const status =
         v.status === "done"
-          ? h("span", { class: "chip done" }, icon("check"), `Done · ${fmtDuration(v.durationSeconds)}`)
+          ? h(
+              "span",
+              { class: "chip done", title: "Done; how long the consultation took" },
+              icon("check"),
+              v.durationSeconds != null ? `Done · ${fmtMinutes(v.durationSeconds)}` : "Done",
+            )
           : v.status === "in_consultation"
             ? h("span", { class: "chip in_consultation" }, icon("stethoscope"), "In consultation")
             : v.status === "no_show"

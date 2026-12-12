@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { ApiError, body, notFound, type Deps } from "../http.ts";
 import type { Limits } from "../guard.ts";
 import { requireProfile, scopeHospitalId } from "../auth/guard.ts";
+import { createHospitals } from "../platform/hospitals.ts";
 import { nowIso } from "../db/repos.ts";
 import {
   CreateOrderInput,
@@ -69,9 +70,11 @@ export function orderRoutes(d: Deps, _limits: Limits): Hono {
     const b = base(o);
     return { ...b, missingNames: names(rxOf(o.visit_id), b.missing) };
   };
+  const hospitals = createHospitals(d.db);
   const forPharmacy = (o: Row): PharmacyOrder | null => {
     const p = d.repos.patients.get(o.patient_id);
     if (!p) return null;
+    const v = d.repos.visits.get(o.visit_id);
     return {
       ...base(o),
       patient: {
@@ -80,6 +83,9 @@ export function orderRoutes(d: Deps, _limits: Limits): Hono {
         sex: p.sex,
         allergies: p.allergies,
       },
+      // Who signed it and when, as the printed prescription shows them (BUG-179).
+      doctorName: v ? (hospitals.forVisit(v).doctor?.name ?? null) : null,
+      prescribedAt: v ? (v.confirmedAt ?? v.visitDate) : null,
       rx: rxOf(o.visit_id),
     };
   };

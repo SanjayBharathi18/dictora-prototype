@@ -50,7 +50,7 @@ export function renderHeader(
         h("span", { class: "visually-hidden" }, t("me.language")),
         select,
       ),
-      h("a", { class: "btn sm", href: "/", onclick: () => setRole(null) }, icon("users"), "Switch role"),
+      h("a", { class: "btn sm", href: "/", onclick: () => setRole(null) }, icon("users"), t("me.switchRole")),
     ),
     o.patient
       ? h(

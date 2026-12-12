@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { demoRecord, hba1cReport } from "./demo-record.ts";
+import { demoRecord, hba1cReport, kneeRecord } from "./demo-record.ts";
 import { addDays } from "../time/days.ts";
 import { drugsIn, isWatchFor, openLoops, reasonAfter, stopsIn, type LiveLoop } from "./open-loops.ts";
 import type { RecordVisit } from "./view.ts";
@@ -134,7 +134,8 @@ test("open loops: a follow-up's due date, a re-prescribed drug, a repeated order
   const fu = loops.find((l) => l.id === "loop:fu:v-x")!;
   assert.equal(fu.due, addDays(TODAY, -26));
   assert.match(fu.detail!, /^Was due /);
-  assert.equal(fu.text, "Follow-up with Dr X, X Clinic: in 2 weeks");
+  // Counted from the visit, as the due date is ("in 2 weeks" would read as from today).
+  assert.equal(fu.text, "Follow-up with Dr X, X Clinic: 2 weeks after 1 Nov 2026");
   assert.equal(loops.filter((l) => l.kind === "test").length, 1, "the newest HbA1c order stands");
   assert.equal(loops.find((l) => l.kind === "test")!.visitId, "v-x");
   assert.ok(!loops.some((l) => l.kind === "stopped"), "prescribed again after it was stopped");
@@ -222,5 +223,34 @@ test("open loops: the stop and watch rules", () => {
     drugsIn("Voveran 50 twice a day").map((d) => d.name),
     ["Diclofenac"],
     "a brand is its generic",
+  );
+});
+
+test("open loops: an advice line and the words behind it are one watch-for, not two", () => {
+  const watchesAfterSurgery = (live?: Map<string, LiveLoop[]>) =>
+    openLoops(kneeRecord(TODAY), { today: TODAY, live })
+      .filter((l) => l.kind === "watch" && l.visitId === "v-meenakshi-discharge")
+      .map((l) => [l.text, l.quote, l.chunkId, l.mode]);
+  const one = [
+    "Watch for calf swelling or breathlessness: come to the hospital at once.",
+    "If your calf swells or you feel breathless, come to the hospital at once",
+    "v:v-meenakshi-discharge:adv:j-dis-advice-watch",
+  ];
+  assert.deepEqual(
+    watchesAfterSurgery(),
+    [[...one, "rules"]],
+    "the advice, its spoken words and the transcript",
+  );
+  const said = "If your calf swells or you feel breathless, come to the hospital at once";
+  const live = new Map([
+    [
+      "v-meenakshi-discharge",
+      [{ kind: "watch" as const, drug: null, reason: null, text: said, sourceText: said }],
+    ],
+  ]);
+  assert.deepEqual(
+    watchesAfterSurgery(live),
+    [[...one, "live"]],
+    "the LLM's find of the same words merges in",
   );
 });

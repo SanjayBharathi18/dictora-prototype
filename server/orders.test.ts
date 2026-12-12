@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { KARTHIK, MEENAKSHI } from "../shared/demo/meenakshi.ts";
-import { setup, signIn } from "./test/kit.ts";
+import { KARTHIK, MEENAKSHI, VIKRAM } from "../shared/demo/meenakshi.ts";
+import { DISCHARGE_VISIT_ID } from "../shared/demo/knee-journey.ts";
+import { setup, signIn, signedIn } from "./test/kit.ts";
 
 /** CH-18: the doctor's patients, and a patient's order to a pharmacy. */
 
@@ -81,6 +82,25 @@ test("CH-18: a patient sends a confirmed prescription; the pharmacy sees no diag
     doctorId: hospitalDoctor === "d-vikram" ? "d-default" : "d-vikram",
   });
   assert.equal((await other.call("GET", `/api/doctor/visits/${visit.id}/orders`)).status, 404);
+});
+
+test("BUG-179: the pharmacy sees who prescribed the medicines and when, as on the printed prescription", async () => {
+  const s = setup();
+  const karthik = await signedIn(s, KARTHIK.phone);
+  assert.equal((await karthik.call("POST", "/api/demo/journey/after-surgery")).status, 200);
+  const sent = await karthik.call("POST", `${AMMA}/orders`, {
+    visitId: DISCHARGE_VISIT_ID,
+    pharmacyId: "ph-1",
+    pharmacyName: "Apollo Pharmacy",
+  });
+  assert.equal(sent.status, 201, JSON.stringify(sent.json));
+
+  const o = (await s.call("GET", "/api/pharmacy/orders")).json.orders[0];
+  const discharge = s.repos.visits.get(DISCHARGE_VISIT_ID);
+  assert.ok(discharge?.confirmedAt);
+  assert.equal(o.doctorName, VIKRAM.name);
+  assert.equal(o.prescribedAt, discharge.confirmedAt, "the confirm time, which the printed Rx shows");
+  assert.ok(!("doctorName" in sent.json), "the patient's own order view is unchanged");
 });
 
 test("CH-18: an order needs access to her record, a confirmed visit of hers, and a known body", async () => {

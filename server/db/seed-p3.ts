@@ -1,6 +1,6 @@
 import type { Db } from "./connection.ts";
 import { loadPackages } from "../cover/packages.ts";
-import { BANYAN_TREE, GP, MEENAKSHI } from "../../shared/demo/meenakshi.ts";
+import { BANYAN_TREE, DEMO_DESKS, GP, MEENAKSHI } from "../../shared/demo/meenakshi.ts";
 import type { HospitalPmjay } from "../../shared/schemas/cover.ts";
 
 /**
@@ -13,8 +13,8 @@ import type { HospitalPmjay } from "../../shared/schemas/cover.ts";
  *   - the curated packages (TKR ₹65,000 and THR ₹1 lakh [N]), from `server/cover/pmjay-packages.json`;
  *   - each fictional hospital's PM-JAY data (demo data, C9): Banyan Tree is empanelled for orthopaedics and
  *     is not one of the four pilot hospitals; City District Hospital, the government hospital that referred
- *     her, for general medicine. The desk texts are the ones CH-09 seeds (its test checks them); the answer
- *     adds the "(demo)" label from the hospital's `demo` flag;
+ *     her, for general medicine. The desk texts are the ones CH-09 seeds (its test checks them), in every
+ *     language (`DEMO_DESKS`); the answer adds the "(demo)" label from the hospital's `demo` flag;
  *   - Meenakshi has no card saved, so the demo can capture one.
  */
 
@@ -22,14 +22,16 @@ import type { HospitalPmjay } from "../../shared/schemas/cover.ts";
 export const BANYAN_PMJAY: HospitalPmjay = {
   empanelled: ["orthopaedics"],
   pilotNoReferral: false,
-  desk: "Arogya Mitra desk, ground floor",
+  desk: DEMO_DESKS.banyan["en-IN"],
+  deskText: DEMO_DESKS.banyan,
 };
 
 /** City District Hospital (public, `h-default`): general medicine, where Dr Ananya referred her from. */
 export const CITY_DISTRICT_PMJAY: HospitalPmjay = {
   empanelled: ["general_medicine"],
   pilotNoReferral: false,
-  desk: "Arogya Mitra desk, OPD block",
+  desk: DEMO_DESKS.cityDistrict["en-IN"],
+  deskText: DEMO_DESKS.cityDistrict,
 };
 
 export function seed(db: Db): void {

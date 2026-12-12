@@ -8,7 +8,7 @@ import { AI_TIMEOUT_MS, ApiErr, api } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { shareLink } from "../lib/share-link.ts";
 import { $, h, param, replace } from "../lib/dom.ts";
-import { fmtDate, fmtTime, maskPhone, sexLabel } from "../lib/format.ts";
+import { fmtDate, fmtTime, joinItems, maskPhone, sexLabel } from "../lib/format.ts";
 import type { AppConfig, LastVisit, Patient, Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
 import {
@@ -192,15 +192,15 @@ function rxSheet(): HTMLElement {
             "p",
             {},
             h("b", {}, "Dx "),
-            note.diagnosis
-              .map((d) =>
+            joinItems(
+              note.diagnosis.map((d) =>
                 d.kind === "rule_out"
                   ? `R/O ${d.text}`
                   : d.kind === "differential"
                     ? `DD ${d.text}`
                     : `${d.text}${d.kind === "provisional" ? " (provisional)" : ""}`,
-              )
-              .join("; "),
+              ),
+            ),
           )
         : null,
     ),
@@ -228,15 +228,21 @@ function rxSheet(): HTMLElement {
             h(
               "td",
               {},
-              h("strong", {}, `${formAbbrev(rx.form)} ${rxDisplayName(rx)} ${rx.strength ?? ""}`.trim()),
+              // A number stays with its unit: "2.5 mg", "1 tablet", "14 days" never break (BUG-176).
+              h(
+                "strong",
+                {},
+                `${formAbbrev(rx.form)} ${rxDisplayName(rx)}`.trim(),
+                rx.strength ? [" ", h("span", { class: "keep" }, rx.strength)] : null,
+              ),
               rx.brand ? h("span", { class: "brand" }, ` (${rx.brand})`) : null,
               rx.route && ["IM", "IV", "SC"].includes(rx.route) ? ` ${rx.route}` : null,
               rx.instructions ? h("div", { class: "instr" }, rx.instructions) : null,
             ),
-            h("td", {}, rx.dose ?? "—"),
+            h("td", { class: "keep" }, rx.dose ?? "—"),
             h(
               "td",
-              { class: "num" },
+              { class: "num keep" },
               rx.frequency === "SOS"
                 ? "When needed"
                 : rx.frequency === "STAT"
@@ -244,7 +250,7 @@ function rxSheet(): HTMLElement {
                   : (rx.pattern ?? rx.frequency ?? "—"),
             ),
             h("td", {}, timingLabel(rx.timing)),
-            h("td", {}, durationLabel(rx)),
+            h("td", { class: "keep" }, durationLabel(rx)),
           ),
         ),
       ),
@@ -260,7 +266,15 @@ function rxSheet(): HTMLElement {
         )
       : null,
     note.plan.advice.length
-      ? h("p", {}, h("b", {}, "Advice: "), note.plan.advice.map((x) => x.text).join(" · "))
+      ? h(
+          "p",
+          {},
+          h("b", {}, "Advice: "),
+          joinItems(
+            note.plan.advice.map((x) => x.text),
+            " · ",
+          ),
+        )
       : null,
     note.plan.followUp
       ? h(

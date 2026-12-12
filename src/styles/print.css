@@ -21,8 +21,8 @@
 }
 
 .sheet {
-  background: #fff;
-  color: #000;
+  background: var(--c-paper);
+  color: var(--c-paper-ink);
   margin: 0 auto;
   box-shadow: var(--shadow);
   display: flex;
@@ -86,7 +86,7 @@
 }
 
 .pt-line {
-  border-bottom: 1px solid #999;
+  border-bottom: 1px solid var(--c-paper-line);
   padding-bottom: 4px;
 }
 
@@ -109,14 +109,14 @@
 
 .print-rx th,
 .print-rx td {
-  border: 1px solid #777;
+  border: 1px solid var(--c-paper-line-strong);
   padding: 4px 5px;
   text-align: left;
   vertical-align: top;
 }
 
 .print-rx th {
-  background: #f0f0f0;
+  background: var(--c-paper-well);
   font-size: 9pt;
 }
 
@@ -124,15 +124,20 @@
   page-break-inside: avoid;
 }
 
+/* A number stays with its unit, and a pattern never breaks at a hyphen (BUG-176). */
+.print-rx .keep {
+  white-space: nowrap;
+}
+
 .print-rx .brand,
 .print-rx .instr {
   font-size: 8.5pt;
-  color: #333;
+  color: var(--c-paper-ink-2);
 }
 
 .legend {
   font-size: 8.5pt;
-  color: #333;
+  color: var(--c-paper-ink-2);
 }
 
 .sheet-bottom {
@@ -160,7 +165,7 @@
 }
 
 .sign-line {
-  border-bottom: 1px solid #000;
+  border-bottom: 1px solid var(--c-paper-ink);
   height: 14mm;
 }
 
@@ -168,13 +173,13 @@
   display: flex;
   justify-content: space-between;
   font-size: 8pt;
-  color: #444;
-  border-top: 1px solid #999;
+  color: var(--c-paper-ink-3);
+  border-top: 1px solid var(--c-paper-line);
   padding-top: 4px;
 }
 
 .fill {
-  color: #333;
+  color: var(--c-paper-ink-2);
   font-size: 9.5pt;
 }
 
@@ -217,7 +222,7 @@
   }
   .print-body,
   #sheet {
-    background: #fff;
+    background: var(--c-paper);
     padding: 0;
   }
   .sheet {

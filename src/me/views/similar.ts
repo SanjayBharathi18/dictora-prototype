@@ -100,7 +100,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
   const stop = h(
     "button",
     { class: "btn ghost", type: "button", hidden: true, onclick: () => stopSpeaking() },
-    icon("stop"),
+    icon("mute"),
     ctx.t("me.home.stop"),
   );
   const say = async (text: string, l: LangCode = lang) => {

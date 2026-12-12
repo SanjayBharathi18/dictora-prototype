@@ -146,6 +146,11 @@ export const AccessStatus = z.object({
   canConsult: z.boolean(),
   /** A guest may add a note (approved only). */
   canNote: z.boolean(),
+  /**
+   * Her visit today with the claiming doctor at their hospital, not yet confirmed (waiting or in the consult):
+   * "Start a consult" opens it again instead of a new token. Null otherwise.
+   */
+  openVisit: z.object({ visitId: z.string(), tokenNo: z.number().int() }).nullable().default(null),
 });
 export type AccessStatus = z.infer<typeof AccessStatus>;
 
@@ -247,12 +252,19 @@ export const BriefSince = SinceLastVisit.extend({
 });
 export type BriefSince = z.infer<typeof BriefSince>;
 
-/** A procedure the newest visit names (`plannedProcedures`), for the P3 and P5 panels. */
+/**
+ * A procedure the newest visit names, for the P3 and P5 panels: as a plan (`plannedProcedures`), or as done
+ * ("Status post right total knee replacement", `doneProcedures`), never both.
+ */
 export const BriefProcedure = z.object({
   id: z.string(),
   name: z.string(),
   side: z.enum(["right", "left", "both"]).nullable(),
+  /** Where the newest visit names it: the plan, or the words that say it was done. */
   source: BriefSource,
+  status: z.enum(["planned", "done"]).default("planned"),
+  /** A done procedure's plan: the newest earlier visit that planned it, when there is one. */
+  planned: BriefSource.nullable().default(null),
 });
 export type BriefProcedure = z.infer<typeof BriefProcedure>;
 

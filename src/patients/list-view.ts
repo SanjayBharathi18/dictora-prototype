@@ -50,25 +50,34 @@ export async function render(main: HTMLElement): Promise<void> {
                   h(
                     "td",
                     {},
-                    h("a", { href: `#/patient/${p.id}` }, h("strong", {}, p.name)),
-                    p.allergies.length
-                      ? h(
-                          "span",
-                          { class: "chip danger" },
-                          icon("alert"),
-                          `Allergy: ${p.allergies.join(", ")}`,
-                        )
-                      : null,
+                    // A gap between the name and its chip, and between the chip and the button (BUG-175).
+                    h(
+                      "div",
+                      { class: "row tight" },
+                      h("a", { href: `#/patient/${p.id}` }, h("strong", {}, p.name)),
+                      p.allergies.length
+                        ? h(
+                            "span",
+                            { class: "chip danger" },
+                            icon("alert"),
+                            `Allergy: ${p.allergies.join(", ")}`,
+                          )
+                        : null,
+                    ),
                   ),
-                  h("td", {}, `${p.ageYears ?? "—"} · ${sexLabel(p.sex)}`),
+                  h("td", { class: "keep" }, `${p.ageYears ?? "—"} · ${sexLabel(p.sex)}`),
                   h("td", {}, languageName(p.preferredLanguage)),
-                  h("td", {}, lastVisitDate ? fmtDate(lastVisitDate) : "—"),
+                  h("td", { class: "keep" }, lastVisitDate ? fmtDate(lastVisitDate) : "—"),
                   h("td", {}, sessions),
                   h(
                     "td",
                     {},
-                    inQueueToday ? h("span", { class: "chip waiting" }, "In queue today") : null,
-                    h("a", { class: "btn sm", href: `#/patient/${p.id}` }, "Open"),
+                    h(
+                      "div",
+                      { class: "row tight end" },
+                      inQueueToday ? h("span", { class: "chip waiting" }, "In queue today") : null,
+                      h("a", { class: "btn sm", href: `#/patient/${p.id}` }, "Open"),
+                    ),
                   ),
                 ),
               ),

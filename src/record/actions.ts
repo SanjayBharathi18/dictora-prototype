@@ -22,11 +22,14 @@ export function actionsView(
 ): HTMLElement | null {
   if (status.canConsult) {
     const error = h("p", { class: "error-text", role: "alert" });
+    const hospital = status.claimer.hospital ?? "your hospital";
+    // Her token already open today (not confirmed yet): the button opens that visit again, not a new token.
+    const open = status.openVisit;
     const start = h(
       "button",
       { class: "btn primary lg", type: "button" },
       icon("stethoscope"),
-      "Start a consult",
+      open ? `Continue the consult (token ${open.tokenNo})` : "Start a consult",
     );
     start.addEventListener("click", () => {
       start.disabled = true;
@@ -49,7 +52,9 @@ export function actionsView(
       h(
         "p",
         {},
-        `A visit for her at ${status.claimer.hospital ?? "your hospital"} with the next token, opened in your consult screen. Her consent and the read-back come first, as always.`,
+        open
+          ? `Token ${open.tokenNo} is already open for her today at ${hospital}, not yet confirmed. Continue it in your consult screen; her consent and the read-back come first, as always.`
+          : `A visit for her at ${hospital} with the next token, opened in your consult screen. Her consent and the read-back come first, as always.`,
       ),
       h("div", { class: "row" }, start),
       error,

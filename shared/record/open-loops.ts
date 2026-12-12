@@ -52,10 +52,11 @@ export function visitSource(
   };
 }
 
+/** A record item as a source line of the brief, which the doctor she shares with reads ("her upload"). */
 export function itemSource(it: RecordItem, quote: string, chunkId: string | null): BriefSource {
   return {
     sourceKey: ITEM_SOURCE[it.kind],
-    label: itemLabel(it).text,
+    label: itemLabel(it, "en-IN", "doctor").text,
     visitId: null,
     itemId: it.id,
     quote,
@@ -196,22 +197,25 @@ function sameWatch(a: string, b: string): boolean {
   return shared / Math.min(x.size, y.size) >= 0.75 || shared / new Set([...x, ...y]).size >= 0.5;
 }
 
-/** The doctor's words in a visit, note advice first: what the stop and watch rules read. */
-type Said = { text: string; source: BriefSource };
+/**
+ * The doctor's words in a visit, note advice first: what the stop and watch rules read. An advice line and the
+ * words behind it are one entry with two texts: one instruction ("Watch for calf swelling…" is "If your calf
+ * swells…"), so it is one watch-for, not two.
+ */
+type Said = { texts: string[]; source: BriefSource };
 
 function doctorSaid(v: RecordVisit): Said[] {
   const out: Said[] = [];
   for (const a of v.note.plan.advice) {
     const source = visitSource(v, a.sourceText, visitChunkId(v.id, `adv:${a.id}`));
-    out.push({ text: a.text, source });
-    if (a.sourceText.trim() && a.sourceText.trim() !== a.text.trim())
-      out.push({ text: a.sourceText, source });
+    const spoken = a.sourceText.trim() && a.sourceText.trim() !== a.text.trim();
+    out.push({ texts: spoken ? [a.text, a.sourceText] : [a.text], source });
   }
   v.transcript.forEach((l, i) => {
     if (l.speaker !== "doctor") return;
     const text = l.english?.trim() || l.text;
     for (const s of sentences(text))
-      out.push({ text: s, source: visitSource(v, s, visitChunkId(v.id, `t:${i + 1}`), "transcript") });
+      out.push({ texts: [s], source: visitSource(v, s, visitChunkId(v.id, `t:${i + 1}`), "transcript") });
   });
   return out;
 }
@@ -262,11 +266,19 @@ function stoppedAndWatch(record: RecordView, live: ReadonlyMap<string, readonly 
   const known = recordDrugNames(record);
   const stops: OpenLoop[] = [];
   const watches: OpenLoop[] = [];
+  // Each watch-for's words (an advice line and the words behind it, or a sentence): a new one in any of them is it.
+  const watchTexts = new Map<OpenLoop, string[]>();
+  const sameAs = (texts: string[]) =>
+    watches.find((x) => (watchTexts.get(x) ?? [x.text]).some((a) => texts.some((b) => sameWatch(a, b))));
+  const addWatch = (w: OpenLoop, texts: string[]) => {
+    watches.push(w);
+    watchTexts.set(w, texts);
+  };
   // Newest visit first: a later word on the same drug or the same sign wins.
   for (const v of record.visits) {
     const said = doctorSaid(v);
     for (const s of said) {
-      for (const st of stopsIn(s.text, known)) {
+      for (const st of s.texts.flatMap((text) => stopsIn(text, known))) {
         if (stops.some((x) => x.drug?.toLowerCase() === st.drug.toLowerCase())) continue;
         stops.push(
           loop(
@@ -283,11 +295,13 @@ function stoppedAndWatch(record: RecordView, live: ReadonlyMap<string, readonly 
           ),
         );
       }
-      if (isWatchFor(s.text) && !watches.some((x) => sameWatch(x.text, s.text)))
-        watches.push(
-          loop(`loop:watch:${v.id}:${watches.length + 1}`, "watch", s.text.trim(), s.source, "rules", {
+      const w = s.texts.find(isWatchFor);
+      if (w && !sameAs(s.texts))
+        addWatch(
+          loop(`loop:watch:${v.id}:${watches.length + 1}`, "watch", w.trim(), s.source, "rules", {
             detail: saidDetail(v),
           }),
+          s.texts,
         );
     }
     for (const item of live.get(v.id) ?? []) {
@@ -308,12 +322,12 @@ function stoppedAndWatch(record: RecordView, live: ReadonlyMap<string, readonly 
           ),
         );
       } else if (item.kind === "watch") {
-        const same = watches.find((x) => sameWatch(x.text, item.text) || sameWatch(x.text, item.sourceText));
+        const same = sameAs([item.text, item.sourceText]);
         if (same) {
           if (same.visitId === v.id) same.mode = "live";
           continue;
         }
-        watches.push(
+        addWatch(
           loop(
             `loop:watch:${v.id}:${watches.length + 1}`,
             "watch",
@@ -322,6 +336,7 @@ function stoppedAndWatch(record: RecordView, live: ReadonlyMap<string, readonly 
             "live",
             { detail: saidDetail(v) },
           ),
+          [item.text, item.sourceText],
         );
       }
     }
@@ -437,9 +452,10 @@ function followUps(record: RecordView, today: string): OpenLoop[] {
         ? addDays(v.date, Math.ceil(f.afterValue * PER_UNIT[f.afterUnit]))
         : null;
     if (due && due < addDays(today, -STALE_FOLLOW_UP_DAYS)) continue;
+    // "2 weeks after 5 Dec 2026": from the visit, as the due date is ("in 2 weeks" reads as from today).
     const when = [
       f.afterValue != null && f.afterUnit
-        ? `in ${f.afterValue} ${f.afterValue === 1 ? f.afterUnit.replace(/s$/, "") : f.afterUnit}`
+        ? `${f.afterValue} ${f.afterValue === 1 ? f.afterUnit.replace(/s$/, "") : f.afterUnit} after ${labelDate(v.date)}`
         : "",
       f.condition ?? "",
     ]

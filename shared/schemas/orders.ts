@@ -3,7 +3,8 @@ import type { RxItem } from "./note.ts";
 
 /**
  * CH-18: a patient sends a confirmed prescription to a pharmacy; the pharmacy fills it.
- * The pharmacy sees what filling needs (first name, age, allergies, the medicines) and never the diagnosis.
+ * The pharmacy sees what filling needs (first name, age, allergies, the medicines, who prescribed them and when)
+ * and never the diagnosis.
  */
 export const OrderStatus = z.enum(["new", "accepted", "ready", "collected", "declined"]);
 export type OrderStatus = z.infer<typeof OrderStatus>;
@@ -51,6 +52,9 @@ type OrderBase = {
 /** What the pharmacy counter sees. */
 export type PharmacyOrder = OrderBase & {
   patient: { firstName: string; ageYears: number | null; sex: "M" | "F" | "O" | null; allergies: string[] };
+  /** Who prescribed the medicines, and when (the confirm time, else the visit's day): a counter checks both. */
+  doctorName: string | null;
+  prescribedAt: string | null;
   rx: RxItem[];
 };
 

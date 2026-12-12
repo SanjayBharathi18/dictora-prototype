@@ -16,6 +16,31 @@ import { dx, lines, note, said, type DemoLine } from "./notes.ts";
 /** The env clinic and doctor (`server/platform/hospitals.ts`): City District Hospital, Dr Ananya Rao. */
 export const GP = { hospitalId: "h-default", doctorId: "d-default" } as const;
 
+/**
+ * Where each demo hospital's Arogya Mitra desk is, in every language (demo data). Her cover answers say it in
+ * hers; the desk's draft request uses the English (CH-13).
+ */
+export const DEMO_DESKS: Record<"banyan" | "cityDistrict", Record<LangCode, string>> = {
+  banyan: {
+    "en-IN": "Arogya Mitra desk, ground floor",
+    "hi-IN": "आरोग्य मित्र डेस्क, ग्राउंड फ़्लोर",
+    "kn-IN": "ಆರೋಗ್ಯ ಮಿತ್ರ ಡೆಸ್ಕ್, ನೆಲ ಮಹಡಿ",
+    "ta-IN": "ஆரோக்ய மித்ரா உதவி மையம், தரைத் தளம்",
+    "te-IN": "ఆరోగ్య మిత్ర డెస్క్, గ్రౌండ్ ఫ్లోర్",
+    "bn-IN": "আরোগ্য মিত্র ডেস্ক, একতলা",
+    "mr-IN": "आरोग्य मित्र डेस्क, तळमजला",
+  },
+  cityDistrict: {
+    "en-IN": "Arogya Mitra desk, OPD block",
+    "hi-IN": "आरोग्य मित्र डेस्क, ओपीडी ब्लॉक",
+    "kn-IN": "ಆರೋಗ್ಯ ಮಿತ್ರ ಡೆಸ್ಕ್, ಹೊರರೋಗಿ ವಿಭಾಗ (OPD)",
+    "ta-IN": "ஆரோக்ய மித்ரா உதவி மையம், புறநோயாளர் பிரிவு (OPD)",
+    "te-IN": "ఆరోగ్య మిత్ర డెస్క్, అవుట్‌పేషెంట్ విభాగం (OPD)",
+    "bn-IN": "আরোগ্য মিত্র ডেস্ক, বহির্বিভাগ (OPD)",
+    "mr-IN": "आरोग्य मित्र डेस्क, बाह्यरुग्ण विभाग (OPD)",
+  },
+};
+
 export const BANYAN_TREE = {
   id: "h-banyan",
   name: "Banyan Tree Orthopaedic Hospital",
@@ -29,7 +54,12 @@ export const BANYAN_TREE = {
   lng: 77.5838,
   department: "Orthopaedics OPD",
   /** CH-13 reads it. */
-  pmjay: { empanelled: ["orthopaedics"], pilotNoReferral: false, desk: "Arogya Mitra desk, ground floor" },
+  pmjay: {
+    empanelled: ["orthopaedics"],
+    pilotNoReferral: false,
+    desk: DEMO_DESKS.banyan["en-IN"],
+    deskText: DEMO_DESKS.banyan,
+  },
 } as const;
 
 /** Where City District Hospital (`h-default`) is, for the features that place hospitals. */

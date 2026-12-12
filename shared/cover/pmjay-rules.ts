@@ -290,7 +290,8 @@ export function coverAnswers(input: CoverInput): CoverResult {
           : age >= 70
             ? [line("p3.elig.age70", { age }, "record", ["nat-70plus-all"])]
             : [line("p3.elig.under70", { age, helpline: DESK.helpline }, "record", ["nat-helpline"])]),
-        line("p3.elig.topup", { amount: `₹${NUMBERS.topUpLakh} lakh` }, "fact", ["nat-70plus-topup"]),
+        // The phrase writes "lakh" in her language (BUG-184).
+        line("p3.elig.topup", { lakh: NUMBERS.topUpLakh }, "fact", ["nat-70plus-topup"]),
         line("p3.elig.karnataka", { date: dateText(DATES.karnatakaNotification, lang) }, "fact", [
           "ka-70plus-notification",
         ]),
@@ -535,8 +536,11 @@ export function coverAnswers(input: CoverInput): CoverResult {
   const counted = checklist.filter((c) => c.status !== "not_needed");
   const foundCount = counted.filter((c) => c.status === "have").length;
   const a4: CoverLine[] = [line("p3.a4.mitra", {}, "fact", ["nat-arogya-mitra"])];
-  if (hospital?.pmjay.desk)
-    a4.push(line("p3.a4.where", { hospital: hospital.name, desk: hospital.pmjay.desk }, hospitalKind));
+  if (hospital?.pmjay.desk) {
+    // Where the desk is, in her language when the hospital gives it (BUG-184); the desk's draft keeps `desk`.
+    const desk = hospital.pmjay.deskText?.[lang] ?? hospital.pmjay.desk;
+    a4.push(line("p3.a4.where", { hospital: hospital.name, desk }, hospitalKind));
+  }
   a4.push(
     line("p3.a4.intro", {}, "advice"),
     line("p3.a4.found", { found: foundCount, total: counted.length }, "record"),

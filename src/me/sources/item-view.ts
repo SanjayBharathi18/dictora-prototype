@@ -30,7 +30,10 @@ export function sttBadge(stt: string, ctx: ViewCtx, tt: TT): string {
   return tt("record.typed");
 }
 
-/** The state of an item in her words: read, not read (and why), demo, a recording's summary. */
+/**
+ * The state of an item in her words: read, not read (and why), demo, a recording's summary. A demo item's state
+ * ("Demo file, already read") is its one demo chip (BUG-186).
+ */
 function stateText(v: ItemSummary | ItemView, tt: TT): { text: string; tone: string } | null {
   if (v.demo) return { text: tt("item.demo"), tone: "info" };
   if (v.kind === "recording") {
@@ -80,7 +83,6 @@ export function itemRow(ctx: ViewCtx, v: ItemSummary, view: string): HTMLElement
       { class: "chips" },
       sourceChip(v.label),
       state ? h("span", { class: `chip ${state.tone}` }, state.text) : null,
-      v.demo ? h("span", { class: "chip" }, ctx.t("me.record.demo")) : null,
       v.hidden ? h("span", { class: "chip warn" }, ctx.t("me.record.hidden")) : null,
     ),
     h(
@@ -254,7 +256,6 @@ export async function renderItem(ctx: ViewCtx, itemId: string, back: string): Pr
       { class: "chips" },
       sourceChip(v.label),
       state ? h("span", { class: `chip ${state.tone}` }, state.text) : null,
-      v.demo ? h("span", { class: "chip" }, ctx.t("me.record.demo")) : null,
       v.hidden ? h("span", { class: "chip warn" }, ctx.t("me.record.hidden")) : null,
       ...(rec
         ? rec.stt.map((s) => h("span", { class: "chip info" }, icon("mic"), sttBadge(s, ctx, tt)))

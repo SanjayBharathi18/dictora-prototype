@@ -13,15 +13,15 @@ const dose = {
 test("doseLine: fixed phrases and instruction words, the medicine as written", () => {
   assert.equal(
     doseLine(dose, "en-IN"),
-    "The night dose at 8 o'clock: Metformin 500, 1 tablet, after food. Did you take it?",
+    "The night dose at 8 o'clock: Metformin 500 — 1 tablet, after food. Did you take it?",
   );
   assert.equal(
     doseLine(dose, "ta-IN"),
-    "இரவு 8 மணி மருந்து: Metformin 500, 1 மாத்திரை, சாப்பிட்ட பிறகு. மருந்து சாப்பிட்டீர்களா?",
+    "இரவு 8 மணி மருந்து: Metformin 500 — 1 மாத்திரை, சாப்பிட்ட பிறகு. மருந்து சாப்பிட்டீர்களா?",
   );
   assert.equal(
     doseLine(dose, "hi-IN"),
-    "रात 8 बजे की दवा: Metformin 500, 1 गोली, खाने के बाद। क्या आपने दवा ले ली?",
+    "रात 8 बजे की दवा: Metformin 500 — 1 गोली, खाने के बाद। क्या आपने दवा ले ली?",
   );
 });
 
@@ -31,7 +31,8 @@ test("doseWhat: morning and afternoon, and rows with less detail", () => {
       { ...dose, dueAt: "2026-12-10T08:00:00+05:30", medicine: "Amlodipine", strength: "5 mg", timing: null },
       "ta-IN",
     ),
-    "காலை 8 மணி மருந்து: Amlodipine 5, 1 மாத்திரை.",
+    "காலை 8 மணி மருந்து: Amlodipine 5 — 1 மாத்திரை.",
+    "BUG-148: a dash after the strength, as on the visit page; not “5, 1”, which reads as two numbers",
   );
   assert.equal(
     doseWhat(

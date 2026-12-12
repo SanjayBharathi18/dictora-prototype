@@ -1,7 +1,13 @@
 import { AI_TIMEOUT_MS } from "../../lib/api.ts";
 import { h, icon, replace } from "../../lib/dom.ts";
 import { LABEL_CHIP, sourceChip } from "../../lib/label-chip.ts";
-import { adviceText, rxInstructionLine, unitWord, WORDS } from "../../../shared/i18n/instructions.ts";
+import {
+  adviceText,
+  followUpText,
+  rxInstructionLine,
+  unitWord,
+  WORDS,
+} from "../../../shared/i18n/instructions.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
 import type { PatientVisit } from "../../../shared/schemas/platform.ts";
 import type { ViewCtx } from "../ctx.ts";
@@ -37,13 +43,17 @@ export async function render(ctx: ViewCtx): Promise<void> {
         )
       : null;
 
+  // The next visit in her language; the doctor's condition is quoted as the doctor's words, not left bare (BUG-144).
   const fu = v.plan.followUp;
-  const next = [
+  const next = (
     fu?.afterValue != null && fu.afterUnit
-      ? w.comeBack(fu.afterValue, unitWord(lang, fu.afterUnit, fu.afterValue))
-      : null,
-    fu?.condition ?? null,
-  ].filter((x): x is string => Boolean(x));
+      ? [
+          w.comeBack(fu.afterValue, unitWord(lang, fu.afterUnit, fu.afterValue)),
+          fu.condition ? w.asSaid(fu.condition) : null,
+        ]
+      : [followUpText(fu, lang)]
+  ).filter((x): x is string => Boolean(x));
+  const ref = v.plan.referral;
 
   const text = h("p", { class: "patient-instructions", lang: tag }, t("me.loading"));
   const mode = h("p", { class: "small muted" });
@@ -113,7 +123,11 @@ export async function render(ctx: ViewCtx): Promise<void> {
     part(
       t("me.visit.referral"),
       "right",
-      v.plan.referral ? [[v.plan.referral.to, v.plan.referral.reason].filter(Boolean).join(" · ")] : [],
+      ref
+        ? [w.referral(ref.to), ref.reason ? w.asSaid(ref.reason) : null].filter((x): x is string =>
+            Boolean(x),
+          )
+        : [],
     ),
     h(
       "section",

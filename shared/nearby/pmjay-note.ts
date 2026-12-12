@@ -1,4 +1,4 @@
-import { findProcedures, plannedProcedures, type ProcedureId } from "../record/procedures.ts";
+import { doneProcedures, findProcedures, plannedProcedures, type ProcedureId } from "../record/procedures.ts";
 import type { ConsultationNote } from "../schemas/note.ts";
 import { daysBetween } from "../time/days.ts";
 
@@ -14,10 +14,16 @@ export const PMJAY_SOURCE_URL = "https://www.pib.gov.in/PressNoteDetails.aspx?No
 
 /**
  * The procedure behind the note: the first one the visit's note names (its diagnosis, advice, referral or findings
- * notes, or the chief complaint), when the visit was 0 to 14 days before `today`. Else null.
+ * notes, or the chief complaint), done ("Status post right TKR") before planned, when the visit was 0 to 14 days
+ * before `today`. Else null.
  */
 export function pmjayProcedure(note: ConsultationNote, visitDate: string, today: string): ProcedureId | null {
   const age = daysBetween(visitDate, today);
   if (age === null || age < 0 || age >= PMJAY_DAYS_AFTER) return null;
-  return plannedProcedures(note)[0]?.id ?? findProcedures(note.chiefComplaint ?? "")[0] ?? null;
+  return (
+    doneProcedures(note)[0]?.id ??
+    plannedProcedures(note)[0]?.id ??
+    findProcedures(note.chiefComplaint ?? "")[0] ??
+    null
+  );
 }

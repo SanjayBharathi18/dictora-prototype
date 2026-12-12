@@ -133,7 +133,8 @@ export async function render(ctx: ViewCtx): Promise<void> {
   // ── the ask box ──
   const box = h("textarea", {
     id: "talk-question",
-    rows: 2,
+    class: "me-question-box",
+    rows: 3,
     placeholder: tp("talk.placeholder"),
     autocomplete: "off",
     lang: lang.slice(0, 2),

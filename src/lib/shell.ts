@@ -4,7 +4,7 @@ import "../styles/base.css";
 import "../styles/components.css";
 import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
 import type { DoctorListItem } from "../../shared/schemas/platform.ts";
-import { LANGUAGES } from "../../shared/i18n/languages.ts";
+import { LANGUAGES, languageLabel } from "../../shared/i18n/languages.ts";
 import { api, ApiErr } from "./api.ts";
 import { toast } from "./toast.ts";
 import { h, icon, replace } from "./dom.ts";
@@ -119,7 +119,7 @@ function languagePicker(cfg: AppConfig): HTMLElement {
       onchange: (e: Event) => setPatientLang((e.target as HTMLSelectElement).value as LangCode),
     },
     LANGUAGES.map((l) =>
-      h("option", { value: l.code, selected: l.code === current ? true : null }, `${l.name} · ${l.native}`),
+      h("option", { value: l.code, selected: l.code === current ? true : null }, languageLabel(l.code)),
     ),
   );
   return h(

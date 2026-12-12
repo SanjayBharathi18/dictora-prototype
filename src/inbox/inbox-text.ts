@@ -72,10 +72,14 @@ export function previewNote(p: ReplyPreview): string {
   }
 }
 
-/** The record lines sent with her question, each with its source label (C19). */
+/** The record lines sent with her question, each with its source label (C19), worded for the doctor ("her upload"). */
 export function quoteLines(i: InboxItem): { label: string; quote: string }[] {
   return i.quotes.map((q) => ({
-    label: sourceLabel(q.sourceKey, { doctor: q.doctor, hospital: q.hospital, date: q.date }, "en-IN").text,
+    label: sourceLabel(
+      q.sourceKey,
+      { doctor: q.doctor, hospital: q.hospital, date: q.date, reader: "doctor" },
+      "en-IN",
+    ).text,
     quote: q.quote,
   }));
 }

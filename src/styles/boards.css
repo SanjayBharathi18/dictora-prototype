@@ -95,16 +95,52 @@
   }
 }
 
-/* Patient app (/me/, CH-09): the patient page's look, with room for long words and big taps. */
+/* Patient app (/me/, CH-09): the patient page's look, with room for long words and big taps. A label on two or
+   three lines keeps clear of the button's edges (BUG-142). */
 .me-app .btn {
   white-space: normal;
   text-align: center;
+  padding-block: var(--s-2);
+}
+
+/* BUG-142: in a row, a button keeps the width of its words and the row wraps; it never squeezes its words to fit
+   beside another button. It is still never wider than the row. */
+.me-app .row > .btn {
+  flex-shrink: 0;
+}
+
+/* BUG-140: on a 390 px phone a long Tamil word, option or button row made the page wider than the screen.
+   Columns may shrink below their content, a select or button is never wider than its box, and a word too long
+   for its box breaks inside it (break-word, not anywhere: content sizes stay as they were on a laptop). */
+.me-app,
+.me-app .stack,
+.me-app label.field,
+.me-app .me-dose {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.me-app {
+  overflow-wrap: break-word;
+}
+
+.me-app select.text,
+.me-app .btn {
+  max-width: 100%;
+}
+
+.me-app .btn .num {
+  white-space: nowrap;
 }
 
 .me-app .error-text {
   color: var(--c-danger);
   font-weight: 600;
   min-height: 1.5em;
+}
+
+/* BUG-142: an error line with nothing to say left a blank band under the card. */
+.me-app .error-text:empty {
+  min-height: 0;
 }
 
 .me-head .brand .mark {
@@ -135,15 +171,17 @@
   letter-spacing: 0.2em;
 }
 
-.me-profile {
+.me-app .me-profile {
   justify-content: flex-start;
   text-align: start;
   padding: var(--s-3) var(--s-4);
 }
 
+/* BUG-142: a tile is wide enough for the longest word of a label in any of the seven languages: two on the
+   laptop, one per row on a phone. */
 .me-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
   gap: var(--s-3);
 }
 
@@ -151,6 +189,11 @@
   min-height: 88px;
   flex-direction: column;
   padding: var(--s-3);
+}
+
+/* BUG-147: an excerpt of a report keeps its lines ("…grade IV)" / "Moderate osteoarthritis…"). */
+.me-summary {
+  white-space: pre-line;
 }
 
 .me-dose {
@@ -188,6 +231,25 @@
   font-size: var(--t-lg);
 }
 
+/* BUG-145: her question box looks like the app's other boxes, and three lines show the whole hint. */
+.me-question-box {
+  width: 100%;
+  resize: vertical;
+  padding: var(--s-3);
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+  line-height: 1.5;
+}
+
+.me-question-box:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  box-shadow: var(--shadow-focus);
+}
+
 .me-ask .me-question {
   font-size: var(--t-xl);
   line-height: 1.6;
@@ -209,6 +271,57 @@
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: var(--s-3);
+}
+
+/* BUG-140: at the patient page's width or less, boxes shrink to the screen, and the answer buttons share the
+   width instead of their words setting it: "Taken" gets its own row, full width; "Not yet" and the mic share the
+   next. A word too long for its box may break anywhere, as a last resort only (BUG-142): buttons have less side
+   padding and tiles take a row each, so that words fit. */
+@media (max-width: 640px) {
+  .me-app {
+    overflow-wrap: anywhere;
+  }
+
+  .me-app .btn {
+    padding-inline: var(--s-3);
+  }
+
+  .me-tiles .btn {
+    flex-direction: row;
+    justify-content: flex-start;
+    text-align: start;
+    min-height: 64px;
+  }
+
+  /* Her instructions keep large type (24 px with large text on) but not a second frame's padding inside the card,
+     which left one word a line. */
+  .me-app .patient-instructions {
+    padding: var(--s-3);
+    font-size: var(--t-lg);
+  }
+
+  /* Yes and no share the width: the icon goes above the word, so that "ஆமாம்" fits. */
+  .me-yesno .btn {
+    flex-direction: column;
+    gap: var(--s-1);
+  }
+
+  /* A call button puts the number on a line of its own rather than breaking a word. */
+  .me-app a.btn[href^="tel:"] {
+    flex-wrap: wrap;
+  }
+
+  .me-answer {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .me-answer > :first-child {
+    grid-column: 1 / -1;
+  }
+
+  .me-yesno {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .me-yesno .btn[aria-pressed="true"] {

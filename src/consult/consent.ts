@@ -73,8 +73,13 @@ export function createConsent(deps: {
       micFailed = true;
       voice.showMicProblem(err);
     };
+    const listening = (sub: string) => {
+      dock.setState("listening", "Listening for the patient's answer…", sub);
+      // On a tablet the dock sits below the consent card (BUG-165): bring it into view, so "Listening…" shows.
+      dock.el.scrollIntoView({ block: "nearest" });
+    };
     if (cfg.sttProvider === "cloud") {
-      dock.setState("listening", "Listening for the patient's answer…", "Yes / no in their language");
+      listening("Yes / no in their language");
       earcon.start();
       const t = await listenOnceCloud(lang, 7000, {
         onLevel: (v) => dock.setLevel(v),
@@ -90,7 +95,7 @@ export function createConsent(deps: {
         heardEnglish = t.english;
       }
     } else if (speechRecognitionAvailable()) {
-      dock.setState("listening", "Listening for the patient's answer…", "Haan / yes · Nahi / no");
+      listening("Haan / yes · Nahi / no");
       earcon.start();
       heard = await listenOnce(lang, 6000, (t) => dock.setSub(`“${t}”`), signal, onMicError);
       earcon.stop();

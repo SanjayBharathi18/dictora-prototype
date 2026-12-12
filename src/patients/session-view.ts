@@ -1,10 +1,11 @@
 import { api } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
-import { fmtDate, fmtTime } from "../lib/format.ts";
+import { fmtDate, fmtTime, joinItems } from "../lib/format.ts";
 import { durationLabel, formAbbrev, rxDisplayName, timingLabel } from "../../shared/clinical/readback.ts";
 import type { Patient, Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote, RxItem } from "../../shared/schemas/note.ts";
 import { OrderStatusLabel, type PatientOrder } from "../../shared/schemas/orders.ts";
+import { sessionTitle } from "./session-title.ts";
 import { crumbs, infoList, linkBtn, pageHead, tabs } from "./ui.ts";
 
 type VisitReply = { visit: Visit; patient: Patient; note: ConsultationNote; locked: boolean };
@@ -42,8 +43,8 @@ function summaryPanel(n: ConsultationNote): HTMLElement {
     { class: "card stack" },
     infoList([
       ["Complaint", n.chiefComplaint],
-      ["Diagnosis", n.diagnosis.map((x) => x.text).join("; ")],
-      ["Advice", n.plan.advice.map((x) => x.text).join("; ")],
+      ["Diagnosis", joinItems(n.diagnosis.map((x) => x.text))],
+      ["Advice", joinItems(n.plan.advice.map((x) => x.text))],
       ["Follow-up", followUpText(n)],
       ["Medicines", n.plan.rx.length ? n.plan.rx.map((x) => rxDisplayName(x)).join(", ") : null],
     ]),
@@ -68,7 +69,7 @@ function recordPanel(n: ConsultationNote): HTMLElement {
         "Tests",
         n.plan.investigations.map((i) => `${i.name}${i.urgency === "urgent" ? " (urgent)" : ""}`).join("; "),
       ],
-      ["Advice", n.plan.advice.map((x) => x.text).join("; ")],
+      ["Advice", joinItems(n.plan.advice.map((x) => x.text))],
       ["Follow-up", followUpText(n)],
       [
         "Referral",
@@ -164,7 +165,7 @@ export async function render(main: HTMLElement, id: string, tab: string): Promis
       { class: "stack" },
       crumbs(["Patients", "#/"], [v.patient.name, `#/patient/${v.patient.id}`], fmtDate(v.visit.visitDate)),
       pageHead(
-        v.note.chiefComplaint ?? "Session",
+        sessionTitle(v.note.chiefComplaint, v.visit.status),
         `${v.patient.name} · ${fmtDate(v.visit.visitDate)} · Token ${v.visit.tokenNo}`,
         linkBtn(
           `/consult/?visit=${v.visit.id}`,

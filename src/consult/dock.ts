@@ -11,7 +11,8 @@ import type { State } from "./store.ts";
  */
 export function createDock(opts: { onToggle: () => void; lang: () => LangCode }) {
   const dock = createMicDock({ onToggle: opts.onToggle });
-  $("#dock-area").append(
+  const area = $("#dock-area");
+  area.append(
     dock.el,
     h(
       "div",
@@ -71,8 +72,12 @@ export function createDock(opts: { onToggle: () => void; lang: () => LangCode })
           return "";
       }
     },
-    /** Hidden on the Send step; elsewhere it says which language the mic listens in. */
+    /**
+     * Hidden on the Send step; elsewhere it says which language the mic listens in. The step is on the dock's
+     * box too: on a tablet the consent step keeps the dock below the card instead of over it (BUG-165).
+     */
     render(s: State): void {
+      area.dataset["stage"] = s.stage;
       dock.el.hidden = s.stage === "done";
       dock.setLangLabel(
         s.stage === "talk" || s.stage === "consent"

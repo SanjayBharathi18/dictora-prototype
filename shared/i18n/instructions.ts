@@ -1,5 +1,5 @@
 import type { LangCode } from "../schemas/api.ts";
-import type { ConsultationNote, DurationUnit, RxItem } from "../schemas/note.ts";
+import type { ConsultationNote, DurationUnit, FollowUp, RxItem } from "../schemas/note.ts";
 import { rxDisplayName } from "../clinical/readback.ts";
 
 type Words = {
@@ -29,6 +29,14 @@ type Words = {
   times: (n: number) => string;
   /** The unit for a count of one where it is not the plural: "1 மாதம்", not "1 மாதங்கள்" (BUG-123). */
   one?: Record<DurationUnit, string>;
+  /** The doctor's own words, quoted, where there is no translation of them (BUG-143). English: as written. */
+  asSaid: (text: string) => string;
+  /** A next visit given only as the doctor's condition, quoted: "Come back after the orthopaedic opinion." */
+  comeBackWhen: (condition: string) => string;
+  /** The tests the doctor ordered, by name (BUG-144). */
+  tests: (names: string) => string;
+  /** Where the doctor referred her (BUG-144). */
+  referral: (to: string) => string;
 };
 
 /** English unit words are plural: "for 1 day", not "for 1 days" (BUG-116). */
@@ -59,6 +67,10 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "तकलीफ़ बढ़े तो पहले आएँ।",
     closing: (d) => `— ${d}। कोई शक हो तो फार्मासिस्ट या डॉक्टर से पूछें।`,
     times: (n) => `दिन में ${n} बार`,
+    asSaid: (t) => `डॉक्टर ने कहा: “${t}”`,
+    comeBackWhen: (c) => `फिर से दिखाने आएँ — डॉक्टर ने कहा: “${c}”।`,
+    tests: (n) => `करवाने वाली जाँचें: ${n}।`,
+    referral: (to) => `डॉक्टर ने आपको यहाँ भेजा है: ${to}।`,
   },
   "kn-IN": {
     hello: (n) => `ನಮಸ್ಕಾರ ${n}.`,
@@ -84,6 +96,10 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "ತೊಂದರೆ ಹೆಚ್ಚಾದರೆ ಮೊದಲೇ ಬನ್ನಿ.",
     closing: (d) => `— ${d}. ಸಂದೇಹವಿದ್ದರೆ ಫಾರ್ಮಸಿಸ್ಟ್ ಅಥವಾ ವೈದ್ಯರನ್ನು ಕೇಳಿ.`,
     times: (n) => `ದಿನಕ್ಕೆ ${n} ಬಾರಿ`,
+    asSaid: (t) => `ವೈದ್ಯರು ಹೇಳಿದ್ದು: “${t}”`,
+    comeBackWhen: (c) => `ಮತ್ತೆ ತೋರಿಸಲು ಬನ್ನಿ — ವೈದ್ಯರು ಹೇಳಿದ್ದು: “${c}”.`,
+    tests: (n) => `ಮಾಡಿಸಬೇಕಾದ ಪರೀಕ್ಷೆಗಳು: ${n}.`,
+    referral: (to) => `ವೈದ್ಯರು ನಿಮ್ಮನ್ನು ಇಲ್ಲಿಗೆ ಕಳುಹಿಸಿದ್ದಾರೆ: ${to}.`,
   },
   "ta-IN": {
     hello: (n) => `வணக்கம் ${n}.`,
@@ -110,6 +126,10 @@ export const WORDS: Record<LangCode, Words> = {
     closing: (d) => `— ${d}. சந்தேகம் இருந்தால் மருந்தாளர் அல்லது மருத்துவரிடம் கேளுங்கள்.`,
     times: (n) => `ஒரு நாளைக்கு ${n} முறை`,
     one: { days: "நாள்", weeks: "வாரம்", months: "மாதம்" },
+    asSaid: (t) => `மருத்துவர் சொன்னது: “${t}”`,
+    comeBackWhen: (c) => `மீண்டும் காட்ட வாருங்கள் — மருத்துவர் சொன்னது: “${c}”.`,
+    tests: (n) => `செய்ய வேண்டிய பரிசோதனைகள்: ${n}.`,
+    referral: (to) => `மருத்துவர் உங்களை இங்கே அனுப்பியுள்ளார்: ${to}.`,
   },
   "te-IN": {
     hello: (n) => `నమస్కారం ${n}.`,
@@ -136,6 +156,10 @@ export const WORDS: Record<LangCode, Words> = {
     closing: (d) => `— ${d}. సందేహం ఉంటే ఫార్మసిస్ట్ లేదా డాక్టర్‌ని అడగండి.`,
     times: (n) => `రోజుకు ${n} సార్లు`,
     one: { days: "రోజు", weeks: "వారం", months: "నెల" },
+    asSaid: (t) => `డాక్టర్ చెప్పింది: “${t}”`,
+    comeBackWhen: (c) => `మళ్ళీ చూపించుకోవడానికి రండి — డాక్టర్ చెప్పింది: “${c}”.`,
+    tests: (n) => `చేయించుకోవలసిన పరీక్షలు: ${n}.`,
+    referral: (to) => `డాక్టర్ మిమ్మల్ని ఇక్కడికి పంపారు: ${to}.`,
   },
   "bn-IN": {
     hello: (n) => `নমস্কার ${n}।`,
@@ -161,6 +185,10 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "কষ্ট বাড়লে আগেই আসুন।",
     closing: (d) => `— ${d}। কোনো সন্দেহ থাকলে ফার্মাসিস্ট বা ডাক্তারকে জিজ্ঞাসা করুন।`,
     times: (n) => `দিনে ${n} বার`,
+    asSaid: (t) => `ডাক্তার বলেছেন: “${t}”`,
+    comeBackWhen: (c) => `আবার দেখাতে আসুন — ডাক্তার বলেছেন: “${c}”।`,
+    tests: (n) => `যে পরীক্ষাগুলো করাতে হবে: ${n}।`,
+    referral: (to) => `ডাক্তার আপনাকে এখানে পাঠিয়েছেন: ${to}।`,
   },
   "mr-IN": {
     hello: (n) => `नमस्कार ${n}.`,
@@ -187,6 +215,10 @@ export const WORDS: Record<LangCode, Words> = {
     closing: (d) => `— ${d}. काही शंका असल्यास फार्मासिस्ट किंवा डॉक्टरांना विचारा.`,
     times: (n) => `दिवसातून ${n} वेळा`,
     one: { days: "दिवस", weeks: "आठवडा", months: "महिना" },
+    asSaid: (t) => `डॉक्टरांनी सांगितले: “${t}”`,
+    comeBackWhen: (c) => `पुन्हा दाखवायला या — डॉक्टरांनी सांगितले: “${c}”.`,
+    tests: (n) => `करून घ्यायच्या तपासण्या: ${n}.`,
+    referral: (to) => `डॉक्टरांनी तुम्हाला येथे पाठवले आहे: ${to}.`,
   },
   "en-IN": {
     hello: (n) => `Hello ${n}.`,
@@ -212,10 +244,43 @@ export const WORDS: Record<LangCode, Words> = {
     earlierIf: "Come earlier if you feel worse.",
     closing: (d) => `— ${d}. If you have any doubt, ask the pharmacist or the doctor.`,
     times: (n) => `${n} times a day`,
+    asSaid: (t) => t,
+    comeBackWhen: (c) => `Come back ${c}.`,
+    tests: (n) => `Tests to get done: ${n}.`,
+    referral: (to) => `The doctor has referred you to: ${to}.`,
   },
 };
 
-const ADVICE: { match: RegExp; text: Record<LangCode, string> }[] = [
+type Phrase = { match: RegExp; text: Record<LangCode, string> };
+
+/** Common advice, in each language. The first that matches says the whole line; most specific first. */
+const ADVICE: Phrase[] = [
+  // The knee journey's discharge (BUG-143): every part must be there, so that nothing is added or lost.
+  {
+    match:
+      /^(?=.*\bphysio(?:therapy)?\b)(?=.*\bwalk(?:ing)?\b)(?=.*\bwalker\b)(?=.*\b(?:every ?day|daily)\b)/i,
+    text: {
+      "hi-IN": "रोज़ फ़िज़ियोथेरेपी करें और वॉकर के सहारे चलें।",
+      "kn-IN": "ಪ್ರತಿದಿನ ಫಿಸಿಯೋಥೆರಪಿ ಮಾಡಿ ಮತ್ತು ವಾಕರ್ ಸಹಾಯದಿಂದ ನಡೆಯಿರಿ.",
+      "ta-IN": "தினமும் பிசியோதெரபி செய்யுங்கள், வாக்கர் உதவியுடன் நடங்கள்.",
+      "te-IN": "ప్రతిరోజూ ఫిజియోథెరపీ చేయండి, వాకర్ సహాయంతో నడవండి.",
+      "bn-IN": "প্রতিদিন ফিজিওথেরাপি করুন আর ওয়াকারের সাহায্যে হাঁটুন।",
+      "mr-IN": "रोज फिजिओथेरपी करा आणि वॉकरच्या आधाराने चाला.",
+      "en-IN": "Do physiotherapy and walk with the walker every day.",
+    },
+  },
+  {
+    match: /^(?=.*\bcalf\b)(?=.*\bswell)(?=.*\bbreathless)(?=.*\b(?:at once|immediately|right away)\b)/i,
+    text: {
+      "hi-IN": "पिंडली में सूजन हो या साँस फूले, तो तुरंत अस्पताल आएँ।",
+      "kn-IN": "ಕಾಲಿನ ಮೀನಖಂಡ ಊದಿಕೊಂಡರೆ ಅಥವಾ ಉಸಿರಾಟದ ತೊಂದರೆಯಾದರೆ, ತಕ್ಷಣ ಆಸ್ಪತ್ರೆಗೆ ಬನ್ನಿ.",
+      "ta-IN": "கெண்டைக்கால் வீங்கினாலோ மூச்சுத் திணறினாலோ உடனே மருத்துவமனைக்கு வாருங்கள்.",
+      "te-IN": "పిక్క వాచినా, ఆయాసంగా అనిపించినా వెంటనే ఆసుపత్రికి రండి.",
+      "bn-IN": "পায়ের ডিম ফুলে গেলে বা শ্বাসকষ্ট হলে সঙ্গে সঙ্গে হাসপাতালে আসুন।",
+      "mr-IN": "पोटरी सुजली किंवा धाप लागली, तर लगेच रुग्णालयात या.",
+      "en-IN": "If your calf swells or you feel breathless, come to the hospital at once.",
+    },
+  },
   {
     match: /saline gargles?|salt water gargles?|gargles?/i,
     text: {
@@ -278,6 +343,46 @@ const ADVICE: { match: RegExp; text: Record<LangCode, string> }[] = [
   },
 ];
 
+/** Common notes a doctor adds to one medicine, in each language (BUG-143). Other notes are not said. */
+const RX_NOTES: Phrase[] = [
+  {
+    match: /\bif (?:the )?pain is (?:severe|bad|too much)\b|\bsevere pain\b/i,
+    text: {
+      "hi-IN": "सिर्फ़ तेज़ दर्द होने पर",
+      "kn-IN": "ನೋವು ತೀವ್ರವಾಗಿದ್ದರೆ ಮಾತ್ರ",
+      "ta-IN": "வலி கடுமையாக இருந்தால் மட்டும்",
+      "te-IN": "నొప్పి తీవ్రంగా ఉంటేనే",
+      "bn-IN": "শুধু ব্যথা বেশি হলে",
+      "mr-IN": "फक्त वेदना तीव्र असल्यास",
+      "en-IN": "only if the pain is severe",
+    },
+  },
+  {
+    match: /\bcontinue (?:it |this |the same )?as before\b|\bcontinue the same\b/i,
+    text: {
+      "hi-IN": "पहले की तरह जारी रखें",
+      "kn-IN": "ಮೊದಲಿನಂತೆ ಮುಂದುವರಿಸಿ",
+      "ta-IN": "முன்பு போலவே தொடருங்கள்",
+      "te-IN": "ఇంతకు ముందులాగే కొనసాగించండి",
+      "bn-IN": "আগের মতোই চালিয়ে যান",
+      "mr-IN": "पूर्वीप्रमाणेच सुरू ठेवा",
+      "en-IN": "continue as before",
+    },
+  },
+  {
+    match: /\bblood thinner\b|\bprevents? (?:blood )?clots?\b/i,
+    text: {
+      "hi-IN": "खून पतला करने की दवा, थक्के रोकने के लिए",
+      "kn-IN": "ರಕ್ತ ತೆಳುಗೊಳಿಸುವ ಔಷಧ, ಹೆಪ್ಪುಗಟ್ಟುವುದನ್ನು ತಡೆಯಲು",
+      "ta-IN": "இரத்தம் உறைவதைத் தடுக்கும் மருந்து",
+      "te-IN": "రక్తం పలుచబడే మందు, గడ్డలు కట్టకుండా",
+      "bn-IN": "রক্ত পাতলা করার ওষুধ, জমাট বাঁধা আটকাতে",
+      "mr-IN": "रक्त पातळ करणारे औषध, गुठळ्या होऊ नयेत म्हणून",
+      "en-IN": "a blood thinner, to prevent clots",
+    },
+  },
+];
+
 /** The unit word for `n` of `unit` in a language: the singular for one where it differs (BUG-123). */
 export function unitWord(lang: LangCode, unit: DurationUnit, n: number): string {
   const w = WORDS[lang];
@@ -287,6 +392,24 @@ export function unitWord(lang: LangCode, unit: DurationUnit, n: number): string 
 /** A doctor's advice in her language when it is a common one, else as the doctor said it. */
 export function adviceText(text: string, lang: LangCode): string {
   return ADVICE.find((a) => a.match.test(text))?.text[lang] ?? text;
+}
+
+/** An advice line of the instructions: in her language, or the doctor's own words, quoted (BUG-143). */
+function adviceLine(text: string, lang: LangCode): string {
+  return ADVICE.find((a) => a.match.test(text))?.text[lang] ?? WORDS[lang].asSaid(text);
+}
+
+/** Her next visit as the instructions say it (BUG-144); a next visit given only as a condition is quoted. */
+export function followUpText(fu: FollowUp | null, lang: LangCode): string | null {
+  if (!fu) return null;
+  const w = WORDS[lang];
+  if (fu.afterValue != null && fu.afterUnit)
+    return (
+      w.comeBack(fu.afterValue, unitWord(lang, fu.afterUnit, fu.afterValue)) +
+      (fu.condition ? " " + w.earlierIf : "")
+    );
+  const condition = fu.condition?.trim().replace(/[.।]+$/, "");
+  return condition ? w.comeBackWhen(condition) : null;
 }
 
 function whenText(rx: RxItem, w: Words): string {
@@ -325,7 +448,10 @@ export function rxInstructionLine(rx: RxItem, lang: LangCode): string {
     rx.durationValue != null && rx.durationUnit
       ? w.forDuration(rx.durationValue, unitWord(lang, rx.durationUnit, rx.durationValue))
       : "";
-  const bits = [doseText(rx, w), whenText(rx, w), timing, dur].filter(Boolean).join(", ");
+  const note = rx.instructions
+    ? RX_NOTES.find((n) => n.match.test(rx.instructions ?? ""))?.text[lang]
+    : undefined;
+  const bits = [doseText(rx, w), whenText(rx, w), timing, dur, note].filter(Boolean).join(", ");
   return `${name} — ${bits}${w.stop}`;
 }
 
@@ -338,14 +464,12 @@ export function templateInstructions(
   const w = WORDS[lang];
   const lines: string[] = [w.hello(patientFirstName)];
   for (const rx of note.plan.rx) lines.push(rxInstructionLine(rx, lang));
-  for (const a of note.plan.advice) lines.push(adviceText(a.text, lang));
-  const fu = note.plan.followUp;
-  if (fu?.afterValue != null && fu.afterUnit) {
-    lines.push(
-      w.comeBack(fu.afterValue, unitWord(lang, fu.afterUnit, fu.afterValue)) +
-        (fu.condition ? " " + w.earlierIf : ""),
-    );
-  }
+  for (const a of note.plan.advice) lines.push(adviceLine(a.text, lang));
+  const tests = note.plan.investigations.map((i) => i.name.trim()).filter(Boolean);
+  if (tests.length) lines.push(w.tests(tests.join(", ")));
+  if (note.plan.referral?.to.trim()) lines.push(w.referral(note.plan.referral.to.trim()));
+  const next = followUpText(note.plan.followUp, lang);
+  if (next) lines.push(next);
   lines.push(w.closing(doctorName));
   return lines.join("\n");
 }

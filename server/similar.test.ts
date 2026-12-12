@@ -97,6 +97,12 @@ test("C9: her recording kept as words only is labelled as her words, never as an
     .run(PID, "My right knee hurts on the stairs.", nowIso());
   const item = loadRecord(s.deps, PID, "patient", "en-IN")!.record.items[0]!;
   assert.equal(item.label.text, "Words from your recording · not checked by a doctor");
+  const forDoctor = loadRecord(s.deps, PID, "doctor", "en-IN")!.record.items[0]!;
+  assert.equal(
+    forDoctor.label.text,
+    "Words from her recording · not checked by a doctor",
+    "the doctor reads “her”",
+  );
 });
 
 // --- T4: schema and synthetic cohort

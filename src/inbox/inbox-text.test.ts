@@ -87,3 +87,20 @@ test("CH-12.T9 the preview says what she will read; a changed reply needs a new 
   assert.equal(needsPreview("Do not take it at all.", "Do not take it."), true);
   assert.equal(needsPreview("  ", "  "), true);
 });
+
+test("BUG-190: the doctor's inbox labels her upload and her recording as hers, not 'your'", () => {
+  const quote = (sourceKey: "ai_read_upload" | "patient_recording") => ({
+    type: "record" as const,
+    sourceKey,
+    doctor: null,
+    hospital: null,
+    date: "2026-12-01",
+    quote: "Knee X-ray: joint space narrowed",
+    visitId: null,
+    itemId: null,
+  });
+  const lines = quoteLines(item({ quotes: [quote("ai_read_upload"), quote("patient_recording")] }));
+  assert.equal(lines[0]!.label, "Read by AI from her upload · not checked by a doctor");
+  assert.equal(lines[1]!.label, "AI summary of her recording · not checked by a doctor");
+  for (const l of lines) assert.doesNotMatch(l.label, /\byour\b/i);
+});

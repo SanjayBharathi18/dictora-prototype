@@ -4,7 +4,7 @@ import type { DictationSource } from "../voice/dictation-box.ts";
 import { listenOnceCloud } from "../voice/cloud.ts";
 import { micProblem } from "../voice/mic-errors.ts";
 import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
-import { LANGUAGES } from "../../shared/i18n/languages.ts";
+import { LANGUAGES, languageLabel } from "../../shared/i18n/languages.ts";
 import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
 
 /** How long the in-app mic listens for one question or one part of a note. */
@@ -29,7 +29,7 @@ export function createMic(
     "select",
     { id: `${opts.id}-lang`, class: "lang-select", title: "The language you speak into the in-app mic" },
     LANGUAGES.map((l) =>
-      h("option", { value: l.code, selected: l.code === "en-IN" ? true : null }, `${l.name} · ${l.native}`),
+      h("option", { value: l.code, selected: l.code === "en-IN" ? true : null }, languageLabel(l.code)),
     ),
   );
   const status = h("span", { class: "mic-label", id: `${opts.id}-status`, role: "status" }, "");

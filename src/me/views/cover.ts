@@ -234,7 +234,8 @@ export async function render(ctx: ViewCtx): Promise<void> {
         h(
           "button",
           { class: "btn ghost", type: "button", onclick: () => stopSpeaking() },
-          icon("stop"),
+          // It stops the voice, not a microphone: a bare square here read as an empty checkbox (BUG-187).
+          icon("mute"),
           t("me.home.stop"),
         ),
       ),

@@ -48,7 +48,8 @@ const MISSING_AT_NEAREST = "amlodipine|5 mg|tablet";
 const FULL_WITHIN_KM = 2;
 
 export const HOSPITAL_PHARMACY_ID = `hospital-pharmacy-${BANYAN_TREE.id}`;
-const DEMO_SOURCE = "Dictora demo (fictional)";
+/** The source of Banyan Tree's own pharmacy, which is not in the research files. */
+export const DEMO_SOURCE = "Dictora demo (fictional)";
 
 /** True when the tables hold the reference data (an older database may not, until the first use loads it). */
 export function hasReference(db: Db): boolean {

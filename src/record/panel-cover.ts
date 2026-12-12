@@ -27,8 +27,9 @@ const trFor =
 /**
  * "Is it covered here?" on a record she shares (CH-13.R6.2): the same four answers as her own page, compact,
  * in English (the doctor's screens are English; `coverPanel` answers a doctor in English). Each line keeps its
- * [P]/[N] source with its date, its record label (C19), and its demo or "not known" mark; the checklist and the
- * draft request for the Arogya Mitra desk fold away; it ends "Indicative only; the scheme decides" and names
+ * [P]/[N] source with its date, its record label (C19), and its demo or "not known" mark. The papers follow the
+ * line that names them, the NPPA table the cost line that points to it, and the draft request for the Arogya
+ * Mitra desk (folded) the pre-authorisation answer; it ends "Indicative only; the scheme decides" and names
  * the desk (C21). Hidden visits never reach it (the server leaves them out, C18).
  *
  * Data: `GET /api/record-access/:accessId/cover?procedure=`, served by CH-10 from `coverPanel` after its share
@@ -68,16 +69,30 @@ export async function renderCover(host: HTMLElement, ctx: PanelCtx): Promise<voi
   replace(host, frame(...coverBody(res, tr)));
 }
 
+/** The line that introduces the papers ("Papers usually asked for…:"): the checklist follows it. */
+const PAPERS_LINE = "p3.a4.intro";
+
 function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
   const facts = new Map(res.facts.map((f) => [f.id, f]));
   const counted = res.checklist.filter((c) => c.status !== "not_needed");
   const found = counted.filter((c) => c.status === "have").length;
+  const papersInline = res.answers.some((a) => a.lines.some((l) => l.key === PAPERS_LINE));
   const lines = (list: readonly CoverLine[]) =>
     h(
       "ul",
       { class: "me-lines" },
-      list.map((l) => lineItem(l, facts, tr)),
+      list.flatMap((l) => [
+        lineItem(l, facts, tr),
+        ...(l.key === PAPERS_LINE ? res.checklist.map((c) => checkItem(c)) : []),
+      ]),
     );
+  // The NPPA table right under the cost line that points to it; the draft right under "is below".
+  const after = (id: string): HTMLElement | null =>
+    id === "cost" && res.caps
+      ? capsTable(res.caps, tr)
+      : id === "preauth" && res.draft
+        ? draftItem(res.draft, tr)
+        : null;
   return [
     h(
       "p",
@@ -88,7 +103,7 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
       res.hospital?.demo ? h("span", { class: "chip" }, tr("p3.demo")) : null,
     ),
     ...res.answers.map((a) =>
-      h("div", { class: "stack", "data-answer": a.id }, h("h3", {}, a.title), lines(a.lines)),
+      h("div", { class: "stack", "data-answer": a.id }, h("h3", {}, a.title), lines(a.lines), after(a.id)),
     ),
     res.eligibility
       ? h(
@@ -98,7 +113,7 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
           lines(res.eligibility.lines),
         )
       : null,
-    counted.length
+    counted.length && !papersInline
       ? h(
           "details",
           { "data-answer": "checklist" },
@@ -114,7 +129,7 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
           ),
         )
       : null,
-    res.draft ? draftItem(res.draft, tr) : null,
+    res.draft && !res.answers.some((a) => a.id === "preauth") ? draftItem(res.draft, tr) : null,
     h(
       "p",
       { class: "small", role: "note" },
@@ -126,6 +141,25 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
     ),
     h("p", { class: "small muted" }, tr("p3.legend")),
   ];
+}
+
+/** NPPA's knee-implant caps: the table the cost answer points to ("see the table"). */
+function capsTable(caps: NonNullable<CoverResult["caps"]>, tr: Tr): HTMLElement {
+  return h(
+    "details",
+    { "data-answer": "caps" },
+    h("summary", {}, tr("p3.caps.title")),
+    h(
+      "table",
+      { class: "data" },
+      h("thead", {}, h("tr", {}, h("th", {}, tr("p3.caps.component")), h("th", {}, tr("p3.caps.cap")))),
+      h(
+        "tbody",
+        {},
+        caps.map((c) => h("tr", {}, h("td", {}, c.component), h("td", { class: "num" }, c.cap))),
+      ),
+    ),
+  );
 }
 
 function recordChip(r: RecordRef): HTMLElement {

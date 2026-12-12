@@ -19,10 +19,12 @@
     "knip": "knip",
     "test": "node --test \"shared/**/*.test.ts\" \"server/**/*.test.ts\" \"scripts/**/*.test.ts\" \"src/**/*.test.ts\"",
     "test:e2e": "playwright test",
+    "screens": "vite build && node scripts/screenshots.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "seed": "node --env-file-if-exists=.env server/db/seed-cli.ts",
     "secrets:check": "node scripts/secrets-check.ts",
+    "css:check": "node scripts/css-check.ts",
     "probe:safety": "node scripts/safety-probe.ts"
   },
   "dependencies": {

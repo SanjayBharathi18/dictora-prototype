@@ -23,7 +23,7 @@ export function timelineView(t: SharedTimeline, open: OpenSource): HTMLElement {
     t.entries.length
       ? h(
           "ul",
-          {},
+          { class: "me-lines" },
           t.entries.map((e) =>
             h(
               "li",

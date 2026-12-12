@@ -18,6 +18,13 @@ export function nativeName(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.native ?? code;
 }
 
+/** A picker's label: "Tamil · தமிழ்", but "English" once, as its own name is the same word (BUG-159, BUG-189). */
+export function languageLabel(code: string): string {
+  const l = LANGUAGES.find((x) => x.code === code);
+  if (!l) return code;
+  return l.native === l.name ? l.name : `${l.name} · ${l.native}`;
+}
+
 export const CONSENT_TEXT: Record<LangCode, string> = {
   "hi-IN":
     "नमस्ते। डॉक्टर आपकी बातचीत लिखने के लिए Dictora का उपयोग करेंगे। आवाज़ सेव नहीं होगी, सिर्फ़ लिखा हुआ रिकॉर्ड रहेगा। क्या आप सहमत हैं? हाँ या नहीं बोलिए।",

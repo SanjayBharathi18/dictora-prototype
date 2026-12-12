@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { OrderStatus } from "./orders.ts";
 import { SourceLabel } from "./platform.ts";
 
 /**
@@ -128,8 +129,12 @@ export const NearbyItem = z.object({
   /** "Paracetamol 650 mg", "Dolo 650 mg (Paracetamol)". */
   name: z.string(),
   brand: z.string().nullable(),
-  /** The whole row as prescribed, for the send-ahead text. */
+  /** The whole row as prescribed, in English, for the send-ahead text the pharmacy reads. */
   asPrescribed: z.string(),
+  /** How to take it, in the reader's language: her visit view's line without the name (BUG-180). */
+  howToTake: z.string(),
+  /** The doctor's own note on the row, as written (not translated); null when there is none. */
+  doctorNote: z.string().nullable(),
   /** The listed product it is stocked and priced as; `exact` false when the row gave no strength. */
   priced: z.object({ key: z.string(), exact: z.boolean() }).nullable(),
   ceiling: PriceRef.nullable(),
@@ -178,6 +183,8 @@ export const NearbyPharmacy = z.object({
   /** Fictional (Banyan Tree's own pharmacy), labelled demo. */
   demo: z.boolean(),
   directionsUrl: z.string(),
+  /** Her open order of this prescription here (sent, accepted or ready); null: she can send one (BUG-182). */
+  order: z.object({ id: z.string(), status: OrderStatus }).nullable(),
 });
 export type NearbyPharmacy = z.infer<typeof NearbyPharmacy>;
 
