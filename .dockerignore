@@ -1,0 +1,13 @@
+# Allow-list: only these paths reach the build, so .env, data/ and backups never do.
+*
+!package.json
+!package-lock.json
+!tsconfig.json
+!vite.config.ts
+!src
+!server
+!shared
+!prompts/runtime
+# Test-only code never ships: the unit and API tests, and the API-test harness.
+**/*.test.ts
+server/test/

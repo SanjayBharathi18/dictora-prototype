@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#0a6e6e" />
+    <title>Dictora · Nurse board</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <header id="app-header"></header>
+    <div id="app-banner"></div>
+    <main class="page">
+      <div class="row between">
+        <h1>Nurse board · today's orders</h1>
+        <p class="muted">Orders arrive when the doctor confirms. Say or tap “Done”.</p>
+      </div>
+      <div class="columns">
+        <section aria-labelledby="pending-h">
+          <h2 id="pending-h">Pending</h2>
+          <div class="stack" id="pending"></div>
+        </section>
+        <section aria-labelledby="done-h">
+          <h2 id="done-h">Done</h2>
+          <div class="stack" id="done"></div>
+        </section>
+      </div>
+    </main>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,23 @@
+node_modules
+dist/
+/data/
+*.db
+*.db-*
+.env
+.env.*
+!.env.example
+test-results/
+playwright-report/
+.DS_Store
+Thumbs.db
+
+# Local tool settings (machine-specific paths)
+.claude/
+specs/_internal/
+
+# Git bundles made to hand a branch over (CH-19)
+*.bundle
+# The screen inventory from `npm run screens` (CH-19)
+/screens/
+# Frames from other people's Instagram reels: kept on this machine only (design talk, specs/product/design-talk.md)
+/specs/product/design-talk/reels/

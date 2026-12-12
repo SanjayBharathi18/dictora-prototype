@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="468" viewBox="0 0 760 468" font-family="Arial, Helvetica, sans-serif" fill="black">
+<title>Complete blood count (demo)</title>
+<rect width="760" height="468" fill="white" stroke="lightgray"/>
+<text x="40" y="56" font-size="24" font-weight="bold">Lotus Path Lab</text>
+<text x="720" y="40" font-size="14" font-weight="bold" fill="firebrick" text-anchor="end">DEMO · fictional</text>
+<text x="40" y="80" font-size="14" fill="dimgray">4th Block, Jayanagar, Bengaluru (fictional)</text>
+<text x="40" y="114" font-size="18" font-weight="bold" letter-spacing="2">LABORATORY REPORT</text>
+<line x1="40" y1="128" x2="720" y2="128" stroke="dimgray" stroke-width="1"/>
+<text x="40" y="158" font-size="15">Patient: Meenakshi Sundaram, 72 F</text>
+<text x="40" y="180" font-size="15">Date: 28 Nov 2026</text>
+<text x="40" y="228" font-size="15">Test: Complete blood count (CBC)</text>
+<text x="40" y="260" font-size="15">Haemoglobin: 12.4 g/dL (12.0 - 15.0)</text>
+<text x="40" y="292" font-size="15">Total WBC count: 7,400 /cumm (4,000 - 11,000)</text>
+<text x="40" y="324" font-size="15">Platelet count: 2.6 lakh/cumm (1.5 - 4.5)</text>
+<text x="40" y="356" font-size="15">ESR: 18 mm/hr (0 - 20)</text>
+<text x="40" y="402" font-size="15" font-style="italic">Dr N. Shalini, MD (Pathology)</text>
+<text x="40" y="438" font-size="12" fill="firebrick">Fictional document made for the Dictora demo. Not a real report.</text>
+</svg>
