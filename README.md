@@ -7,7 +7,7 @@
 The doctor and the patient talk in the patient's language.<br>
 Dictora writes the record and the prescription, and sends them to the patient's phone.
 
-[Live demo](https://dictora-prototype-production.up.railway.app/) · [Demo video](#demo-video) · [Docs](#docs)
+[Live demo](https://dictora-prototype-production.up.railway.app/) · [Docs](#docs)
 
 Built for India Runs on Voice (Scaler × Wispr Flow), Healthcare track.
 
