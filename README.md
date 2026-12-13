@@ -184,3 +184,7 @@ MIT. See [LICENSE](LICENSE).
 - Pharmacy places and pincode centres: © OpenStreetMap contributors (ODbL 1.0).
 - Jan Aushadhi Kendras and prices: PMBI and NPPA ([sources](server/nearby/data/README.md)).
 - Health information: MedlinePlus health topic summaries, courtesy of the U.S. National Library of Medicine (public domain). Each summary shows its link and is not advice from Dictora ([data](server/patient/data/medlineplus.json)).
+
+## Built with AI assistance
+
+Dictora was developed with [Claude](https://claude.ai) (Anthropic) as the AI assistant, through Claude Code, for planning, writing code, tests and documentation. The team reviewed, tested and decided on every change.
