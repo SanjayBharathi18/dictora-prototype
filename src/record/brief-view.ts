@@ -1,272 +1,281 @@
 import { h, icon } from "../lib/dom.ts";
 import { labelDate } from "../../shared/record/provenance.ts";
-import type {
-  Brief,
-  BriefLine,
-  BriefProcedure,
-  BriefSource,
-  LineMode,
-  OpenLoop,
-} from "../../shared/schemas/record.ts";
-import { labelChip, type OpenSource } from "./source.ts";
+import type { Brief, BriefLine, BriefProcedure, LineMode, OpenLoop } from "../../shared/schemas/record.ts";
+import { emergencyWords, indiaDay } from "../inbox/inbox-text.ts";
+import { sourceButton, type OpenSource } from "./source.ts";
 
-/** "Rules mode" or "AI-found" beside a line found by the rules regex or the LLM (C7, C9); nothing for a note field. */
-function modeChip(mode: LineMode): HTMLElement | null {
+/** Lines shown before "N more": the rest are one tap away. */
+const SHOWN = 3;
+
+const LOOP: Record<OpenLoop["kind"], { words: string; tone: string }> = {
+  test: { words: "Test pending", tone: "warn" },
+  referral: { words: "Referral open", tone: "info" },
+  follow_up: { words: "Follow-up", tone: "info" },
+  stopped: { words: "Stopped", tone: "danger" },
+  watch: { words: "Watch for", tone: "warn" },
+};
+
+const loopBadge = (l: OpenLoop) =>
+  h(
+    "span",
+    { class: `badge ${LOOP[l.kind].tone}` },
+    l.kind === "follow_up" && l.due ? `Follow-up due ${labelDate(l.due)}` : LOOP[l.kind].words,
+  );
+
+/** A line the rules (no AI) or the AI found in the doctor's words says so beside its source. */
+function modeTag(mode: LineMode): HTMLElement | null {
   if (mode === "rules")
     return h(
       "span",
-      { class: "badge rules", title: "Found by rules over the doctor's own words (no AI)" },
+      { class: "badge", title: "Found by rules over the doctor's own words (no AI)" },
       "Rules mode",
     );
   if (mode === "live")
     return h(
       "span",
-      { class: "badge live", title: "Found by AI; its quote was checked against the doctor's words" },
-      "AI-found, quote checked",
+      { class: "badge ai", title: "Found by AI; its quote was checked against the doctor's words" },
+      "AI-found",
     );
   return null;
 }
 
-const LOOP_WORDS: Record<OpenLoop["kind"], string> = {
-  test: "Test pending",
-  referral: "Referral open",
-  follow_up: "Follow-up",
-  stopped: "Stopped",
-  watch: "Watch for",
-};
+/** Her brief's mode in one badge: rules only, or AI with each quote checked. Demo data is in the header. */
+function modeBadge(brief: Brief): HTMLElement {
+  return brief.extraction === "rules"
+    ? h(
+        "span",
+        {
+          class: "badge",
+          title: "Stopped medicines and watch-fors: rules only (no AI key, or the AI failed)",
+        },
+        "Rules mode",
+      )
+    : h(
+        "span",
+        { class: "badge ai", title: "Stopped medicines and watch-fors also read by AI, each quote checked" },
+        brief.extraction === "live" ? "Live AI" : "Live AI (some visits)",
+      );
+}
 
 /**
- * The next-doctor brief (R3, R4): problems, medicines, allergies, key results, open loops, since her last
- * visit and the planned procedure, on one screen. Every line names its source and opens it (C19).
+ * The next-doctor brief as the consult's "Her record, in brief": one row per kind, in the order the next
+ * doctor needs them (what is still open, what changed since her last visit, her allergies, then problems,
+ * medicines, the procedure and results). Every line names its source and opens it.
  */
 export function briefView(brief: Brief, open: OpenSource): HTMLElement {
-  const sourceButton = (s: BriefSource, text = "Source") =>
-    h(
-      "button",
-      {
-        class: "btn ghost",
-        type: "button",
-        title: `${s.label}${s.quote ? `: "${s.quote}"` : ""}`,
-        onclick: () => void open(s),
-      },
-      icon("file"),
-      text,
-    );
-
-  const line = (l: BriefLine, lead?: string) =>
+  /** One line: what it says, its detail, then where it comes from (a button that opens it). */
+  const line = (l: BriefLine, lead: HTMLElement | null = null) =>
     h(
       "li",
-      { class: "stack", "data-id": l.id },
+      { class: "rec-it", "data-id": l.id },
+      h("span", { class: "rec-it-text" }, lead, lead ? " " : null, l.text),
+      l.detail ? h("span", { class: "rec-it-detail" }, l.detail) : null,
       h(
-        "div",
-        { class: "row between" },
-        h(
-          "span",
-          {},
-          lead ? h("span", { class: "chip info" }, lead) : null,
-          lead ? " " : null,
-          h("strong", {}, l.text),
-        ),
-        h("span", { class: "row" }, modeChip(l.mode), sourceButton(l)),
-      ),
-      l.detail ? h("p", { class: "small" }, l.detail) : null,
-      h("p", { class: "row" }, labelChip(l.sourceKey, l.label)),
-      l.also.length
-        ? h(
-            "details",
-            {},
-            h(
-              "summary",
-              { class: "small" },
-              `Also in ${l.also.length} more source${l.also.length === 1 ? "" : "s"}`,
-            ),
-            h(
-              "div",
-              { class: "stack" },
-              l.also.map((a) =>
-                h("p", { class: "row" }, labelChip(a.sourceKey, a.label), sourceButton(a, "Open")),
+        "span",
+        { class: "rec-it-src" },
+        sourceButton(l, open),
+        modeTag(l.mode),
+        l.also.length
+          ? h(
+              "details",
+              { class: "rec-also" },
+              h("summary", {}, `${l.also.length} more ${l.also.length === 1 ? "source" : "sources"}`),
+              h(
+                "span",
+                { class: "rec-also-list" },
+                l.also.map((a) => sourceButton(a, open)),
               ),
-            ),
-          )
-        : null,
+            )
+          : null,
+      ),
     );
 
-  const section = (title: string, ic: Parameters<typeof icon>[0], items: HTMLElement[], empty: string) =>
-    h(
-      "section",
-      { class: "card stack" },
-      h("h2", {}, icon(ic), ` ${title}`),
-      items.length ? h("ul", { class: "me-lines" }, items) : h("p", { class: "muted" }, empty),
+  /** A row's lines, the first few shown and the rest folded under "N more". */
+  const lines = (items: HTMLElement[], empty: string, more = "more") => {
+    if (!items.length) return h("p", { class: "rec-none" }, empty);
+    if (items.length <= SHOWN + 1) return h("ul", { class: "rec-its" }, items);
+    return h(
+      "div",
+      {},
+      h("ul", { class: "rec-its" }, items.slice(0, SHOWN)),
+      h(
+        "details",
+        { class: "rec-more" },
+        h("summary", {}, `${items.length - SHOWN} ${more}`),
+        h("ul", { class: "rec-its" }, items.slice(SHOWN)),
+      ),
     );
+  };
 
-  const loopLead = (l: OpenLoop) =>
-    l.kind === "follow_up" && l.due ? `${LOOP_WORDS.follow_up} due ${labelDate(l.due)}` : LOOP_WORDS[l.kind];
+  const row = (label: string, body: Node) => [h("dt", {}, label), h("dd", {}, body)];
 
   const since = brief.since;
+  // A question that raised an emergency alert is shown once, as the alert.
+  const alerted = new Set(since?.alerts.map((a) => a.text.trim()) ?? []);
   const sinceBody = since
-    ? [
+    ? h(
+        "div",
+        { class: "rec-since" },
         h(
-          "p",
-          {},
-          `Since ${labelDate(since.since)}`,
-          since.atViewerHospital ? " (her last visit at your hospital)" : " (her last visit)",
-          since.from ? [" · ", sourceButton(since.from)] : null,
+          "div",
+          { class: "rec-it" },
+          h(
+            "span",
+            { class: "rec-it-text" },
+            since.atViewerHospital ? "Her last visit at your hospital." : "Her last visit.",
+          ),
+          since.from ? h("span", { class: "rec-it-src" }, sourceButton(since.from, open)) : null,
         ),
         h(
           "p",
-          {},
-          `Doses she checked in: ${since.doses.taken} taken, ${since.doses.notTaken} not taken, ${since.doses.unsure} unsure.`,
+          { class: "rec-doses" },
+          `Doses since: ${since.doses.taken} taken, ${since.doses.notTaken} not taken, ${since.doses.unsure} unsure.`,
+        ),
+        since.alerts.map((a) =>
+          h(
+            "p",
+            { class: "rec-alert" },
+            h("span", { class: "badge danger" }, icon("siren", { fill: true }), emergencyWords(a.kind)),
+            ` ${indiaDay(a.at)}: “${a.text}”`,
+          ),
         ),
         since.feelings.length
           ? h(
               "ul",
-              {},
+              { class: "rec-its" },
               since.feelings.map((f) =>
-                h("li", {}, h("span", { class: "muted" }, `${labelDate(f.at)} · `), f.text),
+                h(
+                  "li",
+                  { class: "rec-it" },
+                  h("span", { class: "rec-it-text" }, `“${f.text}”`),
+                  h("span", { class: "rec-it-detail" }, `She felt, ${indiaDay(f.at)}`),
+                ),
               ),
             )
-          : h("p", { class: "muted" }, "No feelings told since."),
-        since.questions.length
+          : h("p", { class: "rec-it-detail" }, "She has told nothing about how she feels since."),
+        since.questions.some((q) => !alerted.has(q.text.trim()))
           ? h(
               "ul",
-              {},
-              since.questions.map((q) =>
-                h("li", {}, h("span", { class: "muted" }, `Asked ${labelDate(q.at)} · `), q.text),
-              ),
-            )
-          : null,
-        since.alerts.length
-          ? h(
-              "ul",
-              {},
-              since.alerts.map((a) => h("li", {}, h("span", { class: "chip danger" }, a.kind), " ", a.text)),
+              { class: "rec-its" },
+              since.questions
+                .filter((q) => !alerted.has(q.text.trim()))
+                .map((q) =>
+                  h(
+                    "li",
+                    { class: "rec-it" },
+                    h("span", { class: "rec-it-text" }, `“${q.text}”`),
+                    h("span", { class: "rec-it-detail" }, `She asked, ${indiaDay(q.at)}`),
+                  ),
+                ),
             )
           : null,
         h(
-          "p",
-          { class: "small muted" },
-          "From her own check-ins in the Dictora app: what she told, not checked by a doctor.",
+          "span",
+          { class: "rec-it-src" },
+          h(
+            "span",
+            { class: "src" },
+            icon("person"),
+            "Her check-ins in the Dictora app, not checked by a doctor",
+          ),
         ),
-      ]
-    : [h("p", { class: "muted" }, "No visit to count from.")];
+      )
+    : h("p", { class: "rec-none" }, "No visit to count from yet.");
 
   // Planned, or done ("Status post right TKR"): a done one is never shown as a plan; its plan is linked.
-  const procedureCard = (p: BriefProcedure) => {
+  const procedure = (p: BriefProcedure) => {
     const plan = p.status === "done" ? p.planned : null;
     return h(
-      "section",
-      { class: "card stack", "data-status": p.status },
-      h("h2", {}, icon("clipboard"), p.status === "done" ? " Procedure done" : " Planned procedure"),
+      "ul",
+      { class: "rec-its" },
       h(
-        "p",
-        { class: "row between" },
-        h("strong", {}, `${p.name}${p.side ? ` (${p.side})` : ""}`),
-        sourceButton(p.source),
+        "li",
+        { class: "rec-it", "data-status": p.status },
+        h(
+          "span",
+          { class: "rec-it-text" },
+          `${p.name}${p.side ? ` (${p.side})` : ""} `,
+          h(
+            "span",
+            { class: `badge ${p.status === "done" ? "ok" : "info"}` },
+            p.status === "done" ? "Done" : "Planned",
+          ),
+        ),
+        p.status === "done"
+          ? h("span", { class: "rec-it-detail" }, `Her notes record it as done: “${p.source.quote}”`)
+          : null,
+        h("span", { class: "rec-it-src" }, sourceButton(p.source, open)),
+        plan
+          ? h(
+              "span",
+              { class: "rec-it-src" },
+              h(
+                "span",
+                { class: "rec-it-detail" },
+                ["Planned", plan.date ? labelDate(plan.date) : null, plan.doctor ? `by ${plan.doctor}` : null]
+                  .filter(Boolean)
+                  .join(" "),
+              ),
+              sourceButton(plan, open),
+            )
+          : null,
       ),
-      p.status === "done"
-        ? h("p", { class: "small" }, `Her notes record it as done: “${p.source.quote}”`)
-        : null,
-      h("p", { class: "row" }, labelChip(p.source.sourceKey, p.source.label)),
-      plan
-        ? h(
-            "p",
-            { class: "row between small" },
-            ["Planned", plan.date ? labelDate(plan.date) : null, plan.doctor ? `by ${plan.doctor}` : null]
-              .filter(Boolean)
-              .join(" "),
-            sourceButton(plan, "Open"),
-          )
-        : null,
     );
   };
 
-  const p = brief.procedure;
   return h(
     "div",
-    { class: "stack" },
+    { class: "rec-brief" },
+    h("div", { class: "row-h" }, h("h2", { id: "brief-title" }, "Her record, in brief"), modeBadge(brief)),
     h(
-      "div",
-      { class: "row" },
-      brief.demo ? h("span", { class: "badge", title: "Fictional patient and data" }, "Demo data") : null,
-      brief.extraction === "rules"
-        ? h(
-            "span",
-            {
-              class: "badge rules",
-              title: "Stopped medicines and watch-fors: rules only (no AI key, or the AI failed)",
-            },
-            "Rules mode",
-          )
-        : h(
-            "span",
-            {
-              class: "badge live",
-              title: "Stopped medicines and watch-fors also read by AI, each quote checked",
-            },
-            brief.extraction === "live" ? "Live AI" : "Live AI (some visits)",
-          ),
-      h(
-        "span",
-        { class: "small muted" },
-        `${brief.counts.visits} visits, ${brief.counts.items} records · as of ${labelDate(brief.today)}`,
+      "dl",
+      { class: "kv rec-kv", "aria-labelledby": "brief-title" },
+      row(
+        "Open loops",
+        lines(
+          brief.loops.map((l) => line(l, loopBadge(l))),
+          "Nothing left open.",
+        ),
       ),
-    ),
-    brief.hiddenCount
-      ? h(
-          "p",
-          { class: "chip warn", role: "note" },
-          icon("shield"),
-          ` Some visits are hidden by the patient (${brief.hiddenCount}).`,
-        )
-      : null,
-    h(
-      "div",
-      { class: "columns" },
-      h(
-        "div",
-        { class: "stack" },
-        section(
-          "Problems",
-          "stethoscope",
+      row(since ? `Since ${indiaDay(since.since)}` : "Since last visit", sinceBody),
+      row(
+        brief.allergies.length > 1 ? "Allergies" : "Allergy",
+        brief.allergies.length
+          ? h(
+              "ul",
+              { class: "rec-its rec-allergies" },
+              brief.allergies.map((l) => line(l)),
+            )
+          : h("p", { class: "rec-none" }, "No allergies recorded."),
+      ),
+      row(
+        "Problems",
+        lines(
           brief.problems.map((l) => line(l)),
           "No problems recorded.",
         ),
-        section(
-          "Medicines now",
-          "pill",
+      ),
+      row(
+        "Medicines",
+        lines(
           brief.medicines.map((l) => line(l)),
           "No current medicines recorded.",
         ),
-        section(
-          "Allergies",
-          "alert",
-          brief.allergies.map((l) => line(l)),
-          "No allergies recorded.",
-        ),
       ),
-      h(
-        "div",
-        { class: "stack" },
-        section(
-          "Open loops",
-          "history",
-          brief.loops.map((l) => line(l, loopLead(l))),
-          "Nothing left open.",
-        ),
-        section(
-          "Key results",
-          "flask",
+      brief.procedure ? row("Procedure", procedure(brief.procedure)) : null,
+      row(
+        "Results",
+        lines(
           brief.results.map((l) => line(l)),
           "No results recorded.",
+          "more results",
         ),
-        h(
-          "section",
-          { class: "card stack" },
-          h("h2", {}, icon("calendar"), " Since her last visit"),
-          sinceBody,
-        ),
-        p ? procedureCard(p) : null,
       ),
+    ),
+    h(
+      "p",
+      { class: "why" },
+      `${brief.counts.visits} ${brief.counts.visits === 1 ? "visit" : "visits"} and ${brief.counts.items} ${brief.counts.items === 1 ? "record" : "records"}, as of ${labelDate(brief.today)}.`,
     ),
   );
 }

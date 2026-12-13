@@ -1,12 +1,13 @@
 import { z } from "zod";
 
 /**
- * What was read out of a record item (platform.md §4.0, §6.3). CH-11 writes it into `record_item.extract_json`
- * (uploads read by AI, demo files, ABHA demo records, her own visit recordings). CH-10 reads it to build
- * chunks, the brief and open loops, and CH-12 and CH-15 read it through those.
+ * What was read out of a record item. The record sources write it into `record_item.extract_json`
+ * (uploads read by AI, demo files, ABHA demo records). The share reads it to build chunks, the brief and open
+ * loops, and the assistant and similar patients read it through those.
  *
- * Every line keeps the page it came from, so each fact can be shown with its source (C19). A recording's
- * lines also keep `sourceText`, the words in the transcript they come from, which must be grounded.
+ * Every line keeps the page it came from, so each fact can be shown with its source.
+ * `visit_recording` and `sourceText` are left from her own recording of a visit (removed in Dec 2026), so an
+ * older summary still parses; nothing fills them now.
  */
 
 export const DocType = z.enum([
@@ -58,7 +59,7 @@ export const ExtractLine = z.object({
   flag: z.enum(["high", "low", "abnormal", "normal"]).nullable(),
   side: z.enum(["right", "left", "both"]).nullable(),
   medicine: ExtractMedicine.nullable(),
-  /** Recordings only: the transcript words this line comes from (checked with isGrounded). */
+  /** An older recording's summary only: the words this line came from. Null on everything read now. */
   sourceText: z.string().max(500).nullable(),
 });
 export type ExtractLine = z.infer<typeof ExtractLine>;

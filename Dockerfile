@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Dictora — one container: Hono API + static pages + SQLite on /data.
-# Contract: docs/integration.md §4.
+# Contract: docs/architecture.md.
 
 FROM node:22-slim AS build
 WORKDIR /app

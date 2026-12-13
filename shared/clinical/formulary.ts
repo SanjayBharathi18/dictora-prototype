@@ -98,6 +98,16 @@ export const FORMULARY: FormularyEntry[] = [
   ),
   entry("Doxycycline", ["Doxt", "Doxy-1", "Doxy 1"], "tetracycline", ["capsule"], [100], "mg"),
   entry("Nitrofurantoin", ["Niftran"], "antibacterial", ["capsule"], [100], "mg"),
+  // Without it, "Cotrimoxazole" fuzzy-matched Clotrimazole (an antifungal cream).
+  entry(
+    "Cotrimoxazole",
+    ["Septran", "Septran DS", "Bactrim", "Bactrim DS"],
+    "sulfonamide",
+    ["tablet", "syrup"],
+    [480, 960],
+    "mg",
+    ["co-trimoxazole", "cotrimoxazol"],
+  ),
   entry("Albendazole", ["Zentel"], "anthelmintic", ["tablet", "syrup"], [400], "mg"),
   entry("Ivermectin", ["Ivecop"], "anthelmintic", ["tablet"], [6, 12], "mg"),
   entry("Metformin", ["Glycomet", "Glyciphage"], "biguanide", ["tablet"], [500, 850, 1000], "mg"),
@@ -176,6 +186,7 @@ export const LASA_PAIRS: [string, string][] = [
   ["Amlodipine", "Amiloride"],
   ["Tramadol", "Trazodone"],
   ["Losartan", "Lorazepam"],
+  ["Cotrimoxazole", "Clotrimazole"],
 ];
 
 export const TEST_CATALOG: {

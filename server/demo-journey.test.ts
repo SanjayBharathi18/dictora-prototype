@@ -13,12 +13,12 @@ import {
   DISCHARGE_DAYS_AGO,
   DISCHARGE_VISIT,
   DISCHARGE_VISIT_ID,
-  JourneyStatus,
   PLAN_DAYS_AGO,
   PLANNING_VISIT,
   PLANNING_VISIT_ID,
   TIME_SKIP_LABEL,
 } from "../shared/demo/knee-journey.ts";
+import { journeyStatus } from "./db/seed-journey.ts";
 import { count, setup, signedIn, type Setup } from "./test/kit.ts";
 
 const STEP = "/api/demo/journey/after-surgery";
@@ -56,7 +56,7 @@ function liveConsult(s: Setup, plan: string): string {
   return id;
 }
 
-test("BUG-127: a seeded visit with a token from 501 starts and ends on its own day", () => {
+test("a seeded visit with a token from 501 starts and ends on its own day", () => {
   const s = setup();
   for (const ago of [1, 2, 7, 20]) {
     const date = daysAgo(ago);
@@ -77,7 +77,7 @@ test("BUG-127: a seeded visit with a token from 501 starts and ends on its own d
   }
 });
 
-test("CH-16.R1.1: after a reset, the journey's start state", async () => {
+test("after a reset, the journey's start state", async () => {
   const s = setup();
   resetDemo(s);
   const visits = herVisits(s);
@@ -98,11 +98,10 @@ test("CH-16.R1.1: after a reset, the journey's start state", async () => {
     count(s.db, "SELECT COUNT(*) AS n FROM p5_notice WHERE patient_id = ?", MEENAKSHI.patientId),
     0,
   );
-  const status = JourneyStatus.parse((await s.call("GET", "/api/demo/journey")).json);
-  assert.deepEqual(status.afterSurgery, { done: false, label: TIME_SKIP_LABEL, visits: [] });
+  assert.deepEqual(journeyStatus(s), { done: false, label: TIME_SKIP_LABEL, visits: [] });
 });
 
-test("CH-16.R2.1, R2.2, R2.4: After surgery adds the planning and discharge visits, labelled", async () => {
+test("After surgery adds the planning and discharge visits, labelled", async () => {
   const s = setup();
   const res = await s.call("POST", STEP);
   assert.equal(res.status, 200);
@@ -168,7 +167,7 @@ test("CH-16.R2.1, R2.2, R2.4: After surgery adds the planning and discharge visi
   for (const v of atBanyan(s)) assert.equal(istDay(v.startedAt!), v.visitDate);
 });
 
-test("CH-16.R2.5: After surgery again changes nothing", async () => {
+test("After surgery again changes nothing", async () => {
   const s = setup();
   const first = AfterSurgeryResult.parse((await s.call("POST", STEP)).json);
   const visits = count(s.db, "SELECT COUNT(*) AS n FROM visit");
@@ -178,11 +177,10 @@ test("CH-16.R2.5: After surgery again changes nothing", async () => {
   assert.deepEqual(again.visits, first.visits);
   assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM visit"), visits);
   assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM audit_event"), events);
-  const status = JourneyStatus.parse((await s.call("GET", "/api/demo/journey")).json);
-  assert.deepEqual(status.afterSurgery, { done: true, label: TIME_SKIP_LABEL, visits: first.visits });
+  assert.deepEqual(journeyStatus(s), { done: true, label: TIME_SKIP_LABEL, visits: first.visits });
 });
 
-test("CH-16.R2.3: the live consult of beat 4 moves back to the planning date; no second planning visit", async () => {
+test("the live consult of beat 4 moves back to the planning date; no second planning visit", async () => {
   const s = setup();
   const live = liveConsult(s, "Right total knee replacement under PM-JAY. Physiotherapy before surgery.");
   const segBefore = s.repos.segments.list(live)[0]!.at;
@@ -207,7 +205,7 @@ test("CH-16.R2.3: the live consult of beat 4 moves back to the planning date; no
   assert.equal(s.repos.visits.byToken(daysAgo(0), 501), null);
 });
 
-test("CH-16.R2.2: a consult that planned no knee replacement moves, and the planning visit is added", async () => {
+test("a consult that planned no knee replacement moves, and the planning visit is added", async () => {
   const s = setup();
   const live = liveConsult(s, "Physiotherapy twice a day. Review after 2 weeks.");
   const body = AfterSurgeryResult.parse((await s.call("POST", STEP)).json);
@@ -222,43 +220,41 @@ test("CH-16.R2.2: a consult that planned no knee replacement moves, and the plan
   assert.equal(new Set(tokens).size, 2, "one token each on the planning day");
 });
 
-test("CH-16.R2.6: demo mode only; hosted, the reset's admin code", async () => {
+test("demo mode only; hosted, the reset's admin code", async () => {
   const off = setup({ env: { DEMO_MODE: "off" } });
   assert.equal((await off.call("POST", STEP)).status, 404);
-  assert.equal((await off.call("GET", "/api/demo/journey")).status, 404);
   const hosted = setup({ env: { PUBLIC_URL: "https://dictora.example", DEMO_ADMIN_CODE: "letmein-123" } });
   const denied = await hosted.call("POST", STEP);
   assert.equal(denied.status, 403);
   assert.equal(denied.json.error.code, "admin_only");
   assert.equal((await hosted.call("POST", STEP, undefined, { "x-demo-admin": "wrong" })).status, 403);
   assert.equal(atBanyan(hosted).length, 0, "nothing written");
-  assert.equal((await hosted.call("GET", "/api/demo/journey")).status, 200, "the status is read-only");
   assert.equal((await hosted.call("POST", STEP, undefined, { "x-demo-admin": "letmein-123" })).status, 200);
   assert.equal(atBanyan(hosted).length, 2);
   const noCode = setup({ env: { RAILWAY_PUBLIC_DOMAIN: "dictora.up.railway.app" } });
   assert.equal((await noCode.call("POST", STEP, undefined, { "x-demo-admin": "" })).status, 403);
 });
 
-test("CH-16.R2.7: without the demo cast, After surgery asks for a reset", async () => {
+test("without the demo cast, After surgery asks for a reset", async () => {
   const s = setup({ seed: false });
   const res = await s.call("POST", STEP);
   assert.equal(res.status, 409);
   assert.equal(res.json.error.code, "demo_patient_missing");
 });
 
-test("CH-16.R1.2: the journey seed removes the step's visits; a reset gives the start state", async () => {
+test("the journey seed removes the step's visits; a reset gives the start state", async () => {
   const s = setup();
   await s.call("POST", STEP);
   seedFeatures(s.db);
   assert.equal(atBanyan(s).length, 0);
-  assert.equal(JourneyStatus.parse((await s.call("GET", "/api/demo/journey")).json).afterSurgery.done, false);
+  assert.equal(journeyStatus(s).done, false);
   await s.call("POST", STEP);
   resetDemo(s);
   assert.equal(atBanyan(s).length, 0);
   assert.equal(herVisits(s).length, 3);
 });
 
-test("CH-16: the discharge prescription names hospital-list medicines, and apixaban kept as said", () => {
+test("the discharge prescription names hospital-list medicines, and apixaban kept as said", () => {
   for (const r of DISCHARGE_VISIT.note.plan.rx) {
     if (r.formularyId) assert.ok(FORMULARY_BY_ID.has(r.formularyId), r.formularyId);
     else assert.deepEqual([r.generic, r.overrides[0]?.kind], ["Apixaban", "not_in_formulary"]);
@@ -266,7 +262,7 @@ test("CH-16: the discharge prescription names hospital-list medicines, and apixa
   assert.equal(PLANNING_VISIT.note.plan.rx.length, 0, "the planning visit prescribes nothing");
 });
 
-test("CH-16 D5: her forwarded question goes to Dr Ananya before After surgery, to Dr Vikram after it", async () => {
+test("her forwarded question goes to Dr Ananya before After surgery, to Dr Vikram after it", async () => {
   const s = setup();
   const her = await signedIn(s, MEENAKSHI.phone);
   const ask = async (text: string) => {

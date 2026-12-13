@@ -6,7 +6,7 @@ export type MicProblem = {
 };
 
 /**
- * Why the microphone did not start, in words the user can act on (BUG-046). On a plain-http
+ * Why the microphone did not start, in words the user can act on. On a plain-http
  * address (not localhost) the browser hides the microphone altogether, so "allow it in the address
  * bar" would be wrong advice. `err` is a getUserMedia error or a Web Speech error code.
  */

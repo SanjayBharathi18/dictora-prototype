@@ -12,7 +12,7 @@ import {
 } from "./similarity.ts";
 
 /**
- * P5 masking (C20, specs/product/p5-privacy-law.md §1, the checklist this file follows):
+ * P5 masking (the privacy checklist this file follows):
  *
  *   eligible(case)        opted in, an adult, no sensitive condition, at least 6 months after surgery
  *   maskPool(pool, k)     the k-check: each case shown at the first generalisation level where at least k
@@ -24,7 +24,7 @@ import {
  * are similar, the %, the phrases) is computed from the masked fields only (match.ts).
  */
 
-/** k: every shown combination is shared by at least k − 1 others (p5-privacy-law.md §1). */
+/** k: every shown combination is shared by at least k − 1 others. */
 export const K = 5;
 
 /** Cases newer than this are left out ("leave out cases less than 6–12 months old"). */
@@ -55,7 +55,7 @@ export type OutcomeCase = {
 };
 
 /**
- * ICD-10 3-character groups whose cases are never shown (p5-privacy-law.md §1: HIV Act s.8, Mental
+ * ICD-10 3-character groups whose cases are never shown (HIV Act s.8, Mental
  * Healthcare Act s.23, MTP Act s.5A, and good practice for the rest).
  */
 const SENSITIVE_GROUPS: readonly (readonly [string, string])[] = [
@@ -96,7 +96,7 @@ export function sinceOf(monthsSince: number): "6m" | "1y" {
 }
 
 /**
- * The generalisation ladder, mildest first (R3.1). Each level includes the ones before it. Sex, the
+ * The generalisation ladder, mildest first. Each level includes the ones before it. Sex, the
  * diagnosis group and the procedure are never generalised: a case that still fails at the last level is
  * hidden.
  */
@@ -150,7 +150,7 @@ export function qiKey(s: ShownQi): string {
 export type Masked = { shown: ShownQi; level: number };
 
 /**
- * The k-check (R3.1, C20). Walking up the ladder, the cases not yet placed are grouped by what they would
+ * The k-check. Walking up the ladder, the cases not yet placed are grouped by what they would
  * show at this level; a group is shown at this level when, with the cases already shown exactly that way, it
  * makes at least `k`. What is left after the last level is hidden (null). So every combination that is shown
  * is shown for at least `k` cases of the pool: a rare case is never shown in a combination of its own, even
@@ -192,7 +192,7 @@ export function maskPool(pool: readonly OutcomeCase[], k: number = K): Map<strin
 /**
  * A summary count of `n` (n ≥ k): exact, unless it or what's left is a small cell (1 to k − 1), which is
  * banded ("fewer than 5", "more than n − 5"), as the CMS rule suppresses small cells and what they can be
- * derived from (R3.3).
+ * derived from.
  */
 export function maskCount(x: number, n: number, k: number = K): MaskedCount {
   if (x <= 0) return { kind: "none" };

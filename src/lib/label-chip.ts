@@ -1,7 +1,7 @@
 import { h, icon, type IconName } from "./dom.ts";
 import type { SourceKey, SourceLabel } from "../../shared/schemas/platform.ts";
 
-/** Each source label keeps one look everywhere (C19): the chip class for its key. */
+/** Each source label keeps one look everywhere: the chip class for its key. */
 export const LABEL_CHIP: Record<SourceKey, string> = {
   doctor_confirmed: "verified",
   transcript: "info",
@@ -12,7 +12,7 @@ export const LABEL_CHIP: Record<SourceKey, string> = {
 };
 
 /** Each source label's icon. Only a doctor's confirmation has the shield with a tick: an item AI read and no doctor
-    checked must not look checked (BUG-146). */
+    checked must not look checked. */
 export const LABEL_ICON: Record<SourceKey, IconName> = {
   doctor_confirmed: "shield",
   transcript: "message",

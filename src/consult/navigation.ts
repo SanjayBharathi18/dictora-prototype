@@ -23,7 +23,7 @@ export function createNavigation(deps: {
     const s = store.get();
     const { stage, endsReadBack } = stepTo(target, { locked: s.locked, consent: s.visit.consent });
     if (endsReadBack) readBack.cancel();
-    // Leaving a tab ends what was listening there, so the dock never says idle over an open mic (BUG-051).
+    // Leaving a tab ends what was listening there, so the dock never says idle over an open mic.
     if (stage !== "consent") consent.cancel();
     if (voice.micOpen()) voice.stopMic();
     store.set({ stage, ui: { ...s.ui, editing: null } });
@@ -36,11 +36,12 @@ export function createNavigation(deps: {
     if (isDictationStage(stage)) setTimeout(() => boxes[stage].focus(), 50);
   }
 
-  /** Patient consent is missing for a conversation step: say so and open the Consent tab (BUG-003). */
+  /**
+   * Patient consent is missing for a conversation step (the speech service answers 409 consent_required too):
+   * say so and open the consent card.
+   */
   function needConsent(): void {
-    toast("Consent first. Ask the patient on the Consent tab before recording the conversation.", {
-      tone: "warn",
-    });
+    toast("Consent first. Ask the patient before recording the conversation.", { tone: "warn" });
     goto("consent");
   }
 

@@ -1,3 +1,8 @@
+/* The printed documents (docs/product.md): A5 sheets, black on white only (the --c-paper tokens), Anek with
+   tabular figures and JetBrains Mono for ids, tokens and dose patterns. On screen they sit on a tinted desk under a
+   toolbar that does not print. Only colours, shadows and fonts from tokens.css. */
+
+/* ---------- On screen: the toolbar and the desk ---------- */
 .print-body {
   background: var(--c-surface-2);
 }
@@ -7,230 +12,534 @@
   top: 0;
   z-index: 5;
   display: flex;
-  gap: var(--s-3);
-  align-items: center;
-  justify-content: center;
   flex-wrap: wrap;
-  padding: var(--s-3);
-  background: var(--c-surface);
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-5);
+  background: var(--c-bg);
   border-bottom: 1px solid var(--c-line);
+  view-transition-name: print-toolbar;
+}
+
+.print-toolbar .seg {
+  margin-inline: auto;
+}
+
+/* A patient's tab has the print button alone: it keeps the right end. */
+.print-toolbar #print-btn:only-child {
+  margin-inline-start: auto;
 }
 
 #sheet {
-  padding: var(--s-5) var(--s-3);
+  display: grid;
+  justify-content: center;
+  gap: var(--s-5);
+  padding: var(--s-6) var(--s-4) var(--s-8);
 }
 
+html[data-vt="print"]::view-transition-old(root) {
+  animation: var(--m-fast) var(--ease-in) both print-out;
+}
+
+html[data-vt="print"]::view-transition-new(root) {
+  animation: var(--m-base) var(--ease-out) both print-in;
+}
+
+@keyframes print-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes print-in {
+  from {
+    opacity: 0;
+    translate: 0 4px;
+  }
+}
+
+/* ---------- The sheet ---------- */
 .sheet {
-  background: var(--c-paper);
-  color: var(--c-paper-ink);
-  margin: 0 auto;
-  box-shadow: var(--shadow);
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  font-size: 10.5pt;
-  line-height: 1.4;
+  gap: 2.2mm;
+  background: var(--c-paper);
+  color: var(--c-paper-ink);
+  font-family: var(--f-ui);
+  font-size: 10pt;
+  font-weight: 460;
+  line-height: 1.38;
+  font-variant-numeric: tabular-nums;
+  box-shadow: var(--shadow);
+  print-color-adjust: exact;
 }
 
+/* On screen the sheet is the A5 page with its margins; on paper the @page margins below take over. */
 .sheet.a5 {
   width: 148mm;
   min-height: 210mm;
-  padding: 10mm;
+  padding: 8mm 10mm;
 }
 
-/* "All": one sheet per page (BUG-053). */
-.sheet + .sheet {
-  margin-top: var(--s-5);
+.sheet p {
+  text-wrap: pretty;
 }
 
-.doc-head {
-  display: flex;
-  justify-content: space-between;
-  gap: 12px;
-  border-bottom: 2px solid var(--c-primary);
-  padding-bottom: 6px;
+.sheet svg.icon {
+  width: 1.15em;
+  height: 1.15em;
+  vertical-align: -0.2em;
 }
 
-.doc-head .clinic {
-  font-weight: 800;
-  font-size: 12.5pt;
-  letter-spacing: 0.02em;
-}
-
-.doc-head .doctor {
-  font-weight: 650;
-}
-
-.doc-id {
-  text-align: right;
-  font-size: 9pt;
+.sheet .keep {
   white-space: nowrap;
 }
 
-.doc-title {
-  font-weight: 800;
+.sheet .mono {
+  font-weight: 520;
 }
 
-.token-print {
+/* Before confirm: a heavy box at the very top. */
+.draft-box {
+  padding: 1.6mm;
+  border: 1.6pt solid var(--c-paper-ink);
+  font-size: 10pt;
   font-weight: 800;
-  font-size: 12pt;
-}
-
-.verified-stamp {
-  font-weight: 700;
-}
-
-.draft-stamp {
-  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-align: center;
   text-transform: uppercase;
 }
 
-.pt-line {
-  border-bottom: 1px solid var(--c-paper-line);
-  padding-bottom: 4px;
+/* Header: the clinic and the doctor on the left; the document, its stamp and the token on the right. */
+.doc-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4mm;
+  padding-bottom: 2.2mm;
+  border-bottom: 1.4pt solid var(--c-paper-ink);
 }
 
-.clinical p {
-  margin-bottom: 2px;
+.doc-clinic {
+  display: grid;
+  align-content: start;
+  gap: 0.6mm;
 }
 
-.rx-symbol {
-  font-size: 20pt;
+.clinic {
+  font-size: 12.5pt;
+  font-weight: 760;
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: 0.03em;
+  line-height: 1.15;
+}
+
+.clinic-line {
+  color: var(--c-paper-ink-2);
+  font-size: 8.5pt;
+  line-height: 1.3;
+}
+
+.doctor {
+  margin-top: 1mm;
+  font-size: 9.5pt;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.doctor .reg {
+  margin-inline-start: 2mm;
+  color: var(--c-paper-ink-2);
+  font-weight: 460;
+  white-space: nowrap;
+}
+
+.doc-meta {
+  display: grid;
+  justify-items: end;
+  align-content: start;
+  gap: 0.9mm;
+  text-align: end;
+}
+
+.doc-title {
+  font-size: 8.5pt;
+  font-weight: 760;
+  letter-spacing: 0.08em;
+}
+
+.doc-id {
+  color: var(--c-paper-ink-2);
+  font-size: 8pt;
+  line-height: 1.2;
+}
+
+/* The stamp: what the doctor did to this record, and when. */
+.verified-stamp,
+.draft-stamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.6mm;
+  padding: 1.1mm 2.2mm 1.1mm 1.6mm;
+  border: 1.2pt solid var(--c-paper-ink);
+  border-radius: 1.6mm;
+  font-size: 7.5pt;
+  line-height: 1.25;
+  text-align: start;
+  white-space: nowrap;
+}
+
+.draft-stamp {
+  padding-inline-start: 2.2mm;
+  border-style: dashed;
+}
+
+.verified-stamp > span,
+.draft-stamp > span {
+  display: grid;
+}
+
+.verified-stamp b,
+.draft-stamp b {
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sheet .verified-stamp svg.icon {
+  width: 4.6mm;
+  height: 4.6mm;
+}
+
+.token-print {
+  display: flex;
+  align-items: baseline;
+  gap: 1.6mm;
+  font-size: 8pt;
+  line-height: 1.1;
+}
+
+.token-print b {
+  font-size: 13pt;
   font-weight: 700;
-  line-height: 1;
-  margin-top: 4px;
 }
 
-.print-rx {
-  width: 100%;
-  border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+/* The patient: name first, the ids smaller, the allergies in bold capitals. */
+.pt {
+  display: grid;
+  gap: 0.5mm;
+  padding-bottom: 2.2mm;
+  border-bottom: 0.6pt solid var(--c-paper-line);
 }
 
-.print-rx th,
-.print-rx td {
-  border: 1px solid var(--c-paper-line-strong);
-  padding: 4px 5px;
-  text-align: left;
-  vertical-align: top;
+.pt-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 3.5mm;
 }
 
-.print-rx th {
-  background: var(--c-paper-well);
+.pt-name strong {
+  font-size: 12pt;
+  font-weight: 720;
+}
+
+.pt-ids {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 4mm;
+  color: var(--c-paper-ink-2);
+  font-size: 8.5pt;
+}
+
+.pt-allergy {
   font-size: 9pt;
 }
 
+.pt-allergy b {
+  font-weight: 760;
+}
+
+/* Label and value rows: C/O, O/E, Dx; tests, advice, follow-up, referral. */
+.clin,
+.plan {
+  display: grid;
+  grid-template-columns: 10mm minmax(0, 1fr);
+  gap: 0.8mm 2.5mm;
+  margin: 0;
+}
+
+.plan,
+.clin.wide {
+  grid-template-columns: 19mm minmax(0, 1fr);
+}
+
+.clin dt,
+.plan dt {
+  padding-top: 0.4mm;
+  font-size: 8pt;
+  font-weight: 760;
+  letter-spacing: 0.04em;
+}
+
+.clin dd,
+.plan dd {
+  margin: 0;
+}
+
+/* The ℞ mark, with the legend for the dose pattern on the same line. */
+.rx-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4mm;
+  margin-top: 0.6mm;
+}
+
+.rx-symbol {
+  font-size: 16pt;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* Tables: a ruled head, hairlines between rows, a row never splits across pages. */
+.print-rx {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 9pt;
+  line-height: 1.28;
+}
+
+.print-rx th {
+  padding: 1mm 1.3mm;
+  border-block: 0.9pt solid var(--c-paper-ink);
+  background: var(--c-paper-well);
+  font-size: 7.5pt;
+  font-weight: 760;
+  letter-spacing: 0.05em;
+  text-align: start;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.print-rx td {
+  padding: 1.25mm 1.3mm;
+  border-bottom: 0.5pt solid var(--c-paper-line);
+  vertical-align: top;
+}
+
 .print-rx tr {
+  break-inside: avoid;
   page-break-inside: avoid;
 }
 
-/* A number stays with its unit, and a pattern never breaks at a hyphen (BUG-176). */
-.print-rx .keep {
-  white-space: nowrap;
+.print-rx td.n {
+  width: 5mm;
+  color: var(--c-paper-ink-3);
+}
+
+.print-rx td.med strong {
+  font-weight: 720;
 }
 
 .print-rx .brand,
 .print-rx .instr {
-  font-size: 8.5pt;
   color: var(--c-paper-ink-2);
+  font-size: 8pt;
+}
+
+.print-rx .instr {
+  display: block;
+  margin-top: 0.4mm;
+}
+
+.print-rx td.none {
+  padding-block: 3mm;
+  color: var(--c-paper-ink-2);
+}
+
+.print-rx td.mono {
+  font-size: 8.5pt;
 }
 
 .legend {
-  font-size: 8.5pt;
   color: var(--c-paper-ink-2);
+  font-size: 7.5pt;
 }
 
-.sheet-bottom {
-  margin-top: auto;
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-end;
-  gap: 12px;
-}
-
-.qr {
-  margin: 0;
-  text-align: center;
-  font-size: 8pt;
-}
-
-.qr img {
-  width: 26mm;
-  height: 26mm;
-}
-
-.sign {
-  text-align: center;
-  min-width: 55mm;
-}
-
-.sign-line {
-  border-bottom: 1px solid var(--c-paper-ink);
-  height: 14mm;
-}
-
-.doc-foot {
-  display: flex;
-  justify-content: space-between;
-  font-size: 8pt;
-  color: var(--c-paper-ink-3);
-  border-top: 1px solid var(--c-paper-line);
-  padding-top: 4px;
-}
-
+/* Lines to fill by hand. */
 .fill {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1.6mm;
   color: var(--c-paper-ink-2);
-  font-size: 9.5pt;
+  font-size: 9pt;
+}
+
+.blank {
+  width: 18mm;
+  height: 4mm;
+  border-bottom: 0.6pt solid var(--c-paper-ink);
+}
+
+.blank.wide {
+  width: 38mm;
 }
 
 .nursing-list {
   display: grid;
-  gap: 10px;
-  padding-left: 18px;
+  gap: 4mm;
+  margin: 1mm 0 0;
+  padding-inline-start: 5mm;
 }
 
 .nursing-list li {
   display: grid;
-  gap: 2px;
+  gap: 1.2mm;
+  padding-inline-start: 1mm;
 }
 
-.nursing-list .box {
-  display: none;
+.nursing-list li::marker {
+  font-weight: 720;
 }
 
-.patient-text {
-  white-space: pre-line;
-  font-size: 15pt;
-  line-height: 1.7;
+.nursing-list strong {
+  font-size: 10.5pt;
+  font-weight: 720;
 }
 
-.draft-stamp {
-  color: var(--c-danger);
-  font-weight: 800;
-  border: 2px solid var(--c-danger);
+.ordered {
+  font-size: 9.5pt;
+}
+
+/* The bottom: the QR on the left (dark on white), the doctor's signature on the right. */
+.sheet-bottom {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 6mm;
+  margin-top: auto;
+  padding-top: 1mm;
+}
+
+.qr {
+  display: grid;
+  justify-items: start;
+  gap: 1.2mm;
+  margin: 0;
+  color: var(--c-paper-ink-2);
+  font-size: 7.5pt;
+}
+
+.qr img {
+  display: block;
+  width: 19mm;
+  height: 19mm;
+  background: var(--c-paper);
+  image-rendering: pixelated;
+}
+
+.sign {
+  min-width: 54mm;
   text-align: center;
-  padding: 4px;
+}
+
+.sign-line {
+  height: 10mm;
+  border-bottom: 0.8pt solid var(--c-paper-ink);
+}
+
+.sign p {
+  margin-top: 1.2mm;
+  font-size: 9.5pt;
+  font-weight: 650;
+}
+
+.sign .sign-label {
+  margin-top: 0;
+  color: var(--c-paper-ink-3);
+  font-size: 7.5pt;
+  font-weight: 460;
+}
+
+/* Every sheet ends with the banner (docs/safety.md) and the document id. */
+.doc-foot {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4mm;
+  padding-top: 2mm;
+  border-top: 0.6pt solid var(--c-paper-line);
+  color: var(--c-paper-ink-2);
+  font-size: 7.5pt;
+}
+
+/* With a QR and signature row, that row takes the free space and the footer follows it. */
+.sheet-bottom + .doc-foot {
+  margin-top: 0;
+}
+
+.doc-foot p {
+  display: inline-flex;
+  align-items: center;
+  gap: 1.2mm;
+}
+
+.sheet .doc-foot svg.icon {
+  width: 3.6mm;
+  height: 3.6mm;
+}
+
+/* The patient sheet: her language, large. */
+.patient-text {
+  font-size: 15pt;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.sheet-message {
+  font-size: 11pt;
+  font-weight: 600;
+}
+
+/* ---------- On paper ---------- */
+/* Every page keeps its margins, also the second page of a long prescription (where the table head repeats). */
+@page {
+  size: A5;
+  margin: 8mm 10mm;
 }
 
 @media print {
-  @page {
-    size: A5;
-    margin: 0;
-  }
   .no-print {
     display: none !important;
   }
-  .print-body,
-  #sheet {
+
+  html,
+  .print-body {
     background: var(--c-paper);
+  }
+
+  #sheet {
+    display: block;
     padding: 0;
   }
+
   .sheet {
     box-shadow: none;
     margin: 0;
   }
+
+  /* The page box less its margins, less 1 mm so a full sheet never spills onto a blank page. */
+  .sheet.a5 {
+    width: auto;
+    max-width: 128mm;
+    min-height: calc(210mm - 16mm - 1mm);
+    margin-inline: auto;
+    padding: 0;
+  }
+
   .sheet + .sheet {
-    margin-top: 0;
     break-before: page;
   }
 }

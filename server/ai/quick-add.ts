@@ -4,7 +4,7 @@ import { isGrounded, tokens, valueSupported } from "../../shared/clinical/verify
 import { promptText } from "./prompt-input.ts";
 
 /*
- * Quick-add with the LLM (BUG-081 f). The rules parser's reading of a field always wins. The LLM
+ * Quick-add with the LLM. The rules parser's reading of a field always wins. The LLM
  * may fill a field the rules left empty, and only with something that was said: the name as words
  * of the utterance, numbers that were said, a word for the sex, the language's name. A name the
  * LLM transliterated from an Indian script can't be found in the utterance, so it is dropped too.
@@ -106,7 +106,7 @@ export function groundQuickAdd(
   return { fields, used, dropped };
 }
 
-/** The LLM's input: the utterance can't close its tag or open another (BUG-088). */
+/** The LLM's input: the utterance can't close its tag or open another. */
 export function quickAddPrompt(text: string): string {
   return `<utterance>${promptText(text)}</utterance>`;
 }

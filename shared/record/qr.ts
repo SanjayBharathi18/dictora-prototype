@@ -1,5 +1,5 @@
 /**
- * A small QR code encoder (ISO/IEC 18004) for the share QR (CH-10.R1.1): byte mode, versions 1–10 (up to 213
+ * A small QR code encoder (ISO/IEC 18004) for the share QR: byte mode, versions 1–10 (up to 213
  * bytes at level M, far more than a share link needs), any error-correction level, and the mask chosen by the
  * standard penalty rules. Pure, so the patient app draws it with no new dependency, and it is tested
  * module for module against the `qrcode` package the consult page already uses.

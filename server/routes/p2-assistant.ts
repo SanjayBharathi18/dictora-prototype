@@ -25,7 +25,7 @@ const EDUCATION_MS = 35_000;
 const PREVIEW_MS = 30_000;
 
 /**
- * CH-12 (P2 · talk to my prescription): her questions to the assistant, and the doctor inbox. Every
+ * P2 · talk to my prescription: her questions to the assistant, and the doctor inbox. Every
  * `/me/patients/:pid/*` route calls `requireAccess` first (401, then 403).
  */
 export function p2AssistantRoutes(d: Deps, limits: Limits): Hono {

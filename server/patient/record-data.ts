@@ -4,9 +4,9 @@ import { RecordItemKind } from "../../shared/schemas/platform.ts";
 import { visitFromNote, type RecordData, type RecordItemLine } from "../../shared/patient/record-lines.ts";
 
 /**
- * Her record for the assistant's rules (CH-12): her confirmed visits at every hospital, newest first, with
+ * Her record for the assistant's rules: her confirmed visits at every hospital, newest first, with
  * each visit's doctor and hospital, and her record items. Hidden ones too: they are hers; `visibleTo` keeps
- * them from other hospitals' doctors (C18).
+ * them from other hospitals' doctors.
  */
 export function loadRecordData(d: Deps, patientId: string): RecordData {
   const hospitals = createHospitals(d.db);

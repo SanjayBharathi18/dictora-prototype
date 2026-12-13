@@ -1,119 +1,24 @@
-import {
-  createElement,
-  Activity,
-  AlertOctagon,
-  AlertTriangle,
-  ALargeSmall,
-  ArrowLeft,
-  ArrowRight,
-  Ban,
-  CalendarClock,
-  Check,
-  CheckCircle,
-  ClipboardList,
-  Clock,
-  FileText,
-  FlaskConical,
-  HeartPulse,
-  HeartHandshake,
-  History,
-  House,
-  Info,
-  Keyboard,
-  Languages,
-  LoaderCircle,
-  LogOut,
-  MapPin,
-  MessageCircle,
-  Mic,
-  MicOff,
-  Pencil,
-  Pill,
-  Play,
-  Plus,
-  Printer,
-  QrCode,
-  RotateCcw,
-  Send,
-  Settings,
-  Share2,
-  ShieldCheck,
-  Square,
-  Stethoscope,
-  Syringe,
-  Timer,
-  Trash2,
-  Undo2,
-  Upload,
-  UserPlus,
-  Users,
-  Volume2,
-  VolumeX,
-  X,
-} from "lucide";
+import { FILLED, PATHS } from "./icons.ts";
 
-const ICONS = {
-  activity: Activity,
-  octagon: AlertOctagon,
-  alert: AlertTriangle,
-  text: ALargeSmall,
-  left: ArrowLeft,
-  right: ArrowRight,
-  /** Stop sharing: a square (`stop`) reads as an empty checkbox there (BUG-187). */
-  ban: Ban,
-  calendar: CalendarClock,
-  check: Check,
-  checkCircle: CheckCircle,
-  clipboard: ClipboardList,
-  clock: Clock,
-  file: FileText,
-  flask: FlaskConical,
-  heart: HeartPulse,
-  handshake: HeartHandshake,
-  history: History,
-  house: House,
-  info: Info,
-  keyboard: Keyboard,
-  languages: Languages,
-  loader: LoaderCircle,
-  logOut: LogOut,
-  mapPin: MapPin,
-  message: MessageCircle,
-  mic: Mic,
-  micOff: MicOff,
-  pencil: Pencil,
-  pill: Pill,
-  play: Play,
-  plus: Plus,
-  printer: Printer,
-  qr: QrCode,
-  reset: RotateCcw,
-  send: Send,
-  settings: Settings,
-  share: Share2,
-  shield: ShieldCheck,
-  /** Stops a microphone or a recording. */
-  stop: Square,
-  stethoscope: Stethoscope,
-  syringe: Syringe,
-  timer: Timer,
-  trash: Trash2,
-  undo: Undo2,
-  upload: Upload,
-  userPlus: UserPlus,
-  users: Users,
-  volume: Volume2,
-  mute: VolumeX,
-  x: X,
-} as const;
+export type IconName = keyof typeof PATHS;
 
-export type IconName = keyof typeof ICONS;
+const SVG = "http://www.w3.org/2000/svg";
 
-export function icon(name: IconName): SVGElement {
-  const el = createElement(ICONS[name]);
-  el.classList.add("icon");
-  el.setAttribute("aria-hidden", "true");
-  return el;
+/**
+ * A Material Symbols Rounded icon (src/lib/icons.ts), drawn in the text colour at 1.25em. `fill` takes the
+ * filled variant where there is one: a state that is on, such as the live mic.
+ */
+export function icon(name: IconName, opts: { fill?: boolean } = {}): SVGElement {
+  const svg = document.createElementNS(SVG, "svg");
+  svg.setAttribute("viewBox", "0 -960 960 960");
+  svg.setAttribute("fill", "currentColor");
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("class", "icon");
+  svg.dataset["icon"] = name;
+  const path = document.createElementNS(SVG, "path");
+  path.setAttribute("d", (opts.fill ? FILLED[name] : undefined) ?? PATHS[name]);
+  svg.append(path);
+  return svg;
 }
 
 type Child = Node | string | number | null | undefined | false;
@@ -169,7 +74,7 @@ function focusKey(el: Element): string {
 
 /**
  * Re-renders `el`. A control inside it that had keyboard focus gets it back in the new content, with
- * its caret, so a keyboard user is not thrown back to the top of the page (BUG-058).
+ * its caret, so a keyboard user is not thrown back to the top of the page.
  */
 export function replace(el: Element, ...children: (Child | Child[])[]): void {
   const active = document.activeElement;

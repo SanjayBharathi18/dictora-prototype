@@ -1,7 +1,7 @@
 import { asciiDigits } from "../parse/numbers.ts";
 
 /**
- * Her home pincode, said or typed (CH-14.R1.2). Speech recognisers write a pincode as digits ("560011",
+ * Her home pincode, said or typed. Speech recognisers write a pincode as digits ("560011",
  * "5 6 0 0 1 1", "5,60,011", "೫೬೦೦೧೧") or as number words, in English or in her language ("five six double zero
  * one one", "ஐந்து ஆறு பூஜ்ஜியம் பூஜ்ஜியம் ஒன்று ஒன்று"). Each becomes 6 digits, or nothing: a pincode is never guessed
  * from fewer or more digits, and the screen reads it back before it is saved.

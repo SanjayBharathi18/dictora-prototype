@@ -11,8 +11,8 @@ import { transcriptWindows } from "./structure-queue.ts";
 
 /**
  * The doctor–patient conversation on the Q&A step. Lines heard by the mic, dictated or typed are kept
- * with the visit (so a reload shows them, BUG-022), and "Write it up" turns the new ones into the Q&A
- * summary. Recording waits for the patient's consent (hard rule 5).
+ * with the visit (so a reload shows them), and "Write it up" turns the new ones into the Q&A
+ * summary. Recording waits for the patient's consent (docs/safety.md).
  */
 export function createConversation(deps: {
   cfg: AppConfig;
@@ -33,9 +33,10 @@ export function createConversation(deps: {
       {
         stage: "talk",
         speaker: seg.speaker,
+        label: seg.label ?? null,
         lang: seg.lang,
         text: seg.text,
-        english: seg.english ?? null, // kept, so a reload shows it again (BUG-022)
+        english: seg.english ?? null, // kept, so a reload shows it again
         source:
           seg.source === "scripted" ||
           seg.source === "wispr" ||
@@ -78,20 +79,29 @@ export function createConversation(deps: {
     const upTo = s.segments.length;
     const fresh = s.segments.slice(from, upTo);
     if (!fresh.length) {
-      toast("Nothing new to write up yet — record or dictate the conversation first.");
+      toast("Nothing new to write up yet. Record or dictate the conversation first.");
       return;
     }
     // Marked as written up at once, so a second tap can't send the same lines twice. A failed
-    // write-up gives its lines back, so "Write it up now" can retry them (BUG-021).
+    // write-up gives its lines back, so "Write it up now" can retry them.
     store.set({ processedSegments: upTo });
     const blocks = fresh.map((x) =>
-      renderTranscript([{ speaker: x.speaker, lang: x.lang, text: x.text, english: x.english }]),
+      renderTranscript([
+        { speaker: x.speaker, label: x.label ?? null, lang: x.lang, text: x.text, english: x.english },
+      ]),
     );
     const source = cfg.sttProvider === "cloud" ? "cloud" : "webspeech";
     let done = from;
-    for (const w of transcriptWindows(blocks)) {
-      if (!(await structure("qa", w.text, source))) break;
-      done = from + w.end;
+    // The Q&A panel shows the write-up's steps while it runs ("writeup:<lines>").
+    const busy = `writeup:${fresh.length}`;
+    store.ui({ busy });
+    try {
+      for (const w of transcriptWindows(blocks)) {
+        if (!(await structure("qa", w.text, source))) break;
+        done = from + w.end;
+      }
+    } finally {
+      if (store.get().ui.busy === busy) store.ui({ busy: null });
     }
     if (done < upTo && store.get().processedSegments === upTo) store.set({ processedSegments: done });
   }

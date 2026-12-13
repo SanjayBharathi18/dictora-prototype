@@ -35,7 +35,7 @@ test("finds what she says in her own language or in English letters", () => {
   assert.deepEqual(findProcedures("ಮೊಣಕಾಲು ಬದಲಿ ಶಸ್ತ್ರಚಿಕಿತ್ಸೆ"), ["tkr"]);
 });
 
-test("never infers a procedure from a diagnosis alone (C1)", () => {
+test("never infers a procedure from a diagnosis alone", () => {
   assert.deepEqual(findProcedures("Severe osteoarthritis, right knee, KL grade IV"), []);
   assert.deepEqual(findProcedures("முழங்கால் வலி"), [], "knee pain is not a procedure");
 });

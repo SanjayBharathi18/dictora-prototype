@@ -1,15 +1,15 @@
 /**
- * CH-15 (P5 · patients like this one): this feature's own schema. Owned by CH-15.
+ * P5 · patients like this one: this feature's own schema.
  *
  * Append one SQL string per migration; never edit, remove or reorder a merged one. Each string runs
  * once, in its own transaction, after the core migrations in `server/db/connection.ts`;
  * `schema_migration` row 'p5' counts how many have run. A foreign key to a core table (patient,
- * visit, account, hospital, doctor, …) uses `ON DELETE CASCADE`: a demo reset deletes the core rows
- * (CH-09 design, "Demo data").
+ * visit, account, hospital, doctor, …) uses `ON DELETE CASCADE`: a demo reset deletes the core rows.
  *
  * 1. `outcome_case`: de-identified past cases that opted in (synthetic in the demo). No name, date, doctor,
- *    free text or medicine: an age band, coded features and progress on a fixed scale only (C20).
- *    `p5_notice`: her one-time answer to "may your record be compared?" (C4), with who and how.
+ *    free text or medicine: an age band, coded features and progress on a fixed scale only.
+ *    `p5_notice`: her one-time answer to "may your record be compared?", with who and how. Her app no
+ *    longer asks it (P5 is for doctors only); the rows stay, and a stored no still hides the doctor's panel.
  */
 export const migrations: string[] = [
   `CREATE TABLE outcome_case (

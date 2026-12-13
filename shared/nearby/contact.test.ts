@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { directionsUrl, phoneLinks } from "./contact.ts";
 
-test("CH-14.R5.1: each phone in an OpenStreetMap field becomes a tel: link", () => {
+test("each phone in an OpenStreetMap field becomes a tel: link", () => {
   assert.deepEqual(phoneLinks("+91 80885 28034"), [{ display: "+91 80885 28034", tel: "tel:+918088528034" }]);
   assert.deepEqual(phoneLinks("+91 99006 16965;+91 81477 90774"), [
     { display: "+91 99006 16965", tel: "tel:+919900616965" },
@@ -19,7 +19,7 @@ test("CH-14.R5.1: each phone in an OpenStreetMap field becomes a tel: link", () 
   assert.deepEqual(phoneLinks("1800 180 1234")[0]?.tel, "tel:18001801234");
 });
 
-test("CH-14.R5.1: no number, no Call button", () => {
+test("no number, no Call button", () => {
   assert.deepEqual(phoneLinks(null), []);
   assert.deepEqual(phoneLinks(""), []);
   assert.deepEqual(phoneLinks("N/A"), []);
@@ -29,7 +29,7 @@ test("CH-14.R5.1: no number, no Call button", () => {
   assert.equal(phoneLinks("08026632258, 080 2663 2258").length, 1);
 });
 
-test("CH-14.R5.2: directions open a maps link to the place's latitude and longitude", () => {
+test("directions open a maps link to the place's latitude and longitude", () => {
   assert.equal(
     directionsUrl(12.9262377, 77.59281958),
     "https://www.google.com/maps/dir/?api=1&destination=12.926238,77.592820",

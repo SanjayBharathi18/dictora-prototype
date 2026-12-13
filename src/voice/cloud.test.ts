@@ -40,7 +40,7 @@ function fakeMic() {
   return { track, allow, contexts: () => contexts };
 }
 
-test("BUG-016: stop() during the permission prompt closes the mic as soon as it opens", async () => {
+test("stop() during the permission prompt closes the mic as soon as it opens", async () => {
   const mic = fakeMic();
   const rec = createChunkRecorder({ onChunk: () => assert.fail("no audio may be captured after stop") });
   const starting = rec.start();
@@ -75,7 +75,7 @@ test("a stopped recorder cannot be started again", async () => {
   assert.equal(mic.contexts(), 0);
 });
 
-test("BUG-062: a chunk the speech service doesn't answer in time is skipped with a timeout error", async () => {
+test("a chunk the speech service doesn't answer in time is skipped with a timeout error", async () => {
   const { transcribe, CHUNK_TIMEOUT_MS } = await import("./cloud.ts");
   const { ApiErr } = await import("../lib/api.ts");
   assert.deepEqual(CHUNK_TIMEOUT_MS, { dictation: 10_000, conversation: 15_000 });
@@ -107,7 +107,7 @@ test("BUG-062: a chunk the speech service doesn't answer in time is skipped with
   }
 });
 
-test("BUG-062: a refused connection is still 'offline', not a timeout", async () => {
+test("a refused connection is still 'offline', not a timeout", async () => {
   const { transcribe } = await import("./cloud.ts");
   const { ApiErr } = await import("../lib/api.ts");
   const real = globalThis.fetch;

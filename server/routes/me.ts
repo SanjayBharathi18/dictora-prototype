@@ -23,9 +23,9 @@ import {
 const INSTRUCTIONS_EXTRA_MS = 5000;
 
 /**
- * The patient app's API (CH-09): her account, her profiles and, per profile, her record. Every
- * `/me/patients/:pid/*` route calls `requireAccess` first (R3.1). Only `self` changes who sees what:
- * hiding, and adding or removing family (C18).
+ * The patient app's API: her account, her profiles and, per profile, her record. Every
+ * `/me/patients/:pid/*` route calls `requireAccess` first. Only `self` changes who sees what:
+ * hiding, and adding or removing family.
  */
 export function meRoutes(d: Deps, limits: Limits) {
   const r = new Hono();
@@ -40,7 +40,7 @@ export function meRoutes(d: Deps, limits: Limits) {
       throw new ApiError(403, "forbidden", `Only she can ${what}.`, "Ask her to do it from her own phone.");
   };
 
-  /** "Now": the real clock, or in demo mode the demo clock's `?now=` (R5.4). */
+  /** "Now": the real clock, or in demo mode a `?now=` (the journey test and the e2e tests set it). */
   const nowOf = (c: Context): number => {
     const q = c.req.query("now");
     if (!q || !d.cfg.DEMO_MODE) return Date.now();
@@ -67,7 +67,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json(accounts.me(signedIn(c)));
   });
 
-  // She registers herself: a patient with the account's phone, linked as `self` (R2.5).
+  // She registers herself: a patient with the account's phone, linked as `self`.
   r.post("/me/patients", async (c) => {
     const a = signedIn(c);
     const input = await body(c, NewProfile);
@@ -85,7 +85,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json(accounts.profile(a.id, created.id), 201);
   });
 
-  // Her language (R3.4): what the app speaks to her. Family may set it for her.
+  // Her language: what the app speaks to her. Family may set it for her.
   r.patch("/me/patients/:pid", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     const { preferredLanguage } = await body(c, ProfilePatch);
@@ -108,7 +108,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json(v);
   });
 
-  // The visit's instructions in her language: the same faithful path as the take-home page (C5).
+  // The visit's instructions in her language: the same faithful path as the take-home page.
   r.get("/me/patients/:pid/visits/:vid/instructions", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     limits.ai(c);
@@ -131,7 +131,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json({ text: out.text, mode: out.mode });
   });
 
-  // Hiding (R4.4): only she decides what doctors she shares with see (C18).
+  // Hiding: only she decides what doctors she shares with see.
   r.patch("/me/patients/:pid/visits/:vid", async (c) => {
     const { profile } = requireProfile(c, d);
     selfOnly(profile, "hide a visit");
@@ -156,7 +156,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json({ ok: true });
   });
 
-  // Today (R5.1, R5.2): the doses due now, missed or still to come, and follow-ups within 7 days.
+  // Today: the doses due now, missed or still to come, and follow-ups within 7 days.
   r.get("/me/patients/:pid/today", (c) => {
     const { profile } = requireProfile(c, d);
     const now = nowOf(c);
@@ -166,11 +166,10 @@ export function meRoutes(d: Deps, limits: Limits) {
       now: new Date(now).toISOString(),
       doses: dosesForDay(plans, day, now, record.checkins(profile.patientId, day)),
       followUps: followUpsDue(plans, day),
-      demoClock: d.cfg.DEMO_MODE,
     });
   });
 
-  // Her yes or no to "Did you take it?", by voice or tap; family may answer for her (R5.3).
+  // Her yes or no to "Did you take it?", by voice or tap; family may answer for her.
   r.post("/me/patients/:pid/checkins", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     const input = await body(c, CheckinInput);
@@ -188,7 +187,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json({ members: accounts.family(profile.patientId) });
   });
 
-  // Family (R3.2): she adds a phone with a relation, after her recorded yes (C4).
+  // Family: she adds a phone with a relation, after her recorded yes.
   r.post("/me/patients/:pid/family", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     selfOnly(profile, "add family");
@@ -221,7 +220,7 @@ export function meRoutes(d: Deps, limits: Limits) {
     return c.json({ ok: true });
   });
 
-  // She removes a member: their access ends at once (R3.3).
+  // She removes a member: their access ends at once.
   r.post("/me/patients/:pid/family/:accountId/remove", (c) => {
     const { accountId, profile } = requireProfile(c, d);
     selfOnly(profile, "remove family");

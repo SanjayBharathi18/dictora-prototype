@@ -10,21 +10,16 @@ import type { HerRecord, PlannedFor } from "../../shared/similar/features.ts";
 import { ageBand } from "../../shared/similar/similarity.ts";
 
 /**
- * Loads what P5 reads of her record (R1): her profile, her confirmed visits (doctor-confirmed notes only)
- * and her record items (with their read-out, when it was read live or shipped with a demo file), newest
- * first, each with its source label in `lang` (C19). A doctor never gets what she hid (decision 3); she gets
- * all of her own record. Medicines are left out later, by `herFeatures`.
+ * Loads what P5 reads of her record for the doctor's panel: her profile, her confirmed visits
+ * (doctor-confirmed notes only) and her record items (with their read-out, when it was read live or shipped
+ * with a demo file), newest first, each with its source label in `lang`. The doctor never gets what she
+ * hid. Medicines are left out later, by `herFeatures`.
  */
 
-export type Audience = "doctor" | "patient";
-
-/** A procedure planned in one of her visible visits, with that visit's hospital. */
-export type Planned = PlannedFor & { hospitalId: string };
-
-export type LoadedRecord = {
+type LoadedRecord = {
   record: HerRecord;
-  /** Planned procedures, newest visit first; one entry per procedure (its newest mention). */
-  planned: Planned[];
+  /** Procedures planned in her visible visits, newest first; one entry each (its newest mention). */
+  planned: PlannedFor[];
 };
 
 type ItemRow = {
@@ -39,18 +34,13 @@ type ItemRow = {
   hidden: number;
 };
 
-export function loadRecord(
-  d: Deps,
-  patientId: string,
-  audience: Audience,
-  lang: LangCode,
-): LoadedRecord | null {
+export function loadRecord(d: Deps, patientId: string, lang: LangCode): LoadedRecord | null {
   const patient = d.repos.patients.get(patientId);
   if (!patient) return null;
   const hospitals = createHospitals(d.db);
   const visits = d.repos.visits
     .confirmedFor(patientId)
-    .filter((v) => audience === "patient" || !v.hidden)
+    .filter((v) => !v.hidden)
     .flatMap((v) => {
       const n = d.repos.notes.tryGet(v.id);
       if (!n?.locked) return [];
@@ -65,7 +55,7 @@ export function loadRecord(
     )
     .all(patientId) as ItemRow[];
   const items = rows
-    .filter((r) => audience === "patient" || r.hidden !== 1)
+    .filter((r) => r.hidden !== 1)
     .flatMap((r) => {
       const kind = RecordItemKind.safeParse(r.kind);
       if (!kind.success) return [];
@@ -83,7 +73,7 @@ export function loadRecord(
               extract,
             },
             lang,
-            audience,
+            "doctor",
           ),
           title: r.title,
           extract: read ? extract : null,
@@ -91,11 +81,10 @@ export function loadRecord(
         },
       ];
     });
-  const planned: Planned[] = [];
+  const planned: PlannedFor[] = [];
   for (const v of visits)
     for (const p of plannedProcedures(v.note))
-      if (!planned.some((x) => x.id === p.id))
-        planned.push({ ...p, label: v.label, hospitalId: v.visit.hospitalId });
+      if (!planned.some((x) => x.id === p.id)) planned.push({ ...p, label: v.label });
   return {
     record: {
       ageYears: patient.ageYears,
@@ -108,5 +97,5 @@ export function loadRecord(
   };
 }
 
-/** She is a child: P5 isn't offered (decision 5). */
+/** She is a child: she is never compared. */
 export const isChild = (ageYears: number | null): boolean => ageBand(ageYears) === "0-17";

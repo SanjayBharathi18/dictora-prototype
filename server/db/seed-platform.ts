@@ -29,11 +29,11 @@ function demoAccount(db: Db, id: string, phone: string, uiLanguage: string | nul
 }
 
 /**
- * The platform demo data (CH-09.R7, `shared/demo/meenakshi.ts`): City District Hospital and Dr Ananya
+ * The platform demo data (`shared/demo/meenakshi.ts`): City District Hospital and Dr Ananya
  * Rao from the env (`h-default`, `d-default`), Banyan Tree Orthopaedic Hospital and Dr Vikram Shetty,
  * Meenakshi Sundaram with three confirmed visits (notes and Tamil–English transcripts), her account
  * and her son Karthik's, with family access after her recorded yes. Every row is fictional and marked
- * demo. It adds rows and changes none of the Round 2 ones; run inside the caller's transaction.
+ * demo. It adds rows and changes none of the first demo ones; run inside the caller's transaction.
  */
 export function seedPlatform(d: SeedDeps): void {
   const { db, repos } = d;

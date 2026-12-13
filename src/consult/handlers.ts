@@ -18,7 +18,9 @@ export type Handlers = {
   readBack(): void;
   answer(a: "yes" | "no"): void;
   skipReadBack(): void;
-  confirm(): void;
+  stopReadBack(): void;
+  /** Resolves true once the visit is confirmed and locked. */
+  confirm(): Promise<boolean>;
   play(lang: string): void;
   retryInstructions(lang: string): void;
   print(doc: string): void;

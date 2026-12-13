@@ -15,7 +15,7 @@ export type InstructionsMode = "template" | "live" | "translated";
  * Patient instructions in the patient's language, built only from the confirmed note.
  * Order: LLM rewrite → speech-service translation of the English template → native template.
  * Every machine-written version must pass the faithfulness check (same medicines, doses, times of
- * day, durations and no other numbers). `signal` ends the LLM and translation calls early (BUG-098).
+ * day, durations and no other numbers). `signal` ends the LLM and translation calls early.
  */
 export async function patientInstructions(args: {
   note: ConsultationNote;
@@ -48,7 +48,7 @@ export async function patientInstructions(args: {
   return { text: template, mode: "template" };
 }
 
-/** "5 days", "5" when the unit is missing, null when there is no value (never "null null": BUG-075). */
+/** "5 days", "5" when the unit is missing, null when there is no value (never "null null"). */
 function amount(value: number | null, unit: string | null): string | null {
   if (value == null) return null;
   return unit ? `${value} ${unit}` : String(value);
@@ -80,7 +80,7 @@ async function viaLlm(
     advice: args.note.plan.advice.map((a) => a.text),
     followUp: fu ? { after: amount(fu.afterValue, fu.afterUnit), condition: fu.condition } : null,
   };
-  // Names and note text can't close or open a tag (BUG-088); the plan stays valid JSON.
+  // Names and note text can't close or open a tag; the plan stays valid JSON.
   const user = [
     `<language>${args.language}</language>`,
     `<patient_first_name>${promptText(firstName)}</patient_first_name>`,

@@ -37,8 +37,8 @@ test("queue is seeded with stats", async () => {
   const { call } = setup();
   const q = await call("GET", "/api/queue");
   assert.equal(q.status, 200);
-  // Default: every day's visits, newest day first; the stats are today's (BUG-089). Seven Round 2
-  // visits, and Meenakshi's three at the same hospital (CH-09.R7).
+  // Default: every day's visits, newest day first; the stats are today's. Seven first demo
+  // visits, and Meenakshi's three at the same hospital.
   assert.equal(q.json.visits.length, 10);
   assert.equal(q.json.stats.done, 2);
   assert.equal(q.json.stats.waiting, 3);
@@ -72,7 +72,7 @@ test("demo flow: structure, gate, fix, read back, confirm", async () => {
     return res;
   };
 
-  await consent(call, visitId); // the patient's consent comes before the conversation (C4)
+  await consent(call, visitId); // the patient's consent comes before the conversation
   const qa = await apply("qa", renderTranscript(DEMO.talk));
   assert.equal(qa.mode, "rules");
   assert.equal(note.qa.length, 4);
@@ -127,7 +127,7 @@ test("demo flow: structure, gate, fix, read back, confirm", async () => {
   const share = await call("GET", `/api/share/${ok.json.shareCode}`);
   assert.equal(share.json.firstName, "Ramesh");
   assert.ok(share.json.instructions["hi-IN"]);
-  // BUG-007: the take-home page gets no internal IDs or contact details.
+  // The take-home page gets no internal IDs or contact details.
   const allowed = [
     "firstName",
     "tokenNo",
@@ -153,7 +153,7 @@ test("demo flow: structure, gate, fix, read back, confirm", async () => {
   assert.equal((await call("GET", "/api/share/NOPE123456/instructions?lang=hi-IN")).status, 404);
 });
 
-test("BUG-007: instructions by code need a confirmed note", async () => {
+test("instructions by code need a confirmed note", async () => {
   const { call, repos } = setup();
   const visitId = await newRamesh(call);
   repos.db.prepare("UPDATE visit SET share_code = 'TESTCODE01' WHERE id = ?").run(visitId);
@@ -194,7 +194,7 @@ test("patient PATCH changes only the fields sent", async () => {
   assert.deepEqual(after.json.allergies, ["penicillin", "sulfa"]);
 });
 
-test("keys: every key comes from the environment; zero keys means rules + browser mic (BUG-001)", () => {
+test("keys: every key comes from the environment; zero keys means rules + browser mic", () => {
   const none = loadConfig({} as NodeJS.ProcessEnv);
   assert.equal(none.llmMode, "rules");
   assert.equal(none.sttProvider, "browser");
@@ -209,13 +209,13 @@ test("keys: every key comes from the environment; zero keys means rules + browse
   const legacy = loadConfig({ USE_BUILTIN_KEYS: "on" } as NodeJS.ProcessEnv);
   assert.equal(legacy.sttProvider, "browser");
   assert.deepEqual(legacy.deprecated, ["USE_BUILTIN_KEYS"]);
-  // The scripted mode is gone (A9): an old .env that still asks for it starts in rules mode, and is reported.
+  // The scripted mode is gone: an old .env that still asks for it starts in rules mode, and is reported.
   const scripted = loadConfig({ LLM_MODE: " Scripted ", GEMINI_API_KEY: "test-key" } as NodeJS.ProcessEnv);
   assert.equal(scripted.llmMode, "rules");
   assert.deepEqual(scripted.deprecated, ["LLM_MODE"]);
 });
 
-test("config: on/off and mode values are case-insensitive (BUG-081)", () => {
+test("config: on/off and mode values are case-insensitive", () => {
   const c = loadConfig({
     DEMO_MODE: "OFF",
     TTS: " On ",
@@ -232,7 +232,7 @@ test("config: on/off and mode values are case-insensitive (BUG-081)", () => {
   assert.equal(loadConfig({ DEMO_MODE: "ON" } as NodeJS.ProcessEnv).DEMO_MODE, true);
 });
 
-test("demo reset needs the admin code on a hosted deployment (BUG-064)", async () => {
+test("demo reset needs the admin code on a hosted deployment", async () => {
   const local = setup();
   assert.equal((await local.call("POST", "/api/demo/reset")).status, 200);
   const hosted = setup({ env: { PUBLIC_URL: "https://dictora.example", DEMO_ADMIN_CODE: "letmein-123" } });
@@ -253,14 +253,14 @@ test("demo reset needs the admin code on a hosted deployment (BUG-064)", async (
   assert.equal((await noCode.call("POST", "/api/demo/reset", undefined, { "x-demo-admin": "" })).status, 403);
 });
 
-test("CH-17.R1.2: there is no judge tour route", async () => {
+test("there is no judge tour route", async () => {
   const { call } = setup();
   const r = await call("POST", "/api/demo/tour");
   assert.equal(r.status, 404);
   assert.equal(r.json.error.code, "not_found");
 });
 
-test("BUG-008: confirming an empty note returns 422 empty_note", async () => {
+test("confirming an empty note returns 422 empty_note", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   const r = await call("POST", `/api/visits/${visitId}/confirm`, {});
@@ -271,7 +271,7 @@ test("BUG-008: confirming an empty note returns 422 empty_note", async () => {
   );
 });
 
-test("BUG-003: the patient's conversation needs consent; the doctor's dictation does not", async () => {
+test("the patient's conversation needs consent; the doctor's dictation does not", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   const structure = (stage: string, text: string) =>
@@ -310,7 +310,7 @@ test("BUG-003: the patient's conversation needs consent; the doctor's dictation 
   assert.equal(seg2.status, 200);
 });
 
-test("BUG-003 / BUG-028: a confirmed visit keeps its consent and takes no more filing", async () => {
+test("a confirmed visit keeps its consent and takes no more filing", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   await consent(call, visitId);
@@ -342,7 +342,7 @@ test("BUG-003 / BUG-028: a confirmed visit keeps its consent and takes no more f
   assert.equal(late.json.error.code, "locked");
 });
 
-test("BUG-003: conversation audio for a visit needs consent", async () => {
+test("conversation audio for a visit needs consent", async () => {
   const heard: string[] = [];
   const speech: Speech = {
     async transcribe(_audio, mode) {
@@ -373,7 +373,7 @@ test("BUG-003: conversation audio for a visit needs consent", async () => {
   assert.deepEqual(heard, ["dictation", "conversation", "conversation"]);
 });
 
-test("BUG-070: allergy overrides need a reason, and a refused confirm writes no override audit", async () => {
+test("allergy overrides need a reason, and a refused confirm writes no override audit", async () => {
   const { call, repos } = setup();
   const visitId = await newRamesh(call);
   const loaded = await call("GET", `/api/visits/${visitId}`);
@@ -403,7 +403,7 @@ test("BUG-070: allergy overrides need a reason, and a refused confirm writes no 
   assert.equal(audits.n, 0);
 });
 
-test("BUG-084: oversized bodies get 413 before they are buffered", async () => {
+test("oversized bodies get 413 before they are buffered", async () => {
   const { app } = setup();
   const audio = await app.request("/api/speech/transcribe?mode=dictation&lang=en-IN", {
     method: "POST",
@@ -420,7 +420,7 @@ test("BUG-084: oversized bodies get 413 before they are buffered", async () => {
   assert.equal(note.status, 413);
 });
 
-test("BUG-086: other sites cannot change data", async () => {
+test("other sites cannot change data", async () => {
   const { app } = setup();
   const reset = (headers: Record<string, string>) =>
     app.request("/api/demo/reset", {
@@ -444,7 +444,7 @@ test("BUG-086: other sites cannot change data", async () => {
   );
 });
 
-test("BUG-086: a hosted deployment accepts only its own origin", async () => {
+test("a hosted deployment accepts only its own origin", async () => {
   const { app } = setup({ env: { PUBLIC_URL: "https://dictora.example.app", DEMO_ADMIN_CODE: "team-code" } });
   // The admin code is right every time, so only the origin decides.
   const reset = (headers: Record<string, string>) =>
@@ -462,7 +462,7 @@ test("BUG-086: a hosted deployment accepts only its own origin", async () => {
   assert.match(page.headers.get("strict-transport-security") ?? "", /max-age/);
 });
 
-test("BUG-089: stats are today's, and a visit left waiting on an earlier day becomes a no-show", async () => {
+test("stats are today's, and a visit left waiting on an earlier day becomes a no-show", async () => {
   const { call, repos } = setup();
   const before = await call("GET", "/api/queue");
   const patientId = before.json.visits[0].patient.id as string;
@@ -479,14 +479,16 @@ test("BUG-089: stats are today's, and a visit left waiting on an earlier day bec
   assert.equal(day.json.stats.waiting, 0);
 });
 
-test("BUG-100: one unreadable note fails only its own visit", async () => {
+test("one unreadable note fails only its own visit", async () => {
   const { call, repos } = setup();
-  const board = await call("GET", "/api/pharmacy");
-  assert.equal(board.status, 200);
-  assert.ok(board.json.rows.length >= 2, "two visits were confirmed today");
-  const [bad, good] = board.json.rows as { visit: { id: string; patientId: string } }[];
+  const queue = await call("GET", `/api/queue?date=${istDay()}`);
+  const done = (queue.json.visits as { visit: { id: string; patientId: string; status: string } }[]).filter(
+    (r) => r.visit.status === "done",
+  );
+  assert.ok(done.length >= 2, "two visits were confirmed today");
+  const [bad, good] = done;
   const stored = repos.notes.get(bad!.visit.id)!.note;
-  // A decimal SpO2, as an LLM could write before BUG-079 was fixed.
+  // A decimal SpO2, as an LLM could write it before vitals were rounded.
   const broken = {
     ...stored,
     findings: { ...stored.findings, vitals: { ...stored.findings.vitals, spo2: 97.5 } },
@@ -495,10 +497,11 @@ test("BUG-100: one unreadable note fails only its own visit", async () => {
     .prepare("UPDATE note SET data_json = ? WHERE visit_id = ?")
     .run(JSON.stringify(broken), bad!.visit.id);
 
-  const after = await call("GET", "/api/pharmacy");
-  assert.equal(after.status, 200);
-  const ids = after.json.rows.map((r: { visit: { id: string } }) => r.visit.id);
-  assert.ok(!ids.includes(bad!.visit.id) && ids.includes(good!.visit.id));
+  // A list that reads each visit's note still answers: the patient's sessions, without what the bad note said.
+  const sessions = await call("GET", `/api/doctor/patients/${bad!.visit.patientId}`);
+  assert.equal(sessions.status, 200);
+  const row = sessions.json.sessions.find((x: { visit: { id: string } }) => x.visit.id === bad!.visit.id);
+  assert.equal(row.rxCount, 0);
 
   const one = await call("GET", `/api/visits/${bad!.visit.id}`);
   assert.equal(one.status, 500);
@@ -515,8 +518,8 @@ test("BUG-100: one unreadable note fails only its own visit", async () => {
   assert.equal(again.json.matches[0].lastVisit, null);
 });
 
-test("BUG-041 / BUG-082: every AI route is limited, and a rotating X-Forwarded-For doesn't reset it", async () => {
-  const { call } = setup();
+test("every AI route is limited, and a rotating X-Forwarded-For doesn't reset it", async () => {
+  const { call } = setup({ env: { RATE_AI_PER_MIN: "40" } });
   for (let i = 0; i < 40; i++) {
     const r = await call(
       "POST",
@@ -545,7 +548,7 @@ test("BUG-041 / BUG-082: every AI route is limited, and a rotating X-Forwarded-F
   assert.equal(ins.status, 429);
 });
 
-test("share links come from one public address: PUBLIC_URL, then Railway's domain, else none (BUG-042)", async () => {
+test("share links come from one public address: PUBLIC_URL, then Railway's domain, else none", async () => {
   const railway = setup({ env: { RAILWAY_PUBLIC_DOMAIN: "dictora-production.up.railway.app" } });
   assert.equal(
     (await railway.call("GET", "/api/config")).json.publicUrl,
@@ -559,7 +562,7 @@ test("share links come from one public address: PUBLIC_URL, then Railway's domai
   assert.equal((await setup().call("GET", "/api/config")).json.publicUrl, null);
 });
 
-// ---------------------------------------------------------------- CH-04 server fix batch
+// ---------------------------------------------------------------- Server fixes
 
 /** Files the demo diagnosis (doctor's dictation: no consent needed) and saves it; returns the new version. */
 async function fileDiagnosis(call: Setup["call"], visitId: string): Promise<number> {
@@ -577,7 +580,7 @@ async function fileDiagnosis(call: Setup["call"], visitId: string): Promise<numb
   return put.json.version as number;
 }
 
-test("BUG-097: speech provider errors keep their meaning (429, 503, 502)", async () => {
+test("speech provider errors keep their meaning (429, 503, 502)", async () => {
   const { SpeechError } = await import("./speech.ts");
   let next: Error = new Error("unset");
   const speech: Speech = {
@@ -636,7 +639,7 @@ test("BUG-097: speech provider errors keep their meaning (429, 503, 502)", async
   assert.ok(Number(audio.headers.get("retry-after")) > 0);
 });
 
-test("BUG-076: patient instructions are made only from a confirmed note", async () => {
+test("patient instructions are made only from a confirmed note", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   await fileDiagnosis(call, visitId);
@@ -648,7 +651,7 @@ test("BUG-076: patient instructions are made only from a confirmed note", async 
   assert.equal((await call("POST", "/api/ai/instructions", { visitId, language: "hi-IN" })).status, 200);
 });
 
-test("BUG-077: confirming a visit that was never started records no consult time", async () => {
+test("confirming a visit that was never started records no consult time", async () => {
   const { call } = setup();
   const look = await call("POST", "/api/patients/lookup", { phone: "9845012345" });
   const visit = await call("POST", "/api/visits", {
@@ -678,7 +681,7 @@ test("BUG-077: confirming a visit that was never started records no consult time
   assert.ok(timed.json.visit.durationSeconds >= 1);
 });
 
-test("BUG-091: confirm with a version refuses a note that changed since", async () => {
+test("confirm with a version refuses a note that changed since", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   const version = await fileDiagnosis(call, visitId);
@@ -699,7 +702,7 @@ test("BUG-091: confirm with a version refuses a note that changed since", async 
   assert.equal(retry.json.shareCode, ok.json.shareCode);
 });
 
-test("BUG-099: two languages generated at once both stay cached", async () => {
+test("two languages generated at once both stay cached", async () => {
   const speech: Speech = {
     async transcribe() {
       throw new Error("unused");
@@ -726,7 +729,7 @@ test("BUG-099: two languages generated at once both stay cached", async () => {
   assert.deepEqual(Object.keys(cached).sort(), ["hi-IN", "ta-IN"]);
 });
 
-test("BUG-099: a visit and its note are created together or not at all", () => {
+test("a visit and its note are created together or not at all", () => {
   const { repos } = setup();
   const patientId = (repos.db.prepare("SELECT id FROM patient LIMIT 1").get() as { id: string }).id;
   repos.db.exec(
@@ -736,7 +739,7 @@ test("BUG-099: a visit and its note are created together or not at all", () => {
   assert.equal(repos.visits.byToken(istDay(), 555), null, "no visit is left without a note");
 });
 
-test("BUG-099: a batch of transcript segments is stored whole or not at all", async () => {
+test("a batch of transcript segments is stored whole or not at all", async () => {
   const { call, repos } = setup();
   const visitId = await newRamesh(call);
   await consent(call, visitId);
@@ -762,7 +765,7 @@ test("BUG-099: a batch of transcript segments is stored whole or not at all", as
   assert.equal(n.n, 0, "the first segment was rolled back too");
 });
 
-test("BUG-099: deleting a visit removes all of its rows or none", () => {
+test("deleting a visit removes all of its rows or none", () => {
   const { repos } = setup();
   const done = repos.db.prepare("SELECT id FROM visit WHERE status = 'done' LIMIT 1").get() as { id: string };
   repos.db.exec(
@@ -778,11 +781,8 @@ test("BUG-099: deleting a visit removes all of its rows or none", () => {
   assert.ok(audits.n > 0, "and so is its audit trail");
 });
 
-test("BUG-081 (a, b, c): an empty date means today; nursing filters by status; unknown task is 404", async () => {
+test("an empty date means today; nursing filters by status; unknown task is 404", async () => {
   const { call } = setup();
-  const pharmacy = await call("GET", "/api/pharmacy");
-  assert.ok(pharmacy.json.rows.length >= 2);
-  assert.deepEqual((await call("GET", "/api/pharmacy?date=")).json, pharmacy.json);
   const nursing = await call("GET", "/api/nursing");
   assert.equal(nursing.json.tasks.length, 1);
   assert.deepEqual((await call("GET", "/api/nursing?date=")).json, nursing.json);
@@ -803,7 +803,7 @@ test("BUG-081 (a, b, c): an empty date means today; nursing filters by status; u
   assert.equal(unknown.json.error.code, "not_found");
 });
 
-test("BUG-081 (d): the audit route checks the visit and caps the payload", async () => {
+test("the audit route checks the visit and caps the payload", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   assert.equal(
@@ -827,7 +827,7 @@ test("BUG-081 (d): the audit route checks the visit and caps the payload", async
   assert.equal(forged.status, 400, "server-written event types can't be posted");
 });
 
-test("BUG-081 (e): the AI edit rate is edits over live-AI fills only", async () => {
+test("the AI edit rate is edits over live-AI fills only", async () => {
   const { call, repos } = setup();
   const visitId = await newRamesh(call);
   // Today: two seeded confirmed visits with 6 AI-filled items each (12 in all).
@@ -838,7 +838,7 @@ test("BUG-081 (e): the AI edit rate is edits over live-AI fills only", async () 
   assert.equal(q.json.stats.aiEditRate, 0.5, "6 edits / 12 AI items; rules and demo fills are not AI");
 });
 
-test("BUG-081 (h): a new patient gets a free MRN after a patient row was deleted", async () => {
+test("a new patient gets a free MRN after a patient row was deleted", async () => {
   const { call, repos } = setup();
   const make = (name: string, phone: string) =>
     call("POST", "/api/patients", { name, ageYears: 30, sex: "F", phone, preferredLanguage: "hi-IN" });
@@ -851,7 +851,7 @@ test("BUG-081 (h): a new patient gets a free MRN after a patient row was deleted
   assert.match(c.json.mrn, /^DT-\d{6}$/);
 });
 
-test("BUG-081 (f): quick-add keeps only what the LLM read from the utterance", async () => {
+test("quick-add keeps only what the LLM read from the utterance", async () => {
   const llm = (async () => ({
     tokenNo: 5,
     name: "Asha Verma", // not said
@@ -876,7 +876,7 @@ test("BUG-081 (f): quick-add keeps only what the LLM read from the utterance", a
   assert.equal(r.json.mode, "rules", "nothing the LLM added survived");
 });
 
-test("BUG-098: /ai/instructions gives the LLM a deadline signal", async () => {
+test("/ai/instructions gives the LLM a deadline signal", async () => {
   const signals: (AbortSignal | undefined)[] = [];
   const llm = (async (args: { signal?: AbortSignal }) => {
     signals.push(args.signal);
@@ -895,7 +895,7 @@ test("BUG-098: /ai/instructions gives the LLM a deadline signal", async () => {
   assert.equal(signals[0]!.aborted, false);
 });
 
-test("BUG-022: transcript segments come back in order, with their English, for a reloaded page", async () => {
+test("transcript segments come back in order, with their English, for a reloaded page", async () => {
   const { call } = setup();
   const visitId = await newRamesh(call);
   await consent(call, visitId);
@@ -934,7 +934,7 @@ test("BUG-022: transcript segments come back in order, with their English, for a
   assert.equal((await call("GET", "/api/visits/nope/segments")).status, 404);
 });
 
-test("BUG-011: seeded visits arrive before they start, and start and finish on their own day", () => {
+test("seeded visits arrive before they start, and start and finish on their own day", () => {
   const { repos } = setup();
   const rows = repos.db
     .prepare("SELECT visit_date, arrived_at, started_at, confirmed_at FROM visit WHERE status = 'done'")
@@ -951,7 +951,7 @@ test("BUG-011: seeded visits arrive before they start, and start and finish on t
   }
 });
 
-test("BUG-101: stats are counted in SQL with the same rules as before", async () => {
+test("stats are counted in SQL with the same rules as before", async () => {
   const { call, repos } = setup();
   const visitId = await newRamesh(call);
   const today = istDay();
@@ -965,13 +965,13 @@ test("BUG-101: stats are counted in SQL with the same rules as before", async ()
   repos.audit.add(visitId, "dictation", { source: "mic", stage: "plan" });
   const after = (await call("GET", "/api/queue")).json.stats;
   assert.equal(after.wisprDictations, before.wisprDictations + 1);
-  // Today's seed has 12 live-AI items and no edits (see BUG-081 e): now 1 counted edit over 16 items.
+  // Today's seed has 12 live-AI items and no edits: now 1 counted edit over 16 items.
   assert.equal(before.aiEditRate, 0);
   assert.equal(after.aiEditRate, 1 / 16);
   assert.equal(after.done, repos.visits.listByDate(today).filter((r) => r.visit.status === "done").length);
 });
 
-test("BUG-101: the all-days queue lists the latest visits and says how many there are", async () => {
+test("the all-days queue lists the latest visits and says how many there are", async () => {
   const { call, repos } = setup();
   const all = repos.visits.listByDate();
   assert.ok(all.length >= 3);
@@ -989,7 +989,7 @@ test("BUG-101: the all-days queue lists the latest visits and says how many ther
   assert.equal(day.json.total, day.json.visits.length);
 });
 
-test("BUG-101: a visit's transcript is read through an index", () => {
+test("a visit's transcript is read through an index", () => {
   const db = openDb(":memory:");
   const plan = db
     .prepare("EXPLAIN QUERY PLAN SELECT * FROM transcript_segment WHERE visit_id = ? ORDER BY at, rowid")

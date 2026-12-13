@@ -3,27 +3,26 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a6e6e" />
-    <title>Dictora · Pharmacy</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>Pharmacy orders | Dictora</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <header id="app-header"></header>
-    <div id="app-banner"></div>
-    <main class="page">
-      <section class="stack" aria-labelledby="orders-title">
-        <div class="row between">
-          <h1 id="orders-title">Pharmacy · orders from patients</h1>
-          <p class="muted">Patients send their prescription here. Refreshes every 10 s.</p>
+    <main class="dmain pharmacy">
+      <section class="dgreet" id="greet" aria-label="Orders today"></section>
+      <div class="lists" id="lists" aria-busy="true">
+        <p class="qlabel">New</p>
+        <div class="qlist">
+          <span class="skel qrow-skel"></span>
+          <span class="skel qrow-skel"></span>
         </div>
-        <div id="orders"></div>
-      </section>
-      <div class="row between">
-        <h2>Confirmed prescriptions today (walk-in)</h2>
-        <p class="muted">Typed, complete prescriptions — newest first. Refreshes every 10 s.</p>
       </div>
-      <div class="board" id="board"></div>
     </main>
+    <footer class="ph-foot">
+      <div id="app-banner"></div>
+      <a class="btn ghost sm" id="switch-role" href="/">Switch role</a>
+    </footer>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

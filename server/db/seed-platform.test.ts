@@ -18,14 +18,14 @@ import {
   VIKRAM,
 } from "../../shared/demo/meenakshi.ts";
 
-/* CH-09.T9: the platform seed (R7): hospitals, doctors, Meenakshi, Karthik and three GP visits. */
+/* The platform seed: hospitals, doctors, Meenakshi, Karthik and three GP visits. */
 
 const cfg = () => loadConfig({ DATA_DIR: ":memory:", DEMO_MODE: "on" } as NodeJS.ProcessEnv);
 const deps = (db: Db) => ({ cfg: cfg(), db, repos: createRepos(db) });
 const one = <T>(db: Db, sql: string, ...args: unknown[]) => db.prepare(sql).get(...args) as T;
 const n = (db: Db, sql: string, ...args: unknown[]) => one<{ n: number }>(db, sql, ...args).n;
 
-test("CH-09.T9 seed: the hospitals and doctors of the story", () => {
+test("seed: the hospitals and doctors of the story", () => {
   const db = openDb(":memory:");
   assert.equal(seedIfEmpty(deps(db)), "all");
   const banyan = one<Record<string, unknown>>(db, "SELECT * FROM hospital WHERE id = ?", BANYAN_TREE.id);
@@ -54,7 +54,7 @@ test("CH-09.T9 seed: the hospitals and doctors of the story", () => {
   assert.equal(ananya["hospital_id"], "h-default");
 });
 
-test("CH-09.T9 seed: Meenakshi, her three confirmed GP visits, their notes and transcripts", () => {
+test("seed: Meenakshi, her three confirmed GP visits, their notes and transcripts", () => {
   const db = openDb(":memory:");
   const d = deps(db);
   seedIfEmpty(d);
@@ -157,7 +157,7 @@ test("CH-09.T9 seed: Meenakshi, her three confirmed GP visits, their notes and t
   );
 });
 
-test("CH-09.T9 seed: her account and Karthik's, with family access after her recorded yes", () => {
+test("seed: her account and Karthik's, with family access after her recorded yes", () => {
   const db = openDb(":memory:");
   seedIfEmpty(deps(db));
   const links = db
@@ -175,13 +175,13 @@ test("CH-09.T9 seed: her account and Karthik's, with family access after her rec
   const consent = JSON.parse(String(links[1]!["consent_json"]));
   assert.equal(consent.given, true);
   assert.equal(consent.by, MEENAKSHI.accountId);
-  // Karthik has no patient of his own; the Round 2 patients are all still there.
+  // Karthik has no patient of his own; the first demo patients are all still there.
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM patient WHERE phone = '9000000022'"), 0);
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM patient"), 7);
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM patient WHERE phone = ?", DEMO_PHONE), 1);
 });
 
-test("CH-09.T9 reset: empties the core tables in order, seeds again with the same ids; sessions stay", () => {
+test("reset: empties the core tables in order, seeds again with the same ids; sessions stay", () => {
   const db = openDb(":memory:");
   const d = deps(db);
   seedIfEmpty(d);
@@ -221,7 +221,7 @@ test("CH-09.T9 reset: empties the core tables in order, seeds again with the sam
   );
 });
 
-test("CH-09.T9 boot: an older database with Round 2 data gets the platform seed once, its rows untouched", () => {
+test("boot: an older database with only the first demo data gets the platform seed once, its rows untouched", () => {
   // The hosted volume: a database at user_version 3, with its own patients and visits.
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
@@ -251,7 +251,7 @@ test("CH-09.T9 boot: an older database with Round 2 data gets the platform seed 
   assert.equal(d.repos.visits.get("v-meenakshi-1")!.tokenNo, 7);
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM hospital WHERE id IN ('h-default', 'h-banyan')"), 2);
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM account"), 2);
-  // The Round 2 seed did not run on top of its data.
+  // The first demo seed did not run on top of its data.
   assert.equal(n(db, "SELECT COUNT(*) AS n FROM patient"), 2);
   const counts = () =>
     n(db, "SELECT COUNT(*) AS n FROM visit") + n(db, "SELECT COUNT(*) AS n FROM account_patient");

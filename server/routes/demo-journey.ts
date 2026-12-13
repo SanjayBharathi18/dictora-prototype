@@ -1,25 +1,20 @@
 import { Hono } from "hono";
 import { ApiError, type Deps } from "../http.ts";
 import { log } from "../log.ts";
-import { afterSurgery, journeyStatus } from "../db/seed-journey.ts";
-import type { AfterSurgeryResult, JourneyStatus } from "../../shared/demo/knee-journey.ts";
+import { afterSurgery } from "../db/seed-journey.ts";
+import type { AfterSurgeryResult } from "../../shared/demo/knee-journey.ts";
 
 /**
- * The knee journey's demo steps (CH-16.R2), demo mode only. Changing data follows the rule of
- * `/api/demo/reset`: on a hosted deployment only the demo team, with the admin code (`isAdmin`, the same
- * constant-time check, passed in by app.ts).
+ * The knee journey's time skip, demo mode only: `POST /api/demo/journey/after-surgery`. No screen calls
+ * it (the patient app's Demo steps box is gone); the journey test, the screenshot script and the film use it.
+ * Changing data follows the rule of `/api/demo/reset`: on a hosted deployment only the demo team, with the admin
+ * code (`isAdmin`, the same constant-time check, passed in by app.ts).
  */
 export function demoJourneyRoutes(d: Deps, isAdmin: (sent: string | undefined) => boolean): Hono {
   const r = new Hono();
   const demoOnly = () => {
     if (!d.cfg.DEMO_MODE) throw new ApiError(404, "not_found", "Demo mode is off.", "Set DEMO_MODE=on.");
   };
-
-  r.get("/demo/journey", (c) => {
-    demoOnly();
-    const body: JourneyStatus = { afterSurgery: journeyStatus(d) };
-    return c.json(body);
-  });
 
   r.post("/demo/journey/after-surgery", (c) => {
     demoOnly();

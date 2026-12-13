@@ -16,8 +16,8 @@ import { normalizeForRules, phraseRe } from "./phrases.ts";
 const r = String.raw;
 
 /**
- * Her record as the assistant reads it (CH-12.R3, R4): her confirmed visits and record items, and every line
- * that can be quoted, each with its one source label (C19). Pure; `server/patient/record-data.ts` fills it.
+ * Her record as the assistant reads it: her confirmed visits and record items, and every line
+ * that can be quoted, each with its one source label. Pure; `server/patient/record-data.ts` fills it.
  */
 
 export type RecordVisit = {
@@ -28,7 +28,7 @@ export type RecordVisit = {
   doctor: string | null;
   hospitalId: string | null;
   hospital: string | null;
-  /** She hid this visit from other hospitals (C18). */
+  /** She hid this visit from other hospitals. */
   hidden: boolean;
   diagnoses: Quotable[];
   /** Examination findings and the doctor's notes on them ("X-ray of both knees: severe osteoarthritis"). */
@@ -168,7 +168,7 @@ export function recordLines(data: RecordData): RecordLine[] {
   return lines;
 }
 
-/** The line as a source the answer shows (C15, C19). */
+/** The line as a source the answer shows. */
 export function toSource(line: RecordLine): RecordSource {
   return {
     type: "record",
@@ -183,7 +183,7 @@ export function toSource(line: RecordLine): RecordSource {
 }
 
 /**
- * May this doctor see the line (C18)? Hidden visits only a doctor of the hospital that made them; hidden items
+ * May this doctor see the line? Hidden visits only a doctor of the hospital that made them; hidden items
  * no one but her. `null`: she reads it herself.
  */
 export function visibleTo(line: RecordLine, recipient: { hospitalId: string | null } | null): boolean {

@@ -2,12 +2,12 @@ import type { LangCode } from "../schemas/api.ts";
 import type { ConsultationNote } from "../schemas/note.ts";
 
 /**
- * The procedures Dictora knows by name, shared by P3 (is it covered here?, CH-13) and P5 (patients like this
- * one, CH-15). The list is curated because there is no machine-readable package list
- * (specs/product/p3-pmjay-karnataka.md §6). A procedure that isn't here is "not known yet", never guessed.
+ * The procedures Dictora knows by name, shared by P3 (is it covered here?) and P5 (patients like this
+ * one). The list is curated because there is no machine-readable package list.
+ * A procedure that isn't here is "not known yet", never guessed.
  *
  * Detection is by keyword. It finds what a doctor wrote or what she said, and never infers a procedure
- * from a diagnosis (C1).
+ * from a diagnosis.
  */
 
 export type ProcedureId = "tkr" | "thr";
@@ -138,7 +138,7 @@ export function sideIn(text: string): Side | null {
   return null;
 }
 
-/** A procedure a note names, with the side and the note text it was found in (its source, C19). */
+/** A procedure a note names, with the side and the note text it was found in (its source). */
 export type PlannedProcedure = { id: ProcedureId; side: Side | null; sourceText: string };
 
 /** Where in a note a text is: "after" plans what follows the operation in the advice, not in a diagnosis. */
@@ -173,7 +173,7 @@ function englishMatch(p: Procedure, text: string): { start: number; end: number 
  * "S/p right TKR", "Right TKR done on 28 Nov"; in a diagnosis or the findings also "Post-op day 5, right TKR",
  * "Post right TKR" and "Stiffness after right TKR". In the advice or a referral, "post-op" and "after" are about
  * what follows a planned operation ("Physiotherapy after the knee replacement"), so only the first kind counts.
- * As written, never inferred (C1).
+ * As written, never inferred.
  */
 function namedAsDone(p: Procedure, text: string, field: Field): boolean {
   const at = englishMatch(p, text);
@@ -220,7 +220,7 @@ const firstEach = (list: PlannedProcedure[]): PlannedProcedure[] =>
  * The procedures a doctor's note plans: named in the diagnosis, the advice, the referral or the findings notes,
  * and not as done (`doneProcedures`). When the note says a procedure was done, its other words on it are about
  * that one ("Physiotherapy after the knee replacement"), unless they name the other side. Each comes with the
- * note text it was found in, to show as its source (C19). One entry per procedure.
+ * note text it was found in, to show as its source. One entry per procedure.
  */
 export function plannedProcedures(note: ConsultationNote): PlannedProcedure[] {
   const all = noted(note);

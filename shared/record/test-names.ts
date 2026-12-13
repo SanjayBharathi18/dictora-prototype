@@ -1,5 +1,5 @@
 /**
- * Test names, normalised (CH-10.R4.3): an ordered "HbA1c" and a report line "Glycated haemoglobin (HbA1c)"
+ * Test names, normalised: an ordered "HbA1c" and a report line "Glycated haemoglobin (HbA1c)"
  * have the same key, so the later result closes the pending-test loop. Imaging keys carry the body part:
  * "X-ray of both knees" and "X-ray both knees AP and lateral" are `xray:knee`; a chest X-ray is not. Pure.
  */

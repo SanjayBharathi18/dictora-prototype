@@ -4,8 +4,8 @@ import { addDays } from "../time/days.ts";
 import { visitFromNote, type RecordData, type RecordVisit } from "./record-lines.ts";
 
 /**
- * Test data for the CH-12 tests (not used by the app): Meenakshi's three GP visits as seeded, dated from
- * `today`, plus a test discharge from Dr Vikram with apixaban (the brief's "test apixaban Rx"; CH-16 builds the
+ * Test data for the assistant's tests (not used by the app): Meenakshi's three GP visits as seeded, dated from
+ * `today`, plus a test discharge from Dr Vikram with apixaban (the knee journey builds the
  * real one) and an AI-read upload.
  */
 

@@ -2,7 +2,7 @@ import { numbersIn } from "../clinical/verify.ts";
 import { namesIn } from "./drug-classes.ts";
 
 /**
- * Keeps only the summary sentences a trusted text supports (CH-12.R5, live education): each sentence comes
+ * Keeps only the summary sentences a trusted text supports (live education): each sentence comes
  * with the words of the fetched MedlinePlus text it rests on; the quote must be in that text, and the
  * sentence may add no number, no medicine and few words of its own. Pure.
  */

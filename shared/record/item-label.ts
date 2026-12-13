@@ -4,7 +4,7 @@ import type { RecordExtract } from "../schemas/record-extract.ts";
 import { sourceLabel, type LabelReader } from "./provenance.ts";
 
 /**
- * The one source label of a record item (C19): her timeline, the doctor she shares with, the assistant's
+ * The one source label of a record item: her timeline, the doctor she shares with, the assistant's
  * answers, the brief, cover and similar patients all label an item here, so it reads the same everywhere.
  */
 
@@ -29,13 +29,13 @@ type LabelledItem = {
   extract: RecordExtract | null;
 };
 
-/** A recording carries an AI summary only when the LLM read it into lines (CH-11, C9). */
+/** A recording carries an AI summary only when the LLM read it into lines. */
 const summarised = (it: Pick<LabelledItem, "extractMode" | "extract">): boolean =>
   it.extractMode === "live" && (it.extract?.lines.length ?? 0) > 0;
 
 /**
  * A record item's label in `lang`. A recording claims an AI summary only when the LLM read it into lines;
- * otherwise it says "Words from your recording" (CH-11, C9). A doctor she shares with reads "her" for "your".
+ * otherwise it says "Words from your recording". A doctor she shares with reads "her" for "your".
  */
 export function itemLabel(
   it: LabelledItem,

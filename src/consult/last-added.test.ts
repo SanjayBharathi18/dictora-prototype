@@ -16,7 +16,7 @@ function note(): ConsultationNote {
   return n;
 }
 
-test("BUG-035: delete last on the Diagnosis tab never picks a medicine", () => {
+test("delete last on the Diagnosis tab never picks a medicine", () => {
   const log = createAddedLog();
   log.push("diagnosis", "d1");
   log.push("exam", "e1");

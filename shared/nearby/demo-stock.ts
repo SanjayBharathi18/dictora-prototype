@@ -1,5 +1,5 @@
 /**
- * Demo stock (CH-14.R2.2, P1.1). No pharmacy shares its stock with us, so the demo simulates it: a seeded hash of
+ * Demo stock. No pharmacy shares its stock with us, so the demo simulates it: a seeded hash of
  * the pharmacy and the item says in stock for about 75% of pairs. It is the same on every machine and every run,
  * and it is always labelled "Demo stock". In a pilot, partner pharmacies' daily stock replaces it.
  */

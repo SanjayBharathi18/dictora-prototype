@@ -38,14 +38,24 @@ function uploadError(err: unknown, ctx: ViewCtx, tt: TT): string {
   return errorText(err, ctx.t);
 }
 
+/** A fold for what few people need (demo files, ABHA): closed until she opens it. */
+const fold = (ic: "file" | "shield", title: string, ...body: (HTMLElement | null)[]) =>
+  h(
+    "details",
+    { class: "me-fold" },
+    h("summary", {}, icon(ic), h("span", {}, title), icon("expand")),
+    h("div", { class: "me-fold-body" }, ...body),
+  );
+
 /**
- * `#/upload` (CH-11.R1, R2, R3): she (or her family) adds a photo or PDF of a paper from any hospital. It
- * is stored at once, then read by AI when the server has a key ("Not read: AI reading is not switched on here" when
- * not). Demo mode adds "Try a demo file" and ABHA (demo). `#/upload?item=` opens one item.
+ * `#/upload`: she (or her family) adds a photo or PDF of a paper from any hospital: what it
+ * is, its date, then Take a photo (the one main step) or choose a file. It is stored at once, then read by AI
+ * when the server has a key ("Not read: AI reading is not switched on here" when not). Demo mode adds demo files
+ * and ABHA (demo), each folded away; her papers are listed last. `#/upload?item=` opens one item.
  */
 export async function render(ctx: ViewCtx): Promise<void> {
   const item = ctx.params["item"];
-  if (item) return renderItem(ctx, item, "upload");
+  if (item) return renderItem(ctx, item);
   const tt = sourcesT(ctx.t);
   const pid = encodeURIComponent(ctx.patient.patientId);
   const lang = encodeURIComponent(ctx.lang);
@@ -58,23 +68,28 @@ export async function render(ctx: ViewCtx): Promise<void> {
   // ---- Upload: what it is, its date, then a photo or a file.
   const docType = h(
     "select",
-    { name: "docType" },
+    { id: "me-doc-type", name: "docType", class: "me-select" },
     UploadDocType.options.map((k) => h("option", { value: k }, tt(`doc.${k}`))),
   );
-  const date = h("input", { name: "date", type: "date", max: new Date().toISOString().slice(0, 10) });
-  const status = h("p", { class: "muted", role: "status", "aria-live": "polite" });
-  const error = h("p", { class: "error-text", role: "alert" });
+  const date = h("input", {
+    id: "me-doc-date",
+    name: "date",
+    type: "date",
+    max: new Date().toISOString().slice(0, 10),
+  });
+  const status = h("p", { class: "me-note", role: "status", "aria-live": "polite" });
+  const error = h("p", { class: "me-error", role: "alert" });
   const camera = h("input", { type: "file", accept: "image/*", capture: "environment", hidden: true });
   const chooser = h("input", { type: "file", accept: "image/*,application/pdf", hidden: true });
   const takeBtn = h(
     "button",
-    { class: "btn primary xl", type: "button", onclick: () => camera.click() },
-    icon("upload"),
+    { class: "btn primary lg block", type: "button", onclick: () => camera.click() },
+    icon("camera"),
     tt("upload.takePhoto"),
   );
   const chooseBtn = h(
     "button",
-    { class: "btn lg", type: "button", onclick: () => chooser.click() },
+    { class: "btn outline lg block", type: "button", onclick: () => chooser.click() },
     icon("file"),
     tt("upload.choose"),
   );
@@ -156,37 +171,20 @@ export async function render(ctx: ViewCtx): Promise<void> {
       if (file) void send(file);
     });
 
-  const uploadCard = h(
-    "section",
-    { class: "card stack" },
-    h("label", { class: "field" }, tt("upload.docType"), docType),
-    h("label", { class: "field" }, tt("upload.date"), date),
-    h("div", { class: "row" }, takeBtn, chooseBtn),
-    camera,
-    chooser,
-    list.canRead
-      ? h("p", { class: "small muted" }, tt("upload.willRead"))
-      : h("p", {}, h("span", { class: "chip warn" }, icon("info"), tt("upload.notRead"))),
-    h("p", { class: "small muted" }, tt("upload.privacy")),
-    status,
-    error,
-  );
-
   // ---- Try a demo file (demo mode): a fictional paper, already read.
-  const demoCard = ctx.cfg.demo
-    ? h(
-        "section",
-        { class: "card stack" },
-        h("h2", {}, tt("demo.title")),
-        h("p", { class: "small muted" }, tt("demo.intro")),
+  const demoFold = ctx.cfg.demo
+    ? fold(
+        "file",
+        tt("demo.title"),
+        h("p", { class: "me-note" }, tt("demo.intro")),
         h(
           "div",
-          { class: "row" },
+          { class: "rows" },
           DEMO_PICKER.map((k) =>
             h(
               "button",
               {
-                class: "btn lg",
+                class: "rowlink",
                 type: "button",
                 onclick: async (e: Event) => {
                   const btn = e.currentTarget as HTMLButtonElement;
@@ -205,8 +203,9 @@ export async function render(ctx: ViewCtx): Promise<void> {
                   }
                 },
               },
-              icon("file"),
-              tt(`demo.${k}`),
+              h("span", { class: "ri" }, icon("file")),
+              h("span", { class: "rt" }, tt(`demo.${k}`)),
+              icon("plus"),
             ),
           ),
         ),
@@ -215,19 +214,31 @@ export async function render(ctx: ViewCtx): Promise<void> {
 
   // ---- ABHA (demo): never a real ABDM connection, and it says so.
   const abhaInput = h("input", {
+    id: "me-abha",
     name: "abha",
     inputmode: "numeric",
     autocomplete: "off",
     maxlength: 20,
     placeholder: "91-1234-5678-9012",
+    "aria-describedby": "me-abha-error",
   });
-  const abhaError = h("p", { class: "error-text", role: "alert" });
-  const abhaBtn = h("button", { class: "btn primary lg", type: "submit" }, icon("shield"), tt("abha.link"));
+  const abhaError = h("p", { class: "me-error", id: "me-abha-error", role: "alert" });
+  const abhaBtn = h(
+    "button",
+    { class: "btn primary lg block", type: "submit" },
+    icon("shield"),
+    tt("abha.link"),
+  );
   const abhaForm = h(
     "form",
-    { class: "stack", novalidate: true },
-    h("label", { class: "field" }, tt("abha.number"), abhaInput),
-    abhaError,
+    { class: "me-form", novalidate: true },
+    h(
+      "div",
+      { class: "field" },
+      h("label", { for: "me-abha" }, tt("abha.number")),
+      h("div", { class: "box" }, abhaInput),
+      abhaError,
+    ),
     abhaBtn,
   );
   abhaForm.addEventListener("submit", (e) => {
@@ -254,36 +265,63 @@ export async function render(ctx: ViewCtx): Promise<void> {
       }
     })();
   });
-  const abhaCard = h(
-    "section",
-    { class: "card stack" },
-    h("h2", {}, icon("shield"), " ", tt("abha.title")),
-    h("p", { class: "small muted" }, tt("abha.intro")),
-    abha.linked
-      ? h("p", {}, h("span", { class: "chip info" }, tt("abha.linked", { masked: abha.abhaMasked ?? "" })))
-      : abha.available
-        ? abhaForm
-        : h("p", { class: "muted" }, tt("abha.off")),
-  );
+  // Folded away, and only where linking works or a link exists (there is nothing to do otherwise).
+  const abhaFold = !(abha.available || abha.linked)
+    ? null
+    : fold(
+        "shield",
+        tt("abha.title"),
+        h("p", { class: "me-note" }, tt("abha.intro")),
+        abha.linked
+          ? h(
+              "p",
+              { class: "me-src-line" },
+              h(
+                "span",
+                { class: "src" },
+                icon("check"),
+                h("span", {}, tt("abha.linked", { masked: abha.abhaMasked ?? "" })),
+              ),
+            )
+          : abhaForm,
+      );
 
   replace(
     ctx.el,
-    h("h1", {}, icon("upload"), " ", ctx.t("me.tile.upload")),
-    h("p", { class: "muted" }, tt("upload.intro")),
-    uploadCard,
-    demoCard,
-    abhaCard,
+    h("h1", {}, ctx.t("me.tile.upload")),
+    h("p", { class: "me-lead" }, tt("upload.intro")),
+    h(
+      "div",
+      { class: "me-form me-upload" },
+      h("label", { class: "field", for: "me-doc-type" }, tt("upload.docType"), docType),
+      h("label", { class: "field", for: "me-doc-date" }, tt("upload.date"), date),
+    ),
+    h("div", { class: "me-actions" }, takeBtn, chooseBtn),
+    camera,
+    chooser,
+    status,
+    error,
+    list.canRead
+      ? h("p", { class: "me-note me-upload-note" }, icon("info"), h("span", {}, tt("upload.willRead")))
+      : h(
+          "p",
+          { class: "me-src-line" },
+          h("span", { class: "src warn" }, icon("info"), h("span", {}, tt("upload.notRead"))),
+        ),
+    h("p", { class: "me-note me-upload-note" }, icon("lock"), h("span", {}, tt("upload.privacy"))),
+    demoFold,
+    abhaFold,
     h(
       "section",
-      { class: "card stack" },
-      h("h2", {}, tt("upload.yours")),
+      { "aria-labelledby": "me-papers-h" },
+      h("div", { class: "sec-h" }, h("h2", { id: "me-papers-h" }, tt("upload.yours"))),
       papers.length
         ? h(
-            "ul",
-            { class: "me-lines" },
-            papers.map((x) => itemRow(ctx, x, "upload")),
+            "div",
+            { class: "card me-group" },
+            papers.map((x) => itemRow(ctx, x)),
           )
-        : h("p", { class: "muted" }, tt("upload.none")),
+        : h("p", { class: "me-note" }, tt("upload.none")),
     ),
   );
 }

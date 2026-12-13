@@ -3,15 +3,22 @@ import { listenOnce, speechRecognitionAvailable } from "../../voice/webspeech.ts
 import { listenOnceCloud } from "../../voice/cloud.ts";
 import { stopSpeaking } from "../../voice/speak.ts";
 import type { ViewCtx } from "../ctx.ts";
+import { parseRoute } from "../router.ts";
 
 /** How long the mic stays open for an operation or a card. */
 const LISTEN_MS = 8000;
+
+/**
+ * She is still on the cover screen. The hash says so even while the frame holds a new screen out of the page,
+ * where `ctx.el.isConnected` would be false.
+ */
+export const onCover = (): boolean => parseRoute(location.hash).view === "cover";
 
 /** A step's status line: what it is doing now, read out by screen readers. */
 export type Status = { el: HTMLElement; say: (text: string) => void };
 
 export function statusLine(): Status {
-  const el = h("p", { class: "muted", role: "status" });
+  const el = h("p", { class: "sv-status", role: "status" });
   return { el, say: (text) => replace(el, text) };
 }
 
@@ -19,7 +26,7 @@ export function statusLine(): Status {
 export type Listen = (prompt: string, st: Status) => Promise<string | null>;
 
 /**
- * The cover page's voice (CH-13.R5): say the question, then listen once in her language, never both at once
+ * The cover page's voice: say the question, then listen once in her language, never both at once
  * (code rule 7). A new question closes the mic of the one before. Each phase shows on the step's status line.
  */
 export function coverListen(ctx: ViewCtx): Listen {
@@ -33,7 +40,7 @@ export function coverListen(ctx: ViewCtx): Listen {
     mic = ctl;
     st.say(t("me.speaking"));
     await ctx.speak(prompt);
-    if (ctl.signal.aborted || !ctx.el.isConnected) return null;
+    if (ctl.signal.aborted || !onCover()) return null;
     stopSpeaking();
     const heard = await hear(ctx, ctl.signal, (phase) =>
       st.say(phase === "listening" ? tr("p3.voice.listening") : t("me.yesno.processing")),

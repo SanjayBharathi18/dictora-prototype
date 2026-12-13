@@ -16,7 +16,7 @@ const TODAY = "2026-12-11";
 const ask = (text: string, lang: LangCode = "ta-IN", data = testRecord(TODAY)) =>
   templateAnswer({ text, english: null, terms: medicineTerms(text), data, lang, today: TODAY });
 
-test("CH-12.T4 demo check 1: 'when is the blood thinner?' in Tamil gives the apixaban row, with its source", () => {
+test("demo check 1: 'when is the blood thinner?' in Tamil gives the apixaban row, with its source", () => {
   const a = ask("இரத்தம் உறைதல் மாத்திரை எப்போது?");
   assert.equal(a.kind, "medicines");
   const lines = a.text.split("\n");
@@ -46,7 +46,7 @@ test("CH-12.T4 demo check 1: 'when is the blood thinner?' in Tamil gives the api
   );
 });
 
-test("CH-12.T4 a medicine: the newest prescription of it, an ended course said, the doctor's stop advice quoted", () => {
+test("a medicine: the newest prescription of it, an ended course said, the doctor's stop advice quoted", () => {
   const a = ask("When do I take my pain tablet?", "en-IN");
   assert.equal(a.kind, "medicines");
   assert.deepEqual(a.text.split("\n"), [
@@ -71,7 +71,7 @@ test("CH-12.T4 a medicine: the newest prescription of it, an ended course said, 
   );
 });
 
-test("CH-12.T4 next visit: each doctor's latest follow-up, the date worked out, the condition quoted", () => {
+test("next visit: each doctor's latest follow-up, the date worked out, the condition quoted", () => {
   for (const q of [
     "When is my next visit?",
     "அடுத்த முறை எப்போது வர வேண்டும்?",
@@ -105,7 +105,7 @@ test("CH-12.T4 next visit: each doctor's latest follow-up, the date worked out, 
   assert.match(late!.text, /around 19 Dec 2026\. That date has passed\./);
 });
 
-test("CH-12.T4 other record questions: the matching lines, uploads labelled 'not checked by a doctor'", () => {
+test("other record questions: the matching lines, uploads labelled 'not checked by a doctor'", () => {
   const xray = ask("எக்ஸ்ரே என்ன சொல்லுது?", "ta-IN", testRecord(TODAY, { discharge: false }));
   assert.equal(xray.kind, "lines");
   const lines = xray.text.split("\n");
@@ -123,7 +123,7 @@ test("CH-12.T4 other record questions: the matching lines, uploads labelled 'not
   assert.ok(a1c.sources.some((s) => s.sourceKey === "ai_read_upload" && s.itemId === "t-upload"));
 });
 
-test("CH-12.T4 nothing found: said plainly, with the offer to send it to her doctor", () => {
+test("nothing found: said plainly, with the offer to send it to her doctor", () => {
   const a = ask("What is my blood group?", "en-IN");
   assert.equal(a.kind, "nothing");
   assert.equal(
@@ -137,7 +137,7 @@ test("CH-12.T4 nothing found: said plainly, with the offer to send it to her doc
   assert.equal(ask("When do I take warfarin?", "en-IN").kind, "nothing", "not her medicine: no guess");
 });
 
-test("CH-12.T4 demo check 2: 'my old pain tablet?' goes with the August diclofenac stop, to the doctor who prescribed", () => {
+test("demo check 2: 'my old pain tablet?' goes with the August diclofenac stop, to the doctor who prescribed", () => {
   const text = "Can I take my old pain tablet?";
   const data = testRecord(TODAY);
   const quotes = treatmentQuotes({
@@ -162,7 +162,7 @@ test("CH-12.T4 demo check 2: 'my old pain tablet?' goes with the August diclofen
   assert.equal(forwardTarget(medicineTerms("anything"), { visits: [], items: [] }), null);
 });
 
-test("CH-12.T4 quotes for a forward keep a hidden visit from another hospital's doctor (C18)", () => {
+test("quotes for a forward keep a hidden visit from another hospital's doctor", () => {
   const text = "Can I stop the blood thinner?";
   const data = testRecord(TODAY, { hidden: true });
   const to = (hospitalId: string) =>

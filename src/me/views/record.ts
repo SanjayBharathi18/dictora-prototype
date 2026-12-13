@@ -1,95 +1,140 @@
-import { h, icon, replace } from "../../lib/dom.ts";
-import { sourceChip } from "../../lib/label-chip.ts";
-import { toast } from "../../lib/toast.ts";
+import { h, icon, replace, type IconName } from "../../lib/dom.ts";
+import { LABEL_CHIP, LABEL_ICON } from "../../lib/label-chip.ts";
 import { labelDate } from "../../../shared/record/provenance.ts";
-import type { RecordResponse, TimelineEntry } from "../../../shared/schemas/platform.ts";
+import type { RecordResponse, SourceLabel, TimelineEntry } from "../../../shared/schemas/platform.ts";
 import type { ViewCtx } from "../ctx.ts";
+import { whenTile } from "../app.ts";
+import { routeHref } from "../router.ts";
+
+/** What sits under Reports: what she brought (uploads) and what came from ABHA. The rest are visits. */
+const REPORT_KINDS = new Set(["upload", "abha"]);
+
+/** Labels whose later parts (who, where, when) the screen already shows; any other label shows in full. */
+const SHORTENS = new Set<string>(["doctor_confirmed", "abha_demo"]);
+
+/** The colour a source label's line takes: green only for a doctor's confirmation, violet for AI. */
+const SRC_TONE: Record<string, string> = { verified: "ok", ai: "ai", warn: "warn", info: "" };
+
+/** A title from the server, its parts joined with commas rather than dots. */
+const commas = (words: string) => words.replaceAll(" · ", ", ");
+
+/** A visit opens its own screen; an item opens as one item of Add a report (`#/upload?item=`). */
+const hrefOf = (e: TimelineEntry) =>
+  e.type === "visit" ? routeHref("visit", { id: e.id }) : routeHref("upload", { item: e.id });
 
 /**
- * `#/record` (CH-09.R4): her confirmed visits at every hospital and her record items, newest first,
- * each with its source label. Only she hides or shows an entry for the doctors she shares with (C18).
+ * Where an entry came from, always in view. Short: a doctor's confirmation or an ABHA record shows its first
+ * words only, where the screen already names who, where and when. Anything else shows in full, so "not checked by
+ * a doctor" is never cut. `where` (a visit's hospital) joins the line, so a visit card ends with one small line.
+ */
+export function sourceLine(label: SourceLabel, short = false, where: string | null = null): HTMLElement {
+  const text = short && SHORTENS.has(label.key) ? (label.text.split(" · ")[0] ?? label.text) : label.text;
+  const words = text.replaceAll(" · ", ", ");
+  return h(
+    "span",
+    { class: `src ${SRC_TONE[LABEL_CHIP[label.key]] ?? ""}`.trim() },
+    icon(LABEL_ICON[label.key], { fill: label.key === "doctor_confirmed" }),
+    h("span", {}, where ? `${words}, ${where}` : words),
+  );
+}
+
+/** The report icons: an X-ray or scan, a lab test, a prescription; null for anything else. */
+export function reportIcon(title: string): IconName | null {
+  if (/x-?ray|\bscan\b|\bmri\b|\bct\b|ultrasound|sonograph|imaging/i.test(title)) return "xray";
+  if (/blood|\blab\b|\btest\b|\bcount\b|creatinine|sugar|hba1c|lipid|urine|renal|thyroid|panel/i.test(title))
+    return "flask";
+  if (/prescription|\brx\b/i.test(title)) return "pill";
+  return null;
+}
+
+/**
+ * `#/record`: her reports, then her visits at every hospital, newest first,
+ * each a card that opens it and says where it came from. Adding a report sits at the end of Reports; Visits shows
+ * once there is one. Hiding an entry from doctors is on the entry's own screen (only she may).
  */
 export async function render(ctx: ViewCtx): Promise<void> {
-  const { t, patient } = ctx;
+  const { t, patient, lang } = ctx;
   const pid = encodeURIComponent(patient.patientId);
   const { entries } = await ctx.api<RecordResponse>(
     "GET",
-    `/me/patients/${pid}/record?lang=${encodeURIComponent(ctx.lang)}`,
+    `/me/patients/${pid}/record?lang=${encodeURIComponent(lang)}`,
   );
-  const self = patient.role === "self";
+  const reports = entries.filter((e) => e.type === "item" && REPORT_KINDS.has(e.kind ?? ""));
+  const visits = entries.filter((e) => !reports.includes(e));
 
-  const toggle = (e: TimelineEntry) => async () => {
-    const path = e.type === "visit" ? "visits" : "items";
-    await ctx.api("PATCH", `/me/patients/${pid}/${path}/${encodeURIComponent(e.id)}`, { hidden: !e.hidden });
-    toast(t("me.saved"));
-    await render(ctx);
-  };
+  const hidden = (e: TimelineEntry) =>
+    e.hidden ? h("span", { class: "src warn" }, icon("eyeOff"), h("span", {}, t("me.record.hidden"))) : null;
 
-  const card = (e: TimelineEntry) =>
+  // The report's icon, its name, then one line with its date and what it found.
+  const reportRow = (e: TimelineEntry) =>
     h(
-      "article",
-      { class: "card stack", "data-id": e.id },
+      "a",
+      { class: "visit-card me-report", href: hrefOf(e), "data-id": e.id },
+      icon(reportIcon(e.title) ?? LABEL_ICON[e.label.key]),
       h(
-        "div",
-        { class: "row between" },
-        h("strong", {}, e.date ? labelDate(e.date, ctx.lang) : "—"),
+        "span",
+        { class: "vc" },
+        h("b", { class: "me-line" }, commas(e.title) || t("me.record.open")),
         h(
-          "div",
-          { class: "chips" },
-          e.hidden ? h("span", { class: "chip warn" }, t("me.record.hidden")) : null,
-          e.demo ? h("span", { class: "chip" }, t("me.record.demo")) : null,
+          "span",
+          { class: "dx me-line" },
+          [e.date ? labelDate(e.date, lang) : t("me.record.undated"), e.summary.split("\n")[0]]
+            .filter(Boolean)
+            .join(", "),
         ),
+        sourceLine(e.label, true),
+        hidden(e),
       ),
-      h("h2", {}, e.title || "—"),
-      e.hospital || e.doctor
-        ? h("p", { class: "muted" }, [e.hospital, e.doctor].filter(Boolean).join(" · "))
-        : null,
-      h("p", {}, sourceChip(e.label)),
-      e.type === "visit" && e.rxCount
-        ? h(
-            "p",
-            { class: "small" },
-            icon("pill"),
-            " ",
-            t("me.record.medicines", { n: e.rxCount }),
-            " · ",
-            e.summary,
-          )
-        : e.summary
-          ? h("p", { class: "small me-summary" }, e.summary)
-          : null,
+    );
+
+  const visitCard = (e: TimelineEntry) =>
+    h(
+      "a",
+      { class: "card visit-card", href: hrefOf(e), "data-id": e.id, "data-grow": "" },
+      e.date ? whenTile(e.date, lang) : h("span", { class: "when" }, icon("calendar")),
       h(
-        "div",
-        { class: "row" },
-        h(
-          "button",
-          {
-            class: "btn primary lg",
-            type: "button",
-            // A visit opens its own view; an item opens on the page that made it (CH-11).
-            onclick: () =>
-              e.type === "visit"
-                ? ctx.go("visit", { id: e.id })
-                : ctx.go(e.kind === "recording" ? "record-visit" : "upload", { item: e.id }),
-          },
-          icon("file"),
-          t("me.record.open"),
-        ),
-        self
-          ? h(
-              "button",
-              { class: "btn lg", type: "button", "aria-pressed": String(e.hidden), onclick: toggle(e) },
-              icon(e.hidden ? "undo" : "x"),
-              e.hidden ? t("me.record.show") : t("me.record.hide"),
-            )
-          : null,
+        "span",
+        { class: "vc" },
+        h("b", {}, e.doctor ?? e.hospital ?? commas(e.title)),
+        e.date ? h("span", { class: "visually-hidden" }, labelDate(e.date, lang)) : null,
+        e.title ? h("span", { class: "dx me-clamp" }, commas(e.title)) : null,
+        sourceLine(e.label, true, e.doctor ? e.hospital : null),
+        hidden(e),
       ),
     );
 
   replace(
     ctx.el,
-    h("h1", {}, t("me.record.titleOf", { name: patient.firstName })),
-    self ? null : h("p", { class: "small muted" }, t("me.record.selfOnly")),
-    entries.length ? entries.map(card) : h("p", { class: "card empty" }, t("me.record.empty")),
+    h(
+      "h1",
+      {},
+      patient.role === "self" ? t("me.tile.record") : t("me.record.titleOf", { name: patient.firstName }),
+    ),
+    h(
+      "section",
+      { "aria-labelledby": "me-reports-h" },
+      h("div", { class: "sec-h" }, h("h2", { id: "me-reports-h" }, t("me.record.reports"))),
+      h(
+        "div",
+        { class: "card me-group" },
+        reports.map(reportRow),
+        // The section's one thing to do: add a report.
+        h(
+          "a",
+          { class: "me-add", href: routeHref("upload") },
+          h("span", { class: "ri" }, icon("plus")),
+          h("span", {}, t("me.tile.upload")),
+        ),
+      ),
+    ),
+    visits.length
+      ? h(
+          "section",
+          { "aria-labelledby": "me-visits-h" },
+          h("div", { class: "sec-h" }, h("h2", { id: "me-visits-h" }, t("me.record.visits"))),
+          h("div", { class: "me-list" }, visits.map(visitCard)),
+        )
+      : null,
+    entries.length ? null : h("p", { class: "me-note me-record-empty" }, t("me.record.empty")),
   );
 }

@@ -5,7 +5,7 @@ import { LEG_SWELLING, NATIVE, ROMAN, type Listed } from "./emergency-data.ts";
 export { normalizeForRules };
 
 /**
- * Emergency rules (CH-12.R1, C17, P2.8). Every question she asks is checked here first, before any AI or
+ * Emergency rules. Every question she asks is checked here first, before any AI or
  * translation runs. A match gets one fixed reply ("go to the nearest hospital now or call 108") and an
  * alert to her doctors; nothing else answers.
  *

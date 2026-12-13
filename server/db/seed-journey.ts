@@ -22,9 +22,9 @@ import {
 } from "../../shared/demo/knee-journey.ts";
 
 /**
- * The knee journey (CH-16). Its start state is the other seeds' work: her three GP visits (CH-09), the
- * X-ray report, old prescription and ABHA records (CH-11), home pincode 560011 (CH-14), no cover (CH-13),
- * the P5 notice unanswered (CH-15), and nothing at Banyan Tree. This seed runs last and removes only the
+ * The knee journey. Its start state is the other seeds' work: her three GP visits, the
+ * X-ray report, old prescription and ABHA records, home pincode 560011, no cover,
+ * no stored P5 answer, and nothing at Banyan Tree. This seed runs last and removes only the
  * visits the "After surgery" step adds, so a re-run gives the start state again.
  */
 export function seed(db: Db): void {
@@ -144,7 +144,7 @@ export function journeyStatus(d: SeedDeps): AfterSurgeryStatus {
 }
 
 /**
- * The "After surgery" demo step (CH-16.R2), in one transaction: her Banyan Tree visits made after the
+ * The "After surgery" demo step, in one transaction: her Banyan Tree visits made after the
  * planning date move back to it; Dr Vikram's planning visit is added when none of them plans a TKR; the
  * discharge visit is added 7 days ago. Once the discharge visit exists, nothing changes. Null when the demo
  * cast is missing (reset first).

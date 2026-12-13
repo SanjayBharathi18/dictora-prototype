@@ -1,7 +1,11 @@
+import "../styles/fonts.css";
+import "../styles/tokens.css";
+import "../styles/base.css";
+import "../styles/components.css";
 import "../styles/consult.css";
 import { initShell } from "../lib/shell.ts";
 import { boot } from "../lib/boot.ts";
-import { $, param } from "../lib/dom.ts";
+import { param } from "../lib/dom.ts";
 import { toast } from "../lib/toast.ts";
 import type { CommandIntent } from "../../shared/parse/commands.ts";
 import { createAudit } from "./audit.ts";
@@ -55,7 +59,7 @@ const needConsent = (): void => nav.needConsent();
 const runCommand = (cmd: CommandIntent): Promise<void> => commands.run(cmd);
 
 const audit = createAudit(store);
-/** Filing order, so "Dictora delete last" removes the newest item on the current tab (BUG-035). */
+/** Filing order, so "Dictora delete last" removes the newest item on the current tab. */
 const addedLog = createAddedLog();
 const edits = createEdits({ store, audit });
 const safety = createSafety({ store, audit, edits });
@@ -64,7 +68,11 @@ const boxes = createDictationBoxes({
   talk: (t, src) => conversation.onText(t, src),
   dictate: (stage, t, src) => filing.dictate(stage, t, src),
 });
-const dock = createDock({ onToggle: () => void commands.micToggle(), lang: patientLang });
+const dock = createDock({
+  onToggle: () => void commands.micToggle(),
+  locked: () => store.get().locked,
+  declined: () => store.get().visit.consent?.given === false,
+});
 const voice = createVoice({
   cfg,
   store,
@@ -131,7 +139,8 @@ const handlers: Handlers = {
   readBack: () => void readBack.run(),
   answer: (a) => readBack.answer(a),
   skipReadBack: () => readBack.skip(),
-  confirm: () => void confirm(),
+  stopReadBack: () => readBack.cancel(),
+  confirm: () => confirm(),
   play: (lang) => void send.playInstructions(lang).catch(() => undefined), // the card shows the error
   retryInstructions: (lang) => void send.loadInstructions(lang).catch(() => undefined),
   print: (doc) => send.print(doc),
@@ -140,9 +149,8 @@ const handlers: Handlers = {
   repeatRx: () => lastVisit.repeatRx(),
   send: (channel, phone) => void send.send(channel, phone),
 };
-const render = createRenderer({ boxes, dock, handlers, qr: send.qr });
+const render = createRenderer({ boxes, dock, handlers, qr: send.qr, doctor: cfg.doctor });
 
-$("#talk-process").addEventListener("click", () => void conversation.writeUp());
 store.subscribe(render);
 keepWrittenUp(store, visitId);
 render(store.get());

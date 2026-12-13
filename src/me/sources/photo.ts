@@ -1,5 +1,5 @@
 /**
- * A photo is made small on the phone before it is sent (CH-11.R1.1): its longer side at most 1600 px,
+ * A photo is made small on the phone before it is sent: its longer side at most 1600 px,
  * as JPEG, so a 12-megapixel photo of a report travels as a few hundred kilobytes. PDFs go as they are.
  */
 const MAX_PHOTO_PX = 1600;

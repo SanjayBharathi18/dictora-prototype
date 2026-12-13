@@ -6,7 +6,7 @@ import { anyScriptWord } from "./words.ts";
 /*
  * Quick add, read by rules: "Token 14, Ramesh Kumar, 45, male, phone 98450 12345" or the same in
  * Devanagari ("टोकन 15, सुनीता देवी, 42 साल, महिला"). JavaScript's \b only knows ASCII letters, so
- * words are matched with Unicode lookarounds, and vowel signs (\p{M}) stay in names (BUG-115).
+ * words are matched with Unicode lookarounds, and vowel signs (\p{M}) stay in names.
  */
 
 const word = anyScriptWord;

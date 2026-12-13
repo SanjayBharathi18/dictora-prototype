@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { z } from "zod";
 import { loadConfig } from "../config.ts";
+import { logged } from "../test/kit.ts";
 import { budgetFor, createLlm, LlmUnusable, type LlmBudget } from "./llm.ts";
 
 /* Fake Gemini: no network, no key. Each test says how every model answers. */
@@ -73,41 +74,61 @@ function llmWith(
 const ask = (llm: NonNullable<ReturnType<typeof createLlm>>, signal?: AbortSignal) =>
   llm({ system: "s", user: "u", schema: Out, label: "plan", signal });
 
-test("BUG-090: a 400 from the first model moves on to the next model", async () => {
+test("a 400 from the first model moves on to the next model", async () => {
   const f = fakeFetch((m) => (m === "m1" ? status(400) : geminiJson({ ok: true })));
   assert.deepEqual(await ask(llmWith(f)), { ok: true });
   assert.deepEqual(f.models, ["m1", "m2"]);
 });
 
-test("BUG-090: a 400 skips to the next model only once", async () => {
+test("a 400 skips to the next model only once", async () => {
   const f = fakeFetch((m) => (m === "m3" ? geminiJson({ ok: true }) : status(400)));
   await assert.rejects(ask(llmWith(f)), LlmUnusable);
   assert.deepEqual(f.models, ["m1", "m2"], "a second 400 means the request itself is wrong");
 });
 
-test("BUG-090: a refused key still stops the chain at once", async () => {
+test("a refused key still stops the chain at once", async () => {
   const f = fakeFetch(() => status(403));
   await assert.rejects(ask(llmWith(f)), LlmUnusable);
   assert.deepEqual(f.models, ["m1"]);
 });
 
-test("BUG-090: busy or missing models are all tried before giving up", async () => {
+test("busy or missing models are all tried before giving up", async () => {
   const f = fakeFetch((m) => status(m === "m2" ? 404 : 503));
   await assert.rejects(ask(llmWith(f)), LlmUnusable);
   assert.deepEqual(f.models, ["m1", "m2", "m3"]);
 });
 
-test("BUG-098: the first model gets about 4 s, each fallback about 3 s", () => {
+test("a failure carries each model's reason, and a used-up quota is named in the log", async () => {
+  const quota = {
+    error: {
+      code: 429,
+      status: "RESOURCE_EXHAUSTED",
+      message: "You exceeded your current quota for project 123",
+      details: [{ violations: [{ quotaId: "GenerateRequestsPerMinutePerProjectPerModel-FreeTier" }] }],
+    },
+  };
+  const f = fakeFetch((m) => (m === "m3" ? status(503) : status(429, quota)));
+  const { out, lines } = await logged(() => ask(llmWith(f)).catch((e: unknown) => e));
+  assert.ok(out instanceof LlmUnusable);
+  assert.deepEqual(out.kinds, ["api_429", "api_429", "api_503"]);
+  const failed = lines.map((l) => JSON.parse(l)).filter((l) => l.msg === "llm_model_failed");
+  assert.deepEqual(failed[0].quotas, ["GenerateRequestsPerMinutePerProjectPerModel-FreeTier"]);
+  assert.equal(failed[0].reason, "RESOURCE_EXHAUSTED");
+  assert.ok(!lines.join("\n").includes("project 123"), "never Google's message text");
+  assert.equal(failed[2].quotas, undefined, "a 503 has no quota to name");
+});
+
+test("the first model gets about 4 s, each fallback about 3 s", () => {
   for (const stage of ["findings", "diagnosis", "plan", "quick_add"]) {
     assert.deepEqual(budgetFor(stage), { firstMs: 4000, fallbackMs: 3000 }, stage);
   }
-  // Stages with a longer documented target (docs/ai-pipeline.md §2) start a little higher.
+  // Stages with a longer documented target (docs/ai-pipeline.md) start a little higher.
   assert.equal(budgetFor("qa").fallbackMs, 3000);
   assert.ok(budgetFor("qa").firstMs <= 6000);
   assert.ok(budgetFor("instructions").firstMs <= 5000);
 });
 
-test("BUG-098: a slow first model is cut at its budget and the fallback answers", async () => {
+test("a slow first model is cut at its budget and the fallback answers", async () => {
   const f = fakeFetch((m, signal) => (m === "m1" ? hang(signal) : geminiJson({ ok: true })));
   const t0 = performance.now();
   const out = await ask(llmWith(f, { LLM_TIMEOUT_MS: "5000" }, { firstMs: 60, fallbackMs: 40 }));
@@ -116,7 +137,7 @@ test("BUG-098: a slow first model is cut at its budget and the fallback answers"
   assert.ok(performance.now() - t0 < 1000, "cut by the 60 ms budget, not the 5 s total");
 });
 
-test("BUG-098: the whole call never runs past LLM_TIMEOUT_MS", async () => {
+test("the whole call never runs past LLM_TIMEOUT_MS", async () => {
   const f = fakeFetch((_m, signal) => hang(signal));
   const t0 = performance.now();
   await assert.rejects(
@@ -128,7 +149,7 @@ test("BUG-098: the whole call never runs past LLM_TIMEOUT_MS", async () => {
   assert.deepEqual(f.models, ["m1", "m2"], "m3 never starts once the total budget is spent");
 });
 
-test("BUG-098: the caller's signal stops the chain", async () => {
+test("the caller's signal stops the chain", async () => {
   const f = fakeFetch((_m, signal) => hang(signal));
   const ac = new AbortController();
   setTimeout(() => ac.abort(), 30);
@@ -138,7 +159,7 @@ test("BUG-098: the caller's signal stops the chain", async () => {
   assert.deepEqual(f.models, ["m1"]);
 });
 
-test("CH-11/CH-13: photos and PDFs go inline after the prompt, with a longer budget", async () => {
+test("photos and PDFs go inline after the prompt, with a longer budget", async () => {
   let sent: unknown = null;
   const f = fakeFetch(() => geminiJson({ ok: true }));
   const spy = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -164,7 +185,7 @@ test("CH-11/CH-13: photos and PDFs go inline after the prompt, with a longer bud
   assert.ok(budgetFor("read_upload").firstMs > budgetFor("plan").firstMs);
 });
 
-test("CH-11: an unsupported file type is refused before any call", async () => {
+test("an unsupported file type is refused before any call", async () => {
   const f = fakeFetch(() => geminiJson({ ok: true }));
   const llm = llmWith(f);
   await assert.rejects(

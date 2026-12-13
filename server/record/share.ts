@@ -15,7 +15,7 @@ import {
 } from "../../shared/schemas/record.ts";
 
 /**
- * Sharing her record (CH-10.R1): the state machine `open → claimed → approved | declined`, revoked by her
+ * Sharing her record: the state machine `open → claimed → approved | declined`, revoked by her
  * or expired by time. Only hashes are stored: of the QR token, of the 6-digit code (with a secret that lives
  * only in this process), and of the doctor's access id. Expiry is applied lazily, on every read.
  */
@@ -58,7 +58,7 @@ export type ShareRow = {
   created_at: string;
 };
 
-/** Who claims: the signed-in doctor (with their hospital), or a guest's typed name and hospital (B4). */
+/** Who claims: the signed-in doctor (with their hospital), or a guest's typed name and hospital. */
 export type Claimant =
   | {
       kind: "doctor";
@@ -152,7 +152,7 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
 
   const shares = {
     /**
-     * A new share (R1.1): a QR token and a 6-digit code, claimable for 15 minutes. Her earlier unclaimed
+     * A new share: a QR token and a 6-digit code, claimable for 15 minutes. Her earlier unclaimed
      * shares end, so only the code on her screen works. The token and code are returned once, never stored.
      */
     create(patientId: string, accountId: string): { share: Share; token: string; code: string } {
@@ -193,7 +193,7 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
     },
 
     /**
-     * A doctor claims the share by its QR token or code (R1.2). Only an open share in its window can be
+     * A doctor claims the share by its QR token or code. Only an open share in its window can be
      * claimed, once: the claimer is recorded and gets an access id, of which only the hash is kept.
      */
     claim(by: { token: string } | { code: string }, who: Claimant): ClaimOutcome {
@@ -256,7 +256,7 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
       return { ok: true, accessId, share: row(r.id)! };
     },
 
-    /** Her yes or no to a claim (R1.3, R1.4), with how it was given and who held the phone (C4). */
+    /** Her yes or no to a claim, with how it was given and who held the phone. */
     decide(
       patientId: string,
       shareId: string,
@@ -291,7 +291,7 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
       return changed ? out(row(r.id)!) : "not_pending";
     },
 
-    /** She stops sharing (R1.4): an open, claimed or approved share ends at once. */
+    /** She stops sharing: an open, claimed or approved share ends at once. */
     revoke(patientId: string, shareId: string): Share | "not_found" | "closed" {
       const r = hers(patientId, shareId);
       if (!r) return "not_found";
@@ -303,7 +303,7 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
       return changed ? out(row(r.id)!) : "closed";
     },
 
-    /** What the doctor opened, newest first (R1.6): the visit's or item's own date when one was opened. */
+    /** What the doctor opened, newest first: the visit's or item's own date when one was opened. */
     views(patientId: string, shareId: string): ShareView[] | null {
       if (!hers(patientId, shareId)) return null;
       return (
@@ -329,7 +329,21 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
       );
     },
 
-    /** One row of her log per doctor-side read (R1.6). Never the question, the note or any secret. */
+    /**
+     * Whose record this doctor can open now, each with the time that access ends: shares they claimed and the
+     * patient approved, not revoked and not past their 24 hours. The doctor's queue marks those rows.
+     */
+    sharedWith(doctorId: string): Map<string, string> {
+      const rows = db
+        .prepare(
+          `SELECT patient_id, MAX(expires_at) AS until FROM share
+            WHERE status = 'approved' AND claimer_doctor_id = ? AND expires_at > ? GROUP BY patient_id`,
+        )
+        .all(doctorId, iso(clock())) as { patient_id: string; until: string }[];
+      return new Map(rows.map((r) => [r.patient_id, r.until]));
+    },
+
+    /** One row of her log per doctor-side read. Never the question, the note or any secret. */
     logView(shareId: string, what: ShareViewWhat, targetId: string | null = null): void {
       db.prepare("INSERT INTO share_view (id, share_id, what, target_id, at) VALUES (?, ?, ?, ?, ?)").run(
         randomUUID(),
@@ -348,7 +362,7 @@ export function createShares(d: Deps, clock: () => number = Date.now) {
 export type Shares = ReturnType<typeof createShares>;
 
 /**
- * Wrong tries per key in a sliding window (R1.7). Unlike a rate limit, it is read before the check and
+ * Wrong tries per key in a sliding window. Unlike a rate limit, it is read before the check and
  * counted only after a wrong one, so once the tries are used up even the right code is refused: a 429
  * can't tell a guesser which code was right. Quiet keys are swept once per window.
  */
@@ -381,7 +395,7 @@ export function createTries(limit: number, windowMs: number, now: () => number =
   };
 }
 
-/** What a doctor-side call gets back when the share isn't open to it (R1.5). */
+/** What a doctor-side call gets back when the share isn't open to it. */
 const STATE_ERROR: Record<Exclude<ShareStatus, "approved">, () => ApiError> = {
   open: () => pending(),
   claimed: () => pending(),
@@ -423,8 +437,8 @@ export function shareNotFound(): ApiError {
 
 /**
  * The doctor side's gate. The share behind `:accessId` (404 when unknown); for a doctor's claim, this browser
- * must be signed in as that doctor (R1.8); with `approved`, it must be approved and live, else 403 with its
- * state (R1.5). The caller writes the view row once the read succeeds.
+ * must be signed in as that doctor; with `approved`, it must be approved and live, else 403 with its
+ * state. The caller writes the view row once the read succeeds.
  */
 export function shareFor(c: Context, d: Deps, shares: Shares, opts: { approved: boolean }): ShareRow {
   const r = shares.byAccess(c.req.param("accessId") ?? "");

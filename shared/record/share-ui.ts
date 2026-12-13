@@ -2,7 +2,7 @@ import type { LangCode } from "../schemas/api.ts";
 import type { ShareView, ShareViewWhat } from "../schemas/record.ts";
 
 /**
- * Small pure helpers for sharing (CH-10): the link in her QR, the code as shown and as spoken, times in IST,
+ * Small pure helpers for sharing: the link in her QR, the code as shown and as spoken, times in IST,
  * and her "Who opened it" log collapsed for reading. Used by her `#/share` view and the doctor's page.
  */
 
@@ -53,7 +53,7 @@ export function dateTimeText(iso: string, lang: LangCode): string {
 export type ViewLine = { at: string; what: ShareViewWhat; date: string | null; count: number };
 
 /**
- * Her "Who opened it" log for reading (R1.6), newest first: the same kind of read of the same thing in the same
+ * Her "Who opened it" log for reading, newest first: the same kind of read of the same thing in the same
  * minute is one line ("Opened the summary ×3"), and status checks one after another are one line.
  */
 export function collapseViews(views: readonly ShareView[]): ViewLine[] {

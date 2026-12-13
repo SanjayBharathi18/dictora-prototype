@@ -69,7 +69,7 @@ const stockOf =
 
 const ITEMS = [item("r1", PCM), item("r2", AML), item("r3", PAN)];
 
-test("CH-14.R3.1: every item first, nearest first; then the most items, then the nearest", () => {
+test("every item first, nearest first; then the most items, then the nearest", () => {
   const places = [
     place("a", 0.3),
     place("b", 0.9),
@@ -105,7 +105,7 @@ test("CH-14.R3.1: every item first, nearest first; then the most items, then the
   );
 });
 
-test("CH-14.R3.2: each missing item names the nearest listed place that has it", () => {
+test("each missing item names the nearest listed place that has it", () => {
   const places = [place("a", 0.3), place("b", 0.94), place("d", 0.5), place("f", 6)];
   const inStock = stockOf({ a: [PCM, AML], b: [PCM, AML, PAN], d: [PAN], f: [PCM, AML, PAN] });
   const ranked = rankPharmacies(places, ITEMS, { inStock, prices: PRICES });
@@ -127,7 +127,7 @@ test("CH-14.R3.2: each missing item names the nearest listed place that has it",
   assert.ok(b.items.every((i) => i.ok && i.reason === null));
 });
 
-test("CH-14.R4.3: a Kendra gives only a generic row written exactly as its product, never a substitute", () => {
+test("a Kendra gives only a generic row written exactly as its product, never a substitute", () => {
   const ja = janAushadhiKeys(PRICES);
   const kendra = place("k", 0.4, "jan_aushadhi");
   const all = () => true;
@@ -158,7 +158,7 @@ test("CH-14.R4.3: a Kendra gives only a generic row written exactly as its produ
   assert.deepEqual(canSell(shop, item("r5", "zerodol p|100 mg|tablet", { priced: null }), all, ja).ok, true);
 });
 
-test("CH-14.R4.3: the stock of an item is looked up by its priced product", () => {
+test("the stock of an item is looked up by its priced product", () => {
   const cal = item("r4", "calcium carbonate + vitamin d3||tablet", { priced: { key: CAL, exact: false } });
   const seen: string[] = [];
   canSell(place("s", 1), cal, (_p, k) => (seen.push(k), true), new Set());
@@ -171,7 +171,7 @@ test("CH-14.R4.3: the stock of an item is looked up by its priced product", () =
   assert.deepEqual(seen, [CAL, "zerodol p|100 mg|tablet"]);
 });
 
-test("CH-14.R4.2: the named brand's MRP, else the first listed brand's as typical; a Kendra's own MRP", () => {
+test("the named brand's MRP, else the first listed brand's as typical; a Kendra's own MRP", () => {
   const shop = { kind: "pharmacy" as const };
   const dolo = priceFor(shop, item("r1", PCM, { brand: "DOLO" }), PRICES)!;
   assert.deepEqual([dolo.type, dolo.brand, dolo.mrpInr, dolo.packUnits], ["brand_mrp", "Dolo", 32.28, 15]);
@@ -202,14 +202,14 @@ test("CH-14.R4.2: the named brand's MRP, else the first listed brand's as typica
   );
 });
 
-test("CH-14.R4.2: NPPA's ceiling is context, when the product is scheduled", () => {
+test("NPPA's ceiling is context, when the product is scheduled", () => {
   const c = ceilingFor(item("r1", PCM), PRICES)!;
   assert.deepEqual([c.type, c.mrpInr, c.packUnits, c.sourceDate], ["nppa_ceiling", 2.05, 1, "2026-03-25"]);
   assert.equal(ceilingFor(item("r3", PAN), PRICES), null);
   assert.equal(ceilingFor(item("r5", "x||tablet", { priced: null }), PRICES), null);
 });
 
-test("CH-14.R4.4: the total is one pack of each item it can give that has a price", () => {
+test("the total is one pack of each item it can give that has a price", () => {
   const items = [...ITEMS, item("r5", "zerodol p|100 mg|tablet", { priced: null })];
   const inStock = stockOf({
     a: [PCM, AML, PAN, "zerodol p|100 mg|tablet"],

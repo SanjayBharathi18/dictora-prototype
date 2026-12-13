@@ -18,7 +18,6 @@ import {
   removeItemFile,
   writeItemFile,
   type ItemRow,
-  type SessionRow,
 } from "../record/items.ts";
 import { abhaStatus, linkAbha } from "../record/abha-demo.ts";
 import { createReading } from "../record/reading.ts";
@@ -28,9 +27,7 @@ import {
   maskAbha,
   normalizeAbha,
   pdfPageCount,
-  recordingTitle,
   sniffMime,
-  transcriptText,
   uploadTitle,
 } from "../../shared/record/sources.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
@@ -42,23 +39,16 @@ import {
   MAX_PDF_PAGES,
   MAX_UPLOAD_BASE64,
   MAX_UPLOAD_BYTES,
-  RecordingFinish,
-  RecordingLines,
-  RecordingStart,
   UploadInput,
 } from "../../shared/schemas/sources.ts";
 
 /** Her own uploads per profile: enough for a life's papers, not a disk-filler. */
 export const MAX_UPLOADS = 50;
 
-/** The most words one recording keeps: about three hours of talk. */
-export const MAX_TRANSCRIPT_CHARS = 200_000;
-
 /**
- * CH-11: the sources of her record. Uploads (photo or PDF, read by AI when there is a key), demo files,
- * ABHA (demo) and her own recordings of a visit; the AI reading is `server/record/reading.ts`. Every
- * `/me/patients/:pid/*` route checks access first (`requireProfile`), so family can add papers too; hiding
- * stays hers (CH-09's PATCH, self only, C18).
+ * The sources of her record. Uploads (photo or PDF, read by AI when there is a key), demo files and
+ * ABHA (demo); the AI reading is `server/record/reading.ts`. Every `/me/patients/:pid/*` route checks access
+ * first (`requireProfile`), so family can add papers too; hiding stays hers (the record's PATCH, self only).
  */
 export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
@@ -75,12 +65,10 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   const uploadLimit = perClient(20, 10 * 60_000, "uploads");
   const demoLimit = perClient(30, 10 * 60_000, "demo files");
   const abhaLimit = perClient(10, 10 * 60_000, "ABHA links");
-  const recordingLimit = perClient(20, 10 * 60_000, "recordings");
-  const linesLimit = perClient(600, 10 * 60_000, "recording updates");
 
   const itemNotFound = () =>
     new ApiError(404, "not_found", "Record item not found.", "Go back to the record and open it again.");
-  const reading = createReading({ d, limits, items, root, itemNotFound });
+  const reading = createReading({ d, items, root, itemNotFound });
   const { serverCanRead } = reading;
 
   const item = (p: Profile, itemId: string): ItemRow => {
@@ -90,12 +78,12 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
   };
 
   const view = (row: ItemRow, lang: LangCode) => {
-    const v = itemView(row, { lang, serverCanRead: serverCanRead(), session: items.session(row.id) });
+    const v = itemView(row, { lang, serverCanRead: serverCanRead() });
     if (!v) throw itemNotFound();
     return v;
   };
 
-  // R1.2: the file is checked by its bytes, stored under DATA_DIR and kept "not read" until it is read.
+  // The file is checked by its bytes, stored under DATA_DIR and kept "not read" until it is read.
   r.post("/me/patients/:pid/uploads", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     uploadLimit(c);
@@ -159,7 +147,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
         mime,
         pages,
         text: null,
-        // Not read yet: what she said the paper is, and no lines (extract_mode none, contracts.md).
+        // Not read yet: what she said the paper is, and no lines (extract_mode none).
         extract: { docType: input.docType, title, date, facility: null, author: null, lines: [] },
         extractMode: "none",
         demo: false,
@@ -179,24 +167,24 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     return c.json({ item: view(row, readerLang(c, d, accountId, profile)) }, 201);
   });
 
-  // R5.1: her items (uploads, ABHA records, recordings, guest notes), newest first, without their lines.
+  // Her items (uploads, ABHA records, guest notes), newest first, without their lines.
   r.get("/me/patients/:pid/items", (c) => {
     const { accountId, profile } = requireProfile(c, d);
     const lang = readerLang(c, d, accountId, profile);
     const list = items.list(profile.patientId).flatMap((row) => {
-      const s = itemSummary(row, { lang, serverCanRead: serverCanRead(), session: items.session(row.id) });
+      const s = itemSummary(row, { lang, serverCanRead: serverCanRead() });
       return s ? [s] : [];
     });
     return c.json({ items: list, canRead: serverCanRead() });
   });
 
-  // R5.2: one item, with what was read from it and its source label.
+  // One item, with what was read from it and its source label.
   r.get("/me/patients/:pid/items/:iid", (c) => {
     const { accountId, profile } = requireProfile(c, d);
     return c.json(view(item(profile, c.req.param("iid")), readerLang(c, d, accountId, profile)));
   });
 
-  // R1.6: the file itself, only to a session that can see the item.
+  // The file itself, only to a session that can see the item.
   r.get("/me/patients/:pid/items/:iid/file", (c) => {
     const { profile } = requireProfile(c, d);
     const row = item(profile, c.req.param("iid"));
@@ -232,7 +220,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     });
   });
 
-  // R2.2: "Try a demo file": a fictional paper, already read, marked demo (demo mode only).
+  // "Try a demo file": a fictional paper, already read, marked demo (demo mode only).
   r.post("/me/patients/:pid/demo-files", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     if (!d.cfg.DEMO_MODE)
@@ -273,7 +261,7 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
     return c.json({ item: view(row, lang), existing: false }, 201);
   });
 
-  // R3: ABHA (demo). Never a real ABDM connection: demo mode only, every record labelled demo.
+  // ABHA (demo). Never a real ABDM connection: demo mode only, every record labelled demo.
   r.get("/me/patients/:pid/abha", (c) => {
     const { profile } = requireProfile(c, d);
     return c.json(abhaStatus(d.db, profile.patientId, d.cfg.DEMO_MODE));
@@ -319,145 +307,21 @@ export function p4SourcesRoutes(d: Deps, limits: Limits): Hono {
       status: abhaStatus(d.db, profile.patientId, d.cfg.DEMO_MODE),
       imported,
       items: rows.flatMap((row) => {
-        const v = itemSummary(row, { lang, serverCanRead: serverCanRead(), session: null });
+        const v = itemSummary(row, { lang, serverCanRead: serverCanRead() });
         return v ? [v] : [];
       }),
     });
   });
 
-  // R1.3, R1.5, R4.4: read her upload, or summarise her finished recording, again after a failure.
+  // Read her upload, or read it again after a failure.
   r.post("/me/patients/:pid/items/:iid/read", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     const row = item(profile, c.req.param("iid"));
     reading.readGate(row);
     const lang = readerLang(c, d, accountId, profile);
-    const session = items.session(row.id);
-    if (row.kind === "recording" && session) {
-      const out = await reading.summarise(c, accountId, profile.patientId, row, session);
-      return c.json({ item: view(out.after ?? row, lang), reason: out.reason });
-    }
     limits.ai(c);
     const out = await reading.readFile(c, accountId, profile.patientId, row);
     return c.json({ item: view(out.after ?? row, lang), reason: out.reason });
-  });
-
-  /** Her recording behind `:iid`, with its consent and progress. */
-  const recording = (p: Profile, itemId: string): { row: ItemRow; session: SessionRow } => {
-    const row = item(p, itemId);
-    const session = items.session(row.id);
-    if (row.kind !== "recording" || !session) throw itemNotFound();
-    return { row, session };
-  };
-
-  // R4.1: the doctor's yes (her tap) and her own yes come first (C4); then the recording item opens.
-  r.post("/me/patients/:pid/recordings", async (c) => {
-    const { accountId, profile } = requireProfile(c, d);
-    recordingLimit(c);
-    const input = await body(c, RecordingStart);
-    if (!input.consent.doctorAgreed || !input.consent.given)
-      throw new ApiError(
-        400,
-        "consent_required",
-        "Recording needs the doctor's yes and her own yes.",
-        "Ask the doctor first. Then she says yes, or taps Yes.",
-      );
-    const pid = profile.patientId;
-    for (const open of items.openSessions(pid)) reading.closeStale(pid, open);
-    const doctor = input.doctor || null;
-    const place = input.place || null;
-    const row = items.startRecording(
-      {
-        patientId: pid,
-        kind: "recording",
-        title: recordingTitle(doctor, place, "open"),
-        date: istDay(),
-        source: "patient_recording",
-        author: null,
-        filePath: null,
-        mime: null,
-        pages: null,
-        text: null,
-        extract: null,
-        extractMode: "none",
-        demo: false,
-        createdBy: accountId,
-      },
-      {
-        consentMethod: input.consent.method,
-        consentTranscript: input.consent.transcript,
-        consentLanguage: input.consent.language,
-        byAccount: accountId,
-        language: input.language,
-        stt: input.stt,
-        doctor,
-        place,
-      },
-    );
-    // Her words of consent stay in recording_session; the audit keeps how and in which language.
-    d.repos.audit.add(
-      null,
-      "recording_consent",
-      {
-        patientId: pid,
-        itemId: row.id,
-        doctorAgreed: true,
-        given: true,
-        method: input.consent.method,
-        language: input.consent.language,
-      },
-      `account:${accountId}`,
-    );
-    log("info", "recording_started", { stt: input.stt, consent: input.consent.method });
-    return c.json({ item: view(row, readerLang(c, d, accountId, profile)) }, 201);
-  });
-
-  // R4.3: her words arrive in numbered batches while she records; a batch sent twice is kept once.
-  r.post("/me/patients/:pid/recordings/:iid/lines", async (c) => {
-    const { profile } = requireProfile(c, d);
-    linesLimit(c);
-    const input = await body(c, RecordingLines);
-    const { row, session } = recording(profile, c.req.param("iid"));
-    if (session.status !== "recording")
-      throw new ApiError(409, "recording_closed", "This recording has ended.", "Start a new recording.");
-    if (input.seq <= session.last_seq)
-      return c.json({ ok: true, lineCount: session.line_count, duplicate: true });
-    const add = transcriptText(input.lines);
-    const text = [row.text ?? "", add].filter(Boolean).join("\n");
-    if (text.length > MAX_TRANSCRIPT_CHARS)
-      throw new ApiError(
-        413,
-        "recording_too_long",
-        "This recording is as long as one can be.",
-        "Stop it here; start a new one if the visit goes on.",
-      );
-    items.appendWords(session, { seq: input.seq, stt: input.stt, text, lines: input.lines.length });
-    return c.json({ ok: true, lineCount: session.line_count + input.lines.length, duplicate: false });
-  });
-
-  // R4.3, R4.4: she stops. No words: nothing is kept. Else it is summarised, or kept as words only.
-  r.post("/me/patients/:pid/recordings/:iid/finish", async (c) => {
-    const { accountId, profile } = requireProfile(c, d);
-    const { durationSec } = await body(c, RecordingFinish);
-    const { row, session } = recording(profile, c.req.param("iid"));
-    const lang = readerLang(c, d, accountId, profile);
-    const pid = profile.patientId;
-    if (session.status === "done") return c.json({ item: view(row, lang), discarded: false, reason: null });
-    if (session.line_count === 0 || !row.text?.trim()) {
-      items.remove(pid, row.id);
-      d.repos.audit.add(
-        null,
-        "recording_discarded",
-        { patientId: pid, itemId: row.id },
-        `account:${accountId}`,
-      );
-      return c.json({ item: null, discarded: true, reason: null });
-    }
-    items.finishRecording(session, durationSec);
-    const out = await reading.summarise(c, accountId, pid, items.get(pid, row.id) ?? row, {
-      ...session,
-      status: "done",
-    });
-    return c.json({ item: view(out.after ?? row, lang), discarded: false, reason: out.reason });
   });
 
   return r;

@@ -3,8 +3,8 @@ import { OrderStatus } from "./orders.ts";
 import { SourceLabel } from "./platform.ts";
 
 /**
- * Shapes of P1 · my medicines nearby (CH-14). The API returns exactly these. Places and prices are real reference
- * data with their sources; stock is demo, and the response says so (C9).
+ * Shapes of P1 · my medicines nearby. The API returns exactly these. Places and prices are real reference
+ * data with their sources; stock is demo, and the response says so.
  */
 
 /** An Indian pincode: 6 digits, not starting with 0. */
@@ -124,14 +124,14 @@ export type PriceRef = z.infer<typeof PriceRef>;
 export const NearbyItem = z.object({
   /** The prescription row's id. */
   id: z.string(),
-  /** `generic|strength|form` (CH-14.R4.1). */
+  /** `generic|strength|form`. */
   key: z.string(),
   /** "Paracetamol 650 mg", "Dolo 650 mg (Paracetamol)". */
   name: z.string(),
   brand: z.string().nullable(),
-  /** The whole row as prescribed, in English, for the send-ahead text the pharmacy reads. */
+  /** The whole row as prescribed, in English (`rxLine`). */
   asPrescribed: z.string(),
-  /** How to take it, in the reader's language: her visit view's line without the name (BUG-180). */
+  /** How to take it, in the reader's language: her visit view's line without the name. */
   howToTake: z.string(),
   /** The doctor's own note on the row, as written (not translated); null when there is none. */
   doctorNote: z.string().nullable(),
@@ -183,7 +183,7 @@ export const NearbyPharmacy = z.object({
   /** Fictional (Banyan Tree's own pharmacy), labelled demo. */
   demo: z.boolean(),
   directionsUrl: z.string(),
-  /** Her open order of this prescription here (sent, accepted or ready); null: she can send one (BUG-182). */
+  /** Her open order of this prescription here (sent, accepted or ready); null: she can send one. */
   order: z.object({ id: z.string(), status: OrderStatus }).nullable(),
 });
 export type NearbyPharmacy = z.infer<typeof NearbyPharmacy>;
@@ -207,17 +207,8 @@ export const NearbyResponse = z.object({
   home: Home,
   /** Every visit she can pick, newest first. */
   visits: z.array(NearbyVisit),
-  /** The visit used, with its source label (C19). */
+  /** The visit used, with its source label. */
   visit: NearbyVisit.extend({ label: SourceLabel }).nullable(),
-  /** For the send-ahead text. */
-  prescription: z
-    .object({
-      patientName: z.string(),
-      doctor: z.string().nullable(),
-      hospital: z.string().nullable(),
-      date: z.string(),
-    })
-    .nullable(),
   items: z.array(NearbyItem),
   /** Ranked: every item first, by distance; then most items, then distance. */
   pharmacies: z.array(NearbyPharmacy),

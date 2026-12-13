@@ -13,7 +13,7 @@ test("every p1 key the Nearby view uses is in the P1 dictionary", () => {
   const used = [...src.matchAll(/\bp1\(\s*"([a-zA-Z0-9_.]+)"/g)].map((m) => `p1.${m[1]}`);
   assert.ok(used.length > 30, `found only ${used.length} keys`);
   const built = [
-    ...PlaceKind.options.map((k) => `p1.kind.${k}`),
+    ...PlaceKind.options.filter((k) => k !== "pharmacy").map((k) => `p1.kind.${k}`),
     ...["stock", "exact"].map((r) => `p1.reason.${r}`),
     ...NearbyStatus.options.filter((s) => s !== "ok").map((s) => `p1.status.${s}`),
     ...OrderStatus.options.map((s) => `p1.orders.s.${s}`),

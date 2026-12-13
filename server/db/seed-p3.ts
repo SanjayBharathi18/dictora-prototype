@@ -4,16 +4,16 @@ import { BANYAN_TREE, DEMO_DESKS, GP, MEENAKSHI } from "../../shared/demo/meenak
 import type { HospitalPmjay } from "../../shared/schemas/cover.ts";
 
 /**
- * CH-13 (P3 · is it covered here): this feature's demo data. Owned by CH-13.
+ * P3 · is it covered here: this feature's demo data.
  *
  * `server/db/seed.ts` calls it after `seedPlatform` (hospitals, doctors, Meenakshi and Karthik, from
  * `shared/demo/meenakshi.ts`), on an empty database, at a demo reset, and once on a database that lacks
  * the platform seed. It deletes its own rows first, so a second call changes nothing:
  *
  *   - the curated packages (TKR ₹65,000 and THR ₹1 lakh [N]), from `server/cover/pmjay-packages.json`;
- *   - each fictional hospital's PM-JAY data (demo data, C9): Banyan Tree is empanelled for orthopaedics and
+ *   - each fictional hospital's PM-JAY data (demo data): Banyan Tree is empanelled for orthopaedics and
  *     is not one of the four pilot hospitals; City District Hospital, the government hospital that referred
- *     her, for general medicine. The desk texts are the ones CH-09 seeds (its test checks them), in every
+ *     her, for general medicine. The desk texts are the ones the platform seed adds (its test checks them), in every
  *     language (`DEMO_DESKS`); the answer adds the "(demo)" label from the hospital's `demo` flag;
  *   - Meenakshi has no card saved, so the demo can capture one.
  */

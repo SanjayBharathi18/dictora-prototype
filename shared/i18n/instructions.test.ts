@@ -19,7 +19,7 @@ function planNote(...texts: string[]): ConsultationNote {
   return note;
 }
 
-test("BUG-120: Hindi and Bengali medicine lines end with the danda, other languages with a full stop", () => {
+test("Hindi and Bengali medicine lines end with the danda, other languages with a full stop", () => {
   const note = planNote(DEMO.plan, DEMO.fix);
   const rxLines = (lang: Parameters<typeof templateInstructions>[1]) =>
     templateInstructions(note, lang, "Ramesh", "Dr Rao")
@@ -34,7 +34,7 @@ test("BUG-120: Hindi and Bengali medicine lines end with the danda, other langua
     for (const l of rxLines(lang)) assert.match(l, /[^.]\.$/, `${lang}: ${l}`);
 });
 
-test("BUG-123: a duration of one takes the singular unit in Tamil, Telugu and Marathi", () => {
+test("a duration of one takes the singular unit in Tamil, Telugu and Marathi", () => {
   const note = planNote(
     "Paracetamol 650 one tablet when needed for 1 month",
     "Amlodipine 5 one tablet once daily in the morning for 30 days",
@@ -52,7 +52,7 @@ test("BUG-123: a duration of one takes the singular unit in Tamil, Telugu and Ma
   assert.match(templateInstructions(note, "en-IN", "M", "D"), /for 1 month\./);
 });
 
-// The knee journey (docs/demo.md §3): the discharge on 5 Dec, and the GP visit of 13 Oct that referred her.
+// The knee journey (docs/demo.md): the discharge on 5 Dec, and the GP visit of 13 Oct that referred her.
 const OTHER_LANGS = LANGUAGES.map((l) => l.code).filter((l) => l !== "en-IN");
 /** What is left of a text once medicine names (capitals), names and the doctor's quoted words are taken out. */
 const leftover = (text: string, ...names: string[]) =>
@@ -61,7 +61,7 @@ const leftover = (text: string, ...names: string[]) =>
     .replace(/“[^”]*”/g, " ")
     .replace(/\b[A-Z][A-Z0-9+.\- ]*[A-Z0-9]\b/g, " ");
 
-test("BUG-143: the discharge instructions say the advice and the medicine notes in her language", () => {
+test("the discharge instructions say the advice and the medicine notes in her language", () => {
   const note = DISCHARGE_VISIT.note;
   for (const lang of OTHER_LANGS) {
     const text = templateInstructions(note, lang, "Meenakshi", "Dr Vikram Shetty");
@@ -77,7 +77,7 @@ test("BUG-143: the discharge instructions say the advice and the medicine notes 
   assert.deepEqual(checkFaithful(en, note, "en-IN").problems, []);
 });
 
-test("BUG-143: advice it cannot say in her language is quoted as the doctor's words, not left bare", () => {
+test("advice it cannot say in her language is quoted as the doctor's words, not left bare", () => {
   const note = structuredClone(DISCHARGE_VISIT.note);
   note.plan.advice = [{ ...note.plan.advice[0]!, text: "Keep the wound dry." }];
   assert.match(templateInstructions(note, "ta-IN", "M", "D"), /^மருத்துவர் சொன்னது: “Keep the wound dry\.”$/m);
@@ -85,7 +85,7 @@ test("BUG-143: advice it cannot say in her language is quoted as the doctor's wo
   assert.match(templateInstructions(note, "en-IN", "M", "D"), /^Keep the wound dry\.$/m);
 });
 
-test("BUG-144: tests, the referral and a next visit given only as a condition are in the instructions", () => {
+test("tests, the referral and a next visit given only as a condition are in the instructions", () => {
   const gp = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-3")!.note;
   const en = templateInstructions(gp, "en-IN", "Meenakshi", "Dr Ananya Rao");
   assert.match(en, /^Tests to get done: HbA1c\.$/m);
@@ -110,7 +110,7 @@ test("BUG-144: tests, the referral and a next visit given only as a condition ar
   assert.equal(followUpText(null, "en-IN"), null);
 });
 
-test("BUG-144: numbers in the names of tests pass the faithfulness check (a translation keeps “B12”)", () => {
+test("numbers in the names of tests pass the faithfulness check (a translation keeps “B12”)", () => {
   const note = planNote("Paracetamol 650 two tablets twice daily for 3 days.");
   note.plan.investigations = [
     { ...structuredClone(MEENAKSHI_VISITS[2]!.note.plan.investigations[0]!), name: "Vitamin B12" },

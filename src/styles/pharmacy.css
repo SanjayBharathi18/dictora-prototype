@@ -1,0 +1,725 @@
+/* The pharmacy board in the doctor's queue layout (doctor.css: .dmain, .dgreet, .qlabel, .qlist, .qrow, .qnone), with
+   the orders across the page: a greeting with the count, then New, Preparing, Ready to collect and Done. A row opens
+   its order right below it. The banner sits in the footer. Only colours, shadows and fonts from tokens.css. */
+
+/* The footer stays at the bottom of a short page. */
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+.dmain {
+  flex: 1;
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 22px 26px 48px;
+}
+
+:where(.mono) {
+  font-size: 0.92em;
+}
+
+/* The header: the mark, then the page's name after a hairline, as far from each as the mark is from the line. */
+.app-header .app-title {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  font-size: 1.375rem;
+  letter-spacing: -0.02em;
+}
+
+.app-header .app-title::before {
+  content: "";
+  width: 1px;
+  height: 24px;
+  background: var(--c-line);
+}
+
+/* The greeting and the line under it, as on the doctor's queue. */
+.dgreet {
+  min-height: 92px;
+}
+
+.dgreet .dhello {
+  min-height: 1.1em;
+  font-size: var(--t-2xl);
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: var(--f-head-track);
+  line-height: 1.1;
+}
+
+.dgreet .dhello + p {
+  margin-top: 6px;
+  color: var(--c-ink-2);
+  font-size: 1.125rem;
+}
+
+.dgreet p b {
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* A rolling count keeps its digit against the full stop after it. */
+.dgreet .roll i {
+  text-align: end;
+}
+
+.lists {
+  display: grid;
+  gap: 20px;
+  margin-top: 22px;
+}
+
+.qlabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 650;
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+
+.qlabel .n,
+.done summary .n {
+  min-width: 1.6em;
+  padding: 1px 7px;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  text-align: center;
+}
+
+.qlist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qnone {
+  padding: 6px 2px;
+  color: var(--c-ink-3);
+}
+
+/* ---------- An order's tile: the row, its PDF button, and the order below them ---------- */
+.otile {
+  position: relative;
+  isolation: isolate;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    scale var(--m-fast) var(--ease-out);
+}
+
+/* The edges are two layers inside the tile that fade, never a shadow swapped at once on a new element: ink
+   under the mouse, blue with a lift while the order is open. The tile stays the same element between draws. */
+.otile::before,
+.otile::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--m-base) var(--ease-out);
+}
+
+.otile::before {
+  box-shadow: var(--ring-ink);
+}
+
+.otile::after {
+  box-shadow: var(--ring-primary), var(--shadow-lift);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .otile:not(.open):hover::before {
+    opacity: 1;
+  }
+}
+
+.otile.open {
+  z-index: 1;
+  background: var(--c-bg);
+}
+
+.otile.open::after {
+  opacity: 1;
+}
+
+/* A press on a closed row gives a little, as a button does. */
+.otile:not(.open):has(> .ohead > .qrow:active) {
+  scale: 0.99;
+}
+
+/* The row button fills the tile's width; the PDF link sits over its end, a sibling, as a link cannot be inside. */
+.ohead {
+  --pdf: calc(var(--t-sm) * 5.2);
+  display: grid;
+  align-items: center;
+}
+
+.ohead > * {
+  grid-area: 1 / 1;
+}
+
+.ohead > .pdf {
+  z-index: 1;
+  justify-self: end;
+  min-width: var(--pdf);
+  margin-inline-end: 14px;
+}
+
+/* Small to look at, 48 px to hit. */
+.ohead > .pdf::after {
+  content: "";
+  position: absolute;
+  inset: -6px -4px;
+}
+
+/* A row: the ticket, who, one badge at most, the pharmacy, and the arrow that turns when the order opens. */
+.qrow {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto auto;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  min-height: 72px;
+  padding: 12px calc(var(--pdf) + 28px) 12px 12px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: transparent;
+  color: var(--c-ink);
+  text-align: start;
+  cursor: pointer;
+}
+
+/* Every ticket is as wide, so the names line up: "SENT 09:05". */
+.qrow .token {
+  min-width: 86px;
+  padding: 8px 10px;
+}
+
+.qrow .q-who {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.qrow .nm {
+  overflow: hidden;
+  font-size: 1.25rem;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qrow .facts {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.qrow .wait {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.qrow .ostate:empty {
+  display: none;
+}
+
+.qrow .badge .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.qrow .chev {
+  display: grid;
+  place-items: center;
+  color: var(--c-ink-3);
+  transition:
+    rotate var(--m-slow) var(--ease-out),
+    color var(--m-base) var(--ease-out);
+}
+
+.qrow .chev .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.otile.open .qrow .chev {
+  rotate: 180deg;
+  color: var(--c-primary);
+}
+
+/* The order opens below its row: the height grows from nothing while the content fades in. Closed, it is hidden
+   and inert, so neither the keyboard nor a screen reader finds it. */
+.odetail {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition:
+    grid-template-rows var(--m-slow) var(--ease-out),
+    visibility 0s linear var(--m-slow);
+}
+
+.otile.open > .odetail {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition:
+    grid-template-rows var(--m-slow) var(--ease-out),
+    visibility 0s;
+}
+
+.oclip {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.obody {
+  display: grid;
+  gap: 14px;
+  margin-inline: 16px;
+  padding: 14px 0 16px;
+  border-top: 1px solid var(--c-line);
+  opacity: 0;
+  translate: 0 -6px;
+  transition:
+    opacity var(--m-base) var(--ease-out),
+    translate var(--m-slow) var(--ease-out);
+}
+
+.otile.open .obody {
+  opacity: 1;
+  translate: none;
+}
+
+/* Where it was sent and who prescribed it. */
+.oinfo {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+}
+
+.oinfo .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15em;
+  color: var(--c-ink-3);
+}
+
+.oinfo .mono {
+  color: var(--c-ink);
+}
+
+/* The medicines, one row each, as the counter fills them. */
+.otable-wrap {
+  overflow-x: auto;
+}
+
+.otable tbody th {
+  padding: var(--s-3);
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-ink);
+  font-size: inherit;
+  font-weight: inherit;
+  white-space: normal;
+  vertical-align: middle;
+}
+
+.otable tbody tr:last-child th {
+  border-bottom: 0;
+}
+
+.otable td b {
+  font-variant-numeric: tabular-nums;
+}
+
+.med-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+}
+
+.med-name {
+  font-weight: 650;
+  overflow-wrap: break-word;
+}
+
+.med-name .keep {
+  white-space: nowrap;
+}
+
+.otable .pat {
+  display: block;
+  color: var(--c-ink-3);
+  font-size: var(--t-xs);
+}
+
+/* A medicine the pharmacy does not have: amber, with a bar at its start. */
+.otable tr.missing > * {
+  background: var(--c-warn-tint);
+}
+
+.otable tr.missing > th {
+  box-shadow: var(--mark-warn);
+}
+
+.otable .pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  cursor: pointer;
+}
+
+.otable .pick input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--c-warn);
+}
+
+.warn-line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--c-warn);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.warn-line .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+}
+
+/* The note to the patient, and the steps at its right. */
+.ofoot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 24px;
+  align-items: end;
+}
+
+.onote {
+  display: grid;
+  gap: 6px;
+  max-width: 560px;
+}
+
+.onote-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.onote .saved {
+  color: var(--c-verified);
+}
+
+.oactions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.oactions .btn {
+  min-height: 48px;
+}
+
+.oactions .btn[aria-busy="true"] {
+  opacity: 0.72;
+  cursor: progress;
+}
+
+/* A step at work stays pressed in. */
+.oactions .btn.primary[aria-busy="true"] {
+  background: linear-gradient(var(--c-primary), var(--c-primary-top));
+  color: var(--c-on-fill);
+  box-shadow: var(--shadow-lit-press);
+}
+
+.t-note {
+  display: flex;
+  gap: 8px;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+}
+
+.t-note .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 0.15em;
+}
+
+/* ---------- Done: history, folded; each order its own quiet tile with a hairline ---------- */
+.done summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 14px;
+  border-radius: var(--r-full);
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+  transition: background-color var(--m-base) var(--ease-out);
+}
+
+.done summary::-webkit-details-marker {
+  display: none;
+}
+
+.done summary .icon {
+  width: 18px;
+  height: 18px;
+  transition: rotate var(--m-base) var(--ease-out);
+}
+
+.done[open] summary .icon {
+  rotate: 180deg;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .done summary:hover {
+    background: var(--c-surface);
+  }
+}
+
+/* The fold clips 16 px out to the sides, so an open order's lift is not cut along its edges. */
+.done::details-content {
+  overflow: clip;
+  block-size: 0;
+  margin-inline: -16px;
+  padding-inline: 16px;
+  transition:
+    block-size var(--m-slow) var(--ease-out),
+    content-visibility var(--m-slow) allow-discrete;
+}
+
+.done[open]::details-content {
+  block-size: auto;
+}
+
+/* Padding, not margins, inside the fold: the focus ring of the first order and the lift of the last stay inside it. */
+.qlist.quiet {
+  gap: 6px;
+  padding: 8px 0 20px;
+}
+
+.qlist.quiet .otile {
+  background: transparent;
+  box-shadow: var(--ring);
+}
+
+.qlist.quiet .otile.open {
+  background: var(--c-bg);
+}
+
+.qlist.quiet .nm,
+.qlist.quiet .token b {
+  color: var(--c-ink-2);
+}
+
+/* Loading shapes, the size of what comes. */
+.qrow-skel {
+  display: block;
+  height: 72px;
+  border-radius: var(--r-lg);
+}
+
+dialog.decline {
+  width: min(460px, calc(100vw - 32px));
+}
+
+/* ---------- The footer: the banner (docs/safety.md), and the way back to the start page ---------- */
+.ph-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 16px;
+  padding: 4px 22px;
+  border-top: 1px solid var(--c-line);
+  background: var(--c-bg);
+}
+
+.ph-foot .banner {
+  padding: 8px 0;
+  border-bottom: 0;
+}
+
+.ph-foot .btn {
+  min-height: 48px;
+}
+
+/* A step moves an order to its new list: its tile glides there while the rest of the page crossfades. */
+html[data-vt="pharmacy"]::view-transition-group(*) {
+  animation-duration: var(--m-slow);
+  animation-timing-function: var(--ease-io);
+}
+
+html[data-vt="pharmacy"]::view-transition-old(root) {
+  animation: none;
+}
+
+html[data-vt="pharmacy"]::view-transition-new(root) {
+  animation: var(--m-base) var(--ease-out) both ph-in;
+}
+
+@keyframes ph-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A tablet drops the pharmacy's name from the rows; the note and the steps stack in a narrow window. */
+@media (max-width: 1100px) {
+  .qrow {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+  }
+
+  .qrow .wait {
+    display: none;
+  }
+
+  .ph-foot {
+    padding-inline: var(--s-4);
+  }
+}
+
+@media (max-width: 900px) {
+  .ofoot {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .onote {
+    max-width: none;
+  }
+
+  .oactions {
+    justify-content: flex-start;
+  }
+}
+
+/* A phone: the row on two lines, and each medicine a small card with every value under its column's name. */
+@media (max-width: 640px) {
+  .dmain {
+    padding-inline: 16px;
+  }
+
+  .qrow {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 4px 12px;
+    padding-inline-end: calc(var(--pdf) + 20px);
+  }
+
+  .qrow .token {
+    grid-row: span 2;
+    min-width: 72px;
+  }
+
+  .qrow .ostate {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .qrow .chev {
+    display: none;
+  }
+
+  .ohead > .pdf {
+    margin-inline-end: 10px;
+  }
+
+  .obody {
+    margin-inline: 12px;
+  }
+
+  .otable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .otable,
+  .otable tbody,
+  .otable tr,
+  .otable th,
+  .otable td {
+    display: block;
+  }
+
+  .otable tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 12px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--c-line);
+  }
+
+  .otable tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .otable tbody th,
+  .otable tbody td {
+    padding: 0;
+    border: 0;
+  }
+
+  .otable tbody th {
+    grid-column: 1 / -1;
+    padding-bottom: 4px;
+  }
+
+  .otable tbody td::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--c-ink-3);
+    font-size: var(--t-xs);
+    font-weight: 650;
+  }
+
+  .otable tr.missing {
+    background: var(--c-warn-tint);
+    box-shadow: var(--mark-warn);
+  }
+
+  .otable tr.missing > * {
+    background: none;
+    box-shadow: none;
+  }
+}

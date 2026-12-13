@@ -118,7 +118,14 @@ export function durationLabel(rx: Pick<RxItem, "durationValue" | "durationUnit" 
   return amountText(rx.durationValue, rx.durationUnit);
 }
 
-/** "1 day", "5 days", or "5" with no unit. Units are stored plural (BUG-116). */
+/** "for 14 days" when a duration was said, else null: "When needed" and "Once" are not durations. */
+export function durationPhrase(rx: Pick<RxItem, "durationValue" | "durationUnit">): string | null {
+  return rx.durationValue != null && rx.durationUnit
+    ? `for ${amountText(rx.durationValue, rx.durationUnit)}`
+    : null;
+}
+
+/** "1 day", "5 days", or "5" with no unit. Units are stored plural. */
 export function amountText(value: number, unit: string | null): string {
   if (!unit) return String(value);
   return `${value} ${value === 1 ? unit.replace(/s$/, "") : unit}`;

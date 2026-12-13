@@ -5,7 +5,7 @@ import { drugsIn } from "./open-loops.ts";
 import { labelDate } from "./provenance.ts";
 
 /**
- * The verifier of "Ask the record" (CH-10.R5.3, platform.md §6.4): an answer sentence is kept only when
+ * The verifier of "Ask the record": an answer sentence is kept only when
  *
  *   - it cites at least one chunk that was given to the model (an unknown id is dropped),
  *   - each kept citation's quote is grounded in its chunk (`isGrounded`; an ungrounded one is dropped),
@@ -30,7 +30,7 @@ export type Verification = {
   citations: Citation[];
 };
 
-/** Drugs a model may name that the formulary doesn't hold (CH-16's discharge, the usual suspects). */
+/** Drugs a model may name that the formulary doesn't hold (the knee journey's discharge, the usual suspects). */
 const EXTRA_DRUGS: readonly string[] = [
   "apixaban",
   "rivaroxaban",

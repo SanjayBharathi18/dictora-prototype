@@ -15,17 +15,19 @@ const HEARD_MS = 900;
 const MAX_REPEATS = 2;
 
 type T = (key: string, vars?: Vars) => string;
-/** listening, heard, unclear and no mic (CH-09.R6.3), plus speaking and idle around them. */
+/** listening, heard, unclear and no mic, plus speaking and idle around them. */
 type Phase = "speaking" | "listening" | "processing" | "heard" | "unclear" | "nomic" | "idle";
 
 /**
- * A yes/no question by voice and by tap (CH-09.R6.3). The question is said first; then the mic opens
- * (cloud speech when `/api/config` says so, else the browser's recognition) and `parseYesNo` reads the
- * answer in her language. Two big buttons answer by tap at any time. Nothing is spoken while the mic
- * is open (code rule 7), and the mic closes when the question does.
+ * A yes/no question by voice and by tap, in a sheet that rises from the bottom of the phone screen
+ * (components.css `dialog.sheet`: inside the phone on a laptop, the bottom of the screen on a phone). The question is
+ * said first; then the mic opens (cloud speech when `/api/config` says so, else the browser's recognition) and
+ * `parseYesNo` reads the answer in her language. Two big buttons answer by tap at any time. Nothing is spoken
+ * while the mic is open (code rule 7), and the mic closes when the question does. With `voice: false` it is a
+ * plain confirm sheet: nothing is said and no mic opens.
  */
 export function createAskYesNo(cfg: AppConfig) {
-  // Cloud speech failed once (limit, outage): the browser's recognition from then on (BUG-033).
+  // Cloud speech failed once (limit, outage): the browser's recognition from then on.
   let cloudDown = false;
   const ear = (): "cloud" | "browser" | "none" =>
     cfg.sttProvider === "cloud" && !cloudDown ? "cloud" : speechRecognitionAvailable() ? "browser" : "none";
@@ -37,30 +39,46 @@ export function createAskYesNo(cfg: AppConfig) {
     opts: AskYesNoOptions = {},
   ): Promise<YesNoResult> {
     const id = `yn-${Math.random().toString(36).slice(2, 8)}`;
+    const voice = opts.voice !== false;
     const mic = h(
       "button",
       { class: "mic", type: "button", "aria-label": t("me.home.voice"), "aria-describedby": `${id}-status` },
-      icon("mic"),
+      icon("mic", { fill: true }),
     );
     const status = h("p", { class: "mic-label me-status", id: `${id}-status`, role: "status" });
-    const yes = h("button", { class: "btn primary xl", type: "button" }, icon("check"), t("me.yesno.yes"));
-    const no = h("button", { class: "btn xl", type: "button" }, icon("x"), t("me.yesno.no"));
-    const close = h("button", { class: "btn ghost", type: "button" }, t("me.close"));
+    const yes = h(
+      "button",
+      { class: `btn ${opts.danger ? "danger" : "primary"} lg`, type: "button" },
+      icon(opts.danger ? "x" : "check"),
+      opts.yes ?? t("me.yesno.yes"),
+    );
+    // A confirm keeps No quiet (an outline); a question by voice gives both answers
+    // equal weight.
+    const no = h(
+      "button",
+      { class: voice ? "btn lg" : "btn lg outline", type: "button" },
+      voice ? icon("x") : null,
+      opts.no ?? t("me.yesno.no"),
+    );
     const dialog = h(
       "dialog",
-      { class: "ask-dialog me-ask", "aria-labelledby": `${id}-q` },
+      {
+        class: `sheet me-ask${voice ? "" : " me-confirm"}`,
+        "aria-labelledby": opts.title ? `${id}-t` : `${id}-q`,
+        "aria-describedby": opts.title ? `${id}-q` : null,
+      },
       h(
         "div",
         { class: "dialog-body" },
-        opts.title ? h("h2", {}, opts.title) : null,
+        opts.title ? h("h2", { id: `${id}-t` }, opts.title) : null,
         h("p", { class: "me-question", id: `${id}-q`, lang: lang.slice(0, 2) }, prompt),
-        h("div", { class: "me-ask-mic" }, mic, status),
+        voice ? h("div", { class: "me-ask-mic" }, mic, status) : null,
         h("div", { class: "me-yesno" }, yes, no),
-        h("div", { class: "row end" }, close),
       ),
     );
     document.body.append(dialog);
     dialog.showModal();
+    if (!voice) no.focus();
 
     let listening: AbortController | null = null;
     let settled = false;
@@ -87,7 +105,8 @@ export function createAskYesNo(cfg: AppConfig) {
         listening?.abort();
         stopSpeaking();
         dialog.close();
-        dialog.remove();
+        // Out after the sheet has slid away.
+        window.setTimeout(() => dialog.remove(), 450);
         resolve(r);
       };
 
@@ -152,11 +171,14 @@ export function createAskYesNo(cfg: AppConfig) {
 
       yes.addEventListener("click", () => done({ answer: "yes", method: "tap", heard: null }));
       no.addEventListener("click", () => done({ answer: "no", method: "tap", heard: null }));
-      close.addEventListener("click", () => done({ answer: null, method: "tap", heard: null }));
       // Esc closes a modal dialog: that is "no answer".
       dialog.addEventListener("cancel", (e) => {
         e.preventDefault();
         done({ answer: null, method: "tap", heard: null });
+      });
+      // A tap on the dim backdrop around the sheet: no answer, as with Esc.
+      dialog.addEventListener("click", (e) => {
+        if (e.target === dialog) done({ answer: null, method: "tap", heard: null });
       });
       mic.addEventListener("click", () => {
         if (listening) {
@@ -168,6 +190,7 @@ export function createAskYesNo(cfg: AppConfig) {
         void listen();
       });
 
+      if (!voice) return;
       void (async () => {
         if (opts.speak !== false) await say();
         // A tap on the mic while the question was said has already opened it.

@@ -13,7 +13,7 @@ import type { Store } from "./store.ts";
 import type { Voice } from "./voice.ts";
 
 /**
- * Patient consent before any recording (hard rule 5). The consent question is spoken in the patient's
+ * Patient consent before any recording (docs/safety.md). The consent question is spoken in the patient's
  * language and her yes or no is heard, or the doctor taps her answer. A refusal turns recording off for
  * this patient; the doctor can still dictate.
  */
@@ -27,7 +27,7 @@ export function createConsent(deps: {
 }) {
   const { cfg, store, dock, voice, patientLang, goto } = deps;
 
-  /** The consent question in progress, if any: only one at a time (BUG-017). */
+  /** The consent question in progress, if any: only one at a time. */
   let consentAsk: AbortController | null = null;
   let consentSaving = false;
 
@@ -62,8 +62,8 @@ export function createConsent(deps: {
     if (!said.spoken && !said.stopped)
       toast(
         said.blocked
-          ? "The browser blocked sound on this page — read the consent text to the patient."
-          : `No ${languageName(lang)} voice installed — read the consent text to the patient.`,
+          ? "The browser blocked sound on this page. Read the consent text to the patient."
+          : `No ${languageName(lang)} voice installed. Read the consent text to the patient.`,
         { tone: "warn" },
       );
     let heard: string | null = null;
@@ -75,7 +75,7 @@ export function createConsent(deps: {
     };
     const listening = (sub: string) => {
       dock.setState("listening", "Listening for the patient's answer…", sub);
-      // On a tablet the dock sits below the consent card (BUG-165): bring it into view, so "Listening…" shows.
+      // On a tablet the dock sits below the consent card: bring it into view, so "Listening…" shows.
       dock.el.scrollIntoView({ block: "nearest" });
     };
     if (cfg.sttProvider === "cloud") {
@@ -95,7 +95,7 @@ export function createConsent(deps: {
         heardEnglish = t.english;
       }
     } else if (speechRecognitionAvailable()) {
-      listening("Haan / yes · Nahi / no");
+      listening("Haan or yes, nahi or no");
       earcon.start();
       heard = await listenOnce(lang, 6000, (t) => dock.setSub(`“${t}”`), signal, onMicError);
       earcon.stop();
@@ -109,8 +109,8 @@ export function createConsent(deps: {
     else
       toast(
         heard
-          ? `Heard “${heard}” — not a clear yes/no. Ask again or tap.`
-          : "No answer heard. Ask again or tap “Patient agreed”.",
+          ? `Heard “${heard}”, not a clear yes or no. Ask again or tap.`
+          : "No answer heard. Ask again, or tap the answer.",
         { tone: "warn" },
       );
   }
@@ -141,7 +141,7 @@ export function createConsent(deps: {
       consentSaving = false;
     }
     store.set({ visit });
-    // Move on after a beat, unless the doctor has already gone to another step (BUG-056).
+    // Move on after a beat, unless the doctor has already gone to another step.
     const moveOn = (to: Stage) =>
       setTimeout(() => {
         if (store.get().stage === "consent") goto(to);

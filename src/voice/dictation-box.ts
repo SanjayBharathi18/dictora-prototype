@@ -8,7 +8,7 @@ export type DictationBox = {
   el: HTMLElement;
   textarea: HTMLTextAreaElement;
   focus(): void;
-  /** The mic starts: text already in the box (typed, not yet filed) stays in front (BUG-025). */
+  /** The mic starts: text already in the box (typed, not yet filed) stays in front. */
   startLive(): void;
   /** Words the mic is still hearing; replaced by the next call. */
   setInterim(text: string): void;
@@ -50,7 +50,7 @@ export function createDictationBox(opts: {
         h("kbd", {}, "Win"),
         " (Mac: ",
         h("kbd", {}, "Fn"),
-        ") to dictate with Wispr Flow · or ",
+        ") to dictate with Wispr Flow, or ",
         h("kbd", {}, "F2"),
         " for the in-app mic",
       ),

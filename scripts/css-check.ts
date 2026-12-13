@@ -1,4 +1,4 @@
-// Fails when the look leaks out of the theme file (CH-19, R2). Every stylesheet under src/ except
+// Fails when the look leaks out of the theme file. Every stylesheet under src/ except
 // src/styles/tokens.css must take its colours, shadows and font families from custom properties.
 // Flags a raw colour (hex, rgb(), hsl() and the other colour functions, a named colour such as `white`),
 // a box-shadow or text-shadow that is not a token, and a font family that is not a token.

@@ -1,4 +1,4 @@
-# The gate from AGENTS.md on every push and pull request, and the Playwright specs in their own job.
+# The gate on every push and pull request, and the Playwright specs in their own job.
 # Every step is one npm command, so it reads the same on Linux, macOS and Windows runners. No secrets:
 # the app and its tests run with zero API keys.
 name: CI

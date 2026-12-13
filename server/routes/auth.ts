@@ -12,9 +12,9 @@ import { DoctorSignIn, OtpRequest, OtpVerify } from "../../shared/schemas/platfo
 const TEN_MIN = 10 * 60_000;
 
 /**
- * Sign-in (CH-09).
- *   Patients: phone + a 6-digit code (R2). There is no SMS provider: with DEMO_MODE=on the code comes
- *   back in the reply and the app shows it labelled "Demo code" (C9); with DEMO_MODE=off, 503.
+ * Sign-in.
+ *   Patients: phone + a 6-digit code. There is no SMS provider: with DEMO_MODE=on the code comes
+ *   back in the reply and the app shows it labelled "Demo code"; with DEMO_MODE=off, 503.
  *   Doctors: a demo picker of fictional doctors, labelled "Demo sign-in", only with DEMO_MODE=on (else
  *   404): there is no real doctor login yet.
  * Logs carry a masked phone ("98xxxxxx21") and never a code.
@@ -25,7 +25,7 @@ export function authRoutes(d: Deps, _limits: Limits) {
   const sessions = createSessions(d.db);
   const accounts = createAccounts(d.db);
   const otp = createOtp(d.db);
-  // Code requests: 3 per phone and 20 per client in 10 minutes (R2.4). Code checks: 30 per client.
+  // Code requests: 3 per phone and 20 per client in 10 minutes. Code checks: 30 per client.
   const otpPerPhone = createRateLimiter(3, TEN_MIN);
   const otpPerClient = createRateLimiter(20, TEN_MIN);
   const verifyPerClient = createRateLimiter(30, TEN_MIN);

@@ -1,72 +1,66 @@
 import { h, icon, replace } from "../lib/dom.ts";
 import { LANGUAGES } from "../../shared/i18n/languages.ts";
-import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
-import type { Profile } from "../../shared/schemas/platform.ts";
+import type { LangCode } from "../../shared/schemas/api.ts";
 import type { Vars } from "../../shared/i18n/t.ts";
-import { relationText } from "./relations.ts";
-import { setRole } from "../lib/role.ts";
+import { langMenu } from "./lang-menu.ts";
+
+type T = (key: string, vars?: Vars) => string;
+
+/** The language of the app before a profile is open: the language menu (lang-menu.ts) in the bar. */
+export function langPicker(o: {
+  id: string;
+  lang: LangCode;
+  t: T;
+  onLang: (lang: LangCode) => void;
+}): HTMLElement {
+  return langMenu({
+    id: o.id,
+    label: o.t("me.settings.appLanguage"),
+    value: o.lang,
+    options: LANGUAGES.map((l) => ({ value: l.code, label: l.native })),
+    onPick: (v) => o.onLang(v as LangCode),
+  });
+}
 
 /**
- * The patient app's header: the brand, whose record is open, the language switcher and the honest
- * badges (C7, C9): "Demo data", the AI mode and the speech path, in her language.
+ * The patient app's top bar: Back on every screen the tab bar does not open, and the
+ * screen's title, which fades in as its big heading scrolls away (app.ts sets `--title-in`). Tools sit at the end:
+ * the eye on home, and the app's language before a profile is open. Nothing else: no brand, no badges.
  */
 export function renderHeader(
   el: HTMLElement,
   o: {
-    cfg: AppConfig;
-    lang: LangCode;
-    t: (key: string, vars?: Vars) => string;
-    patient: Profile | null;
-    onLang: (lang: LangCode) => void;
+    t: T;
+    /** The screen's title (its heading's words); empty until the screen has drawn. */
+    title: string;
+    /** Back, or null on the tab bar's screens and before sign-in. */
+    onBack: (() => void) | null;
+    tools?: (HTMLElement | null)[];
   },
-): void {
-  const { cfg, t } = o;
-  const select = h(
-    "select",
-    { id: "me-lang", class: "lang-select", "aria-label": t("me.language") },
-    LANGUAGES.map((l) => h("option", { value: l.code, selected: l.code === o.lang ? true : null }, l.native)),
-  );
-  select.addEventListener("change", () => o.onLang(select.value as LangCode));
-  const badges = h("div", { class: "badges" });
-  if (cfg.demo) badges.append(h("span", { class: "badge" }, t("me.badge.demo")));
-  badges.append(
-    cfg.llmMode === "live"
-      ? h("span", { class: "badge live" }, t("me.badge.live"))
-      : h("span", { class: "badge rules" }, t("me.badge.rules")),
-    cfg.sttProvider === "cloud"
-      ? h("span", { class: "badge live" }, t("me.badge.cloudSpeech"))
-      : h("span", { class: "badge rules" }, t("me.badge.browserMic")),
-  );
+): HTMLElement {
+  const title = h("span", { class: "me-top-title", id: "me-top-title", "aria-hidden": "true" }, o.title);
   replace(
     el,
     h(
       "div",
-      { class: "row between" },
-      h("a", { class: "brand", href: "#/home" }, h("span", { class: "mark" }, icon("heart")), "Dictora"),
-      h(
-        "label",
-        { class: "lang-pick", for: "me-lang" },
-        icon("languages"),
-        h("span", { class: "visually-hidden" }, t("me.language")),
-        select,
-      ),
-      h("a", { class: "btn sm", href: "/", onclick: () => setRole(null) }, icon("users"), t("me.switchRole")),
+      { class: "me-top-in" },
+      o.onBack
+        ? h(
+            "button",
+            {
+              class: "icon-btn me-back",
+              type: "button",
+              "aria-label": o.t("me.back"),
+              title: o.t("me.back"),
+              onclick: o.onBack,
+            },
+            icon("left"),
+          )
+        : null,
+      title,
+      h("span", { class: "me-top-sp" }),
+      ...(o.tools ?? []),
     ),
-    o.patient
-      ? h(
-          "p",
-          { class: "me-who" },
-          icon(o.patient.role === "self" ? "house" : "users"),
-          h("strong", {}, o.patient.name),
-          o.patient.role === "family"
-            ? h(
-                "span",
-                { class: "muted small" },
-                t("me.profiles.shared", { relation: relationText(o.patient.relation, t) }),
-              )
-            : null,
-        )
-      : null,
-    badges,
   );
+  return title;
 }

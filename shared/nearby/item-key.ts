@@ -2,7 +2,7 @@ import { FORMULARY } from "../clinical/formulary.ts";
 import type { RxItem } from "../schemas/note.ts";
 
 /**
- * P1 item keys (CH-14.R4.1): one prescription row → `generic|strength|form`, so a medicine written three ways is
+ * P1 item keys: one prescription row → `generic|strength|form`, so a medicine written three ways is
  * one item, and a row that names a brand keeps it:
  *
  *   { generic: "Paracetamol", strength: "650 mg", form: "tablet" } → "paracetamol|650 mg|tablet"
@@ -10,7 +10,7 @@ import type { RxItem } from "../schemas/note.ts";
  *   { drugSpoken: "Dolo 650" }                                      → "paracetamol|650 mg|tablet", brand "Dolo"
  *
  * Names match exactly (formulary names, aliases and brands, plus the brands in P1's price list), never by a fuzzy
- * guess: an unknown name keys as itself, with no generic (C1). The form is the row's, else the text's, else tablet
+ * guess: an unknown name keys as itself, with no generic. The form is the row's, else the text's, else tablet
  * (or the formulary's form when the medicine has no tablet). The key is internal; what she sees stays as written.
  */
 
@@ -227,7 +227,7 @@ export function splitKey(key: string): { generic: string; strength: string; form
 }
 
 /**
- * The priced product a row is stocked and priced as (CH-14 design, "Priced product"): the same key (exact), else,
+ * The priced product a row is stocked and priced as: the same key (exact), else,
  * when the row gives no strength or only the first part of a combination, the only listed strength of that generic
  * and form (not exact: a Jan Aushadhi Kendra never matches it, and the price says which strength it is for).
  */

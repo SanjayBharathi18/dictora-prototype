@@ -1,7 +1,7 @@
 import type { EmergencyKind } from "../schemas/patient.ts";
 
 /**
- * The emergency phrase lists (CH-12.R1, C17): for each kind, phrases in the 7 languages' own scripts and
+ * The emergency phrase lists: for each kind, phrases in the 7 languages' own scripts and
  * typed in English letters, as regular-expression sources. `emergency.ts` says how they match and when a
  * phrase counts as negated.
  */

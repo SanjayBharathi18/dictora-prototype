@@ -9,7 +9,6 @@ import {
   dateTimeText,
   formatCode,
   recordLink,
-  recordPage,
   spokenCode,
   timeText,
 } from "../../../shared/record/share-ui.ts";
@@ -24,38 +23,47 @@ const POLL_MS = 3000;
 /** Claims already put to her on this page load: each is asked once, then waits as a card with "Answer". */
 const asked = new Set<string>();
 
+/**
+ * The code on her screen, per account and profile, for as long as the page is open: back on Share within its 15
+ * minutes she sees the same code. Memory only: the server keeps hashes, so a code is never stored anywhere.
+ */
+const kept = new Map<string, ShareCreated>();
+
 type Tr = (key: string, vars?: Vars) => string;
 
 /**
- * `#/share` (CH-10.R1): she, or family on her profile, shows a QR and a 6-digit code; a doctor claims it; the
- * question "Dr X at Y wants to see your record. Allow for 24 hours?" is put to her in her language, by voice
- * and by tap (C4, C10), and her answer is recorded with who held the phone. Active shares can be stopped at
- * any time, and each shows what the doctor opened. Strings: `p4share.*` (shared/i18n/ui/p4share.ts).
+ * `#/share`: her code as a ticket, a QR over a 6-digit code with its
+ * time limit, to show a doctor; who can see the record now, each with Stop sharing behind a confirm sheet;
+ * earlier shares folded away. A doctor's claim is put to her in her language, by voice and by tap, and
+ * her answer is recorded with who held the phone. Strings: `p4share.*` (shared/i18n/ui/p4share.ts).
  */
 export async function render(ctx: ViewCtx): Promise<void> {
   const s: Tr = (key, vars) => ctx.t(`p4share.${key}`, vars);
   const base = `/me/patients/${encodeURIComponent(ctx.patient.patientId)}/shares`;
   const herLang = ctx.patient.language;
   const tHer: Tr = (key, vars) => translate(key, herLang, vars);
+  const self = ctx.patient.role === "self";
   let herAsk: ReturnType<typeof createAskYesNo> | null = null;
 
+  const pid = `${ctx.session.account.id}:${ctx.patient.patientId}`;
   const list = async () => (await ctx.api<{ shares: Share[] }>("GET", base)).shares;
   let shares = await list();
-  /** The code on screen. The server keeps only hashes, so it is shown once and kept in memory only. */
-  let current: ShareCreated | null = null;
+  /** The code on screen (see `kept`). */
+  let current: ShareCreated | null = kept.get(pid) ?? null;
+  const isOpen = (c: ShareCreated | null) =>
+    c !== null && shares.some((x) => x.id === c.share.id && x.status === "open");
+  const keep = (c: ShareCreated | null) => {
+    current = c;
+    if (c) kept.set(pid, c);
+    else kept.delete(pid);
+  };
+  if (!isOpen(current)) keep(null);
   let asking = false;
   let busy = false;
   let drawn = "";
   const openLogs = new Set<string>();
 
-  const root = h("div", { class: "stack" });
-  replace(
-    ctx.el,
-    h("h1", {}, icon("share"), " ", ctx.t("me.tile.share")),
-    h("p", { class: "muted" }, s("intro")),
-    root,
-    h("p", { class: "small muted" }, icon("shield"), " ", s("hiddenNote")),
-  );
+  const root = h("div", { class: "me-share" });
 
   // ---- words ---------------------------------------------------------------------------------
 
@@ -63,8 +71,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
   const where = (sh: Share) => {
     const c = sh.claimer;
     if (!c) return "";
-    const parts = [c.specialty, c.hospital].filter(Boolean);
-    return [...parts, c.signedIn ? null : s("notChecked")].filter(Boolean).join(" · ");
+    return [c.specialty, c.hospital, c.signedIn ? null : s("notChecked")].filter(Boolean).join(", ");
   };
   /** The question, in the language of `tr`: what the doctor wants, a word on guests, and "Allow for 24 hours?". */
   const question = (sh: Share, tr: Tr) => {
@@ -74,7 +81,6 @@ export async function render(ctx: ViewCtx): Promise<void> {
       hospital: c.hospital ?? "",
       name: ctx.patient.firstName || ctx.patient.name,
     };
-    const self = ctx.patient.role === "self";
     return [
       tr(`p4share.${self ? "ask.wants" : "ask.wantsFamily"}`, vars),
       c.signedIn ? "" : tr("p4share.ask.guest"),
@@ -89,7 +95,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
 
   const refresh = async () => {
     shares = await list();
-    if (current && shares.find((x) => x.id === current!.share.id)?.status !== "open") current = null;
+    if (!isOpen(current)) keep(null);
     draw();
   };
 
@@ -140,9 +146,10 @@ export async function render(ctx: ViewCtx): Promise<void> {
   const create = async (btn: HTMLButtonElement) => {
     btn.disabled = true;
     replace(btn, icon("loader"), s("showing"));
+    btn.querySelector(".icon")?.classList.add("spin");
     busy = true;
     try {
-      current = await ctx.api<ShareCreated>("POST", base, {});
+      keep(await ctx.api<ShareCreated>("POST", base, {}));
       shares = await list();
     } catch (err) {
       failed(err);
@@ -152,17 +159,21 @@ export async function render(ctx: ViewCtx): Promise<void> {
     }
   };
 
-  /** Stops a share. With a doctor on it, she says or taps yes first; an unused code just ends. */
+  /** Stops a share. With a doctor on it, a confirm sheet asks first; an unused code just ends. */
   const stop = async (sh: Share) => {
     if (sh.claimer) {
-      const yes = await ctx.askYesNo(s("stopAsk", { doctor: who(sh) }), { title: s("stop") });
+      const yes = await ctx.askYesNo(s("stopQ", { doctor: who(sh) }), {
+        yes: s("stopYes"),
+        danger: true,
+        voice: false,
+      });
       if (yes.answer !== "yes") return;
     }
     busy = true;
     try {
       await ctx.api("POST", `${base}/${encodeURIComponent(sh.id)}/revoke`, {});
       toast(sh.status === "open" ? s("code.cancelled") : s("stopped"));
-      if (current?.share.id === sh.id) current = null;
+      if (current?.share.id === sh.id) keep(null);
     } catch (err) {
       failed(err);
     } finally {
@@ -171,59 +182,170 @@ export async function render(ctx: ViewCtx): Promise<void> {
     }
   };
 
+  const copy = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code);
+      toast(s("code.copied"));
+    } catch (err) {
+      failed(err);
+    }
+  };
+
   // ---- pieces --------------------------------------------------------------------------------
 
   const button = (cls: string, ic: Parameters<typeof icon>[0], label: string, run: () => unknown) =>
     h("button", { class: `btn ${cls}`, type: "button", onclick: () => void run() }, icon(ic), label);
 
+  /** A doctor asked to see the record: the question first, with yes and no, and "Answer" by voice again. */
   const pendingCard = (sh: Share) =>
     h(
       "section",
-      { class: "card stack", "data-id": sh.id },
-      h("h2", {}, icon("shield"), " ", s("ask.title")),
-      h("p", { class: "me-what" }, question(sh, tShown)),
+      { class: "share-row ask", "data-id": sh.id, "aria-labelledby": `ask-${sh.id}` },
+      h("span", { class: "badge warn" }, icon("shield"), s("status.claimed")),
+      h("h2", { id: `ask-${sh.id}`, class: "me-ask-title" }, s("ask.title")),
+      h("p", { class: "me-q" }, question(sh, tShown)),
       sh.answerBy
-        ? h("p", { class: "small muted" }, s("ask.by", { time: timeText(sh.answerBy, ctx.lang) }))
+        ? h("p", { class: "me-hint" }, s("ask.by", { time: timeText(sh.answerBy, ctx.lang) }))
         : null,
       h(
         "div",
-        { class: "me-yesno" },
-        button("primary xl", "check", s("ask.yes"), () => decide(sh, { method: "tap", heard: null }, true)),
-        button("xl", "x", s("ask.no"), () => decide(sh, { method: "tap", heard: null }, false)),
+        { class: "me-yesno-row" },
+        button("primary lg", "check", s("ask.yes"), () => decide(sh, { method: "tap", heard: null }, true)),
+        button("outline lg", "x", s("ask.no"), () => decide(sh, { method: "tap", heard: null }, false)),
+        button("ghost", "mic", s("ask.answer"), () => askHer(sh)),
       ),
-      button("lg", "mic", s("ask.answer"), () => askHer(sh)),
     );
 
-  const codeCard = (cur: ShareCreated) => {
+  /** The code digits, grouped 3 + 3, each arriving in turn. A screen reader hears the code read digit by digit. */
+  const codeDigits = (code: string) => {
+    let k = 0;
+    return h(
+      "p",
+      { class: "code-big", "aria-label": spokenCode(code) },
+      formatCode(code)
+        .split(" ")
+        .map((group) =>
+          h(
+            "span",
+            { "aria-hidden": "true" },
+            [...group].map((d) => h("b", { style: `--k:${k++}` }, d)),
+          ),
+        ),
+    );
+  };
+
+  /** The ticket's notches sit level with its perforation, wherever the words put it. */
+  const notched = (el: HTMLElement) => {
+    const perf = el.querySelector<HTMLElement>(".perf");
+    if (!perf || typeof ResizeObserver === "undefined") return el;
+    new ResizeObserver(() => {
+      if (el.offsetHeight) el.style.setProperty("--cut", `${perf.offsetTop}px`);
+    }).observe(el);
+    return el;
+  };
+
+  /** The ticket: the QR and the code to show, until when it works, and what to do with it. */
+  const ticket = (cur: ShareCreated) => {
     const svg = qrSvg(qrEncode(recordLink(ctx.cfg.publicUrl, cur.token, location.origin)));
     return h(
-      "section",
-      { class: "card stack" },
-      h("h2", {}, icon("qr"), " ", s("code.title")),
-      h("img", {
-        src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
-        alt: s("code.qrAlt"),
-        width: 240,
-        height: 240,
-      }),
-      h("p", { class: "me-code num", "aria-label": spokenCode(cur.code) }, formatCode(cur.code)),
-      h("p", {}, icon("clock"), " ", s("code.until", { time: timeText(cur.share.claimUntil, ctx.lang) })),
-      h(
-        "p",
-        { class: "small muted" },
-        s("code.how", { url: recordPage(ctx.cfg.publicUrl, location.origin) }),
-      ),
-      h("p", { class: "muted", role: "status" }, icon("loader"), " ", s("code.waiting")),
-      h(
-        "div",
-        { class: "row" },
-        button("lg", "volume", s("code.say"), () =>
-          ctx.speak(s("code.spoken", { code: spokenCode(cur.code) })),
+      "div",
+      { class: "ticket-wrap" },
+      notched(
+        h(
+          "section",
+          { class: "ticket", "aria-labelledby": "me-ticket-h" },
+          h(
+            "div",
+            { class: "top" },
+            h("h2", { id: "me-ticket-h" }, s("code.title")),
+            h(
+              "div",
+              { class: "qr" },
+              h("img", {
+                src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`,
+                alt: s("code.qrAlt"),
+                width: 176,
+                height: 176,
+              }),
+              h("span", { class: "finder", "aria-hidden": "true" }),
+            ),
+          ),
+          h("div", { class: "perf", "aria-hidden": "true" }),
+          h(
+            "div",
+            { class: "bot" },
+            codeDigits(cur.code),
+            h(
+              "p",
+              { class: "valid" },
+              icon("clock"),
+              s("code.until", { time: timeText(cur.share.claimUntil, ctx.lang) }),
+            ),
+            // One action, Copy code, with the speaker beside it to read the code out to the doctor.
+            h(
+              "div",
+              { class: "ticket-actions" },
+              button("sm", "copy", s("code.copy"), () => copy(cur.code)),
+              h(
+                "button",
+                {
+                  class: "icon-btn",
+                  type: "button",
+                  "aria-label": s("code.say"),
+                  title: s("code.say"),
+                  onclick: () => void ctx.speak(s("code.spoken", { code: spokenCode(cur.code) })),
+                },
+                icon("volume"),
+              ),
+            ),
+            h(
+              "p",
+              { class: "ticket-note me-waiting", role: "status" },
+              icon("loader"),
+              " ",
+              s("code.waiting"),
+            ),
+            button("sm ghost me-cancel", "x", s("code.cancel"), () => stop(cur.share)),
+          ),
         ),
-        button("lg danger", "x", s("code.cancel"), () => stop(cur.share)),
       ),
     );
   };
+
+  /** No code yet: the same ticket, waiting for one tap. */
+  const emptyTicket = () =>
+    h(
+      "div",
+      { class: "ticket-wrap" },
+      notched(
+        h(
+          "section",
+          { class: "ticket blank", "aria-labelledby": "me-ticket-h" },
+          h(
+            "div",
+            { class: "top" },
+            h("div", { class: "qr ghost", "aria-hidden": "true" }, icon("qr")),
+            h("h2", { id: "me-ticket-h" }, s("start.title")),
+            h("p", { class: "ticket-note" }, s("start.note")),
+          ),
+          h("div", { class: "perf", "aria-hidden": "true" }),
+          h(
+            "div",
+            { class: "bot" },
+            h(
+              "button",
+              {
+                class: "btn primary lg block",
+                type: "button",
+                onclick: (e: Event) => void create(e.currentTarget as HTMLButtonElement),
+              },
+              icon("qr"),
+              s("show"),
+            ),
+          ),
+        ),
+      ),
+    );
 
   const logLines = (views: ShareView[]) =>
     views.length
@@ -232,17 +354,17 @@ export async function render(ctx: ViewCtx): Promise<void> {
             "li",
             {},
             h("span", { class: "num" }, dateTimeText(l.at, ctx.lang)),
-            " · ",
+            ": ",
             s(`what.${l.what}`),
-            l.date ? ` · ${labelDate(l.date, ctx.lang)}` : "",
-            l.count > 1 ? h("span", { class: "muted" }, ` ×${l.count}`) : null,
+            l.date ? `, ${labelDate(l.date, ctx.lang)}` : "",
+            l.count > 1 ? ` (${l.count})` : "",
           ),
         )
-      : [h("li", { class: "muted" }, s("noViews"))];
+      : [h("li", {}, s("noViews"))];
 
   /** "What the doctor opened": loaded when opened, and again while open when the count grows. */
   const logOf = (sh: Share) => {
-    const body = h("ul", { class: "me-lines" });
+    const body = h("ul", {});
     const load = () =>
       ctx
         .api<{ views: ShareView[] }>("GET", `${base}/${encodeURIComponent(sh.id)}/views`)
@@ -250,7 +372,7 @@ export async function render(ctx: ViewCtx): Promise<void> {
         .catch(failed);
     const details = h(
       "details",
-      { "data-log": sh.id },
+      { class: "me-views", "data-log": sh.id },
       h("summary", {}, s("views", { count: sh.views })),
       body,
     );
@@ -265,38 +387,35 @@ export async function render(ctx: ViewCtx): Promise<void> {
     return details;
   };
 
-  const shareLine = (sh: Share) =>
+  /** One doctor who can see the record now (or a code still open from before): who, until when, Stop sharing. */
+  const shareRow = (sh: Share) =>
     h(
-      "li",
-      { class: "stack", "data-id": sh.id },
+      "article",
+      { class: "share-row", "data-id": sh.id },
+      sh.status === "approved" ? h("span", { class: "badge ok" }, icon("check"), s("status.approved")) : null,
+      h("b", {}, sh.status === "open" ? s("status.open") : who(sh)),
+      where(sh) ? h("span", {}, where(sh)) : null,
+      sh.status === "approved" && sh.expiresAt
+        ? h("span", { class: "valid" }, s("until", { time: dateTimeText(sh.expiresAt, ctx.lang) }))
+        : h("span", { class: "valid" }, s("code.until", { time: timeText(sh.claimUntil, ctx.lang) })),
+      sh.claimer ? logOf(sh) : null,
       h(
         "div",
-        { class: "row between" },
-        h(
-          "span",
-          {},
-          h("strong", {}, sh.status === "open" ? s("status.open") : who(sh)),
-          where(sh) ? h("span", { class: "small muted" }, ` · ${where(sh)}`) : null,
-        ),
-        h("span", { class: `badge ${sh.status === "approved" ? "live" : ""}` }, s(`status.${sh.status}`)),
-      ),
-      sh.status === "approved" && sh.expiresAt
-        ? h(
-            "p",
-            { class: "small" },
-            icon("clock"),
-            " ",
-            s("until", { time: dateTimeText(sh.expiresAt, ctx.lang) }),
-          )
-        : sh.status === "open"
-          ? h("p", { class: "small" }, s("code.until", { time: timeText(sh.claimUntil, ctx.lang) }))
-          : h("p", { class: "small muted" }, dateTimeText(sh.decidedAt ?? sh.createdAt, ctx.lang)),
-      sh.claimer ? logOf(sh) : null,
-      sh.status === "approved" || sh.status === "open"
-        ? sh.status === "open"
+        { class: "risky" },
+        sh.status === "open"
           ? button("danger", "x", s("code.cancel"), () => stop(sh))
-          : button("danger", "ban", s("stop"), () => stop(sh))
-        : null,
+          : button("danger", "x", s("stop"), () => stop(sh)),
+      ),
+    );
+
+  /** An earlier share: who, how it ended, when, and what the doctor opened. */
+  const pastRow = (sh: Share) =>
+    h(
+      "li",
+      { class: "me-past", "data-id": sh.id },
+      h("b", {}, who(sh)),
+      h("span", {}, `${s(`status.${sh.status}`)}, ${dateTimeText(sh.decidedAt ?? sh.createdAt, ctx.lang)}`),
+      sh.claimer ? logOf(sh) : null,
     );
 
   /** Draws the view again, only when something she can see has changed (or `force`). */
@@ -316,35 +435,25 @@ export async function render(ctx: ViewCtx): Promise<void> {
     replace(
       root,
       claimed.map(pendingCard),
-      showing
-        ? codeCard(current!)
-        : h(
-            "button",
-            {
-              class: "btn primary xl",
-              type: "button",
-              onclick: (e: Event) => void create(e.currentTarget as HTMLButtonElement),
-            },
-            icon("qr"),
-            s("show"),
-          ),
+      showing ? ticket(current!) : emptyTicket(),
+      h("div", { class: "sec-h" }, h("h2", {}, s("who"))),
       live.length
-        ? h(
-            "section",
-            { class: "card stack" },
-            h("h2", {}, s("active")),
-            h("ul", { class: "me-lines" }, live.map(shareLine)),
-          )
-        : null,
+        ? live.map(shareRow)
+        : h(
+            "p",
+            { class: "share-row only" },
+            icon("lock"),
+            h("span", {}, self ? s("onlyYou") : s("noDoctor")),
+          ),
+      h("p", { class: "me-note me-hidden-note" }, icon("eyeOff"), h("span", {}, s("hiddenNote"))),
       past.length
         ? h(
             "details",
-            { class: "card" },
-            h("summary", {}, s("past")),
-            h("ul", { class: "me-lines" }, past.map(shareLine)),
+            { class: "me-fold" },
+            h("summary", {}, icon("history"), h("span", {}, s("past")), icon("expand")),
+            h("ul", { class: "me-fold-body me-past-list" }, past.map(pastRow)),
           )
         : null,
-      shares.length ? null : h("p", { class: "muted" }, s("none")),
     );
   }
 
@@ -371,6 +480,22 @@ export async function render(ctx: ViewCtx): Promise<void> {
     if (root.isConnected) setTimeout(() => void tick(), POLL_MS);
   };
 
+  // The screen opens on her code: a new one when none is on screen (it ends her unused ones).
+  // If that fails, the blank ticket offers Show my code to try again.
+  if (!current) {
+    try {
+      keep(await ctx.api<ShareCreated>("POST", base, {}));
+      shares = await list();
+    } catch (err) {
+      failed(err);
+    }
+  }
+  replace(
+    ctx.el,
+    // The screen's name sits in the top bar; the ticket is the first thing in view.
+    h("h1", { class: "visually-hidden" }, ctx.t("me.tile.share")),
+    root,
+  );
   draw(true);
   askNext();
   setTimeout(() => void tick(), POLL_MS);

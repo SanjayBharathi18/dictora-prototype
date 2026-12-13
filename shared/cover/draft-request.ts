@@ -4,7 +4,7 @@ import { DESK } from "./pmjay-facts.ts";
 import { dateText } from "./format.ts";
 
 /**
- * The draft request she takes to the hospital's Arogya Mitra desk (CH-13.R4.4). It is in English, because the
+ * The draft request she takes to the hospital's Arogya Mitra desk. It is in English, because the
  * desk reads it; the page around it is in her language. Every line says where it comes from (a source label, her
  * saved card, a dated fact), and a line with nothing behind it says so plainly ("Not found in the record"), so
  * nothing is filled in by guess. It never holds more than the last 4 characters of her card, nor her Aadhaar.

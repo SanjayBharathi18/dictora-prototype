@@ -14,7 +14,7 @@ import { ExtractMode, parseExtract } from "../../shared/schemas/record-extract.t
 import type { SharedItem, SharedVisit } from "../../shared/schemas/record.ts";
 
 /**
- * Her record for one audience (CH-10.R2): her confirmed visits at every hospital and her record items, newest
+ * Her record for one audience: her confirmed visits at every hospital and her record items, newest
  * first. For a doctor she shares with (`doctor`), hidden visits and items are left out and only counted; for
  * herself (`patient`, her own assistant) nothing is left out. Everything the doctor side shows, retrieves or
  * summarises is built from this one load, so the hidden rule lives in one place.
@@ -67,9 +67,14 @@ export function loadRecord(d: Deps, patientId: string, audience: AskAudience): R
       demo: hospital?.demo ?? true,
       noteVersion: n.version,
       note: n.note,
-      transcript: d.repos.segments
-        .list(v.id)
-        .map((s) => ({ speaker: s.speaker, lang: s.lang, text: s.text, english: s.english, at: s.at })),
+      transcript: d.repos.segments.list(v.id).map((s) => ({
+        speaker: s.speaker,
+        ...(s.label ? { label: s.label } : {}), // a companion's relation
+        lang: s.lang,
+        text: s.text,
+        english: s.english,
+        at: s.at,
+      })),
     });
   }
   const items: RecordItem[] = [];
@@ -120,7 +125,7 @@ export function loadRecord(d: Deps, patientId: string, audience: AskAudience): R
 
 const SUMMARY_MAX = 140;
 
-/** The record as timeline entries for the doctor she shares with, newest first, each with its one label (R4.1). */
+/** The record as timeline entries for the doctor she shares with, newest first, each with its one label. */
 export function timelineOf(record: RecordView, lang: LangCode = "en-IN"): TimelineEntry[] {
   const visits = record.visits.map((v) => {
     const diagnoses = v.note.diagnosis.map((x) => x.text);
@@ -163,7 +168,7 @@ export function timelineOf(record: RecordView, lang: LangCode = "en-IN"): Timeli
   return [...visits, ...items].sort((a, b) => b.at.localeCompare(a.at)).map((x) => x.e);
 }
 
-/** One visit for the doctor she shares with: the note as confirmed and the transcript, with labels (R2.3). */
+/** One visit for the doctor she shares with: the note as confirmed and the transcript, with labels. */
 export function sharedVisit(
   record: RecordView,
   visitId: string,
@@ -199,7 +204,7 @@ export function inlineType(mime: string | null): string | null {
   return INLINE_TYPES.has(m) ? m : null;
 }
 
-/** One record item for the doctor: its text, extracted lines and whether there is a file (R2.3). */
+/** One record item for the doctor: its text, extracted lines and whether there is a file. */
 export function sharedItem(record: RecordView, itemId: string, lang: LangCode = "en-IN"): SharedItem | null {
   const it = record.items.find((x) => x.id === itemId);
   if (!it) return null;
@@ -221,7 +226,7 @@ export function sharedItem(record: RecordView, itemId: string, lang: LangCode = 
 
 /**
  * A `record_item.file_path` (relative to `DATA_DIR`) as a real path inside `DATA_DIR`, or null: absolute
- * paths, `..`, and symlinks that lead out are refused, and so is a missing file (contracts.md).
+ * paths, `..`, and symlinks that lead out are refused, and so is a missing file.
  */
 export function resolveDataFile(dataDir: string, rel: string | null): string | null {
   if (!rel || isAbsolute(rel) || rel.includes("\0") || dataDir === ":memory:") return null;

@@ -1,0 +1,940 @@
+/* The doctor's desk: the queue
+   (/doctor/), Patients (/patients/) and the nursing board (/nursing/). Only colours, shadows and fonts from
+   tokens.css (npm run css:check). */
+
+/* ---------- The desk: one width, one rhythm ---------- */
+.dmain {
+  width: 100%;
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 22px 26px 100px;
+}
+
+/* JetBrains Mono runs larger than Anek at the same size: codes and times sit level with the words around them. */
+:where(.mono) {
+  font-size: 0.92em;
+}
+
+/* The page's greeting or title, and the one line under it. */
+.dgreet h1 {
+  min-height: 1.1em;
+  font-size: var(--t-2xl);
+}
+
+.dgreet p {
+  margin-top: 6px;
+  color: var(--c-ink-2);
+  font-size: 1.125rem;
+}
+
+.dgreet p b {
+  color: var(--c-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Content and the side card. */
+.qgrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 22px;
+  align-items: start;
+  margin-top: 22px;
+}
+
+.qlist {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.qlabel {
+  margin: 6px 0 2px;
+  color: var(--c-ink-2);
+  font-family: var(--f-ui);
+  font-size: 0.875rem;
+  font-stretch: normal;
+  font-weight: 650;
+  letter-spacing: 0;
+}
+
+.qlist + .qlabel,
+.qnone + .qlabel {
+  margin-top: 14px;
+}
+
+.qnone {
+  padding: 6px 2px;
+  color: var(--c-ink-3);
+}
+
+/* A row: the token, who, one flag, how long. The whole row is the link. */
+.qrow {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  gap: 16px;
+  align-items: center;
+  width: 100%;
+  padding: 12px 14px 12px 12px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out);
+}
+
+.qrow.now {
+  background: var(--c-bg);
+  box-shadow: var(--ring-primary), var(--shadow-lift);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qrow:hover {
+    box-shadow: var(--ring-ink);
+  }
+
+  .qrow.now:hover {
+    box-shadow: var(--ring-primary), var(--shadow-lift);
+  }
+}
+
+.qrow.off {
+  color: var(--c-ink-2);
+  cursor: default;
+}
+
+.qrow.off:hover {
+  box-shadow: none;
+}
+
+.qrow .token {
+  --n: 7px;
+  min-width: 70px;
+  padding: 8px 10px;
+}
+
+.qwho {
+  display: grid;
+  min-width: 0;
+}
+
+.qrow .nm {
+  font-size: 1.25rem;
+  font-stretch: var(--f-head-stretch);
+  font-weight: var(--f-head-weight);
+  line-height: 1.25;
+  letter-spacing: -0.01em;
+}
+
+.qrow .facts {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.qrow .wait {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 560;
+  white-space: nowrap;
+}
+
+.qrow > .chip {
+  white-space: nowrap;
+}
+
+/* The row's flags, an allergy and a shared record, one above the other so the name keeps its room. */
+.qflags {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
+
+.qflags .chip {
+  white-space: nowrap;
+}
+
+/* While the first answer loads: rows of the right height, shimmering. */
+.qskel {
+  height: 80px;
+  border-radius: var(--r-lg);
+}
+
+/* The side card: the day's figures and the page's actions. */
+.side-card {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.side-card h2 {
+  font-size: 1.25rem;
+}
+
+.kv {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px 16px;
+  align-items: baseline;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.side-card .kv {
+  margin-block: 16px;
+}
+
+.kv > div:not([hidden]) {
+  display: contents;
+}
+
+.kv dt {
+  color: var(--c-ink-2);
+  font-weight: 560;
+}
+
+.kv dd {
+  min-width: 0;
+  margin: 0;
+}
+
+.why {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+/* A section that opens on demand (seen today, earlier days): a quiet label, the content grows open. */
+.qmore {
+  margin-top: 14px;
+}
+
+.qmore > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 40px;
+  padding: 0 12px 0 6px;
+  border-radius: var(--r-full);
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    color var(--m-base) var(--ease-out);
+}
+
+.qmore > summary::-webkit-details-marker {
+  display: none;
+}
+
+.qmore > summary::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 2px 7px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--m-base) var(--ease-out);
+}
+
+.qmore[open] > summary::before {
+  rotate: 45deg;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qmore > summary:hover {
+    background: var(--c-surface);
+    color: var(--c-ink);
+  }
+}
+
+.qmore::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size var(--m-slow) var(--ease-out),
+    content-visibility var(--m-slow) allow-discrete;
+}
+
+.qmore[open]::details-content {
+  block-size: auto;
+}
+
+.qmore[open] > summary {
+  margin-bottom: 6px;
+}
+
+/* What is over is quieter: hairline rows on the page, no cards. */
+.qmore .qlist {
+  gap: 0;
+}
+
+.qmore .qrow {
+  border-top: 1px solid var(--c-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .qmore .qrow:hover {
+    border-radius: var(--r-md);
+    background: var(--c-surface);
+    box-shadow: none;
+  }
+}
+
+.qmore + .qmore {
+  margin-top: 2px;
+}
+
+.qn {
+  color: var(--c-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+.qday + .qday,
+.qday + .why {
+  margin-top: 10px;
+}
+
+/* ---------- The queue (/doctor/) ---------- */
+.side-card .btn > .icon:first-child {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+/* ---------- Add patient (the dialog) ---------- */
+#add-dialog {
+  width: min(680px, calc(100vw - 32px));
+}
+
+.dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-3);
+}
+
+.dialog-head p {
+  margin-top: 4px;
+  font-size: var(--t-sm);
+}
+
+.dialog-head .icon-btn {
+  margin: -6px -8px 0 0;
+}
+
+.quick-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-3);
+}
+
+.quick-row .grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn.speak {
+  flex: none;
+  min-height: 52px;
+}
+
+/* The in-app mic is live: lime has that one job. */
+.btn.listening,
+.btn.listening:hover {
+  background: var(--c-record);
+  color: var(--c-on-record);
+}
+
+/* Token and name; age, sex and language; phone and ABHA. */
+.add-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.add-grid .wide {
+  grid-column: span 2;
+}
+
+.add-grid .widest {
+  grid-column: span 3;
+}
+
+.quick-row .dictation textarea {
+  min-height: 76px;
+}
+
+.match-who .mono {
+  font-size: 0.9em;
+}
+
+.field select.ai-filled {
+  border-color: var(--c-ai);
+  background-color: var(--c-ai-tint);
+}
+
+.lookup {
+  display: grid;
+  gap: var(--s-2);
+}
+
+.lookup:empty {
+  display: none;
+}
+
+.lookup-title {
+  color: var(--c-ink-3);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.lookup-new {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-info);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+
+.match-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  transition: background-color var(--m-base) var(--ease-out);
+}
+
+.match-card.chosen {
+  background: var(--c-verified-tint);
+}
+
+.match-card.chosen .btn {
+  color: var(--c-verified);
+}
+
+.match-who {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  min-width: 0;
+}
+
+/* Enough to tell two patients apart; the whole line is in the tooltip. */
+.match-last {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.error-text {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+.error-text:empty {
+  display: none;
+}
+
+/* ---------- Patients (/patients/): the list, a patient, a session ---------- */
+.pview {
+  display: grid;
+  min-width: 0;
+}
+
+/* The new screen's title takes focus so a screen reader announces it; it is not a control, so it gets no ring. */
+.pview h1[tabindex="-1"]:focus {
+  outline: none;
+}
+
+.skel-title {
+  width: 280px;
+  height: 44px;
+}
+
+.skel-block {
+  height: 320px;
+  margin-top: 22px;
+  border-radius: var(--r-lg);
+}
+
+.crumbs {
+  margin-bottom: 14px;
+}
+
+.crumbs ol {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  color: var(--c-ink-3);
+  font-size: 0.875rem;
+  list-style: none;
+}
+
+.crumbs li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.crumbs li + li::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-inline-end: 4px;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  rotate: 45deg;
+}
+
+.crumbs a {
+  color: var(--c-ink-2);
+  font-weight: 560;
+  text-decoration: none;
+}
+
+.crumbs [aria-current] {
+  color: var(--c-ink);
+  font-weight: 620;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .crumbs a:hover {
+    color: var(--c-primary);
+    text-decoration: underline;
+  }
+}
+
+/* The list: a search, then the queue's rows. */
+.pgrid {
+  display: grid;
+  gap: 14px;
+  max-width: calc(100% - 362px);
+  margin-top: 22px;
+}
+
+.psearch {
+  position: relative;
+  display: block;
+}
+
+.psearch .icon {
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 20px;
+  height: 20px;
+  color: var(--c-ink-3);
+  translate: 0 -50%;
+  pointer-events: none;
+}
+
+.psearch input {
+  width: 100%;
+  min-height: 52px;
+  padding-inline-start: 48px;
+  border-radius: var(--r-full);
+  font-size: 1.0625rem;
+}
+
+/* The patient's tile: initials in a circle, white in a list, navy at the top of her page. */
+.pav {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 50%;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-size: 1.0625rem;
+  font-stretch: var(--f-head-stretch);
+  font-weight: var(--f-head-weight);
+  box-shadow: var(--ring);
+}
+
+.pav.live {
+  width: 64px;
+  height: 64px;
+  background: var(--c-band);
+  color: var(--c-on-band);
+  font-size: 1.25rem;
+  box-shadow: none;
+}
+
+/* The strip at the top of a patient or a session (the consult's .pstrip). */
+.pstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.pstrip h1 {
+  font-size: 1.875rem;
+}
+
+.pstrip .token {
+  --n: 7px;
+  min-width: 70px;
+  padding: 8px 10px;
+}
+
+.pstrip .facts {
+  color: var(--c-ink-2);
+  font-size: 1.0625rem;
+}
+
+.pstrip .facts b {
+  color: var(--c-ink);
+  font-weight: 620;
+}
+
+.pstrip .chips2 {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* A session row: the date block instead of a token. */
+.srow .nm {
+  font-size: 1.125rem;
+}
+
+.when {
+  display: grid;
+  place-items: center;
+  min-width: 70px;
+  padding: 8px 6px;
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  font-size: 1.375rem;
+  font-weight: 700;
+  line-height: 1.1;
+  box-shadow: var(--ring);
+}
+
+.when small {
+  display: block;
+  color: var(--c-ink-2);
+  font-size: 0.6875rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+
+/* Session tabs: the consult's step bar, its white highlight sliding to the chosen tab. */
+.tabs-wrap {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+
+.steps {
+  --n: 3;
+  --i: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding: 4px;
+  border-radius: calc(var(--r-md) + 4px);
+  background: var(--c-surface);
+}
+
+.steps .hl {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(4px + var(--i) * (100% - 8px) / var(--n));
+  width: calc((100% - 8px) / var(--n));
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-sm);
+  transition: left 360ms var(--ease-out);
+}
+
+.steps button {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink-2);
+  font: inherit;
+  font-weight: 620;
+  cursor: pointer;
+  transition: color var(--m-base) var(--ease-out);
+}
+
+.steps button .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.steps button[aria-selected="true"] {
+  color: var(--c-ink);
+}
+
+.tab-panel {
+  min-width: 0;
+  border-radius: var(--r-lg);
+}
+
+/* A white card with a hairline edge: the record (the consult's .panel). */
+.panel {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  box-shadow: var(--ring);
+}
+
+.panel > .kv {
+  gap: 14px 16px;
+}
+
+.lines {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vitals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+/* The prescription: the consult's rows. */
+.rx {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rxrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 14px;
+  align-items: center;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.rxrow .nm {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+
+.rxrow .mono {
+  white-space: nowrap;
+}
+
+.rxrow .brand {
+  color: var(--c-ink-3);
+  font-weight: 560;
+}
+
+.rxrow .how {
+  grid-column: 1;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.rxrow .how.note {
+  font-style: italic;
+}
+
+.rxrow .st {
+  grid-row: span 2;
+  grid-column: 2;
+}
+
+.orders {
+  display: grid;
+  gap: 6px;
+}
+
+.order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.order .facts {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.order .missing {
+  color: var(--c-warn);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.draft-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-ai-tint);
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 560;
+  box-shadow: var(--mark-ai);
+}
+
+/* ---------- Nursing board (/nursing/) ---------- */
+.task .nm {
+  font-size: 1.125rem;
+}
+
+.task .btn.hold {
+  min-height: 46px;
+  font-size: 1rem;
+}
+
+/* Done is green and needs a hold: an order marked done can't be unmarked. */
+.task .btn.hold.primary {
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .task .btn.hold.primary:hover {
+    background: var(--c-verified-tint);
+    box-shadow: var(--ring);
+  }
+}
+
+.task .btn.hold.primary:active {
+  background: var(--c-verified-tint);
+  box-shadow: none;
+}
+
+.qrow.task {
+  cursor: default;
+}
+
+.qrow.task:hover {
+  box-shadow: none;
+}
+
+.qrow.task.done {
+  border-top: 1px solid var(--c-line);
+  border-radius: 0;
+  background: transparent;
+}
+
+#done .qlist,
+#done {
+  gap: 0;
+}
+
+.wait.done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-verified);
+}
+
+.wait.done .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 960px) {
+  .qgrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pgrid {
+    max-width: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .dmain {
+    padding-inline: 16px;
+  }
+
+  .qrow {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .qrow > .chip,
+  .qrow > .qflags,
+  .qrow > .wait {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .qflags {
+    justify-items: start;
+  }
+
+  .qrow > span:empty {
+    display: none;
+  }
+
+  .qrow > .btn {
+    grid-column: 1 / -1;
+  }
+
+  .steps button .icon {
+    display: none;
+  }
+
+  .add-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .quick-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

@@ -18,11 +18,11 @@ export function nativeName(code: string): string {
   return LANGUAGES.find((l) => l.code === code)?.native ?? code;
 }
 
-/** A picker's label: "Tamil · தமிழ்", but "English" once, as its own name is the same word (BUG-159, BUG-189). */
+/** A picker's label: "Tamil (தமிழ்)", but "English" once, as its own name is the same word. */
 export function languageLabel(code: string): string {
   const l = LANGUAGES.find((x) => x.code === code);
   if (!l) return code;
-  return l.native === l.name ? l.name : `${l.name} · ${l.native}`;
+  return l.native === l.name ? l.name : `${l.name} (${l.native})`;
 }
 
 export const CONSENT_TEXT: Record<LangCode, string> = {

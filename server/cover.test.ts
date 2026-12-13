@@ -17,7 +17,7 @@ import { PROCEDURES } from "../shared/record/procedures.ts";
 import { BANYAN_TREE, MEENAKSHI } from "../shared/demo/meenakshi.ts";
 import { logged, setup, signIn } from "./test/kit.ts";
 
-/** CH-13: P3, "Is it covered here?": the seed, the routes and the doctor panel's server side. */
+/** P3, "Is it covered here?": the seed, the routes and the doctor panel's server side. */
 
 const pmjayOf = (db: Db, id: string) =>
   HospitalPmjay.parse(
@@ -40,7 +40,7 @@ const saveCard = (db: Db, patientId: string) => {
   ).run(patientId, at, at, at);
 };
 
-test("CH-13.T2 seed: both packages, both hospitals' PM-JAY data, and no card for Meenakshi", () => {
+test("seed: both packages, both hospitals' PM-JAY data, and no card for Meenakshi", () => {
   const s = setup();
   const rows = packages(s.db);
   assert.deepEqual(
@@ -68,7 +68,7 @@ test("CH-13.T2 seed: both packages, both hospitals' PM-JAY data, and no card for
   assert.equal(coverRows(s.db), 0, "Meenakshi has no card saved");
 });
 
-test("CH-13.T2 seed: runs twice without harm; a reset removes her saved card", () => {
+test("seed: runs twice without harm; a reset removes her saved card", () => {
   const s = setup();
   seedFeatures(s.db);
   seedFeatures(s.db);
@@ -84,7 +84,7 @@ test("CH-13.T2 seed: runs twice without harm; a reset removes her saved card", (
   assert.deepEqual(pmjayOf(s.db, BANYAN_TREE.id), BANYAN_PMJAY);
 });
 
-test("CH-13.T2 tables: only the last 4 of a card number fit; a deleted patient takes her card along", () => {
+test("tables: only the last 4 of a card number fit; a deleted patient takes her card along", () => {
   const s = setup();
   const at = nowIso();
   assert.throws(() =>
@@ -111,14 +111,14 @@ test("CH-13.T2 tables: only the last 4 of a card number fit; a deleted patient t
   assert.equal(coverRows(s.db), 0);
 });
 
-test("CH-13.T2 packages: an empty table (DEMO_MODE off, or an old volume) reads the shipped file", () => {
+test("packages: an empty table (DEMO_MODE off, or an old volume) reads the shipped file", () => {
   const s = setup({ env: { DEMO_MODE: "off" } });
   s.db.prepare("DELETE FROM pmjay_package").run();
   assert.deepEqual(packages(s.db), shippedPackages());
   assert.equal(shippedPackages().find((p) => p.procedureId === "tkr")?.rateInr, 65000);
 });
 
-// ---- T4: the LLM steps (fake LLM; zero keys)
+// ---- The LLM steps (fake LLM; zero keys)
 
 const PHOTO = { mime: "image/jpeg" as const, base64: "A".repeat(200) };
 
@@ -135,7 +135,7 @@ function fakeLlm(
   return { llm, calls };
 }
 
-test("CH-13.T4 read_card: zero keys is 503; a fake LLM's number is cut to its last 4", async () => {
+test("read_card: zero keys is 503; a fake LLM's number is cut to its last 4", async () => {
   const s = setup();
   await assert.rejects(
     readCard(s.deps, PHOTO, AbortSignal.timeout(1000)),
@@ -174,7 +174,7 @@ test("CH-13.T4 read_card: zero keys is 503; a fake LLM's number is cut to its la
   );
 });
 
-test("CH-13.T4 parse_cover: null with zero keys or a failure; masked last 4 from a fake LLM", async () => {
+test("parse_cover: null with zero keys or a failure; masked last 4 from a fake LLM", async () => {
   const s = setup();
   assert.equal(await parseCoverLlm(s.deps, "something", "ta-IN", AbortSignal.timeout(1000)), null);
   const { llm, calls } = fakeLlm({ parse_cover: { scheme: "abark", last4: "AB-12-34" } });
@@ -193,14 +193,14 @@ test("CH-13.T4 parse_cover: null with zero keys or a failure; masked last 4 from
     assert.match(platformPrompt(name), /^You work inside Dictora/);
 });
 
-// ---- T5: the routes, as the app calls them, and the doctor panel
+// ---- The routes, as the app calls them, and the doctor panel
 
 const KARTHIK_PHONE = "9000000022";
 const MEENAKSHI_PHONE = "9000000021";
 const PID = MEENAKSHI.patientId;
 const base = `/api/me/patients/${PID}/cover`;
 
-test("CH-13.T5 start, as Karthik for Amma: the planned TKR from the referral, no card, the demo card offered", async () => {
+test("start, as Karthik for Amma: the planned TKR from the referral, no card, the demo card offered", async () => {
   const s = setup();
   const b = s.browser();
   const me = (await signIn(b, KARTHIK_PHONE)).json;
@@ -230,7 +230,7 @@ test("CH-13.T5 start, as Karthik for Amma: the planned TKR from the referral, no
   assert.equal((await b.call("GET", `${base}/start?lang=xx-IN`)).status, 400);
 });
 
-test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers with sources, in Tamil too", async () => {
+test("the demo check: demo card, TKR at Banyan Tree, the four answers with sources, in Tamil too", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
@@ -286,7 +286,7 @@ test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers w
       ["aadhaar", "missing"],
       ["referral", "have"],
       ["doctor_note", "missing"],
-      ["xray", "have"], // CH-11 seeds her X-ray report (demo), so the checklist finds it
+      ["xray", "have"], // her demo papers include an X-ray report, so the checklist finds it
     ],
   );
   assert.match(res.draft.plain, /Ayushman Vay Vandana card \(PM-JAY, 70\+\), ending 4821 \(demo card\)/);
@@ -323,7 +323,7 @@ test("CH-13.T5 the demo check: demo card, TKR at Banyan Tree, the four answers w
   assert.equal(none.json.eligibility.lines[0].key, "p3.elig.all70");
 });
 
-test("CH-13.T5 errors: 401, 403, unknown hospital, bad query, unknown procedure, bad card", async () => {
+test("errors: 401, 403, unknown hospital, bad query, unknown procedure, bad card", async () => {
   const s = setup();
   const nobody = s.browser();
   assert.equal((await nobody.call("GET", `${base}/start`)).status, 401);
@@ -378,7 +378,7 @@ test("CH-13.T5 errors: 401, 403, unknown hospital, bad query, unknown procedure,
   assert.equal(createCover(off.deps).start(PID, "en-IN", "a-test").demoCard, null);
 });
 
-test("CH-13.T5 her words: rules first; the LLM only when they find nothing; nothing she said is logged", async () => {
+test("her words: rules first; the LLM only when they find nothing; nothing she said is logged", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
@@ -405,7 +405,7 @@ test("CH-13.T5 her words: rules first; the LLM only when they find nothing; noth
   assert.equal(calls.length, 1, "the rules answered the second one; no LLM call");
 });
 
-test("CH-13.T5 a card photo: 503 with zero keys; a fake LLM's number kept as the last 4 only, nowhere else", async () => {
+test("a card photo: 503 with zero keys; a fake LLM's number kept as the last 4 only, nowhere else", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK_PHONE);
@@ -456,7 +456,7 @@ test("CH-13.T5 a card photo: 503 with zero keys; a fake LLM's number kept as the
   assert.ok(!auditText.includes("4821"), "the audit has no card number");
 });
 
-test("CH-13.T5 the doctor panel: English, the doctor's hospital, and never a hidden visit", async () => {
+test("the doctor panel: English, the doctor's hospital, and never a hidden visit", async () => {
   const s = setup();
   const panel = await coverPanel(s.deps, {
     patientId: PID,

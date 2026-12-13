@@ -1,10 +1,9 @@
-import { getPref, setPref } from "./prefs.ts";
-
 /**
- * The role the app was opened as (CH-18). The start page sets it; each role's pages check it so one role's
- * screens and links never show in another's. Each tab keeps its own role (BUG-132), so a patient tab and a
- * doctor tab can share one browser; the role last chosen in the browser only marks "Continue as" on the start
- * page. A tab with no role yet takes the role of the page it opens, so a link opened in a new tab works.
+ * The role the app was opened as. The start page sets it; each role's pages check it so one role's
+ * screens and links never show in another's. Each tab keeps its own role, so a patient tab and a
+ * doctor tab can share one browser. Nothing is remembered beyond the tab (the start page no longer
+ * offers the role used last). A tab with no role yet takes the role of the page it opens, so a link opened in a
+ * new tab works.
  */
 export type Role = "patient" | "doctor" | "pharmacy";
 
@@ -28,9 +27,9 @@ function tabRole(): Role | null {
   }
 }
 
-/** This tab's role, else the one last chosen in this browser. */
+/** This tab's role. */
 export function getRole(): Role | null {
-  return tabRole() ?? asRole(getPref("role", ""));
+  return tabRole();
 }
 
 export function setRole(role: Role | null): void {
@@ -40,10 +39,19 @@ export function setRole(role: Role | null): void {
   } catch {
     /* storage unavailable: the role lasts for this page only */
   }
-  setPref("role", role ?? "");
+  try {
+    // Before, the browser also kept the last role, under the same name, for "Continue as": cleared here.
+    localStorage.removeItem(TAB_KEY);
+  } catch {
+    /* storage unavailable: nothing was kept */
+  }
 }
 
-/** A page of `role` opened in a tab of another role goes back to the start page; a tab with none takes `role`. */
+/**
+ * A page of `role` opened in a tab of another role goes back to the start page; a tab with none takes `role`. Back
+ * or Forward to the page out of the browser's memory makes the tab that role again, so its links keep working after
+ * a role was chosen elsewhere in the tab.
+ */
 export function enterRole(role: Role): boolean {
   const current = tabRole();
   if (current && current !== role) {
@@ -51,5 +59,8 @@ export function enterRole(role: Role): boolean {
     return false;
   }
   setRole(role);
+  window.addEventListener("pageshow", (e) => {
+    if (e.persisted) setRole(role);
+  });
   return true;
 }

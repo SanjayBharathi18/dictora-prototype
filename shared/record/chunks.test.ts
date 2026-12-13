@@ -101,3 +101,29 @@ test("chunks: helpers", () => {
     "Paracetamol 650 mg, 1 tablet, SOS, after food, for 15 days. Not more than 3 tablets a day",
   );
 });
+
+test("a companion's transcript line is told by their relation, not as 'Other'", () => {
+  const rec = demoRecord(TODAY);
+  const visit = rec.visits[0]!;
+  visit.transcript = [
+    {
+      speaker: "doctor",
+      lang: "en-IN",
+      text: "How many days of fever?",
+      english: null,
+      at: "2026-08-13T10:00:00Z",
+    },
+    {
+      speaker: "companion",
+      label: "Father",
+      lang: "ta-IN",
+      text: "மூணு நாளா",
+      english: "For 3 days.",
+      at: "2026-08-13T10:00:05Z",
+    },
+    { speaker: "companion", lang: "ta-IN", text: "ஆமா", english: "Yes.", at: "2026-08-13T10:00:09Z" },
+  ];
+  const said = chunksFor(rec).filter((c) => c.visitId === visit.id && c.sourceKey === "transcript");
+  assert.match(said[1]!.text, /^Father: For 3 days\./);
+  assert.match(said[2]!.text, /^Companion: Yes\./);
+});

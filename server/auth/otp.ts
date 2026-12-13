@@ -2,7 +2,7 @@ import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto
 import type { Db } from "../db/connection.ts";
 
 /**
- * Sign-in codes (CH-09.R2). A code is 6 digits, lasts 5 minutes and allows 5 tries. Only
+ * Sign-in codes. A code is 6 digits, lasts 5 minutes and allows 5 tries. Only
  * `sha256(phone + code + secret)` is stored, with a random secret made at boot: a copy of the
  * database reveals no code, and a restart ends every open code. A code is used once.
  */

@@ -1,7 +1,7 @@
 import { jaroWinkler } from "./match.ts";
 
 /**
- * Allergy check for one prescription row (BUG-068, BUG-069). Runs on every row, in the hospital list
+ * Allergy check for one prescription row. Runs on every row, in the hospital list
  * or not, against the recorded allergies and the ones mentioned in today's conversation.
  */
 export type AllergyHit = {

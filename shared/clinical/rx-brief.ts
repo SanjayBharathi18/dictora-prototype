@@ -1,19 +1,19 @@
 import type { RxItem } from "../schemas/note.ts";
-import { amountText, rxDisplayName, timingLabel } from "./readback.ts";
+import { amountText, rxDisplayName } from "./readback.ts";
 
 /**
- * A prescription row in short, from its structured fields only (never the doctor's free text, BUG-135): how
- * much, how often, how long; the last visit's one line and the pharmacy counter's "how to take". Each part is
- * meant to stay on one line on screen.
+ * A prescription row in short, from its structured fields only (never the doctor's free text): how
+ * much, how often, how long, and the last visit's one line. The pharmacy counter's table (dispense.ts) builds on
+ * them. Each part is meant to stay on one line on screen.
  */
 
-/** The doctor accepted this field as missing (hard rule 3: "as directed"). */
+/** The doctor accepted this field as missing ("as directed"; docs/safety.md). */
 function accepted(rx: Pick<RxItem, "overrides">, field: "dose" | "frequency" | "duration"): boolean {
   return rx.overrides.some((o) => o.kind === "missing_field" && o.field === field);
 }
 
 /** How much: the dose ("1 tablet"); none, accepted by the doctor, is "as directed". */
-function howMuch(rx: Pick<RxItem, "dose" | "overrides">): string | null {
+export function howMuch(rx: Pick<RxItem, "dose" | "overrides">): string | null {
   return rx.dose ?? (accepted(rx, "dose") ? "as directed" : null);
 }
 
@@ -39,13 +39,4 @@ function presentParts(parts: (string | null | undefined)[]): string[] {
 /** The last visit's line for a medicine: name, strength, how often, how long ("TRAMADOL", "50 mg", "when needed"). */
 export function rxBrief(rx: RxItem): string[] {
   return presentParts([rxDisplayName(rx), rx.strength, howOften(rx), howLong(rx)]);
-}
-
-/**
- * How to take it, as the pharmacy counter reads it: dose, how often, food, how long ("1 tablet", "1-1-1",
- * "after food", "10 days"). SOS is said once; a duration the doctor left out on purpose is "as directed".
- */
-export function howToTake(rx: RxItem): string[] {
-  const food = rx.timing ? timingLabel(rx.timing).toLowerCase() : null;
-  return presentParts([howMuch(rx), howOften(rx), food, howLong(rx)]);
 }

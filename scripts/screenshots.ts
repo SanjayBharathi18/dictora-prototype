@@ -1,5 +1,5 @@
 /**
- * The screen inventory (CH-19): every screen of every role as a full-page PNG, for design reviews.
+ * The screen inventory: every screen of every role as a full-page PNG, for design reviews.
  *
  *   npm run screens                       build, start a zero-key demo server, walk the journey, capture
  *   npm run screens -- --out <dir>        write the PNGs somewhere other than screens/
@@ -14,7 +14,7 @@
  * fonts are in, so two captures of the same data give the same files. Times the server stamps (an order) and
  * the record's access log (it grows with every capture of the doctor's screens) are data, and the edges of
  * rounded boxes can differ by a colour value or two between runs (antialiasing). A screen wider than its
- * viewport is reported (BUG-140).
+ * viewport is reported.
  */
 import { chromium, request, type APIRequestContext, type APIResponse, type Browser } from "@playwright/test";
 import { spawn, type ChildProcess } from "node:child_process";
@@ -33,7 +33,7 @@ const VIEWPORTS: Record<Size, { width: number; height: number }> = {
   laptop: { width: 1280, height: 800 },
 };
 
-/** Which sizes each persona is designed for (CH-19.R3.2). */
+/** Which sizes each persona is designed for. */
 const SIZES: Record<Persona, Size[]> = {
   guest: ["phone", "laptop"],
   patient: ["phone", "laptop"],
@@ -67,7 +67,6 @@ const at = (path: string) => () => path;
 const SCREENS: Screen[] = [
   { folder: "start", name: "role-picker", persona: "guest", path: at("/") },
   { folder: "patient", name: "sign-in", persona: "guest", path: at("/me/") },
-  { folder: "start", name: "flows-prototype", persona: "guest", path: at("/flows/") },
 
   { folder: "patient", name: "home", persona: "patient", path: at("/me/#/home") },
   { folder: "patient", name: "record", persona: "patient", path: at("/me/#/record") },
@@ -81,13 +80,11 @@ const SCREENS: Screen[] = [
   { folder: "patient", name: "talk", persona: "patient", path: at("/me/#/talk") },
   { folder: "patient", name: "cover", persona: "patient", path: at("/me/#/cover") },
   { folder: "patient", name: "nearby", persona: "patient", path: at("/me/#/nearby") },
-  { folder: "patient", name: "similar", persona: "patient", path: at("/me/#/similar") },
   { folder: "patient", name: "orders", persona: "patient", path: at("/me/#/orders") },
   { folder: "patient", name: "share", persona: "patient", path: at("/me/#/share") },
   { folder: "patient", name: "family", persona: "patient", path: at("/me/#/family") },
   { folder: "patient", name: "profiles", persona: "patient", path: at("/me/#/profiles") },
   { folder: "patient", name: "upload", persona: "patient", path: at("/me/#/upload") },
-  { folder: "patient", name: "record-visit", persona: "patient", path: at("/me/#/record-visit") },
   { folder: "patient", name: "settings", persona: "patient", path: at("/me/#/settings") },
 
   { folder: "doctor", name: "queue", persona: "doctor", path: at("/doctor/") },

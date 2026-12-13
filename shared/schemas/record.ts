@@ -6,7 +6,7 @@ import { ExtractMode, RecordExtract } from "./record-extract.ts";
 import { SinceLastVisit } from "./ask.ts";
 
 /**
- * Shapes of P4 · share and the next-doctor brief (CH-10). Her app shares her record with a QR or a 6-digit
+ * Shapes of P4 · share and the next-doctor brief. Her app shares her record with a QR or a 6-digit
  * code; the doctor who claims it waits for her yes, then reads the brief, the timeline and the sources, asks
  * the record, and adds to it. The API returns exactly these.
  */
@@ -15,7 +15,7 @@ import { SinceLastVisit } from "./ask.ts";
 export const ShareStatus = z.enum(["open", "claimed", "approved", "declined", "revoked", "expired"]);
 export type ShareStatus = z.infer<typeof ShareStatus>;
 
-/** Who claimed the share: a signed-in Dictora doctor, or a guest who typed a name and hospital (B4). */
+/** Who claimed the share: a signed-in Dictora doctor, or a guest who typed a name and hospital. */
 export const ShareClaimer = z.object({
   kind: z.enum(["doctor", "guest"]),
   name: z.string(),
@@ -26,7 +26,7 @@ export const ShareClaimer = z.object({
 });
 export type ShareClaimer = z.infer<typeof ShareClaimer>;
 
-/** Her answer to "Allow for 24 hours?", as said or tapped, and who held the phone (C4). */
+/** Her answer to "Allow for 24 hours?", as said or tapped, and who held the phone. */
 export const ShareConsent = z.object({
   given: z.boolean(),
   method: z.enum(["voice", "tap"]),
@@ -65,7 +65,7 @@ export type Share = z.infer<typeof Share>;
 export const ShareCreated = z.object({ share: Share, token: z.string(), code: z.string() });
 export type ShareCreated = z.infer<typeof ShareCreated>;
 
-/** `POST /api/me/patients/:pid/shares/:sid/decide`: her yes or no, by voice or tap (C4). */
+/** `POST /api/me/patients/:pid/shares/:sid/decide`: her yes or no, by voice or tap. */
 export const ShareDecision = z.object({
   allow: z.boolean(),
   method: z.enum(["voice", "tap"]),
@@ -99,7 +99,7 @@ export const SHARE_TOKEN_RE = /^[A-Za-z0-9_-]{22}$/;
 /** The doctor's access id: 24 random bytes, base64url. */
 export const ACCESS_ID_RE = /^[A-Za-z0-9_-]{32}$/;
 
-/** A guest (not signed in to Dictora) says who they are; shown to her as typed (B4). */
+/** A guest (not signed in to Dictora) says who they are; shown to her as typed. */
 const GuestClaimer = z.object({
   name: z.string().trim().min(2).max(80),
   hospital: z.string().trim().min(2).max(120),
@@ -154,7 +154,7 @@ export const AccessStatus = z.object({
 });
 export type AccessStatus = z.infer<typeof AccessStatus>;
 
-/** `GET /api/record-access/:accessId/timeline`: what she didn't hide, and how many entries she did (R2.1, R2.2). */
+/** `GET /api/record-access/:accessId/timeline`: what she didn't hide, and how many entries she did. */
 export const SharedTimeline = z.object({ entries: z.array(TimelineEntry), hiddenCount: z.number().int() });
 export type SharedTimeline = z.infer<typeof SharedTimeline>;
 
@@ -198,7 +198,7 @@ export const SharedItem = z.object({
 });
 export type SharedItem = z.infer<typeof SharedItem>;
 
-/** Where a brief line comes from (R3.2, C19): its label, the visit or item, and the words it rests on. */
+/** Where a brief line comes from: its label, the visit or item, and the words it rests on. */
 export const BriefSource = z.object({
   sourceKey: SourceKey,
   label: z.string(),
@@ -234,7 +234,7 @@ export type BriefLine = z.infer<typeof BriefLine>;
 const LoopKind = z.enum(["test", "referral", "follow_up", "stopped", "watch"]);
 type LoopKind = z.infer<typeof LoopKind>;
 
-/** What an earlier visit left open (R4.1): never the AI's own ideas (C1). */
+/** What an earlier visit left open: never the AI's own ideas. */
 export const OpenLoop = BriefLine.extend({
   kind: LoopKind,
   /** Follow-ups: when it was due (YYYY-MM-DD), when a time was given. */
@@ -245,7 +245,7 @@ export const OpenLoop = BriefLine.extend({
 });
 export type OpenLoop = z.infer<typeof OpenLoop>;
 
-/** "Since last visit" (P4.3): counted from her latest visit at the viewer's hospital, else her latest one. */
+/** "Since last visit": counted from her latest visit at the viewer's hospital, else her latest one. */
 export const BriefSince = SinceLastVisit.extend({
   from: BriefSource.nullable(),
   atViewerHospital: z.boolean(),
@@ -268,7 +268,7 @@ export const BriefProcedure = z.object({
 });
 export type BriefProcedure = z.infer<typeof BriefProcedure>;
 
-/** `GET /api/record-access/:accessId/brief`: one screen, every line traceable to its source (R3). */
+/** `GET /api/record-access/:accessId/brief`: one screen, every line traceable to its source. */
 export const Brief = z.object({
   patient: SharedPatient,
   /** YYYY-MM-DD in IST: medicines are current as of this day. */
@@ -284,28 +284,28 @@ export const Brief = z.object({
   counts: z.object({ visits: z.number().int(), items: z.number().int() }),
   /** Stopped medicines and watch-fors: by rules only, by the LLM for every visit, or for some. */
   extraction: z.enum(["rules", "live", "partial"]),
-  /** Built from fictional demo data (C9). */
+  /** Built from fictional demo data. */
   demo: z.boolean(),
 });
 export type Brief = z.infer<typeof Brief>;
 
-/** `POST /api/record-access/:accessId/ask`: the doctor's question, typed, dictated or spoken (R5). */
+/** `POST /api/record-access/:accessId/ask`: the doctor's question, typed, dictated or spoken. */
 export const AskQuestion = z.object({
   question: z.string().trim().min(2).max(500),
-  /** The language it was asked in. The answer is English either way (platform.md §6.4). */
+  /** The language it was asked in. The answer is English either way. */
   lang: LangCode.optional(),
 });
 export type AskQuestion = z.infer<typeof AskQuestion>;
 
-/** `POST /api/record-access/:accessId/notes`: a guest doctor's note, typed or dictated (R6.2). */
+/** `POST /api/record-access/:accessId/notes`: a guest doctor's note, typed or dictated. */
 export const GuestNote = z.object({ text: z.string().trim().min(2).max(4000) });
 export type GuestNote = z.infer<typeof GuestNote>;
 
-/** The saved note: a `guest_note` record item in her record, with its label (C19). */
+/** The saved note: a `guest_note` record item in her record, with its label. */
 export const GuestNoteSaved = z.object({ id: z.string(), label: SourceLabel });
 export type GuestNoteSaved = z.infer<typeof GuestNoteSaved>;
 
-/** `POST /api/record-access/:accessId/consult`: a visit for her at the doctor's hospital, opened in the consult screen (R6.1). */
+/** `POST /api/record-access/:accessId/consult`: a visit for her at the doctor's hospital, opened in the consult screen. */
 export const ConsultStarted = z.object({ visitId: z.string(), tokenNo: z.number().int(), url: z.string() });
 export type ConsultStarted = z.infer<typeof ConsultStarted>;
 

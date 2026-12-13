@@ -3,6 +3,7 @@ import { useBrowserMic } from "../lib/shell.ts";
 import type { DictationSource } from "../voice/dictation-box.ts";
 import { listenOnceCloud } from "../voice/cloud.ts";
 import { micProblem } from "../voice/mic-errors.ts";
+import { stopSpeaking } from "../voice/speak.ts";
 import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
 import { LANGUAGES, languageLabel } from "../../shared/i18n/languages.ts";
 import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
@@ -10,10 +11,19 @@ import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
 /** How long the in-app mic listens for one question or one part of a note. */
 const LISTEN_MS = 8000;
 
+export type Mic = {
+  /** The mic, its status line and the language it listens in, as one row. */
+  el: HTMLElement;
+  /** Starts listening, or stops it (F2 on the page does the same). */
+  toggle(): void;
+  /** Stops listening and drops what it heard: its box was closed or hidden, so the mic never stays open unseen. */
+  cancel(): void;
+};
+
 /**
- * The in-app mic of the doctor's page (R5.1): one utterance in the chosen language, through cloud speech when the
+ * The in-app mic of the doctor's page: one utterance in the chosen language, through cloud speech when the
  * server has it (English comes back with it), else the browser's recognition. States: listening, processing,
- * heard, no mic (C11). Wispr Flow and typing go straight into the text box beside it.
+ * heard, no mic. Wispr Flow and typing go straight into the text box beside it.
  */
 export function createMic(
   cfg: AppConfig,
@@ -24,7 +34,7 @@ export function createMic(
     onInterim?: (text: string) => void;
     onHeard: (text: string, lang: LangCode, source: DictationSource) => void | Promise<void>;
   },
-): HTMLElement {
+): Mic {
   const lang = h(
     "select",
     { id: `${opts.id}-lang`, class: "lang-select", title: "The language you speak into the in-app mic" },
@@ -32,23 +42,33 @@ export function createMic(
       h("option", { value: l.code, selected: l.code === "en-IN" ? true : null }, languageLabel(l.code)),
     ),
   );
-  const status = h("span", { class: "mic-label", id: `${opts.id}-status`, role: "status" }, "");
+  const status = h("span", { class: "rec-mic-status", id: `${opts.id}-status`, role: "status" }, "");
   const mic = h(
     "button",
-    { class: "mic", type: "button", "aria-label": opts.label, "aria-describedby": `${opts.id}-status` },
-    icon("mic"),
+    {
+      class: "mic",
+      type: "button",
+      id: opts.id,
+      "aria-label": opts.label,
+      "aria-pressed": "false",
+      "aria-describedby": `${opts.id}-status`,
+    },
+    icon("mic", { fill: true }),
   );
   const set = (state: "" | "listening" | "processing" | "blocked", text: string) => {
     mic.dataset["state"] = state;
+    mic.setAttribute("aria-pressed", String(state === "listening" || state === "processing"));
     status.textContent = text;
   };
 
-  let listening: AbortController | null = null;
-  mic.addEventListener("click", () => {
-    if (listening) return listening.abort();
+  let listening: { ctl: AbortController; cancelled: boolean } | null = null;
+  const toggle = () => {
+    if (listening) return listening.ctl.abort();
+    stopSpeaking(); // no sound while a mic is open
     const code = lang.value as LangCode;
-    const ctl = new AbortController();
-    listening = ctl;
+    const run = { ctl: new AbortController(), cancelled: false };
+    const ctl = run.ctl;
+    listening = run;
     set("listening", "Listening…");
     opts.onStart?.();
     void (async () => {
@@ -75,30 +95,42 @@ export function createMic(
           heard = await listenOnce(code, LISTEN_MS, opts.onInterim, ctl.signal, blockedBy);
         } else {
           blocked = true;
-          set("blocked", "No in-app mic in this browser: type, or dictate with Wispr Flow.");
+          set("blocked", "No in-app mic in this browser. Type, or dictate with Wispr Flow.");
         }
       } finally {
         listening = null;
       }
+      if (run.cancelled) return set("", "");
       if (blocked) return;
       const text = heard?.trim() ?? "";
       if (!text) return set("", ctl.signal.aborted ? "" : "Didn't catch that. Try again, or type.");
-      set("", `Heard: "${text}"`);
+      set("", `Heard: “${text}”`);
       await opts.onHeard(text, code, source);
     })();
-  });
+  };
+  mic.addEventListener("click", toggle);
 
-  return h(
-    "div",
-    { class: "row" },
-    mic,
-    status,
-    h(
-      "label",
-      { class: "lang-pick", for: `${opts.id}-lang` },
-      icon("languages"),
-      h("span", {}, "Mic language"),
-      lang,
+  const cancel = () => {
+    if (!listening) return;
+    listening.cancelled = true;
+    listening.ctl.abort();
+  };
+
+  return {
+    toggle,
+    cancel,
+    el: h(
+      "div",
+      { class: "rec-mic" },
+      mic,
+      status,
+      h(
+        "label",
+        { class: "lang-pick", for: `${opts.id}-lang` },
+        icon("languages"),
+        h("span", { class: "visually-hidden" }, "Mic language"),
+        lang,
+      ),
     ),
-  );
+  };
 }

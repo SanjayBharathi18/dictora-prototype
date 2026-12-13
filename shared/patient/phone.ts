@@ -1,5 +1,5 @@
 /**
- * Indian mobile numbers (CH-09). A number is kept as its 10 digits, starting 6–9, so "+91 98450 12345",
+ * Indian mobile numbers. A number is kept as its 10 digits, starting 6–9, so "+91 98450 12345",
  * "098450-12345" and "9845012345" are one number. Anything else (a landline, an ABHA number, a typo)
  * is not a phone.
  */

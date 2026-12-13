@@ -1,103 +1,68 @@
-import "@fontsource-variable/inter";
+import "../styles/fonts.css";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/components.css";
-import "../styles/boards.css";
-import { AI_TIMEOUT_MS, api, ApiErr } from "../lib/api.ts";
+import "../styles/takehome.css";
+import { api, ApiErr } from "../lib/api.ts";
+import { bootCover } from "../lib/cover.ts";
 import { $, h, icon, param, replace } from "../lib/dom.ts";
-import { fmtDate } from "../lib/format.ts";
-import { canSpeak, configureVoice, speak, stopSpeaking } from "../voice/speak.ts";
-import type { AppConfig } from "../../shared/schemas/api.ts";
+import { getPref } from "../lib/prefs.ts";
+import { configureVoice } from "../voice/speak.ts";
+import type { AppConfig, LangCode } from "../../shared/schemas/api.ts";
 import { LANGUAGES } from "../../shared/i18n/languages.ts";
+import { t } from "../../shared/i18n/t.ts";
+import { tickClock } from "./clock.ts";
+import { createTakeHome, logo, type Share } from "./view.ts";
 
-type Share = {
-  firstName: string;
-  tokenNo: number;
-  date: string;
-  language: string;
-  languages: string[];
-  clinic: string;
-  doctor: string;
-  instructions: Record<string, string>;
-};
+bootCover();
+// Large text, when she chose it in her Dictora app on this phone.
+if (getPref("me.largeText", "off") === "on") document.documentElement.classList.add("large-text");
 
-const main = $("#main");
+// The page sits in the phone stage (index.html): the top bar, then the one scrolling part.
+const parts = { top: $("#th-top"), main: $("#main") };
 const code = param("code") ?? "";
+replace(parts.top, logo());
+tickClock($("#th-clock"));
 
-try {
-  const cfg = await api<AppConfig>("GET", "/config").catch(() => null);
-  configureVoice({ cloudTts: cfg?.tts ?? false });
-  const data = await api<Share>("GET", `/share/${encodeURIComponent(code)}`);
-  let lang = data.language;
-  const textEl = h("p", { class: "patient-instructions", lang: lang.slice(0, 2) });
-  const note = h("p", { class: "muted" });
-  const load = async () => {
-    let text = data.instructions[lang];
-    if (!text)
-      text = (
-        await api<{ text: string }>(
-          "GET",
-          `/share/${encodeURIComponent(code)}/instructions?lang=${encodeURIComponent(lang)}`,
-          undefined,
-          { timeoutMs: AI_TIMEOUT_MS },
-        )
-      ).text;
-    data.instructions[lang] = text;
-    textEl.textContent = text;
-    textEl.lang = lang.slice(0, 2);
-    note.textContent = (await canSpeak(lang))
-      ? ""
-      : "This phone has no voice for this language — please read the text or ask the pharmacist.";
-  };
-  const play = h("button", { class: "btn primary play-big", type: "button" }, icon("play"), "Play");
-  play.addEventListener("click", async () => {
-    stopSpeaking();
-    const r = await speak(textEl.textContent ?? "", lang, { rate: 0.85 });
-    if (r.blocked) note.textContent = "The phone blocked the sound — tap Play again.";
-  });
-  const select = h(
-    "select",
-    { class: "text", "aria-label": "Language" },
-    LANGUAGES.filter((l) => data.languages.includes(l.code)).map((l) =>
-      h("option", { value: l.code, selected: l.code === lang ? true : null }, l.native),
-    ),
-  ) as HTMLSelectElement;
-  select.addEventListener("change", () => {
-    lang = select.value;
-    load().catch((err: unknown) => {
-      note.textContent =
-        err instanceof ApiErr ? `${err.message} ${err.hint}` : "Couldn’t load that language. Try again.";
-    });
-  });
-  replace(
-    main,
-    h(
-      "header",
-      { class: "patient-head" },
-      h("span", { class: "brand" }, h("span", { class: "mark" }, icon("mic")), "Dictora"),
-      h("span", { class: "token" }, data.tokenNo),
-    ),
-    h("h1", {}, `${data.firstName} · ${fmtDate(data.date)}`),
-    h("p", { class: "muted" }, `${data.clinic} · ${data.doctor}`),
-    h("div", { class: "row" }, play, select),
-    textEl,
-    note,
-    h(
-      "p",
-      { class: "faint small" },
-      "Doctor-verified record. Valid for 30 days. If you have any doubt, ask the pharmacist or the doctor.",
-    ),
-  );
-  await load();
-} catch (err) {
-  const offline = err instanceof ApiErr && (err.status === 0 || err.code === "bad_response");
-  replace(
-    main,
-    h("h1", {}, offline ? "Can’t reach the hospital’s server" : "Instructions not found"),
-    h(
-      "p",
-      { class: "muted" },
-      err instanceof ApiErr ? err.hint : "Please check the QR code or ask the pharmacist.",
-    ),
-  );
+/** Before her record loads: the language picked on this phone, else the browser's, else English. */
+function deviceLang(): LangCode {
+  const stored = getPref("me.lang", "");
+  const hit =
+    LANGUAGES.find((l) => l.code === stored) ??
+    LANGUAGES.find((l) =>
+      (navigator.languages ?? []).some((n) => n.slice(0, 2).toLowerCase() === l.code.slice(0, 2)),
+    );
+  return hit?.code ?? "en-IN";
 }
+
+async function open(): Promise<void> {
+  try {
+    const cfg = await api<AppConfig>("GET", "/config").catch(() => null);
+    configureVoice({ cloudTts: cfg?.tts ?? false });
+    const data = await api<Share>("GET", `/share/${encodeURIComponent(code)}`);
+    await createTakeHome(parts, code, data, param("lang")).start();
+  } catch (err) {
+    const lang = deviceLang();
+    const offline = !(err instanceof ApiErr) || err.status === 0 || err.code === "bad_response";
+    document.documentElement.lang = lang.slice(0, 2);
+    replace(parts.top, logo());
+    replace(
+      parts.main,
+      h("div", { class: "p-pad th-fail" }, [
+        h("p", { class: "th-fail-icon", "aria-hidden": "true" }, icon(offline ? "refresh" : "qr")),
+        h("h1", {}, offline ? t("me.offline", lang) : err.message),
+        // The server's hint for a code it does not know is for the doctor's screens; an expired link's is hers.
+        offline || err.code === "not_found" ? null : h("p", {}, err.hint),
+        offline
+          ? h(
+              "button",
+              { type: "button", class: "btn primary lg", onclick: () => void open() },
+              t("me.retry", lang),
+            )
+          : null,
+      ]),
+    );
+  }
+}
+
+await open();

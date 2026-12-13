@@ -101,7 +101,7 @@ test("mobile numbers normalise to 10 digits", () => {
   assert.equal(normalizeMobile("12345"), null);
 });
 
-test("BUG-054: send links fill the message in; iOS reads the SMS body after &", () => {
+test("send links fill the message in; iOS reads the SMS body after &", () => {
   const msg = "बुखार की दवा\nMedicines: 1. PARACETAMOL & rest";
   const text = encodeURIComponent(msg);
   assert.equal(sendLink("whatsapp", "9845012345", msg), `https://wa.me/919845012345?text=${text}`);
@@ -111,7 +111,7 @@ test("BUG-054: send links fill the message in; iOS reads the SMS body after &", 
   assert.equal(new URL(sendLink("whatsapp", "9845012345", msg)).searchParams.get("text"), msg);
 });
 
-test("BUG-030: a medicine added after 'skip read-back' still blocks confirm", () => {
+test("a medicine added after 'skip read-back' still blocks confirm", () => {
   const n = planNote("Paracetamol 650 one tablet twice daily for 5 days.");
   // What "Skip read-back" does: the rows present now are skipped.
   n.readBackSkipped = true;
@@ -128,7 +128,7 @@ test("BUG-030: a medicine added after 'skip read-back' still blocks confirm", ()
   assert.match(pending[0]!.message, /cetirizine/i);
 });
 
-test("BUG-008: an empty note cannot be confirmed", () => {
+test("an empty note cannot be confirmed", () => {
   const empty = blockingIssues(emptyNote());
   assert.deepEqual(
     empty.map((b) => b.kind),
@@ -138,7 +138,7 @@ test("BUG-008: an empty note cannot be confirmed", () => {
   assert.ok(!blockingIssues(withAdvice).some((b) => b.kind === "empty_note"));
 });
 
-test("BUG-068: penicillins outside the hospital list get the red allergy flag", () => {
+test("penicillins outside the hospital list get the red allergy flag", () => {
   for (const line of [
     "Tab Penicillin V 250 one tablet four times a day for 5 days",
     "Tab Cloxacillin 500 one tablet four times a day for 5 days",
@@ -150,7 +150,7 @@ test("BUG-068: penicillins outside the hospital list get the red allergy flag", 
   }
 });
 
-test("BUG-069: an allergy mentioned today flags the drug, labelled 'mentioned today'", () => {
+test("an allergy mentioned today flags the drug, labelled 'mentioned today'", () => {
   const ctx = { allergies: [] };
   const base = emptyNote();
   base.mentioned.allergies = ["sulfa"];
@@ -168,7 +168,7 @@ test("BUG-069: an allergy mentioned today flags the drug, labelled 'mentioned to
   assert.match(f!.message, /mentioned today/);
 });
 
-test("BUG-070: an override silences only the flag it was given for", () => {
+test("an override silences only the flag it was given for", () => {
   const n = planNote("Amoxicillin 500 one capsule three times a day for 5 days", ["penicillin"]);
   const rx = n.plan.rx[0]!;
   const flag = rx.flags.find((x) => x.kind === "allergy")!;
@@ -185,7 +185,7 @@ test("BUG-070: an override silences only the flag it was given for", () => {
   assert.ok(refreshFlags(n, ctx).plan.rx[0]!.flags.some((x) => x.kind === "allergy"));
 });
 
-test("BUG-079: decimal vitals from the LLM are rounded, so the note still saves", () => {
+test("decimal vitals from the LLM are rounded, so the note still saves", () => {
   const ctx = { allergies: [] };
   const base = emptyNote();
   const raw = {
@@ -206,7 +206,7 @@ test("BUG-079: decimal vitals from the LLM are rounded, so the note still saves"
   assert.ok(ConsultationNote.safeParse(n).success, "the note must pass the schema that PUT /note uses");
 });
 
-test("BUG-072: vitals keep the provenance of the dictation that filled them", () => {
+test("vitals keep the provenance of the dictation that filled them", () => {
   const ctx = { allergies: [] };
   const base = emptyNote();
   const raw = parseFindings("BP 130 by 80, pulse 92");

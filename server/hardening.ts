@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { ApiError } from "./http.ts";
 
 /**
- * Request-level guards for /api (BUG-084, BUG-086). Per-route guards (client IP, rate limits,
+ * Request-level guards for /api. Per-route guards (client IP, rate limits,
  * budgets) live with their routes.
  */
 const KB = 1024;
@@ -16,7 +16,7 @@ export function bodyLimitFor(method: string, path: string): number | null {
   if (path === AUDIO_PATH) return 2_000_000; // the same as MAX_AUDIO_BYTES in routes/speech.ts
   if (method === "PUT" && /^\/api\/visits\/[^/]+\/note$/.test(path)) return 512 * KB;
   if (path.startsWith("/api/ai/") || /^\/api\/visits\/[^/]+\/segments$/.test(path)) return 256 * KB;
-  // CH-11: a 6 MB photo or PDF as base64 in JSON (MAX_UPLOAD_BASE64 in shared/schemas/sources.ts).
+  // A 6 MB photo or PDF as base64 in JSON (MAX_UPLOAD_BASE64 in shared/schemas/sources.ts).
   if (method === "POST" && /^\/api\/me\/patients\/[^/]+\/uploads$/.test(path)) return 8 * 1024 * KB;
   return 64 * KB;
 }
@@ -53,8 +53,8 @@ const crossSite = () =>
 
 /**
  * Only Dictora's own pages may change data: any web page could otherwise POST a form to a local
- * install, e.g. reset the demo (BUG-086). Checking where the request comes from and that it is JSON
- * (or audio) is enough. The session cookies (CH-09) are SameSite=Lax, so another site's page can't
+ * install, e.g. reset the demo. Checking where the request comes from and that it is JSON
+ * (or audio) is enough. The session cookies are SameSite=Lax, so another site's page can't
  * send them with a write either.
  */
 export function sameOriginWrites(opts: { hosted: boolean; publicHost: string | null }): MiddlewareHandler {
@@ -90,7 +90,7 @@ export function sameOriginWrites(opts: { hosted: boolean; publicHost: string | n
   };
 }
 
-/** Content Security Policy for every page (BUG-087). Inline styles stay allowed for \`style\` attributes. */
+/** Content Security Policy for every page. Inline styles stay allowed for \`style\` attributes. */
 export const CSP = [
   "default-src 'self'",
   "script-src 'self'",

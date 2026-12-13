@@ -1,0 +1,680 @@
+{
+  "about": "Synthetic OPD conversations for the voice bench. Fictional people only. `text` is what is said (code-mixed, written the way a person says it); `english` is the meaning a scribe should get. A consent scenario's turns are separate short clips, sent without a visit like the consent prompt does.",
+  "scenarios": [
+    {
+      "id": "s01-tanglish-fever",
+      "title": "Tanglish: adult with fever and cough",
+      "kind": "conversation",
+      "patient": { "age": 34, "sex": "M", "language": "ta-IN" },
+      "seed": 101,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "வணக்கம், சொல்லுங்க, என்ன problem?",
+          "english": "Hello, tell me, what is the problem?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "Doctor, மூணு நாளா fever இருக்கு, night-ல ரொம்ப அதிகமா ஆகுது.",
+          "english": "Doctor, I have had fever for three days, and it gets very high at night."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "Cough இருக்கா? சளி வருதா?",
+          "english": "Do you have a cough? Is there phlegm?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "ஆமா, dry cough தான், சளி இல்ல. தொண்டை கொஞ்சம் வலிக்குது.",
+          "english": "Yes, only a dry cough, no phlegm. My throat hurts a little."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "Temperature check பண்ணீங்களா? எவ்வளவு இருந்துச்சு?",
+          "english": "Did you check your temperature? How high was it?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "நேத்து நைட் hundred and two இருந்துச்சு. Dolo போட்டேன்.",
+          "english": "Last night it was one hundred and two. I took a Dolo."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "மூச்சு விட கஷ்டமா இருக்கா? Body pain இருக்கா?",
+          "english": "Is it hard to breathe? Do you have body pain?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "மூச்சு பிரச்சனை இல்ல, ஆனா body pain ரொம்ப இருக்கு, தலைவலியும் இருக்கு.",
+          "english": "No breathing problem, but a lot of body pain, and a headache too."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "சரி, chest check பண்றேன். Deep breath எடுங்க.",
+          "english": "Okay, I will check your chest. Take a deep breath."
+        }
+      ]
+    },
+    {
+      "id": "s02-hinglish-stomach",
+      "title": "Hinglish: stomach pain after a wedding meal",
+      "kind": "conversation",
+      "patient": { "age": 45, "sex": "F", "language": "hi-IN" },
+      "seed": 202,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "hi-IN-MadhurNeural",
+          "lang": "hi-IN",
+          "text": "नमस्ते, बताइए क्या problem है?",
+          "english": "Hello, tell me what the problem is."
+        },
+        {
+          "role": "patient",
+          "voice": "hi-IN-SwaraNeural",
+          "lang": "hi-IN",
+          "text": "Doctor साहब, दो दिन से पेट में बहुत दर्द है, right side में।",
+          "english": "Doctor, I have had a lot of stomach pain for two days, on the right side."
+        },
+        {
+          "role": "doctor",
+          "voice": "hi-IN-MadhurNeural",
+          "lang": "hi-IN",
+          "text": "खाना खाने के बाद दर्द बढ़ता है क्या? Vomiting हुई?",
+          "english": "Does the pain get worse after eating? Have you vomited?"
+        },
+        {
+          "role": "patient",
+          "voice": "hi-IN-SwaraNeural",
+          "lang": "hi-IN",
+          "text": "हाँ, खाने के बाद ज़्यादा होता है। कल रात दो बार vomiting हुई।",
+          "english": "Yes, it is worse after eating. I vomited twice last night."
+        },
+        {
+          "role": "doctor",
+          "voice": "hi-IN-MadhurNeural",
+          "lang": "hi-IN",
+          "text": "Fever है? Motion ठीक से हो रहा है?",
+          "english": "Do you have fever? Are your bowel movements normal?"
+        },
+        {
+          "role": "patient",
+          "voice": "hi-IN-SwaraNeural",
+          "lang": "hi-IN",
+          "text": "हल्का सा fever है, और loose motion भी हो रहे हैं।",
+          "english": "A mild fever, and I also have loose motions."
+        },
+        {
+          "role": "doctor",
+          "voice": "hi-IN-MadhurNeural",
+          "lang": "hi-IN",
+          "text": "बाहर का कुछ खाया था? Oily या spicy?",
+          "english": "Did you eat any outside food? Something oily or spicy?"
+        },
+        {
+          "role": "patient",
+          "voice": "hi-IN-SwaraNeural",
+          "lang": "hi-IN",
+          "text": "हाँ, शादी में गए थे, वहाँ biryani खाई थी।",
+          "english": "Yes, we went to a wedding, and I ate biryani there."
+        },
+        {
+          "role": "doctor",
+          "voice": "hi-IN-MadhurNeural",
+          "lang": "hi-IN",
+          "text": "ठीक है, पेट check करते हैं। लेट जाइए।",
+          "english": "Okay, let me examine your abdomen. Please lie down."
+        }
+      ]
+    },
+    {
+      "id": "s03-child-father",
+      "title": "A 6-year-old girl: her father answers, she says a few words",
+      "kind": "conversation",
+      "patient": { "age": 6, "sex": "F", "language": "ta-IN" },
+      "seed": 303,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "Hello பாப்பா, உன் பேர் என்ன?",
+          "english": "Hello little one, what is your name?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "rate": "+12%",
+          "pitch": "+60Hz",
+          "lang": "ta-IN",
+          "text": "கவியா.",
+          "english": "Kaviya."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "Nice name! சொல்லுங்க sir, பாப்பாவுக்கு என்ன ஆச்சு?",
+          "english": "Nice name! Tell me sir, what happened to the child?"
+        },
+        {
+          "role": "companion",
+          "label": "Father",
+          "voice": "ta-LK-KumarNeural",
+          "lang": "ta-IN",
+          "text": "Doctor, ரெண்டு நாளா காய்ச்சல், நைட் எல்லாம் இருமிட்டே இருக்கா. சாப்பாடு சரியா சாப்பிடல.",
+          "english": "Doctor, she has had fever for two days and keeps coughing all night. She is not eating properly."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "Fever எவ்வளவு இருந்துச்சு? Thermometer-ல பாத்தீங்களா?",
+          "english": "How high was the fever? Did you check with a thermometer?"
+        },
+        {
+          "role": "companion",
+          "label": "Father",
+          "voice": "ta-LK-KumarNeural",
+          "lang": "ta-IN",
+          "text": "நூத்தி ஒண்ணு வரைக்கும் போச்சு. Syrup குடுத்தோம், கொஞ்சம் குறைஞ்சுது.",
+          "english": "It went up to one hundred and one. We gave syrup and it came down a little."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "கவியா, தொண்டை வலிக்குதா?",
+          "english": "Kaviya, does your throat hurt?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "rate": "+12%",
+          "pitch": "+60Hz",
+          "lang": "ta-IN",
+          "text": "ஆமா, வலிக்குது.",
+          "english": "Yes, it hurts."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "Vomiting, loose motion ஏதாவது இருக்கா?",
+          "english": "Is there any vomiting or loose motions?"
+        },
+        {
+          "role": "companion",
+          "label": "Father",
+          "voice": "ta-LK-KumarNeural",
+          "lang": "ta-IN",
+          "text": "இல்ல doctor, அது எதுவும் இல்ல. School-ல நிறைய பசங்களுக்கு இதே மாதிரி இருக்கு.",
+          "english": "No doctor, nothing like that. Many children at school have the same thing."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "சரி, வாயைத் திற, ஆ சொல்லு.",
+          "english": "Okay, open your mouth and say aah."
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "rate": "+12%",
+          "pitch": "+60Hz",
+          "lang": "ta-IN",
+          "text": "Injection வேண்டாம்!",
+          "english": "No injection!"
+        }
+      ]
+    },
+    {
+      "id": "s04-elderly-mother-son",
+      "title": "A 72-year-old mother with her son",
+      "kind": "conversation",
+      "patient": { "age": 72, "sex": "F", "language": "ta-IN" },
+      "seed": 404,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "வாங்க அம்மா, உட்காருங்க. என்ன பண்ணுது?",
+          "english": "Come in, mother, please sit. What is bothering you?"
+        },
+        {
+          "role": "companion",
+          "label": "Son",
+          "voice": "ta-SG-AnbuNeural",
+          "lang": "ta-IN",
+          "text": "Doctor, அம்மாவுக்கு ஒரு வாரமா முட்டி வலி அதிகமா இருக்கு. Night தூங்கவே முடியல.",
+          "english": "Doctor, my mother's knee pain has been worse for a week. She cannot sleep at night."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "அம்மா, எந்த முட்டி? ரெண்டுமா?",
+          "english": "Mother, which knee? Both?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-LK-SaranyaNeural",
+          "rate": "-12%",
+          "pitch": "-10Hz",
+          "lang": "ta-IN",
+          "text": "வலது முட்டி தான் டாக்டர். படி ஏற முடியல.",
+          "english": "The right knee, doctor. I cannot climb stairs."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "Sugar, BP மாத்திரை ஏதாவது சாப்பிடுறாங்களா?",
+          "english": "Is she taking any tablets for sugar or BP?"
+        },
+        {
+          "role": "companion",
+          "label": "Son",
+          "voice": "ta-SG-AnbuNeural",
+          "lang": "ta-IN",
+          "text": "ஆமா, BP-க்கு amlodipine five mg, sugar-க்கு metformin daily சாப்பிடுறாங்க.",
+          "english": "Yes, she takes amlodipine 5 mg for BP and metformin daily for sugar."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "Swelling இருக்கா? காய்ச்சல் ஏதாவது?",
+          "english": "Is there swelling? Any fever?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-LK-SaranyaNeural",
+          "rate": "-12%",
+          "pitch": "-10Hz",
+          "lang": "ta-IN",
+          "text": "கொஞ்சம் வீக்கம் இருக்கு. காய்ச்சல் இல்ல.",
+          "english": "There is a little swelling. No fever."
+        },
+        {
+          "role": "companion",
+          "label": "Son",
+          "voice": "ta-SG-AnbuNeural",
+          "lang": "ta-IN",
+          "text": "போன மாசம் bathroom-ல கீழ விழுந்துட்டாங்க doctor.",
+          "english": "She fell down in the bathroom last month, doctor."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "அப்படியா? சரி, X-ray எடுத்துப் பாக்கலாம்.",
+          "english": "Is that so? Okay, let us take an X-ray and see."
+        }
+      ]
+    },
+    {
+      "id": "s05-kannada-headache",
+      "title": "Kannada and English: headache from screen work",
+      "kind": "conversation",
+      "patient": { "age": 28, "sex": "M", "language": "kn-IN" },
+      "seed": 505,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "kn-IN-SapnaNeural",
+          "lang": "kn-IN",
+          "text": "ನಮಸ್ಕಾರ, ಏನು problem ಹೇಳಿ.",
+          "english": "Hello, tell me what the problem is."
+        },
+        {
+          "role": "patient",
+          "voice": "kn-IN-GaganNeural",
+          "lang": "kn-IN",
+          "text": "Doctor, ಒಂದು ವಾರದಿಂದ ತಲೆನೋವು ಇದೆ, ಬೆಳಿಗ್ಗೆ ಜಾಸ್ತಿ ಇರುತ್ತೆ.",
+          "english": "Doctor, I have had a headache for a week, and it is worse in the morning."
+        },
+        {
+          "role": "doctor",
+          "voice": "kn-IN-SapnaNeural",
+          "lang": "kn-IN",
+          "text": "Screen ಮುಂದೆ ಎಷ್ಟು ಹೊತ್ತು ಕೆಲಸ ಮಾಡ್ತೀರಾ?",
+          "english": "How long do you work in front of a screen?"
+        },
+        {
+          "role": "patient",
+          "voice": "kn-IN-GaganNeural",
+          "lang": "kn-IN",
+          "text": "Office-ನಲ್ಲಿ ಹತ್ತು ಗಂಟೆ laptop ಮೇಲೆ ಕೆಲಸ ಮಾಡ್ತೀನಿ.",
+          "english": "I work on a laptop for ten hours at the office."
+        },
+        {
+          "role": "doctor",
+          "voice": "kn-IN-SapnaNeural",
+          "lang": "kn-IN",
+          "text": "ನಿದ್ದೆ ಸರಿಯಾಗಿ ಆಗ್ತಿದೆಯಾ? Vomiting ಅಥವಾ blurred vision ಇದೆಯಾ?",
+          "english": "Are you sleeping properly? Any vomiting or blurred vision?"
+        },
+        {
+          "role": "patient",
+          "voice": "kn-IN-GaganNeural",
+          "lang": "kn-IN",
+          "text": "ನಿದ್ದೆ ಕಡಿಮೆ, ಐದು ಗಂಟೆ ಮಾತ್ರ. Vomiting ಇಲ್ಲ, ಆದರೆ ಕಣ್ಣು ಉರಿ ಇದೆ.",
+          "english": "Less sleep, only five hours. No vomiting, but my eyes burn."
+        },
+        {
+          "role": "doctor",
+          "voice": "kn-IN-SapnaNeural",
+          "lang": "kn-IN",
+          "text": "ಸರಿ, BP check ಮಾಡೋಣ. Eye test ಕೂಡ ಮಾಡಿಸಿ.",
+          "english": "Okay, let us check your BP. Get an eye test done too."
+        }
+      ]
+    },
+    {
+      "id": "s06-telugu-chest",
+      "title": "Telugu and English: chest pain on walking",
+      "kind": "conversation",
+      "patient": { "age": 52, "sex": "M", "language": "te-IN" },
+      "seed": 606,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "te-IN-ShrutiNeural",
+          "lang": "te-IN",
+          "text": "నమస్కారం, చెప్పండి, ఏం problem?",
+          "english": "Hello, tell me, what is the problem?"
+        },
+        {
+          "role": "patient",
+          "voice": "te-IN-MohanNeural",
+          "lang": "te-IN",
+          "text": "Doctor, నడిచేటప్పుడు chest లో నొప్పి వస్తుంది, ఊపిరి ఆడటం లేదు.",
+          "english": "Doctor, I get chest pain when I walk, and I am short of breath."
+        },
+        {
+          "role": "doctor",
+          "voice": "te-IN-ShrutiNeural",
+          "lang": "te-IN",
+          "text": "ఎన్ని రోజుల నుండి? నొప్పి ఎడమ చేతికి వెళ్తుందా?",
+          "english": "For how many days? Does the pain go to the left arm?"
+        },
+        {
+          "role": "patient",
+          "voice": "te-IN-MohanNeural",
+          "lang": "te-IN",
+          "text": "రెండు వారాల నుండి. అవును, ఎడమ చేయి కొంచెం లాగుతుంది.",
+          "english": "For two weeks. Yes, the left arm pulls a little."
+        },
+        {
+          "role": "doctor",
+          "voice": "te-IN-ShrutiNeural",
+          "lang": "te-IN",
+          "text": "Smoking అలవాటు ఉందా? Sugar, BP ఉన్నాయా?",
+          "english": "Do you smoke? Do you have sugar or BP?"
+        },
+        {
+          "role": "patient",
+          "voice": "te-IN-MohanNeural",
+          "lang": "te-IN",
+          "text": "రోజుకి పది cigarettes తాగుతాను. Sugar ఉంది, tablets వేసుకుంటున్నాను.",
+          "english": "I smoke ten cigarettes a day. I have sugar and I am taking tablets."
+        },
+        {
+          "role": "doctor",
+          "voice": "te-IN-ShrutiNeural",
+          "lang": "te-IN",
+          "text": "సరే, వెంటనే ECG తీద్దాం. ఇక్కడే కూర్చోండి.",
+          "english": "Okay, let us take an ECG right away. Sit here."
+        }
+      ]
+    },
+    {
+      "id": "s07-fast-turns",
+      "title": "Fast turn-taking: doctor, patient and his wife, gaps under a second",
+      "kind": "conversation",
+      "patient": { "age": 40, "sex": "M", "language": "ta-IN" },
+      "seed": 707,
+      "gapMs": [150, 880],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "சொல்லுங்க, என்ன ஆச்சு?",
+          "english": "Tell me, what happened?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "கால்ல அடிபட்டுச்சு doctor.",
+          "english": "I hurt my leg, doctor."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "எப்போ?",
+          "english": "When?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "நேத்து சாயங்காலம்.",
+          "english": "Yesterday evening."
+        },
+        {
+          "role": "companion",
+          "label": "Wife",
+          "voice": "ta-SG-VenbaNeural",
+          "lang": "ta-IN",
+          "text": "Bike-ல இருந்து விழுந்துட்டாரு doctor.",
+          "english": "He fell off the bike, doctor."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "Helmet போட்டிருந்தீங்களா?",
+          "english": "Were you wearing a helmet?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "ஆமா, போட்டிருந்தேன்.",
+          "english": "Yes, I was wearing it."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "தலையில அடி இருக்கா? Vomiting?",
+          "english": "Any injury to the head? Vomiting?"
+        },
+        {
+          "role": "companion",
+          "label": "Wife",
+          "voice": "ta-SG-VenbaNeural",
+          "lang": "ta-IN",
+          "text": "இல்ல, vomiting இல்ல. ஆனா ராத்திரி full-ஆ வலி.",
+          "english": "No, no vomiting. But he had pain the whole night."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "நடக்க முடியுதா?",
+          "english": "Can you walk?"
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "கொஞ்சம் கஷ்டம், வீங்கியிருக்கு.",
+          "english": "It is a little difficult, it is swollen."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "சரி, X-ray எடுக்கலாம்.",
+          "english": "Okay, let us take an X-ray."
+        }
+      ]
+    },
+    {
+      "id": "s08-rx-advice-tamil",
+      "title": "Doctor's advice in Tamil: medicine names and doses",
+      "kind": "conversation",
+      "patient": { "age": 30, "sex": "F", "language": "ta-IN" },
+      "seed": 808,
+      "gapMs": [150, 1200],
+      "turns": [
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "உங்களுக்கு viral fever தான், பயப்பட வேண்டாம்.",
+          "english": "You have a viral fever, do not worry."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "Paracetamol six fifty, காலையில ஒண்ணு, நைட் ஒண்ணு, one zero one, அஞ்சு நாளைக்கு சாப்பிடுங்க.",
+          "english": "Take paracetamol 650, one in the morning and one at night, 1-0-1, for five days."
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "சாப்பாட்டுக்கு முன்னாடியா, பின்னாடியா doctor?",
+          "english": "Before food or after food, doctor?"
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "சாப்பாட்டுக்கு அப்புறம் தான். Cetirizine ten mg, நைட் மட்டும் ஒண்ணு, மூணு நாள்.",
+          "english": "After food. Cetirizine 10 mg, one only at night, for three days."
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "சரி doctor. Antibiotic வேணுமா?",
+          "english": "Okay doctor. Do I need an antibiotic?"
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "இப்போ antibiotic தேவையில்ல. நிறைய தண்ணி குடிங்க, rest எடுங்க.",
+          "english": "No antibiotic is needed now. Drink plenty of water and take rest."
+        },
+        {
+          "role": "doctor",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "மூணு நாள்ல fever குறையலைன்னா, blood test எடுக்கணும், திரும்ப வாங்க.",
+          "english": "If the fever does not come down in three days, we need a blood test, so come back."
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "சரி doctor, thank you.",
+          "english": "Okay doctor, thank you."
+        }
+      ]
+    },
+    {
+      "id": "s09-consent-clips",
+      "title": "Short consent answers, one clip each",
+      "kind": "consent",
+      "patient": { "age": 38, "sex": "F", "language": "ta-IN" },
+      "seed": 909,
+      "gapMs": [0, 0],
+      "turns": [
+        {
+          "role": "patient",
+          "voice": "ta-IN-PallaviNeural",
+          "lang": "ta-IN",
+          "text": "ஆமா.",
+          "english": "Yes."
+        },
+        {
+          "role": "patient",
+          "voice": "hi-IN-SwaraNeural",
+          "lang": "hi-IN",
+          "text": "हाँ जी।",
+          "english": "Yes."
+        },
+        {
+          "role": "patient",
+          "voice": "en-IN-NeerjaNeural",
+          "lang": "en-IN",
+          "text": "Yes doctor.",
+          "english": "Yes doctor."
+        },
+        {
+          "role": "patient",
+          "voice": "ta-IN-ValluvarNeural",
+          "lang": "ta-IN",
+          "text": "சரி doctor, record பண்ணிக்கோங்க.",
+          "english": "Okay doctor, you can record."
+        },
+        {
+          "role": "patient",
+          "voice": "kn-IN-GaganNeural",
+          "lang": "kn-IN",
+          "text": "ಹೌದು, ಪರವಾಗಿಲ್ಲ.",
+          "english": "Yes, that is fine."
+        },
+        {
+          "role": "patient",
+          "voice": "te-IN-ShrutiNeural",
+          "lang": "te-IN",
+          "text": "సరే డాక్టర్.",
+          "english": "Okay doctor."
+        },
+        {
+          "role": "patient",
+          "voice": "hi-IN-MadhurNeural",
+          "lang": "hi-IN",
+          "text": "नहीं, record मत कीजिए।",
+          "english": "No, do not record."
+        }
+      ]
+    }
+  ]
+}

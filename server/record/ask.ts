@@ -25,7 +25,7 @@ export const ASK_MS = 8000;
 /** How many passages are retrieved, given to the model, and shown. */
 const ASK_PASSAGES = 6;
 
-/** The rules-mode lead-in: the passages are the answer (C7, C9). */
+/** The rules-mode lead-in: the passages are the answer. */
 export const RULES_LEAD_IN =
   "Rules mode: no AI answer. These passages from the record match the question, best first.";
 
@@ -54,7 +54,7 @@ const passage = (c: Chunk): Passage => ({
 });
 
 /**
- * Ask the record (CH-10.R5, contracts.md; CH-12 calls it for the patient): retrieve the best chunks of the
+ * Ask the record (the assistant calls it for the patient): retrieve the best chunks of the
  * record the audience may see; with an LLM key, the model answers from those chunks only, citing them; the
  * verifier drops what isn't in them; if nothing survives (or no key, or the model fails), the passages are
  * the answer ("Rules mode"). The answer is always English. Audience `doctor` leaves out hidden visits and

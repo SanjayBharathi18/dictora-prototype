@@ -5,7 +5,7 @@ import type { AbhaStatus } from "../../shared/schemas/sources.ts";
 import { addDemoItem, createItems, type ItemRow, type PaperPatient } from "./items.ts";
 
 /**
- * ABHA (demo) (CH-11.R3, platform.md §6.3). There is no ABDM connection: in demo mode any 14 digits
+ * ABHA (demo). There is no ABDM connection: in demo mode any 14 digits
  * "link" her profile and import two fictional records, once. Everything it adds is labelled
  * "ABHA record (demo)"; only the last 4 digits are kept (never `patient.abha_number`).
  */

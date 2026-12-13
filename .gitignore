@@ -13,11 +13,8 @@ Thumbs.db
 
 # Local tool settings (machine-specific paths)
 .claude/
-specs/_internal/
 
-# Git bundles made to hand a branch over (CH-19)
+# Git bundles made to hand a branch over
 *.bundle
-# The screen inventory from `npm run screens` (CH-19)
+# The screen inventory from `npm run screens`
 /screens/
-# Frames from other people's Instagram reels: kept on this machine only (design talk, specs/product/design-talk.md)
-/specs/product/design-talk/reels/

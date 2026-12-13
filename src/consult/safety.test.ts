@@ -41,7 +41,7 @@ test("sound-alike and formulary flags are answered with a drug; keep and the res
   assert.equal(fixesDrug(flag("missing_field", "dose"), "as directed"), false);
 });
 
-test("choosing the other sound-alike drug moves the row to it and drops the old overrides (BUG-070)", () => {
+test("choosing the other sound-alike drug moves the row to it and drops the old overrides", () => {
   const r = rx({ overrides: [{ kind: "duplicate", field: null, reason: "ok", value: "x" }] });
   assert.equal(answerFlag(r, flag("sound_alike", "drug"), "Hydralazine", ""), "drug");
   assert.equal(r.generic, "Hydralazine");

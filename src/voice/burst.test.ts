@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isDictationBurst } from "./burst.ts";
 
-test("BUG-048: one autocompleted or corrected word is typing, not a burst", () => {
+test("one autocompleted or corrected word is typing, not a burst", () => {
   assert.equal(isDictationBurst("insertText", "Paracetamol "), false);
   assert.equal(isDictationBurst("insertReplacementText", "Pantoprazole"), false);
   assert.equal(isDictationBurst("insertText", "a"), false);

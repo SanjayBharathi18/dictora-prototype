@@ -13,7 +13,7 @@ const QUIET = 0.005;
  * Tells speech from background sound, one audio frame (its RMS level) at a time. The noise floor
  * is the 20th percentile of the last `windowFrames` frames (about 3 s), so it rises with a hall
  * that gets louder: steady crowd noise counts as silence and the pauses between sentences are
- * still found (BUG-040). A few quiet seed values hold the floor low while the window fills.
+ * still found. A few quiet seed values hold the floor low while the window fills.
  */
 export function createVoiceGate(windowFrames: number) {
   const ring: number[] = Array.from({ length: Math.min(8, windowFrames) }, () => QUIET);

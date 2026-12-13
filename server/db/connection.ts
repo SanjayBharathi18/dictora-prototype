@@ -8,6 +8,7 @@ import { migrations as p3 } from "./migrations/p3.ts";
 import { migrations as p1 } from "./migrations/p1.ts";
 import { migrations as p5 } from "./migrations/p5.ts";
 import { migrations as orders } from "./migrations/orders.ts";
+import { migrations as voice } from "./migrations/voice.ts";
 
 export type Db = Database.Database;
 
@@ -46,11 +47,11 @@ export const MIGRATIONS: string[] = [
   CREATE INDEX audit_visit ON audit_event(visit_id);
   CREATE TABLE idempotency (key TEXT PRIMARY KEY, response_json TEXT NOT NULL, at TEXT NOT NULL);
   `,
-  // 2: a segment keeps its English meaning, so a reloaded transcript shows both lines (BUG-022).
+  // 2: a segment keeps its English meaning, so a reloaded transcript shows both lines.
   `ALTER TABLE transcript_segment ADD COLUMN english TEXT;`,
-  // 3: a visit's transcript is read by visit, in time order (BUG-101).
+  // 3: a visit's transcript is read by visit, in time order.
   `CREATE INDEX IF NOT EXISTS segment_visit ON transcript_segment(visit_id, at);`,
-  // 4 (CH-09): hospitals and doctors, phone accounts and their profiles, sessions, the record's own
+  // 4: hospitals and doctors, phone accounts and their profiles, sessions, the record's own
   // items and dose check-ins. Every existing visit belongs to the default hospital from the env.
   `
   CREATE TABLE schema_migration (feature TEXT PRIMARY KEY, version INTEGER NOT NULL);
@@ -90,9 +91,9 @@ export const MIGRATIONS: string[] = [
  * One feature's own migrations (`server/db/migrations/<feature>.ts`), counted by name in
  * `schema_migration`, so changes built in parallel never fight over `user_version`.
  */
-export type FeatureMigrations = { feature: string; migrations: readonly string[] };
+type FeatureMigrations = { feature: string; migrations: readonly string[] };
 
-/** Run after the core list, in this order (CH-10, CH-11, CH-12, CH-13, CH-14, CH-15). */
+/** Run after the core list, in this order. */
 export const FEATURE_MIGRATIONS: readonly FeatureMigrations[] = [
   { feature: "p4share", migrations: p4share },
   { feature: "p4sources", migrations: p4sources },
@@ -101,6 +102,7 @@ export const FEATURE_MIGRATIONS: readonly FeatureMigrations[] = [
   { feature: "p1", migrations: p1 },
   { feature: "p5", migrations: p5 },
   { feature: "orders", migrations: orders },
+  { feature: "voice", migrations: voice },
 ];
 
 export function openDb(dataDir: string, file = "dictora.db"): Db {

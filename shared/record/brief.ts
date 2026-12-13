@@ -18,8 +18,8 @@ import { testKeysIn } from "./test-names.ts";
 import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "./view.ts";
 
 /**
- * The next doctor's brief (CH-10.R3, P4.3): one screen, built deterministically from the visible record so it
- * works with zero keys. Every line carries its source (`sourceKey`, label, visit or item, quote) (C19).
+ * The next doctor's brief: one screen, built deterministically from the visible record so it
+ * works with zero keys. Every line carries its source (`sourceKey`, label, visit or item, quote).
  *
  *   problems     diagnoses across visits (not differential or rule-out), merged by name, newest wording first;
  *                long-term conditions mentioned in visits or on her file; diagnosis lines read from items

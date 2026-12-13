@@ -16,9 +16,9 @@ import { TEST_APIXABAN } from "../shared/patient/record-fixture.ts";
 import type { AskResult } from "../shared/schemas/ask.ts";
 import { count, doctorSignIn, setup, signedIn, signIn, type Browser, type Setup } from "./test/kit.ts";
 
-/** CH-12: talk to my prescription and the doctor inbox, through the API. */
+/** Talk to my prescription and the doctor inbox, through the API. */
 
-test("CH-12.T1 thread_message: the seed adds one labelled, sourced demo thread, and runs again without change", () => {
+test("thread_message: the seed adds one labelled, sourced demo thread, and runs again without change", () => {
   const s = setup();
   const rows = createThread(s.db).list(MEENAKSHI.patientId);
   assert.deepEqual(
@@ -34,7 +34,7 @@ test("CH-12.T1 thread_message: the seed adds one labelled, sourced demo thread, 
   assert.equal(a!.parentId, q!.id);
   assert.equal(a!.mode, "rules");
   assert.match(a!.text, /^METFORMIN 500 — 1 மாத்திரை, காலை மற்றும் இரவு, சாப்பிட்ட பிறகு, 3 மாதங்கள்\.$/);
-  assert.equal(a!.sources.length, 1, "C15: the answer names its source");
+  assert.equal(a!.sources.length, 1, "the answer names its source");
   const src = a!.sources[0]!;
   assert.equal(src.type, "record");
   if (src.type === "record") {
@@ -47,7 +47,7 @@ test("CH-12.T1 thread_message: the seed adds one labelled, sourced demo thread, 
   assert.equal(count(s.db, "SELECT COUNT(*) AS n FROM thread_message"), 2);
 });
 
-test("CH-12.T1 a demo reset clears her thread with her (the key cascades) and seeds it again", () => {
+test("a demo reset clears her thread with her (the key cascades) and seeds it again", () => {
   const s = setup();
   const thread = createThread(s.db);
   thread.add({ patientId: MEENAKSHI.patientId, kind: "feeling", lang: "ta-IN", text: "better" });
@@ -63,7 +63,7 @@ const ASK = `/api/me/patients/${PID}/ask`;
 /** Her phone, signed in. */
 const meenakshi = (s: Setup): Promise<Browser> => signedIn(s, MEENAKSHI.phone);
 
-/** The brief's test apixaban prescription: a discharge from Dr Vikram six days ago (CH-16 builds the real one). */
+/** A test apixaban prescription: a discharge from Dr Vikram six days ago (the knee journey builds the real one). */
 function addDischarge(s: Setup, hidden = false): string {
   const note = emptyNote();
   note.plan.rx = [TEST_APIXABAN];
@@ -112,7 +112,7 @@ function fakes(o: {
   return { calls, llm: o.llm ? llm : null, speech: o.translate ? speech : null };
 }
 
-test("CH-12.T5 her thread: 401 without a sign-in, 403 for someone else's profile", async () => {
+test("her thread: 401 without a sign-in, 403 for someone else's profile", async () => {
   const s = setup();
   const anon = s.browser();
   assert.equal((await anon.call("GET", `/api/me/patients/${PID}/thread`)).status, 401);
@@ -131,14 +131,14 @@ test("CH-12.T5 her thread: 401 without a sign-in, 403 for someone else's profile
   assert.equal((await b.call("POST", ASK, { text: "x".repeat(1001), method: "typed" })).status, 400);
 });
 
-test("CH-12.T5 demo check 5: 'நெஞ்சு வலிக்குது' gets the fixed 108 reply, an alert for each doctor, an audit; no AI", async () => {
+test("demo check 5: 'நெஞ்சு வலிக்குது' gets the fixed 108 reply, an alert for each doctor, an audit; no AI", async () => {
   const f = fakes({ llm: () => ({ intent: "other", english: "", topic: null }), translate: (x) => x });
   const s = setup({ llm: f.llm, speech: f.speech });
   addDischarge(s);
   const b = await meenakshi(s);
   const res = await b.call("POST", ASK, { text: "நெஞ்சு வலிக்குது", method: "voice" });
   assert.equal(res.status, 200, JSON.stringify(res.json));
-  assert.deepEqual(f.calls, [], "no AI, no translation (C17)");
+  assert.deepEqual(f.calls, [], "no AI, no translation");
   assert.equal(res.json.question.intent, "emergency");
   assert.equal(res.json.question.emergency, "chest_pain");
   const [answer] = res.json.replies;
@@ -169,7 +169,7 @@ test("CH-12.T5 demo check 5: 'நெஞ்சு வலிக்குது' ge
   assert.ok(!audit.payload_json.includes("வலி"), "her words are not in the audit");
 });
 
-test("CH-12.T5 self-harm adds Tele-MANAS 14416; the speech English is a second chance for the rules", async () => {
+test("self-harm adds Tele-MANAS 14416; the speech English is a second chance for the rules", async () => {
   const s = setup();
   const b = await meenakshi(s);
   const res = await b.call("POST", `${ASK}?lang=en-IN`, { text: "I want to end my life", method: "typed" });
@@ -191,7 +191,7 @@ test("CH-12.T5 self-harm adds Tele-MANAS 14416; the speech English is a second c
   assert.equal(heard.json.question.emergency, "breathless");
 });
 
-test("CH-12.T5 demo check 1, zero keys: the Tamil blood-thinner question gets the apixaban row, sourced, in rules mode", async () => {
+test("demo check 1, zero keys: the Tamil blood-thinner question gets the apixaban row, sourced, in rules mode", async () => {
   const s = setup();
   addDischarge(s);
   const b = await meenakshi(s);
@@ -220,7 +220,7 @@ test("CH-12.T5 demo check 1, zero keys: the Tamil blood-thinner question gets th
   );
 });
 
-test("CH-12.T5 demo check 2: 'Can I take my old pain tablet?' is forwarded with the diclofenac quote", async () => {
+test("demo check 2: 'Can I take my old pain tablet?' is forwarded with the diclofenac quote", async () => {
   const s = setup();
   const b = await meenakshi(s);
   const res = await b.call("POST", `${ASK}?lang=en-IN`, {
@@ -247,7 +247,7 @@ test("CH-12.T5 demo check 2: 'Can I take my old pain tablet?' is forwarded with 
   assert.equal(ta.json.replies[0].text, t("p2.say.forwarded", "ta-IN", { doctor: s.cfg.DOCTOR_NAME }));
 });
 
-test("CH-12.T5 nothing found: offered to her doctor; 'yes' forwards it once", async () => {
+test("nothing found: offered to her doctor; 'yes' forwards it once", async () => {
   const s = setup();
   const b = await meenakshi(s);
   const res = await b.call("POST", `${ASK}?lang=en-IN`, { text: "When is my MRI scan?", method: "typed" });
@@ -265,7 +265,7 @@ test("CH-12.T5 nothing found: offered to her doctor; 'yes' forwards it once", as
   assert.equal(other.status, 409, "only what was offered");
 });
 
-test("CH-12.T5 the daily feeling: tapped, or said in the ask box; today's shows on the thread", async () => {
+test("the daily feeling: tapped, or said in the ask box; today's shows on the thread", async () => {
   const s = setup();
   const b = await meenakshi(s);
   const thread0 = await b.call("GET", `/api/me/patients/${PID}/thread`);
@@ -284,7 +284,7 @@ test("CH-12.T5 the daily feeling: tapped, or said in the ask box; today's shows 
   assert.equal(thread1.json.feeling.today, "better");
 });
 
-test("CH-12.T5 Karthik asks for his mother: the thread is hers, his question is marked as his", async () => {
+test("Karthik asks for his mother: the thread is hers, his question is marked as his", async () => {
   const s = setup();
   const k = s.browser();
   await signIn(k, KARTHIK.phone);
@@ -295,7 +295,7 @@ test("CH-12.T5 Karthik asks for his mother: the thread is hers, his question is 
   assert.equal(res.json.replies[0].lang, "en-IN", "his app reads English");
 });
 
-test("CH-12.T5 live: the ask engine's answer, translated under the checks; a failed check falls back to rules", async () => {
+test("live: the ask engine's answer, translated under the checks; a failed check falls back to rules", async () => {
   const answer = "Take APIXABAN 2.5, 1 tablet in the morning and at night, for 14 days.";
   const engine = async (): Promise<AskResult> => ({
     answer,
@@ -352,7 +352,7 @@ test("CH-12.T5 live: the ask engine's answer, translated under the checks; a fai
   assert.ok(bad.out.replies[0]!.text.includes("APIXABAN 2.5 — 1 மாத்திரை"));
 });
 
-test("CH-12.T5 the LLM may raise a question to treatment, never lower one", async () => {
+test("the LLM may raise a question to treatment, never lower one", async () => {
   const f = fakes({
     llm: () => ({ intent: "treatment", english: "When do I take the blood thinner?", topic: null }),
   });
@@ -376,7 +376,7 @@ test("CH-12.T5 the LLM may raise a question to treatment, never lower one", asyn
   assert.ok(!f2.calls.includes("llm:p2_intent"), "the rules said treatment: no call");
 });
 
-test("CH-12.T5 since last visit: her questions and alerts in English (or marked), her feelings; demo rows left out", async () => {
+test("since last visit: her questions and alerts in English (or marked), her feelings; demo rows left out", async () => {
   const s = setup();
   const b = await meenakshi(s);
   const since = new Date(Date.now() - 60_000).toISOString();
@@ -408,7 +408,7 @@ test("CH-12.T5 since last visit: her questions and alerts in English (or marked)
   );
 });
 
-test("CH-12.T6 demo check 4, zero keys: 'What is DVT?', then yes, gives the warned, credited saved copy", async () => {
+test("demo check 4, zero keys: 'What is DVT?', then yes, gives the warned, credited saved copy", async () => {
   const s = setup();
   const b = await meenakshi(s);
   const res = await b.call("POST", ASK, { text: "What is DVT?", method: "typed" });
@@ -479,7 +479,7 @@ const XML = `<?xml version="1.0" encoding="UTF-8"?>
 <content name="FullSummary">&lt;p&gt;Deep vein thrombosis, or DVT, is a blood clot that forms in a vein deep in the body. Most deep vein clots occur in the lower leg or thigh.&lt;/p&gt;&lt;p&gt;Common symptoms are:&lt;/p&gt;&lt;ul&gt;&lt;li&gt;Warmth and tenderness over the vein&lt;/li&gt;&lt;/ul&gt;</content>
 </document></list></nlmSearchResult>`;
 
-test("CH-12.T6 a MedlinePlus reply is read: its first topic, title and summary as plain lines", () => {
+test("a MedlinePlus reply is read: its first topic, title and summary as plain lines", () => {
   assert.deepEqual(parseHealthTopics(XML), {
     title: "Deep Vein Thrombosis",
     url: "https://medlineplus.gov/deepveinthrombosis.html",
@@ -490,7 +490,7 @@ test("CH-12.T6 a MedlinePlus reply is read: its first topic, title and summary a
   assert.equal(parseHealthTopics(XML.replace("https://medlineplus.gov", "https://evil.example")), null);
 });
 
-test("CH-12.T6 live: only the topic term goes out, with a timeout; only grounded sentences are kept, then translated", async () => {
+test("live: only the topic term goes out, with a timeout; only grounded sentences are kept, then translated", async () => {
   const seen: { url: string; signal: AbortSignal | null | undefined; headers: unknown }[] = [];
   const fakeFetch = (async (url: string | URL | Request, init?: RequestInit) => {
     seen.push({ url: String(url), signal: init?.signal, headers: init?.headers });
@@ -550,7 +550,7 @@ test("CH-12.T6 live: only the topic term goes out, with a timeout; only grounded
   assert.equal(src?.type === "education" && src.saved, false);
 });
 
-test("CH-12.T6 MedlinePlus slow or down: the saved copy, labelled saved", async () => {
+test("MedlinePlus slow or down: the saved copy, labelled saved", async () => {
   const hang = (async (_url: string | URL | Request, init?: RequestInit) =>
     new Promise<Response>((_, reject) => {
       init?.signal?.addEventListener("abort", () => reject(new DOMException("timeout", "TimeoutError")));
@@ -585,7 +585,7 @@ async function doctor(s: Setup, doctorId: string): Promise<Browser> {
   return b;
 }
 
-test("CH-12.T7 the inbox needs a signed-in doctor (401), and shows only rows addressed to them (404)", async () => {
+test("the inbox needs a signed-in doctor (401), and shows only rows addressed to them (404)", async () => {
   const s = setup();
   const anon = s.browser();
   assert.equal((await anon.call("GET", "/api/doctor/inbox")).status, 401);
@@ -612,7 +612,7 @@ test("CH-12.T7 the inbox needs a signed-in doctor (401), and shows only rows add
   );
 });
 
-test("CH-12.T7 demo checks 2 and 3: the forward in Dr Ananya's inbox; she replies by typing; Meenakshi sees it", async () => {
+test("demo checks 2 and 3: the forward in Dr Ananya's inbox; she replies by typing; Meenakshi sees it", async () => {
   const s = setup();
   const b = await meenakshi(s);
   await b.call("POST", `${ASK}?lang=en-IN`, { text: "Can I take my old pain tablet?", method: "typed" });
@@ -665,7 +665,7 @@ test("CH-12.T7 demo checks 2 and 3: the forward in Dr Ananya's inbox; she replie
   assert.equal((await b.call("POST", `/api/me/patients/${PID}/thread/${item.id}/seen`, {})).status, 404);
 });
 
-test("CH-12.T7 with keys: translation and back-translation in the preview; she gets exactly what was previewed", async () => {
+test("with keys: translation and back-translation in the preview; she gets exactly what was previewed", async () => {
   const f = fakes({
     translate: (text, from, to) =>
       from === "en-IN" && to === "ta-IN"
@@ -710,7 +710,7 @@ test("CH-12.T7 with keys: translation and back-translation in the preview; she g
   assert.equal(reply.lang, "ta-IN");
 });
 
-test("CH-12.T7 alerts come first, are marked seen, and say who asked", async () => {
+test("alerts come first, are marked seen, and say who asked", async () => {
   const s = setup();
   const k = s.browser();
   await signIn(k, KARTHIK.phone);

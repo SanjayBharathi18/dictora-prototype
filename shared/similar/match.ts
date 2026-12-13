@@ -13,7 +13,7 @@ import {
 import { round5, similarity, type Features, type ShownFeatures } from "./similarity.ts";
 
 /**
- * The P5 pipeline, pure (platform.md §4.5):
+ * The P5 pipeline, pure:
  *
  *   pool (one hospital, one procedure) ─▶ eligible ─▶ mask (k-check, pool-wide) ─▶ similar (shown % ≥ 80)
  *     ─▶ fewer than k? too_few : summary over all similar + 8 cases, the best of each kind first
@@ -23,7 +23,7 @@ import { round5, similarity, type Features, type ShownFeatures } from "./similar
  * even how many there were.
  */
 
-/** Shown % from which a past case counts as similar [P5.3]. */
+/** Shown % from which a past case counts as similar. */
 export const THRESHOLD = 80;
 
 /** Cases shown at most; the summary counts all similar ones. */

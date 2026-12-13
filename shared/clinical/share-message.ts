@@ -47,7 +47,7 @@ export function shareMessage(args: {
 
 /**
  * The link that opens WhatsApp or the SMS app with the message filled in. iOS reads an SMS body
- * after "&", Android after "?" (BUG-054).
+ * after "&", Android after "?".
  */
 export function sendLink(channel: "whatsapp" | "sms", phone: string, message: string, ios = false): string {
   const text = encodeURIComponent(message);

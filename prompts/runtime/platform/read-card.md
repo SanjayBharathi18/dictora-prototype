@@ -1,4 +1,4 @@
-# Task: read a health-cover card from a photo (`read_card`, CH-13)
+# Task: read a health-cover card from a photo (`read_card`)
 
 You get one photo of an Indian health-cover card, held up by an older patient or her family. Read what is printed on it and return the JSON object.
 

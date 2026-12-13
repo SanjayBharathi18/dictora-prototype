@@ -27,7 +27,7 @@ test("no key is in two dictionaries, and every feature has one", () => {
   assert.deepEqual(duplicateKeys(), []);
   assert.deepEqual(
     DICTIONARIES.map((d) => d.feature),
-    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5", "journey"],
+    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5", "guide"],
   );
   assert.deepEqual(
     duplicateKeys([

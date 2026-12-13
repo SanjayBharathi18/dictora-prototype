@@ -65,25 +65,25 @@ const FILE_EXT: Record<string, string> = {
 const FIFTEEN_MIN = 15 * 60_000;
 
 /**
- * CH-10 (P4 · share and the next-doctor brief): this feature's API.
+ * P4 · share and the next-doctor brief: this feature's API.
  *
  *   Her side, `/me/patients/:pid/shares…` (`requireAccess` first): create a QR and code, list, answer a
  *   claim, stop sharing, see who opened what.
  *   The doctor's side, `/record-access/…`: claim by QR token or code, then, with the access id, the share's
- *   status and (once she says yes) her record. Every record read writes a `share_view` row (R1.6).
+ *   status and (once she says yes) her record. Every record read writes a `share_view` row.
  *
  * Logs never carry a code, a token, an access id, her words or a doctor's question (`server/app.ts` must
- * redact the access id from the request path: see the CH-10 report).
+ * redact the access id from the request path).
  */
 export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
   const r = new Hono();
   const shares = createShares(d);
-  // R1.7: new codes per account; claims per client; wrong codes per client and in all.
+  // New codes per account; claims per client; wrong codes per client and in all.
   const createPerAccount = createRateLimiter(10, TEN_MIN);
   const claimPerClient = createRateLimiter(20, TEN_MIN);
   const wrongPerClient = createTries(5, FIFTEEN_MIN);
   const wrongAll = createTries(100, FIFTEEN_MIN);
-  // R6.2: a guest's notes per share, so one access can't flood her record.
+  // A guest's notes per share, so one access can't flood her record.
   const notesPerShare = createRateLimiter(10, 60 * 60_000);
   const hospitals = createHospitals(d.db);
 
@@ -126,7 +126,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     return c.json({ shares: shares.list(pid) });
   });
 
-  // Her yes or no to a doctor's claim, in her language, by voice or tap (R1.3, R1.4, C4).
+  // Her yes or no to a doctor's claim, in her language, by voice or tap.
   r.post("/me/patients/:pid/shares/:sid/decide", async (c) => {
     const { pid, accountId, role } = mine(c);
     const input = await body(c, ShareDecision);
@@ -171,7 +171,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
   // ---- The doctor's side ----------------------------------------------------------------------
 
   /**
-   * Claim by the QR token or the code (R1.2). The signed-in doctor claims as themself; anyone else types a
+   * Claim by the QR token or the code. The signed-in doctor claims as themself; anyone else types a
    * name and hospital. Claiming only asks her: nothing of hers is shown until she says yes.
    */
   r.post("/record-access/claim", async (c) => {
@@ -201,7 +201,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     let outcome: ClaimOutcome;
     if (input.token !== undefined) outcome = shares.claim({ token: input.token }, who);
     else {
-      // Out of tries: even the right code is refused, so a guesser learns nothing (R1.7).
+      // Out of tries: even the right code is refused, so a guesser learns nothing.
       if (wrongPerClient.left(ip) === 0 || wrongAll.left("*") === 0) throw tooMany("wrong codes", 900);
       const code = normalizeCode(input.code ?? "");
       outcome = code ? shares.claim({ code }, who) : { ok: false, reason: "not_found" };
@@ -289,7 +289,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     return c.json(res);
   });
 
-  /** Her record as this doctor may see it: hidden visits and items left out, and counted (R2.1). */
+  /** Her record as this doctor may see it: hidden visits and items left out, and counted. */
   const visible = (s: ShareRow): RecordView => {
     const rec = loadRecord(d, s.patient_id, "doctor");
     if (!rec) throw shareNotFound();
@@ -299,7 +299,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     new ApiError(404, "not_found", `${what} not found.`, "Go back to her record and open it again.");
 
   /**
-   * The brief (R3): deterministic from the visible record; with an LLM key, each visit's stopped medicines
+   * The brief: deterministic from the visible record; with an LLM key, each visit's stopped medicines
    * and watch-fors are also extracted once (grounded, cached), within 8 s, else the rules stand alone.
    */
   r.get("/record-access/:accessId/brief", async (c) => {
@@ -325,7 +325,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     return c.json(brief);
   });
 
-  /** Her timeline without what she hid (R2.1, R2.2): the doctor learns only how many entries are hidden. */
+  /** Her timeline without what she hid: the doctor learns only how many entries are hidden. */
   r.get("/record-access/:accessId/timeline", (c) => {
     const s = shareFor(c, d, shares, { approved: true });
     const rec = visible(s);
@@ -351,7 +351,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
   });
 
   /**
-   * Ask the record (R5): the passages of her visible record that match the question; with an LLM key, an
+   * Ask the record: the passages of her visible record that match the question; with an LLM key, an
    * English answer from those passages only, each sentence with its source, the rest dropped by the
    * verifier. One AI unit per question (also in Rules mode: it bounds the work per client). The question
    * is never logged.
@@ -371,11 +371,11 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     return c.json(res);
   });
 
-  // ---- Doctor B adds to the record (R6) ---------------------------------------------------------
+  // ---- Doctor B adds to the record ---------------------------------------------------------
 
   /**
-   * A guest doctor's note (R6.2): a `guest_note` item in her record, labelled with the name and hospital the
-   * guest typed, "not through Dictora" (C19). A signed-in doctor starts a consult instead. Never logged.
+   * A guest doctor's note: a `guest_note` item in her record, labelled with the name and hospital the
+   * guest typed, "not through Dictora". A signed-in doctor starts a consult instead. Never logged.
    */
   r.post("/record-access/:accessId/notes", async (c) => {
     const s = shareFor(c, d, shares, { approved: true });
@@ -425,7 +425,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
   });
 
   /**
-   * "Start a consult" (R6.1): a visit for her at the signed-in doctor's hospital with the next token there,
+   * "Start a consult": a visit for her at the signed-in doctor's hospital with the next token there,
    * opened in the normal consult screen (consent, read-back and confirm gates as always). Asking again the
    * same day returns the visit not yet confirmed.
    */
@@ -461,7 +461,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     return c.json(res, open ? 200 : 201);
   });
 
-  // ---- Panels (R7.1, contracts.md) ------------------------------------------------------------
+  // ---- Panels ------------------------------------------------------------
 
   const panels = { similar: similarPanel, cover: coverPanel } as const;
   for (const what of ["similar", "cover"] as const) {
@@ -476,7 +476,7 @@ export function p4ShareRoutes(d: Deps, limits: Limits): Hono {
     });
   }
 
-  /** The item's file, read under DATA_DIR only (contracts.md): images and PDFs inline, the rest downloads. */
+  /** The item's file, read under DATA_DIR only: images and PDFs inline, the rest downloads. */
   r.get("/record-access/:accessId/items/:iid/file", (c) => {
     const s = shareFor(c, d, shares, { approved: true });
     const it = visible(s).items.find((x) => x.id === c.req.param("iid"));

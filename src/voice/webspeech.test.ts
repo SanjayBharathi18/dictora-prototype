@@ -34,11 +34,11 @@ const run = (error: string | null) =>
     r.start();
   });
 
-test("BUG-047: a network error stops the mic once, with one error, no restart loop", async () => {
+test("a network error stops the mic once, with one error, no restart loop", async () => {
   assert.deepEqual(await run("network"), { starts: 1, errors: ["network"] });
 });
 
-test("BUG-047: no microphone stops too", async () => {
+test("no microphone stops too", async () => {
   assert.deepEqual(await run("audio-capture"), { starts: 1, errors: ["other"] });
 });
 

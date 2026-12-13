@@ -3,11 +3,11 @@ import { LangCode } from "./api.ts";
 import { SourceKey } from "./platform.ts";
 
 /**
- * Shapes of P2, talk to my prescription (CH-12): her thread with the assistant, the doctor inbox, and the LLM
+ * Shapes of P2, talk to my prescription: her thread with the assistant, the doctor inbox, and the LLM
  * contracts the pipeline checks. One schema per shape; the API returns exactly these.
  */
 
-/** What a question is (platform.md §4.2). `emergency` is set by rules only, never by the LLM (C17). */
+/** What a question is. `emergency` is set by rules only, never by the LLM. */
 export const Intent = z.enum(["emergency", "record", "treatment", "education", "other"]);
 export type Intent = z.infer<typeof Intent>;
 
@@ -36,7 +36,7 @@ export type FeelingAsk = z.infer<typeof FeelingAsk>;
 const TapOrVoice = z.enum(["voice", "tap"]);
 type TapOrVoice = z.infer<typeof TapOrVoice>;
 
-/** A line of her record quoted in an answer or a forward, with what its source label needs (C19). */
+/** A line of her record quoted in an answer or a forward, with what its source label needs. */
 export const RecordSource = z.object({
   type: z.literal("record"),
   sourceKey: SourceKey,
@@ -51,7 +51,7 @@ export const RecordSource = z.object({
 });
 export type RecordSource = z.infer<typeof RecordSource>;
 
-/** A trusted public source for general information (P2.3): the MedlinePlus credit stays with the text. */
+/** A trusted public source for general information: the MedlinePlus credit stays with the text. */
 export const EducationSource = z.object({
   type: z.literal("education"),
   topicId: z.string().nullable(),
@@ -221,7 +221,7 @@ export const ReplyPreview = z.object({
   translated: z.string().nullable(),
   backTranslation: z.string().nullable(),
   mode: ReplyMode,
-  /** Sent back with the reply, so the stored translation is the one the doctor saw (C5). */
+  /** Sent back with the reply, so the stored translation is the one the doctor saw. */
   token: z.string(),
 });
 export type ReplyPreview = z.infer<typeof ReplyPreview>;

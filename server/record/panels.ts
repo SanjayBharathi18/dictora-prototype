@@ -5,9 +5,9 @@ import type { PanelInput } from "../platform/panel.ts";
 import type { ShareRow } from "./share.ts";
 
 /**
- * The procedure a panel is about (R7.1): `asked` (a `PROCEDURES` id, or a name `findProcedures` knows, given
+ * The procedure a panel is about: `asked` (a `PROCEDURES` id, or a name `findProcedures` knows, given
  * as its id; any other text as typed, for the panel to say it doesn't know it), else the one the newest
- * visible visit plans (`plannedProcedures`, never inferred from a diagnosis: C1), else null.
+ * visible visit plans (`plannedProcedures`, never inferred from a diagnosis), else null.
  */
 export function procedureOf(asked: string | undefined, record: RecordView): string | null {
   const text = asked?.trim();

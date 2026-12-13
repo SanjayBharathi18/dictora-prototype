@@ -4,7 +4,7 @@ import { carriesOn } from "../../shared/parse/carries-on.ts";
  * Joins the box text and a new utterance. Each utterance ends at a pause, so it is a new sentence
  * unless it carries on the one before. Run together, "Get CBC" + "Steam inhalation twice a day"
  * lost both items in Rules mode; a full stop between "twice a day" and "for 3 days" would split
- * one prescription (BUG-113).
+ * one prescription.
  */
 export function joinUtterance(before: string, next: string): string {
   const a = before.trim();
@@ -22,7 +22,7 @@ export function joinUtterance(before: string, next: string): string {
  * What a dictation box shows while the mic is live: the text that was already there (typed or
  * pasted, not yet filed), then the words the mic has settled on, then the words it is still
  * hearing. Filing the box starts over, so filed text never comes back with the next chunk.
- * Pure, so it is tested without a DOM (BUG-025, BUG-034).
+ * Pure, so it is tested without a DOM.
  */
 export function createLiveText() {
   let prefix = "";

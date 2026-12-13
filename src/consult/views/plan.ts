@@ -1,116 +1,102 @@
-import { h, icon, replace } from "../../lib/dom.ts";
+import { h, replace } from "../../lib/dom.ts";
 import { amountText } from "../../../shared/clinical/readback.ts";
 import type { State } from "../store.ts";
 import type { Handlers } from "../handlers.ts";
-import { delBtn, draftClass, tag } from "./parts.ts";
+import { item } from "./diagnosis.ts";
+import { aiText, arrive, delBtn, kv, nextStep, plural, rowH, stepTag, whereFrom } from "./parts.ts";
 
-/** The Plan step: tests, nursing orders, advice, follow-up and referral (medicines go to Prescription). */
-export function renderPlan(el: HTMLElement, s: State, hd: Handlers): void {
-  const p = s.note.plan;
-  const list = <T extends { id: string; provenance: string }>(
-    title: string,
-    ic: Parameters<typeof icon>[0],
-    items: T[],
-    label: (x: T) => string,
-    section: string,
-    empty: string,
-  ) =>
-    h(
-      "section",
-      { class: "plan-sec" },
-      h("h3", {}, icon(ic), title, items.length ? h("span", { class: "count" }, items.length) : null),
-      items.length
-        ? h(
-            "ul",
-            { class: "bullets" },
-            items.map((x) =>
-              h(
-                "li",
-                {
-                  class: `${draftClass(s, x.provenance)} ${s.ui.highlight.has(x.id) ? "new-item" : ""}`,
-                },
-                label(x),
-                " ",
-                tag(s, x.provenance),
-                s.locked ? null : delBtn(label(x), () => hd.deleteItem(section, x.id)),
-              ),
-            ),
-          )
-        : h("p", { class: "faint small" }, empty),
-    );
-  replace(
-    el,
-    p.rx.length
-      ? h(
-          "p",
-          { class: "rx-note" },
-          icon("pill"),
-          ` ${p.rx.length} medicine(s) filed in the Prescription tab. `,
-          h(
-            "button",
-            { class: "linklike", type: "button", onclick: () => hd.goto("review") },
-            "Open Prescription",
-          ),
-        )
-      : null,
-    h(
-      "div",
-      { class: "plan-grid" },
-      list(
-        "Investigations",
-        "flask",
-        p.investigations,
-        (x) =>
-          `${x.name}${x.urgency === "urgent" ? " — URGENT" : ""}${x.specifics ? ` (${x.specifics})` : ""}`,
-        "investigations",
-        "Say e.g. “Get CBC and chest X-ray”.",
-      ),
-      list(
-        "Nursing orders",
-        "syringe",
-        p.nursing,
-        (x) => x.details,
-        "nursing",
-        "Say e.g. “Give injection diclofenac 75 IM stat”.",
-      ),
-      list(
-        "Advice",
-        "info",
-        p.advice,
-        (x) => x.text,
-        "advice",
-        "Say e.g. “Warm saline gargles, plenty of fluids”.",
-      ),
-      h(
-        "section",
-        { class: "plan-sec" },
-        h("h3", {}, icon("calendar"), "Follow-up & referral"),
-        p.followUp
-          ? h(
-              "ul",
-              { class: "bullets" },
-              h(
-                "li",
-                { class: draftClass(s, p.followUp.provenance) },
-                p.followUp.afterValue != null
-                  ? `Review after ${amountText(p.followUp.afterValue, p.followUp.afterUnit)}`
-                  : "Review",
-                p.followUp.condition ? ` · ${p.followUp.condition}` : "",
-                " ",
-                s.locked ? null : delBtn("follow-up", () => hd.deleteItem("followUp", p.followUp!.id)),
-              ),
-            )
-          : h("p", { class: "faint small" }, "Say e.g. “Review after 5 days”."),
-        p.referral
-          ? h(
-              "p",
-              {},
-              `Refer to ${p.referral.to}${p.referral.reason ? ` — ${p.referral.reason}` : ""}`,
-              " ",
-              s.locked ? null : delBtn("referral", () => hd.deleteItem("referral", p.referral!.id)),
-            )
-          : null,
+type PlanItem = { id: string; provenance: string; sourceText: string };
+
+/** One part of the plan as a list: each item as said, a draft with where it came from, and Remove. */
+function list<T extends PlanItem>(
+  s: State,
+  hd: Handlers,
+  items: T[],
+  text: (x: T) => string,
+  section: string,
+) {
+  return h(
+    "ul",
+    { class: "vlist" },
+    items.map((x) =>
+      item(
+        x.id,
+        arrive(s, x.id),
+        [h("p", {}, h("span", { class: aiText(s, x.provenance) }, text(x))), whereFrom(x.id, x.sourceText)],
+        s.locked ? null : delBtn(text(x), () => hd.deleteItem(section, x.id)),
       ),
     ),
+  );
+}
+
+/** The Plan step's panel: tests, nursing orders, advice, follow-up and referral. Medicines said here go to Prescription. */
+export function renderPlanPane(el: HTMLElement, s: State, hd: Handlers): void {
+  const p = s.note.plan;
+  const fu = p.followUp;
+  const ref = p.referral;
+  const empty =
+    !p.investigations.length && !p.nursing.length && !p.advice.length && !fu && !ref && !p.rx.length;
+  replace(
+    el,
+    rowH(
+      "Plan",
+      "h-plan",
+      stepTag(s, [
+        ...p.investigations.map((x) => x.provenance),
+        ...p.nursing.map((x) => x.provenance),
+        ...p.advice.map((x) => x.provenance),
+        fu?.provenance,
+        ref?.provenance,
+      ]),
+    ),
+    empty
+      ? h(
+          "p",
+          { class: "lead" },
+          "Say the tests, nursing orders, advice and follow-up, or type them in the box under the conversation.",
+        )
+      : kv([
+          p.investigations.length
+            ? [
+                "Tests",
+                list(
+                  s,
+                  hd,
+                  p.investigations,
+                  (x) =>
+                    `${x.name}${x.urgency === "urgent" ? ", urgent" : ""}${x.specifics ? ` (${x.specifics})` : ""}`,
+                  "investigations",
+                ),
+              ]
+            : null,
+          p.nursing.length ? ["Nursing", list(s, hd, p.nursing, (x) => x.details, "nursing")] : null,
+          p.advice.length ? ["Advice", list(s, hd, p.advice, (x) => x.text, "advice")] : null,
+          fu
+            ? [
+                "Follow-up",
+                list(
+                  s,
+                  hd,
+                  [fu],
+                  (x) =>
+                    `${x.afterValue != null ? `Review after ${amountText(x.afterValue, x.afterUnit)}` : "Review"}${x.condition ? `, ${x.condition}` : ""}`,
+                  "followUp",
+                ),
+              ]
+            : null,
+          ref
+            ? [
+                "Referral",
+                list(s, hd, [ref], (x) => `Refer to ${x.to}${x.reason ? `: ${x.reason}` : ""}`, "referral"),
+              ]
+            : null,
+          p.rx.length
+            ? [
+                "Medicines",
+                h("p", { class: "rx-note" }, `${plural(p.rx.length, "medicine")} went to the prescription.`),
+              ]
+            : null,
+        ]),
+    s.locked ? null : nextStep(hd, "Prescription", "review"),
   );
 }

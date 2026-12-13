@@ -6,7 +6,7 @@ const DIR = fileURLToPath(new URL("../../prompts/runtime/platform/", import.meta
 const cache = new Map<string, string>();
 
 /**
- * A patient-platform prompt (CH-10 to CH-15): `prompts/runtime/platform/_common.md` followed by `<name>.md`.
+ * A patient-platform prompt: `prompts/runtime/platform/_common.md` followed by `<name>.md`.
  * Each feature owns its own prompt files, so no shared list needs editing. The scribe's prompts stay in
  * `prompts.ts`. Throws if the file is missing, so a feature's tests catch a typo.
  */

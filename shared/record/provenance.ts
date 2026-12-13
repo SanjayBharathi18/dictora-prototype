@@ -3,7 +3,7 @@ import type { SourceKey, SourceLabel } from "../schemas/platform.ts";
 import { t } from "../i18n/t.ts";
 
 /**
- * Source labels (C19, platform.md §4.0). Every line of her record carries exactly one, and its words
+ * Source labels. Every line of her record carries exactly one, and its words
  * come only from here (in 7 languages, from `label.*` in `shared/i18n/ui/core.ts`), so a label reads
  * the same on every screen, share and answer.
  *
@@ -32,7 +32,7 @@ export type SourceMeta = {
   doctor?: string | null;
   hospital?: string | null;
   date?: string | null;
-  /** Recordings: false when only her words were kept (no AI summary), so the label never claims one (C9). */
+  /** Recordings: false when only her words were kept (no AI summary), so the label never claims one. */
   summarised?: boolean;
   /** Who reads it; default her. */
   reader?: LabelReader;

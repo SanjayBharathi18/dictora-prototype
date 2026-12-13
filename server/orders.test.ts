@@ -4,7 +4,7 @@ import { KARTHIK, MEENAKSHI, VIKRAM } from "../shared/demo/meenakshi.ts";
 import { DISCHARGE_VISIT_ID } from "../shared/demo/knee-journey.ts";
 import { setup, signIn, signedIn } from "./test/kit.ts";
 
-/** CH-18: the doctor's patients, and a patient's order to a pharmacy. */
+/** The doctor's patients, and a patient's order to a pharmacy. */
 
 const AMMA = `/api/me/patients/${MEENAKSHI.patientId}`;
 
@@ -21,7 +21,7 @@ function confirmedVisitWithRx(s: ReturnType<typeof setup>): Visit {
   return v;
 }
 
-test("CH-18: a patient sends a confirmed prescription; the pharmacy sees no diagnosis; the doctor sees where it went", async () => {
+test("a patient sends a confirmed prescription; the pharmacy sees no diagnosis; the doctor sees where it went", async () => {
   const s = setup();
   const visit = confirmedVisitWithRx(s);
   const rx = s.repos.notes.tryGet(visit.id)!.note.plan.rx;
@@ -51,6 +51,8 @@ test("CH-18: a patient sends a confirmed prescription; the pharmacy sees no diag
   assert.equal(o.rx.length, rx.length);
   assert.equal(o.patient.firstName.includes(" "), false, "the pharmacy gets the first name only");
   assert.ok(!("diagnosis" in o) && !JSON.stringify(o).includes("diagnosis"));
+  // The allergies stay with the doctor, who checked them before confirming: not part of the pharmacy's order.
+  assert.deepEqual(Object.keys(o.patient).sort(), ["ageYears", "firstName", "sex"]);
 
   // Not a step that skips: new → ready is refused; accept → mark one missing → ready → collected.
   assert.equal((await s.call("POST", `/api/pharmacy/orders/${o.id}`, { status: "ready" })).status, 409);
@@ -84,7 +86,7 @@ test("CH-18: a patient sends a confirmed prescription; the pharmacy sees no diag
   assert.equal((await other.call("GET", `/api/doctor/visits/${visit.id}/orders`)).status, 404);
 });
 
-test("BUG-179: the pharmacy sees who prescribed the medicines and when, as on the printed prescription", async () => {
+test("the pharmacy sees who prescribed the medicines and when, as on the printed prescription", async () => {
   const s = setup();
   const karthik = await signedIn(s, KARTHIK.phone);
   assert.equal((await karthik.call("POST", "/api/demo/journey/after-surgery")).status, 200);
@@ -103,7 +105,7 @@ test("BUG-179: the pharmacy sees who prescribed the medicines and when, as on th
   assert.ok(!("doctorName" in sent.json), "the patient's own order view is unchanged");
 });
 
-test("CH-18: an order needs access to her record, a confirmed visit of hers, and a known body", async () => {
+test("an order needs access to her record, a confirmed visit of hers, and a known body", async () => {
   const s = setup();
   const visit = confirmedVisitWithRx(s);
   const body = { visitId: visit.id, pharmacyId: "ph-1", pharmacyName: "Apollo Pharmacy" };
@@ -121,7 +123,7 @@ test("CH-18: an order needs access to her record, a confirmed visit of hers, and
   assert.equal((await s.call("POST", "/api/pharmacy/orders/nope", {})).status, 400);
 });
 
-test("CH-18: the doctor's patients are this hospital's own; a patient's sessions are newest first", async () => {
+test("the doctor's patients are this hospital's own; a patient's sessions are newest first", async () => {
   const s = setup();
   // Her three demo visits are at the GP hospital (Dr Ananya Rao); Banyan Tree has none of her yet.
   const gp = s.browser();
@@ -141,7 +143,7 @@ test("CH-18: the doctor's patients are this hospital's own; a patient's sessions
   assert.equal(dates.length, 3);
   assert.deepEqual(dates, [...dates].sort().reverse());
 
-  // Another hospital's doctor does not see her, and cannot open her by id (C18).
+  // Another hospital's doctor does not see her, and cannot open her by id.
   const vikram = s.browser();
   await vikram.call("POST", "/api/auth/doctor", { doctorId: "d-vikram" });
   const theirs = await vikram.call("GET", "/api/doctor/patients");

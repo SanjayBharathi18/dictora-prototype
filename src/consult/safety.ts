@@ -85,7 +85,7 @@ export function answerFlag(
       rx.brand = null;
       rx.drugSpoken = option;
       rx.readBack = "pending";
-      rx.overrides = []; // overrides were given for the old drug (BUG-070)
+      rx.overrides = []; // overrides were given for the old drug
       changed = true;
     }
     rx.overrides.push({

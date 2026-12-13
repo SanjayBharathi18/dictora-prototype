@@ -1,0 +1,9 @@
+/* Anek (SIL Open Font License 1.1) in the six scripts we serve, with its width axis for the 87.5% headings, and
+   JetBrains Mono (OFL 1.1) for codes. Self-hosted through @fontsource; each script downloads only when used. */
+@import "@fontsource-variable/anek-latin/wdth.css";
+@import "@fontsource-variable/anek-devanagari/wdth.css";
+@import "@fontsource-variable/anek-kannada/wdth.css";
+@import "@fontsource-variable/anek-tamil/wdth.css";
+@import "@fontsource-variable/anek-telugu/wdth.css";
+@import "@fontsource-variable/anek-bangla/wdth.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";

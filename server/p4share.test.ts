@@ -14,7 +14,7 @@ import { demoRecord } from "../shared/record/demo-record.ts";
 import { istDay } from "../shared/time/days.ts";
 import { doctorSignIn, logged, setup as kitSetup, signIn } from "./test/kit.ts";
 
-/** CH-10: sharing her record, the doctor's side and the brief, through the API. */
+/** Sharing her record, the doctor's side and the brief, through the API. */
 
 const MEENAKSHI = { phone: "9000000021", pid: "p-meenakshi" };
 const KARTHIK = "9000000022";
@@ -43,7 +43,7 @@ type ItemPart = {
   hidden?: boolean;
 };
 
-/** A record item, as CH-11 would store it. */
+/** A record item, as the record sources store it. */
 function addItem(s: Setup, p: ItemPart, pid = MEENAKSHI.pid) {
   s.db
     .prepare(
@@ -96,7 +96,7 @@ async function approved(s: Setup) {
   return c;
 }
 
-test("CH-10 share lifecycle: code → claim → pending → her yes → record → revoke → 403", async () => {
+test("share lifecycle: code → claim → pending → her yes → record → revoke → 403", async () => {
   const s = setup();
   const { her, doc, made, claim, access, sid } = await claimed(s);
   assert.match(made.json.token, /^[A-Za-z0-9_-]{22}$/);
@@ -135,7 +135,7 @@ test("CH-10 share lifecycle: code → claim → pending → her yes → record �
   assert.equal(list.json.shares[0].claimer.name, "Dr Vikram Shetty");
   assert.ok(list.json.shares[0].answerBy);
 
-  // Her yes, by voice in Tamil: stored with method, transcript, language and who held the phone (C4).
+  // Her yes, by voice in Tamil: stored with method, transcript, language and who held the phone.
   const yes = await her.call("POST", `${shares()}/${sid}/decide`, {
     allow: true,
     method: "voice",
@@ -201,7 +201,7 @@ test("CH-10 share lifecycle: code → claim → pending → her yes → record �
   assert.equal(twice.json.error.code, "share_closed");
 });
 
-test("CH-10 a guest claims with a name and hospital; she says no", async () => {
+test("a guest claims with a name and hospital; she says no", async () => {
   const s = setup();
   const her = s.browser("198.51.100.21");
   await signIn(her, MEENAKSHI.phone);
@@ -251,7 +251,7 @@ test("CH-10 a guest claims with a name and hospital; she says no", async () => {
   assert.equal(reuse.json.error.code, "share_used");
 });
 
-test("CH-10 wrong codes: 5 tries per client, then even the right code is refused", async () => {
+test("wrong codes: 5 tries per client, then even the right code is refused", async () => {
   const s = setup();
   const her = s.browser("198.51.100.21");
   await signIn(her, MEENAKSHI.phone);
@@ -282,7 +282,7 @@ test("CH-10 wrong codes: 5 tries per client, then even the right code is refused
   assert.equal(unknown.json.error.code, "share_not_found");
 });
 
-test("CH-10 time-outs: an old code, an unanswered claim and a 24-hour access all expire", async () => {
+test("time-outs: an old code, an unanswered claim and a 24-hour access all expire", async () => {
   const s = setup();
   const her = s.browser("198.51.100.21");
   await signIn(her, MEENAKSHI.phone);
@@ -332,7 +332,7 @@ test("CH-10 time-outs: an old code, an unanswered claim and a 24-hour access all
   assert.equal(gone.json.error.code, "share_expired");
 });
 
-test("CH-10 a doctor's claim opens only in that doctor's sign-in (R1.8)", async () => {
+test("a doctor's claim opens only in that doctor's sign-in", async () => {
   const s = setup();
   const { doc, access, made } = await approved(s);
   const other = s.browser("203.0.113.80");
@@ -357,7 +357,7 @@ test("CH-10 a doctor's claim opens only in that doctor's sign-in (R1.8)", async 
   assert.equal((await doc.call("GET", "/api/record-access/short/status")).status, 404);
 });
 
-test("CH-10 family shares for her; strangers can't; new codes are rate-limited", async () => {
+test("family shares for her; strangers can't; new codes are rate-limited", async () => {
   const s = setup();
   const son = s.browser("198.51.100.22");
   await signIn(son, KARTHIK);
@@ -392,7 +392,7 @@ test("CH-10 family shares for her; strangers can't; new codes are rate-limited",
   assert.equal(last, 429, "10 new codes per account in 10 minutes (one was made above)");
 });
 
-test("CH-10 the visible record: hidden visits and items never reach the doctor", async () => {
+test("the visible record: hidden visits and items never reach the doctor", async () => {
   const s = setup();
   addItem(s, { id: "item-xray", title: "X-ray report, both knees", text: "Severe OA right knee." });
   addItem(s, {
@@ -409,7 +409,7 @@ test("CH-10 the visible record: hidden visits and items never reach the doctor",
   assert.equal(tl.status, 200);
   assert.equal(tl.json.hiddenCount, 2);
   const ids = tl.json.entries.map((e: any) => e.id);
-  // Her visible papers seeded by CH-11 (X-ray report, old prescription, two ABHA records) come too.
+  // Her visible demo papers (X-ray report, old prescription, two ABHA records) come too.
   assert.deepEqual(ids.sort(), [
     "abha-cataract-p-meenakshi",
     "abha-renal-p-meenakshi",
@@ -465,8 +465,8 @@ test("CH-10 the visible record: hidden visits and items never reach the doctor",
   assert.equal((await doc.call("GET", `${access}/visits/v-meenakshi-1`)).status, 200);
 });
 
-test("CH-10 an item's file is read under DATA_DIR only", async () => {
-  const root = mkdtempSync(join(tmpdir(), "ch10-files-"));
+test("an item's file is read under DATA_DIR only", async () => {
+  const root = mkdtempSync(join(tmpdir(), "files-"));
   try {
     const dataDir = join(root, "data");
     mkdirSync(join(dataDir, "uploads"), { recursive: true });
@@ -508,7 +508,7 @@ test("CH-10 an item's file is read under DATA_DIR only", async () => {
   }
 });
 
-test("CH-10 the brief: Meenakshi's case on one screen, every line with its source (zero keys)", async () => {
+test("the brief: Meenakshi's case on one screen, every line with its source (zero keys)", async () => {
   const s = setup();
   const { her, doc, access, sid } = await approved(s);
   const v3 = s.repos.visits.get("v-meenakshi-3")!;
@@ -524,7 +524,7 @@ test("CH-10 the brief: Meenakshi's case on one screen, every line with its sourc
       "INSERT INTO checkin (id, patient_id, due_at, answer, method, created_at) VALUES ('c2', 'p-meenakshi', ?, 'not_taken', 'tap', ?)",
     )
     .run(due, due);
-  // …and her daily feeling in the thread today (CH-12).
+  // …and her daily feeling in the thread today.
   const felt = await her.call("POST", "/api/me/patients/p-meenakshi/feelings", {
     feeling: "better",
     method: "voice",
@@ -572,7 +572,7 @@ test("CH-10 the brief: Meenakshi's case on one screen, every line with its sourc
   );
   assert.equal((await her.call("GET", `${shares()}/${sid}/views`)).json.views[0].what, "brief");
 
-  // An upload with a matching test name closes the HbA1c loop (R4.3).
+  // An upload with a matching test name closes the HbA1c loop.
   addItem(s, {
     id: "item-hba1c",
     title: "Lab report",
@@ -608,7 +608,7 @@ test("CH-10 the brief: Meenakshi's case on one screen, every line with its sourc
   assert.equal(after.results[0].label, "Read by AI from her upload · not checked by a doctor");
 });
 
-test("CH-10 since last visit counts from her last visit at the viewer's hospital (R7.2)", async () => {
+test("since last visit counts from her last visit at the viewer's hospital", async () => {
   const s = setup();
   // She was at Banyan Tree 100 days ago, before the GP's October visit.
   const note = emptyNote();
@@ -654,7 +654,7 @@ test("CH-10 since last visit counts from her last visit at the viewer's hospital
   assert.equal(g.since.from.visitId, "v-meenakshi-3");
 });
 
-test("CH-10 the brief with an LLM: grounded finds kept and cached, invented ones dropped", async () => {
+test("the brief with an LLM: grounded finds kept and cached, invented ones dropped", async () => {
   let calls = 0;
   const llm = (async (args: { label: string; user: string; signal?: AbortSignal }) => {
     assert.equal(args.label, "extract_loops");
@@ -738,7 +738,7 @@ test("CH-10 the brief with an LLM: grounded finds kept and cached, invented ones
   );
 });
 
-test("CH-10 helpers: codes as read out, wrong tries in a window", () => {
+test("helpers: codes as read out, wrong tries in a window", () => {
   assert.equal(normalizeCode("482 913"), "482913");
   assert.equal(normalizeCode("482-913"), "482913");
   assert.equal(normalizeCode("48291"), null);
@@ -756,7 +756,7 @@ test("CH-10 helpers: codes as read out, wrong tries in a window", () => {
   assert.equal(tries.size(), 0, "quiet keys are swept");
 });
 
-test("CH-10 ask the record in Rules mode: the passages that match, best first, each with its source", async () => {
+test("ask the record in Rules mode: the passages that match, best first, each with its source", async () => {
   const s = setup();
   const { her, doc, access, sid } = await approved(s);
   const { out: a, text } = await logged(() =>
@@ -819,7 +819,7 @@ test("CH-10 ask the record in Rules mode: the passages that match, best first, e
   assert.equal(early.json.error.code, "share_pending");
 });
 
-test("CH-10 ask the record with an LLM: a cited answer; invented drugs, numbers, ids and quotes dropped", async () => {
+test("ask the record with an LLM: a cited answer; invented drugs, numbers, ids and quotes dropped", async () => {
   type AskArgs = { label: string; user: string; system: string; signal?: AbortSignal };
   let reply: (ps: { id: string; text: string }[]) => unknown = () => ({ unanswerable: true, sentences: [] });
   let calls = 0;
@@ -927,7 +927,7 @@ test("CH-10 ask the record with an LLM: a cited answer; invented drugs, numbers,
   assert.equal(calls, before);
 });
 
-test("CH-10 ask: the doctor's audience leaves out what she hid; her own includes it", async () => {
+test("ask: the doctor's audience leaves out what she hid; her own includes it", async () => {
   const s = setup();
   const { her, doc, access } = await approved(s);
   await her.call("PATCH", "/api/me/patients/p-meenakshi/visits/v-meenakshi-1", { hidden: true });
@@ -975,7 +975,7 @@ async function guestApproved(s: Setup) {
   return { her, guest, sid, access: `/api/record-access/${claim.json.accessId}` };
 }
 
-test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", async () => {
+test("a guest adds a note: a labelled guest_note in her record", async () => {
   const s = setup();
   const { her, guest, sid, access } = await guestApproved(s);
   const text = "Steroid injection given in the right knee today. Review in two weeks.";
@@ -1026,7 +1026,7 @@ test("CH-10 a guest adds a note: a labelled guest_note in her record (R6.2)", as
   assert.equal(flood.json.error.code, "rate_limited");
 });
 
-test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 501 (R6.1)", async () => {
+test("Dr Vikram starts a consult: a Banyan Tree visit with a token from 501", async () => {
   const s = setup();
   const { her, doc, access, sid } = await approved(s);
   assert.equal(
@@ -1079,20 +1079,19 @@ test("CH-10 Dr Vikram starts a consult: a Banyan Tree visit with a token from 50
   assert.equal((await doc.call("POST", `${access}/consult`, {})).status, 403);
 });
 
-test("CH-10 panels: similar and cover behind the share check, with the doctor's hospital and procedure (R7.1)", async () => {
+test("panels: similar and cover behind the share check, with the doctor's hospital and procedure", async () => {
   const s = setup();
   const w = await claimed(s);
   assert.equal((await w.doc.call("GET", `${w.access}/similar`)).status, 403, "not before her yes");
   const { her, doc, access, sid } = await approved(setup());
   const sim = await doc.call("GET", `${access}/similar`);
   assert.equal(sim.status, 200);
-  // CH-15: she hasn't answered the P5 notice yet, so the panel waits for her yes (C4).
-  assert.equal(sim.json.status, "notice_pending");
-  assert.equal(sim.json.audience, "doctor");
+  // Her yes to the share is enough: past patients like her at the doctor's hospital.
+  assert.equal(sim.json.status, "ok");
   assert.equal(sim.json.hospital.id, "h-banyan");
   const cov = await doc.call("GET", `${access}/cover?procedure=tkr&lang=en-IN`);
   assert.equal(cov.status, 200);
-  // CH-13: the four answers for a knee replacement at the doctor's hospital.
+  // The four answers for a knee replacement at the doctor's hospital.
   assert.equal(cov.json.status, "ok");
   assert.equal(cov.json.audience, "doctor");
   assert.equal(cov.json.hospital.id, "h-banyan");
@@ -1131,7 +1130,7 @@ test("CH-10 panels: similar and cover behind the share check, with the doctor's 
   );
 });
 
-test("CH-10 the record-access id is a bearer secret: request logs show it only as ***", async () => {
+test("the record-access id is a bearer secret: request logs show it only as ***", async () => {
   const s = setup();
   const { doc, access, claim } = await approved(s);
   const aid = claim.json.accessId as string;
@@ -1141,4 +1140,37 @@ test("CH-10 the record-access id is a bearer secret: request logs show it only a
   });
   assert.ok(text.includes('"path":"/api/record-access/***/brief"'), "the route stays readable");
   assert.ok(!text.includes(aid), "the access id never reaches a log line");
+});
+
+test("the doctor's queue marks a patient who shares her record with them, until that ends", async () => {
+  const s = setup();
+  const { her, doc, access, sid } = await approved(s);
+  const started = await doc.call("POST", `${access}/consult`, {});
+  assert.equal(started.status, 201, JSON.stringify(started.json));
+  const until = (s.db.prepare("SELECT expires_at FROM share WHERE id = ?").get(sid) as { expires_at: string })
+    .expires_at;
+  type Row = { visit: { id: string }; sharedUntil: string | null };
+  const rows = async (b = doc): Promise<Row[]> => {
+    const q = await b.call("GET", "/api/queue");
+    assert.equal(q.status, 200, JSON.stringify(q.json));
+    return q.json.visits as Row[];
+  };
+  const hers = async () => (await rows()).find((r) => r.visit.id === started.json.visitId)?.sharedUntil;
+
+  // Her row says until when; everyone else's says null, and with no doctor signed in no row is marked.
+  assert.equal(await hers(), until);
+  for (const r of await rows()) if (r.visit.id !== started.json.visitId) assert.equal(r.sharedUntil, null);
+  for (const r of await rows(s.browser("203.0.113.99"))) assert.equal(r.sharedUntil, null);
+
+  // Past its 24 hours the share may still read "approved" (expiry is applied lazily); the mark goes anyway.
+  const setUntil = (iso: string) =>
+    s.db.prepare("UPDATE share SET expires_at = ? WHERE id = ?").run(iso, sid);
+  setUntil(new Date(Date.now() - 1000).toISOString());
+  assert.equal(await hers(), null);
+  setUntil(until);
+  assert.equal(await hers(), until);
+
+  // She stops sharing: the mark goes at once.
+  assert.equal((await her.call("POST", `${shares()}/${sid}/revoke`, {})).status, 200);
+  assert.equal(await hers(), null);
 });

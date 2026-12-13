@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import type { Db } from "../db/connection.ts";
 
 /**
- * Sessions for patients (phone + OTP) and demo doctors (CH-09). The browser holds a random token in
+ * Sessions for patients (phone + OTP) and demo doctors. The browser holds a random token in
  * an httpOnly, SameSite=Lax cookie (`Secure` when hosted); the database keeps only its SHA-256, so a
  * copy of the database can't sign anyone in.
  */

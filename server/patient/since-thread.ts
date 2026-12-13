@@ -4,9 +4,9 @@ import { createThread } from "./thread.ts";
 import type { ThreadMessage } from "../../shared/schemas/patient.ts";
 
 /**
- * Her thread for doctor B's "since last visit" (P4.3, CH-12 owns this file): the questions she asked and the
+ * Her thread for doctor B's "since last visit": the questions she asked and the
  * emergencies raised since `sinceIso`, in English where there is one (else her words, marked "not
- * translated"), and her daily feelings. CH-10's `sinceLastVisit` merges `sinceFeelings` into `feelings`.
+ * translated"), and her daily feelings. The share's `sinceLastVisit` merges `sinceFeelings` into `feelings`.
  */
 
 const NOT_TRANSLATED = " (not translated)";

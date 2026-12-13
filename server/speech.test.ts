@@ -27,7 +27,7 @@ const speech = () => {
   return s;
 };
 
-test("BUG-065: text-to-speech sends the language as language_code", async () => {
+test("text-to-speech sends the language as language_code", async () => {
   const f = withFetch({ audios: ["UklGRg=="] });
   try {
     const out = await speech().speak("नमस्ते। दवा दिन में दो बार लें।", "hi-IN");

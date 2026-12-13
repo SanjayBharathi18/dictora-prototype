@@ -31,12 +31,12 @@ import {
 import type { LangCode } from "../../shared/schemas/api.ts";
 
 /**
- * P3's service (CH-13): her saved card, the hospitals and their PM-JAY data, the evidence in her record, and
- * the answer. The patient routes and `coverPanel` (the doctor, through CH-10) both call `answer`, so both read
- * the same thing; for a doctor, hidden visits and items are left out (C18).
+ * P3's service: her saved card, the hospitals and their PM-JAY data, the evidence in her record, and
+ * the answer. The patient routes and `coverPanel` (the doctor, through her share) both call `answer`, so both read
+ * the same thing; for a doctor, hidden visits and items are left out.
  */
 
-/** The fictional demo card (R2.2): only in demo mode, always labelled demo (C9). */
+/** The fictional demo card: only in demo mode, always labelled demo. */
 const DEMO_CARD = { scheme: "vay_vandana", last4: "4821" } as const;
 
 type CoverRow = {
@@ -118,7 +118,7 @@ export function createCover(d: Deps) {
     },
 
     /**
-     * Saves her card after her yes (R2.4): one per patient, replacing the last. The demo card's values come from
+     * Saves her card after her yes: one per patient, replacing the last. The demo card's values come from
      * here, not the client; it exists only in demo mode. Only the last 4 characters are ever stored.
      */
     saveCard(patientId: string, input: CardInput, byAccount: string): CoverCard {

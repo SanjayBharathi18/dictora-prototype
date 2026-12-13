@@ -1,37 +1,20 @@
 import type { LlmQa } from "../schemas/llm.ts";
 import { findDrugs } from "../clinical/match.ts";
 import { cleanSpaces } from "./numbers.ts";
+import { attributeLine, isCommand, type Role, type SpeakerContext } from "./speaker-rules.ts";
 import { anyScriptWord } from "./words.ts";
 
 export type TranscriptLine = {
-  speaker: "doctor" | "patient" | "unknown";
+  speaker: "doctor" | "patient" | "companion" | "unknown";
+  /** A companion's relation to the patient ("Father"), when the line says it. */
+  label?: string | null;
   lang: string;
   text: string;
   /** English meaning from the speech service, when the line was not spoken in English. */
   english?: string;
 };
 
-/*
- * Without the speech service there are no [English: …] lines and often no "?" (the browser mic adds
- * none), so a question is also found by its words: English and romanised openers at the start, and
- * Indian-language question words anywhere, as Hindi puts "kab" mid-sentence (BUG-009).
- * "koi nahi" ("none") is an answer, not a question.
- */
-const QUESTION_MARK = /[?？]\s*$/;
-const QUESTION_START =
-  /^(?:(?:and|so|ok|okay|achha|accha|haan|ji)\s+)?(since|how|what|when|where|which|why|any|do you|did you|are you|is there|is it|have you|has it|does it|can you|enu|yenu|eppo|enna|ela|emi|ki|kobe|kay|kadhi)\b/i;
-const QUESTION_WORD = anyScriptWord(
-  [
-    "kab|kya|kaise|kaisa|kaisi|kitne|kitna|kitni|kahan|kahaan|kaun|kyun|kyon|koi(?!\\s+(?:bhi\\s+)?nahi)",
-    "क्या|कब|कैसे|कैसा|कैसी|कितने|कितना|कितनी|कहाँ|कहां|कौन|क्यों|कोई(?!\\s+(?:भी\\s+)?नहीं)",
-    "ಏನು|ಯಾವಾಗ|ಎಷ್ಟು|ಹೇಗೆ|ಎಲ್ಲಿ|என்ன|எப்போது|எவ்வளவு|எப்படி|எங்கே",
-    "ఏమి|ఎప్పుడు|ఎంత|ఎలా|ఎక్కడ|কী|কি|কখন|কত|কেমন|কোথায়|काय|कधी|किती|कसे|कसा|कशी|कुठे",
-  ].join("|"),
-);
-const asks = (text: string) =>
-  QUESTION_MARK.test(text) || QUESTION_START.test(text) || QUESTION_WORD.test(text);
-
-/* What the patient said about themselves (BUG-010): the first complaint, medicines, long-term
+/* What the patient said about themselves: the first complaint, medicines, long-term
  * conditions. A clause with a "no"/"nahi" in it is left out: "khansi nahi hai" is not a cough. */
 const SYMPTOM = anyScriptWord(
   [
@@ -51,7 +34,7 @@ const CHRONIC: [RegExp, string][] = [
   [anyScriptWord("thyroid|थायराइड"), "thyroid disorder"],
   [anyScriptWord("asthma|dama|दमा"), "asthma"],
 ];
-/** Words that sit before "allergy" but name no allergen: "koi allergy nahi" (BUG-121). */
+/** Words that sit before "allergy" but name no allergen: "koi allergy nahi". */
 const NOT_ALLERGEN =
   /^(koi|kuch|kisi|any|no|some|the|a|an|is|i|me|my|mujhe|muje|meko|mujhko|ko|hai|have|has|ki|ka|ke|food)$/i;
 
@@ -71,6 +54,11 @@ function tidyComplaint(clause: string): string {
       "",
     )
     .replace(/^(?:मुझे|मुझको|मेरे को)\s+/u, "")
+    // A companion's words: "my son has fever" → "Fever", "usko bukhar hai" → "Bukhar hai".
+    .replace(
+      /^(?:(?:(?:(?:my|our)\s+)?(?:little\s+)?(?:daughter|son|baby|child|kid|wife|husband|mother|father|mom|mum|dad)|she|he)\s+(?:has|is|had|was)(?:\s+(?:had|been|having|got|getting))*|usko|unko|isko|inko|use|उसको|उसे|उनको|इसको|इसे)\s+/iu,
+      "",
+    )
     .trim();
   const short = t.length > 120 ? t.slice(0, 120).replace(/\s+\S*$/, "") : t;
   return short.charAt(0).toUpperCase() + short.slice(1);
@@ -93,24 +81,85 @@ export function parseTranscriptLines(text: string): TranscriptLine[] {
   return out;
 }
 
+/** `speaker[Label] (lang): text`; the label is a companion's relation ("companion[Father] (ta-IN): …"). */
 function parseLine(l: string): TranscriptLine {
-  const m = /^(doctor|dr|patient|pt|unknown)\s*(?:\(([a-z]{2}-[A-Z]{2})\))?\s*:\s*(.*)$/i.exec(l);
+  const m =
+    /^(doctor|dr|patient|pt|companion|unknown)(?:\[([^\]\n]{1,40})\])?\s*(?:\(([a-z]{2}-[A-Z]{2})\))?\s*:\s*(.*)$/i.exec(
+      l,
+    );
   if (!m) return { speaker: "unknown", lang: "hi-IN", text: l };
   const sp = m[1]!.toLowerCase();
+  const speaker = sp.startsWith("d")
+    ? "doctor"
+    : sp.startsWith("p")
+      ? "patient"
+      : sp === "companion"
+        ? "companion"
+        : "unknown";
   return {
-    speaker: sp.startsWith("d") ? "doctor" : sp.startsWith("p") ? "patient" : "unknown",
-    lang: m[2] ?? "hi-IN",
-    text: m[3]!.trim(),
+    speaker,
+    ...(speaker === "companion" ? { label: m[2]?.trim() || null } : {}),
+    lang: m[3] ?? "hi-IN",
+    text: m[4]!.trim(),
   };
 }
 
-export function rulesQa(text: string): LlmQa {
-  const lines = parseTranscriptLines(text).filter((l) => !/^\s*(dictora|dictara|diktora)\b/i.test(l.text));
-  const said = (l: TranscriptLine) => l.english || l.text;
+/** One voice's words: a tagged line as it is, or a part of an untagged line with its guessed speaker. */
+type Voiced = {
+  speaker: Role;
+  label: string | null;
+  inferred: boolean;
+  lang: string;
+  text: string;
+  english?: string;
+};
+
+/**
+ * Tagged lines keep their speaker and are never re-split. An untagged ("unknown") line is split where the
+ * voice changes and each part's speaker guessed (speaker-rules.ts); once a companion has said who
+ * she is ("my son …", or a companion[Father] tag), her later guessed lines carry that relation too.
+ */
+function voices(lines: TranscriptLine[], ctx: SpeakerContext): Voiced[] {
+  const out: Voiced[] = [];
+  let relation: string | null = null;
+  for (const l of lines) {
+    if (l.speaker !== "unknown") {
+      const label = l.speaker === "companion" ? (l.label ?? null) : null;
+      relation = label ?? relation;
+      out.push({
+        speaker: l.speaker,
+        label,
+        inferred: false,
+        lang: l.lang,
+        text: l.text,
+        english: l.english,
+      });
+      continue;
+    }
+    for (const u of attributeLine(l.text, ctx, { lang: l.lang, english: l.english })) {
+      if (isCommand(u.text)) continue;
+      if (u.speaker === "companion") relation = u.label ?? relation;
+      out.push({
+        speaker: u.speaker,
+        label: u.speaker === "companion" ? (u.label ?? relation) : null,
+        inferred: true,
+        lang: l.lang,
+        text: u.text,
+        ...(u.text === l.text && l.english ? { english: l.english } : {}),
+      });
+    }
+  }
+  return out;
+}
+
+/** Q&A items and conversation turns from a transcript; `ctx` (the patient's age) helps guess who spoke. */
+export function rulesQa(text: string, ctx: SpeakerContext = {}): LlmQa {
+  const lines = parseTranscriptLines(text).filter((l) => !isCommand(l.text));
+  const said = (l: Voiced) => l.english || l.text;
   const items: LlmQa["items"] = [];
   const turns: LlmQa["turns"] = [];
-  let pendingQ: TranscriptLine | null = null;
-  let answers: TranscriptLine[] = [];
+  let pendingQ: Voiced | null = null;
+  let answers: Voiced[] = [];
   const flush = () => {
     if (!pendingQ && !answers.length) return;
     const answer = answers.map(said).join(" ");
@@ -121,20 +170,21 @@ export function rulesQa(text: string): LlmQa {
       answer: answer || "—",
       originalText: answers.map((a) => a.text).join(" ") || "—",
       originalLang: answers[0]?.lang ?? pendingQ?.lang ?? "hi-IN",
-      speakerInferred: [pendingQ, ...answers].some((l) => l?.speaker === "unknown"),
+      speakerInferred: [pendingQ, ...answers].some((l) => l?.inferred),
       lowConfidenceTerms: [],
     });
     pendingQ = null;
     answers = [];
   };
-  const patientLines: TranscriptLine[] = [];
-  for (const l of lines) {
-    const isQuestion =
-      l.speaker === "doctor" || (l.speaker === "unknown" && (asks(l.text) || asks(l.english ?? "")));
+  // What the patient said, and what someone with her said about her: both are her history.
+  const patientLines: Voiced[] = [];
+  for (const l of voices(lines, ctx)) {
+    const isQuestion = l.speaker === "doctor";
     if (!isQuestion) patientLines.push(l);
     turns.push({
       sourceText: l.text,
-      speaker: isQuestion ? "doctor" : "patient",
+      speaker: l.speaker,
+      label: l.speaker === "companion" ? l.label : null,
       english: said(l),
       original: l.text,
       originalLang: l.lang,
@@ -144,13 +194,14 @@ export function rulesQa(text: string): LlmQa {
       pendingQ = l;
     } else {
       answers.push(l);
-      if (!pendingQ) flush(); // no question asked: each thing the patient said is its own item (BUG-009)
+      if (!pendingQ) flush(); // no question asked: each thing the patient said is its own item
     }
   }
   flush();
 
   // English first, when the speech service gave it; then the words as said.
-  const saidBy = (ls: TranscriptLine[]) => ls.flatMap((l) => [l.english ?? "", l.text]).filter(Boolean);
+  const saidBy = (ls: { english?: string; text: string }[]) =>
+    ls.flatMap((l) => [l.english ?? "", l.text]).filter(Boolean);
   let chiefComplaint: string | null = null;
   for (const text of patientLines.flatMap((l) => saidBy([l]))) {
     const c = positive(text).find((x) => SYMPTOM.test(x));

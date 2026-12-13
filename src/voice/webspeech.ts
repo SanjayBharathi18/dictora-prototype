@@ -74,7 +74,7 @@ export function createRecognizer(lang: string, continuous: boolean, ev: Recogniz
     rec.onend = () => {
       // Keep listening after a silence ("no-speech") or a normal end. Any other error (network, no
       // microphone) fails again at once: stop instead of restarting in a tight loop with a toast
-      // each time. Five restarts in 10 s also stops (BUG-047).
+      // each time. Five restarts in 10 s also stops.
       const now = Date.now();
       restarts = restarts.filter((t) => now - t < 10_000);
       const again = lastError === null || lastError === "no-speech";
@@ -131,7 +131,7 @@ export function listenOnce(
   timeoutMs: number,
   onInterim?: (t: string) => void,
   signal?: AbortSignal,
-  /** The microphone was refused (BUG-046). */
+  /** The microphone was refused. */
   onMicError?: (code: "not-allowed") => void,
 ): Promise<string | null> {
   return new Promise((resolve) => {

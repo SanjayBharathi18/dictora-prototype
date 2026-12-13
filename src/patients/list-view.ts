@@ -1,19 +1,56 @@
 import { api } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
-import { fmtDate, sexLabel } from "../lib/format.ts";
-import { languageName } from "../../shared/i18n/languages.ts";
+import { fmtDate } from "../lib/format.ts";
 import type { PatientListItem } from "../../shared/schemas/doctor-patients.ts";
-import { pageHead } from "./ui.ts";
+import { istDay } from "../../shared/time/days.ts";
+import { avatar, facts } from "./ui.ts";
+
+/** One patient: the tile, who, the allergy flag, how many sessions. The whole row opens her page. */
+function row({ patient: p, sessions, lastVisitDate, inQueueToday }: PatientListItem): HTMLElement {
+  const when = inQueueToday
+    ? "In the queue today."
+    : lastVisitDate === istDay()
+      ? "Seen today."
+      : lastVisitDate
+        ? `Last visit ${fmtDate(lastVisitDate)}.`
+        : "No visits yet.";
+  return h(
+    "li",
+    {},
+    h(
+      "a",
+      { class: "qrow prow", href: `#/patient/${encodeURIComponent(p.id)}` },
+      avatar(p.name),
+      h(
+        "span",
+        { class: "qwho" },
+        h("span", { class: "nm" }, p.name),
+        h("span", { class: "facts" }, `${facts(p)}. ${when}`),
+      ),
+      p.allergies.length
+        ? h("span", { class: "chip danger" }, icon("alert"), `Allergy: ${p.allergies.join(", ")}`)
+        : h("span", { "aria-hidden": "true" }),
+      h("span", { class: "wait" }, `${sessions} ${sessions === 1 ? "session" : "sessions"}`),
+    ),
+  );
+}
 
 /** `#/`: this hospital's patients, last visit first, with a search by name, phone or MRN. */
-export async function render(main: HTMLElement): Promise<void> {
-  const list = h("div", { class: "table-wrap" });
+export async function render(hospital: string): Promise<HTMLElement> {
   const search = h("input", {
     type: "search",
     placeholder: "Search by name, phone or MRN",
-    "aria-label": "Search patients",
+    "aria-label": "Search patients by name, phone or MRN",
     autocomplete: "off",
+    spellcheck: "false",
   });
+  const line = h("p", { role: "status" });
+  const list = h(
+    "ol",
+    { class: "qlist", "aria-hidden": "true" },
+    [0, 1, 2, 3].map(() => h("li", { class: "skel qskel" })),
+  );
+  const holder = h("div", { class: "plist" }, list);
   let turn = 0;
   const load = async () => {
     const mine = ++turn;
@@ -23,67 +60,26 @@ export async function render(main: HTMLElement): Promise<void> {
       `/doctor/patients${q ? `?q=${encodeURIComponent(q)}` : ""}`,
     );
     if (mine !== turn) return;
+    const n = patients.length;
     replace(
-      list,
-      patients.length
-        ? h(
-            "table",
-            { class: "data" },
-            h(
-              "thead",
-              {},
-              h(
-                "tr",
-                {},
-                ["Patient", "Age · Sex", "Language", "Last visit", "Sessions", ""].map((t) =>
-                  h("th", { scope: "col" }, t),
-                ),
-              ),
-            ),
-            h(
-              "tbody",
-              {},
-              patients.map(({ patient: p, sessions, lastVisitDate, inQueueToday }) =>
-                h(
-                  "tr",
-                  {},
-                  h(
-                    "td",
-                    {},
-                    // A gap between the name and its chip, and between the chip and the button (BUG-175).
-                    h(
-                      "div",
-                      { class: "row tight" },
-                      h("a", { href: `#/patient/${p.id}` }, h("strong", {}, p.name)),
-                      p.allergies.length
-                        ? h(
-                            "span",
-                            { class: "chip danger" },
-                            icon("alert"),
-                            `Allergy: ${p.allergies.join(", ")}`,
-                          )
-                        : null,
-                    ),
-                  ),
-                  h("td", { class: "keep" }, `${p.ageYears ?? "—"} · ${sexLabel(p.sex)}`),
-                  h("td", {}, languageName(p.preferredLanguage)),
-                  h("td", { class: "keep" }, lastVisitDate ? fmtDate(lastVisitDate) : "—"),
-                  h("td", {}, sessions),
-                  h(
-                    "td",
-                    {},
-                    h(
-                      "div",
-                      { class: "row tight end" },
-                      inQueueToday ? h("span", { class: "chip waiting" }, "In queue today") : null,
-                      h("a", { class: "btn sm", href: `#/patient/${p.id}` }, "Open"),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          )
-        : h("p", { class: "empty" }, q ? "No patient matches that." : "No patients yet."),
+      line,
+      q
+        ? `${n ? n : "No"} ${n === 1 ? "patient matches" : "patients match"} “${q}”.`
+        : n
+          ? [h("b", {}, n), ` ${n === 1 ? "patient" : "patients"} at ${hospital}. The latest first.`]
+          : `No patients at ${hospital} yet.`,
+    );
+    replace(
+      holder,
+      n
+        ? h("ol", { class: "qlist" }, patients.map(row))
+        : h(
+            "p",
+            { class: "qnone" },
+            q
+              ? "Try part of the name, the last digits of the phone, or the MRN."
+              : "A patient appears here after their first visit. Add one by voice on the queue.",
+          ),
     );
   };
   let timer = 0;
@@ -91,14 +87,12 @@ export async function render(main: HTMLElement): Promise<void> {
     clearTimeout(timer);
     timer = window.setTimeout(() => void load(), 250);
   });
-  replace(
-    main,
-    h(
-      "div",
-      { class: "stack" },
-      pageHead("Patients", "Everyone seen at this hospital. Open one to see every session."),
-      h("div", { class: "card stack" }, h("label", { class: "field" }, "Find a patient", search), list),
-    ),
+  const view = h(
+    "div",
+    { class: "pview" },
+    h("section", { class: "dgreet" }, h("h1", { tabindex: "-1" }, "Patients"), line),
+    h("div", { class: "pgrid" }, h("label", { class: "psearch" }, icon("search"), search), holder),
   );
   await load();
+  return view;
 }

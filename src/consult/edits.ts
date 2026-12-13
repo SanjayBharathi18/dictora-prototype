@@ -9,13 +9,13 @@ import type { Store } from "./store.ts";
 
 /**
  * The doctor's own changes to the note: a prescription cell, a diagnosis, a deleted item, and one step
- * of undo. Each edit is audited, and a confirmed note takes none of them (BUG-028).
+ * of undo. Each edit is audited, and a confirmed note takes none of them.
  */
 export function createEdits(deps: { store: Store; audit: Audit }) {
   const { store, audit } = deps;
   let undoSnapshot: ConsultationNote | null = null;
 
-  /** A confirmed note is final: every edit path checks this first and says why (BUG-028). */
+  /** A confirmed note is final: every edit path checks this first and says why. */
   function editable(): boolean {
     if (!store.get().locked) return true;
     toast("This consultation is confirmed, so the record can't change.", { tone: "warn" });
@@ -61,7 +61,7 @@ export function createEdits(deps: { store: Store; audit: Audit }) {
     toast(`Deleted: ${label}`, { action: { label: "Undo", run: () => undo() } });
   }
 
-  /** `aiFilled`: the item came from the live AI. Rules, demo and intake items are not AI output (BUG-118). */
+  /** `aiFilled`: the item came from the live AI. Rules, demo and intake items are not AI output. */
   function auditEdit(aiFilled: boolean, field: string): void {
     audit("edit", { field, aiFilled });
   }

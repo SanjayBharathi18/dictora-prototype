@@ -13,7 +13,7 @@ import type {
 } from "../../shared/schemas/platform.ts";
 
 /**
- * Phone accounts and the profiles they reach (CH-09.R2, R3). An account is a phone number; it reaches
+ * Phone accounts and the profiles they reach. An account is a phone number; it reaches
  * a patient through `account_patient`, as `self` (her own number) or `family` (she added it). A
  * removed family link stays, with `removed_at`, and gives no access.
  */
@@ -69,7 +69,7 @@ export function createAccounts(db: Db) {
     },
     /**
      * Signs a phone in: makes the account if new and links as `self` every patient with that phone
-     * who is not linked to it yet (R2.3). A link the account already has keeps its role.
+     * who is not linked to it yet. A link the account already has keeps its role.
      */
     signIn(phone: string): AccountRow {
       return db.transaction(() => {
@@ -131,7 +131,7 @@ export function createAccounts(db: Db) {
       }));
     },
     /**
-     * Gives a phone `family` access to her profile, with her recorded yes (R3.2, C4). The phone's
+     * Gives a phone `family` access to her profile, with her recorded yes. The phone's
      * account is made if new. A removed member invited again gets access back; an account that is
      * already hers (`self`) is left as it is. Returns the member's account id.
      */
@@ -155,7 +155,7 @@ export function createAccounts(db: Db) {
         return member.id;
       })();
     },
-    /** Ends a family member's access at once (R3.3). False when there was no live family link. */
+    /** Ends a family member's access at once. False when there was no live family link. */
     remove(patientId: string, accountId: string): boolean {
       return (
         db

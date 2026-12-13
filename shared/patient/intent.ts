@@ -4,7 +4,7 @@ import { classOf, hasMedicine, medicineTerms, rxMatches, type MedicineTerms } fr
 import { topicForClass, topicIn, type TopicId } from "./topics.ts";
 
 /**
- * What kind of question it is (CH-12.R2, platform.md §4.2), by rules, after the emergency rules found
+ * What kind of question it is, by rules, after the emergency rules found
  * nothing. The LLM, when there is a key, may add its own reading; `mergeIntent` never lowers `treatment`.
  *
  *   treatment: a change, a permission, a new symptom ("can I take my old pain tablet?", "I missed a dose",

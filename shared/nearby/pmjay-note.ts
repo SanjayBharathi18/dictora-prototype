@@ -3,8 +3,8 @@ import type { ConsultationNote } from "../schemas/note.ts";
 import { daysBetween } from "../time/days.ts";
 
 /**
- * The PM-JAY note on P1 (CH-14.R6.1). PM-JAY covers up to 3 days before and 15 days after hospitalisation,
- * medicines included [P] (specs/product/p3-pmjay-karnataka.md §5), so medicines bought in the first 15 days after
+ * The PM-JAY note on P1. PM-JAY covers up to 3 days before and 15 days after hospitalisation,
+ * medicines included [P], so medicines bought in the first 15 days after
  * a surgery may already be paid for. The note is shown when the prescription's visit names a procedure and is less
  * than 15 days old; it never says she is covered, only where to ask.
  */

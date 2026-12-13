@@ -4,8 +4,8 @@ import type { Vars } from "../i18n/t.ts";
 import { findProcedures } from "../record/procedures.ts";
 
 /**
- * Pure helpers of the cover page (`src/me/views/cover.ts`, CH-13.R5): the answer's query, the card read back
- * before it is saved (R2.4), and her words turned into a procedure. Pure, so they are tested without a browser.
+ * Pure helpers of the cover page (`src/me/views/cover.ts`): the answer's query, the card read back
+ * before it is saved, and her words turned into a procedure. Pure, so they are tested without a browser.
  */
 
 /** The cards she can tap, in the order the page shows them. */

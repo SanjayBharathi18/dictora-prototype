@@ -5,22 +5,22 @@ import type { Side } from "../../shared/record/procedures.ts";
 import { BANYAN_TREE, GP } from "../../shared/demo/meenakshi.ts";
 
 /**
- * CH-15 (P5 · patients like this one): this feature's demo data. Owned by CH-15.
+ * P5 · patients like this one: this feature's demo data.
  *
  * `server/db/seed.ts` calls it after `seedPlatform` (hospitals, doctors, Meenakshi and Karthik, from
  * `shared/demo/meenakshi.ts`), on an empty database, at a demo reset, and once on a database that lacks
  * the platform seed. Rules: delete this feature's own rows first, so a second call changes nothing; touch
  * only this feature's tables; fictional data only, marked demo. Its tables' foreign keys to core tables
- * cascade (CH-09 design, "Demo data").
+ * cascade.
  *
- * The cohort is synthetic (R7.1): 150 past knee replacements at Banyan Tree and 4 at City District, made by a
+ * The cohort is synthetic: 150 past knee replacements at Banyan Tree and 4 at City District, made by a
  * fixed-seed generator (mulberry32), so every run writes the same rows. Mostly women in their 60s and 70s
  * with knee osteoarthritis graded KL 3–4, diabetes in about 3 in 10 and high blood pressure in about half;
  * recovery mostly improves by 6 weeks, some slowly. A few had surgery less than 6 months ago (never shown),
  * a few have rheumatoid arthritis, and a few are flagged sensitive. All are marked demo and opted in.
  */
 
-export type DemoCase = {
+type DemoCase = {
   id: string;
   hospitalId: string;
   procedure: "tkr";

@@ -8,9 +8,13 @@ import type { ViewCtx } from "../ctx.ts";
 import { errorText } from "../errors.ts";
 import { RELATIONS, relationText } from "../relations.ts";
 
+/** "son" → "Son" as a row's title (the word is written for the middle of a sentence); scripts without case stay. */
+const capital = (words: string, lang: string) => words.charAt(0).toLocaleUpperCase(lang) + words.slice(1);
+
 /**
- * `#/family` (CH-09.R3.2, R3.3): who else can open her record. Only she adds or removes someone, and
- * adding asks her first, aloud in her language, for a yes by voice or tap (C4); the yes is recorded.
+ * `#/family`: who else can open her record, one row each. Only she adds or removes someone.
+ * Adding asks her first, aloud in her language, for a yes by voice or tap, and the yes is recorded;
+ * removing asks once more in a sheet, because it takes the record away from them.
  */
 export async function render(ctx: ViewCtx): Promise<void> {
   const { t, patient } = ctx;
@@ -18,86 +22,102 @@ export async function render(ctx: ViewCtx): Promise<void> {
   const { members } = await ctx.api<{ members: FamilyMember[] }>("GET", `/me/patients/${pid}/family`);
   const self = patient.role === "self";
 
-  const member = (m: FamilyMember) =>
-    h(
+  const remove = async (m: FamilyMember, button: HTMLButtonElement) => {
+    const sure = await ctx.askYesNo(t("me.family.removeAsk"), {
+      yes: t("me.family.remove"),
+      danger: true,
+      voice: false,
+    });
+    if (sure.answer !== "yes") return;
+    button.disabled = true;
+    try {
+      await ctx.api("POST", `/me/patients/${pid}/family/${encodeURIComponent(m.accountId)}/remove`, {});
+      toast(t("me.family.removed"));
+      await render(ctx);
+    } catch (err) {
+      button.disabled = false;
+      toast(errorText(err, t), { tone: "danger" });
+    }
+  };
+
+  const member = (m: FamilyMember, i: number) => {
+    const who = `me-member-${i}`;
+    const button = h(
+      "button",
+      { class: "btn sm danger", type: "button", "aria-describedby": who },
+      t("me.family.remove"),
+    );
+    button.addEventListener("click", () => void remove(m, button));
+    return h(
       "li",
-      { class: "row between", "data-id": m.accountId },
+      { class: "rowlink me-member", "data-id": m.accountId },
+      h("span", { class: "ri" }, icon("person")),
       h(
         "span",
-        {},
-        h("strong", {}, relationText(m.relation, t)),
-        " · ",
-        h("span", { class: "num" }, m.phoneMasked),
+        { class: "rt" },
+        h("strong", { id: who }, capital(relationText(m.relation, t), ctx.lang)),
         h(
-          "span",
-          { class: "small muted" },
-          ` · ${t("me.family.since", { date: labelDate(m.since, ctx.lang) })}`,
+          "small",
+          {},
+          h("span", { class: "num" }, m.phoneMasked),
+          ", ",
+          t("me.family.since", { date: labelDate(m.since, ctx.lang) }),
         ),
       ),
-      self
-        ? h(
-            "button",
-            {
-              class: "btn danger",
-              type: "button",
-              onclick: async () => {
-                await ctx.api(
-                  "POST",
-                  `/me/patients/${pid}/family/${encodeURIComponent(m.accountId)}/remove`,
-                  {},
-                );
-                toast(t("me.family.removed"));
-                await render(ctx);
-              },
-            },
-            icon("trash"),
-            t("me.family.remove"),
-          )
-        : null,
+      self ? button : null,
     );
+  };
 
   const addForm = () => {
     const phone = h("input", {
+      id: "me-fam-phone",
       name: "phone",
       type: "tel",
       inputmode: "numeric",
       autocomplete: "off",
       maxlength: 24,
+      "aria-describedby": "me-fam-hint",
     });
     const relation = h(
       "select",
-      { name: "relation" },
+      { id: "me-fam-rel", name: "relation", class: "me-select" },
       RELATIONS.map((r) => h("option", { value: r }, t(`me.relation.${r}`))),
     );
-    const error = h("p", { class: "error-text", role: "alert" });
+    const hint = h("p", { class: "me-hint", id: "me-fam-hint", "aria-live": "polite" });
+    const box = h("div", { class: "box" }, h("span", { class: "pre", "aria-hidden": "true" }, "+91"), phone);
     const add = h(
       "button",
-      { class: "btn primary xl", type: "submit" },
+      { class: "btn primary lg block", type: "submit" },
       icon("userPlus"),
       t("me.family.add"),
     );
+    const bad = (words: string) => {
+      hint.textContent = words;
+      hint.classList.toggle("bad", words !== "");
+      box.classList.toggle("bad", words !== "");
+      phone.setAttribute("aria-invalid", words ? "true" : "false");
+    };
+    phone.addEventListener("input", () => bad(""));
     const form = h(
       "form",
-      { class: "stack", novalidate: true },
-      h("h2", {}, t("me.family.add")),
-      h("label", { class: "field" }, t("me.family.phone"), phone),
-      h("label", { class: "field" }, t("me.family.relation"), relation),
-      error,
+      { class: "me-form me-fam-add", novalidate: true, "aria-label": t("me.family.add") },
+      h("div", { class: "field" }, h("label", { for: "me-fam-phone" }, t("me.family.phone")), box, hint),
+      h("div", { class: "field" }, h("label", { for: "me-fam-rel" }, t("me.family.relation")), relation),
       add,
     );
     form.addEventListener("submit", (e) => {
       e.preventDefault();
       const number = normalizePhone(phone.value);
       if (!number) {
-        error.textContent = t("me.signin.badPhone");
+        bad(t("me.signin.badPhone"));
         phone.focus();
         return;
       }
-      error.textContent = "";
+      bad("");
       add.disabled = true;
       void (async () => {
         try {
-          // Her yes first, in her language (C4).
+          // Her yes first, in her language.
           const yes = await ctx.askYesNo(
             t("me.family.ask", { relation: t(`me.relation.${relation.value}`) }),
           );
@@ -113,29 +133,26 @@ export async function render(ctx: ViewCtx): Promise<void> {
           toast(t("me.family.added"));
           await render(ctx);
         } catch (err) {
-          error.textContent =
+          bad(
             err instanceof ApiErr && err.code === "invalid_body"
               ? t("me.signin.badPhone")
-              : errorText(err, t);
+              : errorText(err, t),
+          );
         } finally {
           add.disabled = false;
         }
       })();
     });
-    return h("section", { class: "card" }, form);
+    return form;
   };
 
   replace(
     ctx.el,
-    h("h1", {}, icon("users"), " ", t("me.tile.family")),
-    h("p", { class: "muted" }, t("me.family.intro")),
-    h(
-      "section",
-      { class: "card stack" },
-      members.length
-        ? h("ul", { class: "me-lines" }, members.map(member))
-        : h("p", { class: "muted" }, t("me.family.none")),
-    ),
-    self ? addForm() : h("p", { class: "small muted" }, t("me.family.selfOnly")),
+    h("h1", {}, t("me.tile.family")),
+    h("p", { class: "me-lead" }, t("me.family.intro")),
+    members.length
+      ? h("ul", { class: "rows me-members" }, members.map(member))
+      : h("p", { class: "me-note me-fam-none" }, icon("family"), h("span", {}, t("me.family.none"))),
+    self ? addForm() : h("p", { class: "me-note me-self-only" }, t("me.family.selfOnly")),
   );
 }

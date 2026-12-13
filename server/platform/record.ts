@@ -19,9 +19,9 @@ import {
 } from "../../shared/schemas/platform.ts";
 
 /**
- * Her record (CH-09.R4): her confirmed visits at every hospital plus her record items, as one
- * timeline, newest first, each with exactly one source label (C19). Hidden entries stay here, marked;
- * they are left out only of what others see (R4.4).
+ * Her record: her confirmed visits at every hospital plus her record items, as one
+ * timeline, newest first, each with exactly one source label. Hidden entries stay here, marked;
+ * they are left out only of what others see.
  */
 type ItemRow = {
   id: string;
@@ -45,7 +45,7 @@ export function createRecord(d: Deps) {
 
   const visitEntry = (v: Visit, lang: LangCode): TimelineEntry | null => {
     const n = d.repos.notes.tryGet(v.id);
-    if (!n) return null; // one unreadable note is logged and left out (BUG-100)
+    if (!n) return null; // one unreadable note is logged and left out
     const { hospital, doctor } = hospitals.forVisit(v);
     const diagnoses = n.note.diagnosis.map((x) => x.text);
     return {
@@ -118,7 +118,7 @@ export function createRecord(d: Deps) {
         ? v
         : null;
     },
-    /** The visit as her doctor confirmed it: plan, transcript, labels (R4.3). */
+    /** The visit as her doctor confirmed it: plan, transcript, labels. */
     visit(patientId: string, visitId: string, lang: LangCode): PatientVisit | null {
       const v = record.confirmedVisit(patientId, visitId);
       const n = v ? d.repos.notes.tryGet(v.id) : null;
@@ -136,13 +136,18 @@ export function createRecord(d: Deps) {
         chiefComplaint: n.note.chiefComplaint,
         diagnosis: n.note.diagnosis,
         plan: n.note.plan,
-        transcript: d.repos.segments
-          .list(v.id)
-          .map((s) => ({ speaker: s.speaker, lang: s.lang, text: s.text, english: s.english, at: s.at })),
+        transcript: d.repos.segments.list(v.id).map((s) => ({
+          speaker: s.speaker,
+          ...(s.label ? { label: s.label } : {}), // a companion's relation
+          lang: s.lang,
+          text: s.text,
+          english: s.english,
+          at: s.at,
+        })),
         transcriptLabel: sourceLabel("transcript", { doctor: doctor?.name, date: v.visitDate }, lang),
       };
     },
-    /** Her confirmed visits' plans, for today's doses and follow-ups (R5.1). Hidden ones too: they're hers. */
+    /** Her confirmed visits' plans, for today's doses and follow-ups. Hidden ones too: they're hers. */
     plans(patientId: string): VisitPlan[] {
       return d.repos.visits.confirmedFor(patientId).flatMap((v) => {
         const n = d.repos.notes.tryGet(v.id);
@@ -192,7 +197,7 @@ export function createRecord(d: Deps) {
       });
     },
     /**
-     * Stores her answer to "Did you take it?" (R5.3): the medicine, the due time, the answer, voice or
+     * Stores her answer to "Did you take it?": the medicine, the due time, the answer, voice or
      * tap, and who answered. The due time is kept in UTC so a day's check-ins sort and select by text.
      */
     addCheckin(patientId: string, medicine: string, input: CheckinInput, byAccount: string): string {
@@ -229,8 +234,8 @@ export function createRecord(d: Deps) {
 }
 
 /**
- * A confirmed visit's instructions in one language, from the confirmed note only (the faithful path,
- * C5), cached in the note. The take-home page and the patient app both use it.
+ * A confirmed visit's instructions in one language, from the confirmed note only (the faithful path),
+ * cached in the note. The take-home page and the patient app both use it.
  */
 export async function visitInstructions(
   d: Deps,

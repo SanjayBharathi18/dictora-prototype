@@ -1,7 +1,7 @@
 import type { LlmQa } from "../schemas/llm.ts";
 import type { TranscriptLine } from "../parse/qa-rules.ts";
 
-/** Ramesh Kumar's phone: the seeded returning patient in the Round 2 queue (docs/demo.md §1). */
+/** Ramesh Kumar's phone: the seeded returning patient in the first demo queue (docs/demo.md). */
 export const DEMO_PHONE = "9845012345";
 
 const TALK = [
@@ -24,7 +24,7 @@ const TALK = [
 ] satisfies TranscriptLine[];
 
 /**
- * The Round 2 sample consultation (Ramesh, fever and sore throat, penicillin allergy): the tests' standard
+ * The sample consultation (Ramesh, fever and sore throat, penicillin allergy): the tests' standard
  * example of what a doctor says at each stage. `qaOutput` is a model-style Q&A answer for `talk`; the grounding
  * tests check that it survives the guard. No page plays this script.
  */
@@ -106,7 +106,7 @@ export function renderTranscript(lines: TranscriptLine[]): string {
   return lines
     .map(
       (l) =>
-        `${l.speaker} (${l.lang}): ${l.text}` +
+        `${l.speaker}${l.speaker === "companion" && l.label ? `[${l.label.replace(/[[\]\n]/g, "")}]` : ""} (${l.lang}): ${l.text}` +
         (l.english && l.english !== l.text ? `\n[English: ${l.english}]` : ""),
     )
     .join("\n");

@@ -7,9 +7,11 @@
 html {
   font-family: var(--f-ui);
   font-size: 100%;
+  font-weight: var(--f-body-weight);
   color: var(--c-ink);
   background: var(--c-bg);
   -webkit-text-size-adjust: 100%;
+  interpolate-size: allow-keywords;
 }
 
 body {
@@ -18,35 +20,48 @@ body {
   background: var(--c-bg);
   line-height: 1.5;
   font-size: var(--t-md);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 h1,
 h2,
 h3,
 h4 {
-  line-height: 1.25;
   margin: 0;
-  font-weight: 650;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: var(--f-head-track);
+  line-height: 1.1;
+  text-wrap: balance;
 }
 
 h1 {
-  font-size: var(--t-xl);
+  font-size: var(--t-2xl);
 }
 
 h2 {
-  font-size: var(--t-lg);
+  font-size: var(--t-xl);
 }
 
 h3 {
+  font-size: var(--t-lg);
+}
+
+h4 {
   font-size: var(--t-md);
+  letter-spacing: 0;
 }
 
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 a {
   color: var(--c-primary);
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
 }
 
 button,
@@ -57,13 +72,32 @@ textarea {
   color: inherit;
 }
 
+button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--c-primary-tint);
+}
+
 :focus-visible {
   outline: 3px solid var(--c-primary);
   outline-offset: 2px;
 }
 
+/* Numbers are sacred: tabular, never wrapped mid-value. */
 .num {
   font-variant-numeric: tabular-nums slashed-zero;
+  white-space: nowrap;
+}
+
+/* Codes, tokens and times: JetBrains Mono. */
+.mono,
+code {
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-weight: 500;
+  letter-spacing: 0;
 }
 
 .visually-hidden {
@@ -71,7 +105,7 @@ textarea {
   width: 1px;
   height: 1px;
   overflow: hidden;
-  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
   white-space: nowrap;
 }
 
@@ -92,4 +126,65 @@ svg.icon {
 
 [hidden] {
   display: none !important;
+}
+
+/* Page to page: the browser crossfades between pages of the app; the header stays put. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition-old(root) {
+  animation: var(--m-fast) var(--ease-in) both page-out;
+}
+
+::view-transition-new(root) {
+  animation: var(--m-page) var(--ease-out) both page-in;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Reduced motion: nothing slides, scales or loops; state still changes at once. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* Large text switches without every transition firing at once. */
+html.switching *,
+html.switching *::before,
+html.switching *::after {
+  transition: none !important;
+}
+
+/* A found word in an answer or a search: a soft blue wash, never a colour of its own. */
+mark {
+  padding: 0 2px;
+  border-radius: 4px;
+  background: var(--c-primary-tint);
+  color: var(--c-ink);
 }

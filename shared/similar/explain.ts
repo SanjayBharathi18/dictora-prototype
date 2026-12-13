@@ -1,6 +1,6 @@
 import type { LangCode } from "../schemas/api.ts";
 import type { ProcedureId } from "../record/procedures.ts";
-import type { Phrase, ShownCase, Summary } from "../schemas/similar.ts";
+import type { Phrase, Summary } from "../schemas/similar.ts";
 import { t, type Vars } from "../i18n/t.ts";
 import { ui, type P5Key } from "../i18n/ui/p5.ts";
 import {
@@ -15,8 +15,8 @@ import {
 } from "./similarity.ts";
 
 /**
- * What a similar past patient shares with her, and what differs, as fixed phrases (platform.md §4.5: she hears
- * P5 only through fixed phrases). Every phrase describes a value the case shows, so nothing masked can leak
+ * What a similar past patient shares with her, and what differs, as fixed phrases (`p5.*` keys, which the
+ * doctor's panel shows in English). Every phrase describes a value the case shows, so nothing masked can leak
  * into the words; her own value only decides which list the phrase goes in.
  *
  *   explain(her, shown, "knee") → { matches: [p5.dx.M17, p5.f.age{band:"60+"}, p5.f.sex.F], differs: [p5.f.noDiabetes] }
@@ -105,7 +105,7 @@ export function phraseText(p: Phrase, lang: LangCode): string {
   return t(p.key, lang, vars);
 }
 
-/** The summary line [P5.3], with its banded count. */
+/** The summary line, with its banded count. */
 export function summaryPhrase(s: Summary): P5Phrase {
   switch (s.count.kind) {
     case "exact":
@@ -119,46 +119,4 @@ export function summaryPhrase(s: Summary): P5Phrase {
     case "none":
       return ph("p5.summary.none", { n: s.n });
   }
-}
-
-const list = (phrases: readonly Phrase[], lang: LangCode) =>
-  phrases.map((p) => phraseText(p, lang)).join(", ");
-
-/** One case, as said: its %, what's like her, what differs, and how it was at 6 weeks. */
-export function caseSpeech(c: ShownCase, lang: LangCode): string {
-  const parts = [t("p5.say.case", lang, { n: c.n, pct: c.similarity })];
-  if (c.matches.length) parts.push(t("p5.say.like", lang, { list: list(c.matches, lang) }));
-  if (c.differs.length) parts.push(t("p5.say.different", lang, { list: list(c.differs, lang) }));
-  const six = c.progress.find((p) => p.at === "6w");
-  if (six?.walking && six.pain)
-    parts.push(
-      t("p5.say.at6w", lang, {
-        walking: t(`p5.walking.${six.walking}` satisfies P5Key, lang),
-        pain: t(`p5.pain.${six.pain}` satisfies P5Key, lang),
-      }),
-    );
-  return parts.join(" ");
-}
-
-/** A heading said as a sentence, so the voice pauses after it (speak() splits at full stops). */
-function sentence(text: string, lang: LangCode): string {
-  const s = text.trim();
-  if (!s || /[.!?।]$/.test(s)) return s;
-  return `${s}${lang === "hi-IN" || lang === "bn-IN" ? "।" : "."}`;
-}
-
-/**
- * What Play says: the heading (`intro`, already in her language), the summary, then the first `maxCases`
- * cases, and how many more are on the screen. Fixed phrases only.
- */
-export function spokenText(
-  r: { intro: string; summary: Summary | null; cases: readonly ShownCase[] },
-  lang: LangCode,
-  maxCases = 3,
-): string {
-  const parts = [sentence(r.intro, lang)];
-  if (r.summary) parts.push(phraseText(summaryPhrase(r.summary), lang));
-  for (const c of r.cases.slice(0, maxCases)) parts.push(caseSpeech(c, lang));
-  if (r.cases.length > maxCases) parts.push(t("p5.say.more", lang, { m: r.cases.length - maxCases }));
-  return parts.filter((s) => s.trim()).join(" ");
 }

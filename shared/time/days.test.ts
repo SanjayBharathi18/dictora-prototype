@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { addDays, daysBetween, istDay, istTime } from "./days.ts";
 
 test("a moment's date and time in India", () => {
-  // A card confirmed at 1 a.m. IST shows that day (CH-13.T6).
+  // A card confirmed at 1 a.m. IST shows that day.
   assert.equal(istDay("2026-12-10T19:00:00.000Z"), "2026-12-11");
   assert.equal(istDay("2026-12-10T08:00:00.000Z"), "2026-12-10");
   assert.equal(istDay("2026-12-10"), "2026-12-10");

@@ -1,126 +1,23 @@
-import "../styles/boards.css";
+import "../styles/fonts.css";
+import "../styles/tokens.css";
+import "../styles/base.css";
+import "../styles/components.css";
+import "../styles/pharmacy.css";
 import { initShell } from "../lib/shell.ts";
-import { AI_TIMEOUT_MS, api } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { autoRefresh } from "../lib/refresh.ts";
-import { $, h, icon, replace } from "../lib/dom.ts";
-import { fmtTime } from "../lib/format.ts";
-import { toast } from "../lib/toast.ts";
-import { createOrdersBoard } from "./orders.ts";
-import { medicineLines } from "./rx-view.ts";
-import "../styles/roles.css";
-import { canSpeak, speak } from "../voice/speak.ts";
-import { languageName } from "../../shared/i18n/languages.ts";
-import type { Patient, Visit } from "../../shared/schemas/api.ts";
-import type { ConsultationNote } from "../../shared/schemas/note.ts";
+import { setRole } from "../lib/role.ts";
+import { $ } from "../lib/dom.ts";
+import { createBoard } from "./board.ts";
 
 await boot(() => initShell("pharmacy"));
-type Row = { visit: Visit; patient: Patient; note: ConsultationNote };
 
-async function load(): Promise<void> {
-  const { rows } = await api<{ rows: Row[] }>("GET", "/pharmacy");
-  replace(
-    $("#board"),
-    rows.length
-      ? rows.map((r) => card(r))
-      : h("p", { class: "empty" }, "No confirmed prescriptions yet today."),
-  );
-}
+const lists = $("#lists");
+const board = createBoard({ greet: $("#greet"), lists });
 
-function card(r: Row): HTMLElement {
-  const lang = r.patient.preferredLanguage;
-  return h(
-    "article",
-    { class: `board-card ${r.visit.dispensedAt ? "done" : ""}` },
-    h(
-      "header",
-      {},
-      h("span", { class: "token" }, r.visit.tokenNo),
-      h(
-        "div",
-        {},
-        h("strong", {}, r.patient.name),
-        h(
-          "div",
-          { class: "muted small" },
-          `${r.patient.ageYears ?? "—"} y · ${languageName(lang)} · confirmed ${r.visit.confirmedAt ? fmtTime(r.visit.confirmedAt) : ""}`,
-        ),
-      ),
-    ),
-    r.patient.allergies.length
-      ? h("span", { class: "chip danger" }, `Allergies: ${r.patient.allergies.join(", ").toUpperCase()}`)
-      : null,
-    h(
-      "ol",
-      { class: "rx-lines" },
-      r.note.plan.rx.map((x) => h("li", {}, medicineLines(x, { brand: true }))),
-    ),
-    h(
-      "div",
-      { class: "row" },
-      h(
-        "button",
-        {
-          class: "btn",
-          type: "button",
-          onclick: async () => {
-            const t = await api<{ text: string }>(
-              "POST",
-              "/ai/instructions",
-              { visitId: r.visit.id, language: lang },
-              { timeoutMs: AI_TIMEOUT_MS },
-            );
-            if (!(await canSpeak(lang)))
-              toast(`No ${languageName(lang)} voice here — show the patient the printed sheet.`, {
-                tone: "warn",
-              });
-            else if ((await speak(t.text, lang, { rate: 0.9 })).blocked)
-              toast("The browser blocked sound on this page — click Play again.", { tone: "warn" });
-          },
-        },
-        icon("volume"),
-        `Play for patient (${languageName(lang)})`,
-      ),
-      h(
-        "a",
-        { class: "btn", href: `/print/?visit=${r.visit.id}&doc=rx`, target: "_blank" },
-        icon("printer"),
-        "Print",
-      ),
-    ),
-    h(
-      "div",
-      { class: "row" },
-      // The button is an action, like "Mark dispensed": "Patient repeated dosage ✓" read as done already (BUG-177).
-      r.visit.teachBackAt
-        ? h("span", { class: "chip verified" }, icon("check"), "Teach-back done")
-        : h(
-            "button",
-            {
-              class: "btn sm",
-              type: "button",
-              title: "Tap when the patient has repeated how to take each medicine",
-              onclick: () => void mark(r.visit.id, "teachback"),
-            },
-            "Mark teach-back done",
-          ),
-      r.visit.dispensedAt
-        ? h("span", { class: "chip verified" }, icon("check"), "Dispensed")
-        : h(
-            "button",
-            { class: "btn sm primary", type: "button", onclick: () => void mark(r.visit.id, "dispensed") },
-            "Mark dispensed",
-          ),
-    ),
-  );
-}
+await boot(() => board.load());
+lists.removeAttribute("aria-busy");
+autoRefresh(() => board.load());
 
-async function mark(id: string, field: "dispensed" | "teachback"): Promise<void> {
-  await api("POST", `/visits/${id}/mark`, { field });
-  await load();
-}
-
-const orders = createOrdersBoard($("#orders"));
-const loadAll = () => Promise.all([load(), orders.load()]).then(() => undefined);
-await boot(loadAll);
-autoRefresh(loadAll);
+// The pharmacy header has no menu: the footer's link leaves the role for the start page, with no cover.
+$("#switch-role").addEventListener("click", () => setRole(null));

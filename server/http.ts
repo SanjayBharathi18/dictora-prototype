@@ -11,7 +11,7 @@ import type { Speech } from "./speech.ts";
 
 export type Deps = {
   cfg: Config;
-  /** The database itself: a feature builds its own repo factory from it (CH-09 scaffold). */
+  /** The database itself: a feature builds its own repo factory from it. */
   db: Db;
   repos: Repos;
   llm: LlmCall | null;
@@ -23,7 +23,7 @@ export class ApiError extends HTTPException {
   readonly code: string;
   readonly hint: string;
   readonly extra: Record<string, unknown>;
-  /** Response headers sent with the error, e.g. Retry-After on a 429 (BUG-097). */
+  /** Response headers sent with the error, e.g. Retry-After on a 429. */
   readonly headers: Record<string, string>;
   constructor(
     status: 400 | 401 | 403 | 404 | 409 | 413 | 415 | 422 | 423 | 429 | 500 | 502 | 503,
@@ -73,7 +73,7 @@ export function queryLang(c: Context, fallback?: () => LangCode): LangCode {
 
 /**
  * A signal for a route's outbound calls: aborts when the client goes away or after `ms`, whichever
- * comes first, so a slow provider can't hold the request past the client's own timeout (BUG-098).
+ * comes first, so a slow provider can't hold the request past the client's own timeout.
  */
 export function deadline(c: Context, ms: number): AbortSignal {
   return AbortSignal.any([c.req.raw.signal, AbortSignal.timeout(ms)]);
@@ -85,7 +85,7 @@ export function notFound(what: string): ApiError {
 
 /**
  * A sliding-window limiter. `units` lets one request count as several upstream calls. Keys that went
- * quiet are swept once per window, so the map can't grow without bound (BUG-083).
+ * quiet are swept once per window, so the map can't grow without bound.
  */
 export function createRateLimiter(limit: number, windowMs: number, now: () => number = Date.now) {
   const hits = new Map<string, number[]>();

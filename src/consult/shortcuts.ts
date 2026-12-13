@@ -26,7 +26,7 @@ export function keyAction(
 /**
  * The consult keys: F2 mic, Alt+→ / Alt+← next and back, Ctrl+Enter confirm, Ctrl+Z undo, Esc stops
  * everything, and Shift held while the conversation is recorded marks the patient speaking. An open
- * dialog has the keyboard (BUG-059).
+ * dialog has the keyboard.
  */
 export function bindShortcuts(deps: {
   store: Store;
@@ -41,7 +41,7 @@ export function bindShortcuts(deps: {
   const { store, voice } = deps;
   const recordingTalk = () => store.get().stage === "talk" && voice.micOpen();
   document.addEventListener("keydown", (e) => {
-    if (document.querySelector("dialog[open]")) return; // a dialog has the keyboard (BUG-059)
+    if (document.querySelector("dialog[open]")) return; // a dialog has the keyboard
     const inTextField = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
     switch (keyAction(e, inTextField)) {
       case "mic":
@@ -66,7 +66,7 @@ export function bindShortcuts(deps: {
         break;
       case "stop":
         // Esc stops everything: the consent question, the read-back (not just its sentence), the mic
-        // and all speech (BUG-031).
+        // and all speech.
         deps.cancelConsent();
         deps.cancelReadBack();
         voice.stopMic();

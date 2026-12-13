@@ -15,7 +15,7 @@ const FRAMES_3S = 35; // 4096-sample frames at 48 kHz
 const run = (gate: ReturnType<typeof createVoiceGate>, levels: number[]) =>
   levels.map((x) => gate.isSpeech(x));
 
-test("BUG-040: steady crowd noise becomes silence within the window", () => {
+test("steady crowd noise becomes silence within the window", () => {
   const gate = createVoiceGate(FRAMES_3S);
   const noise = Array.from({ length: 60 }, (_, i) => 0.03 + 0.004 * Math.sin(i));
   const out = run(gate, noise);
@@ -25,7 +25,7 @@ test("BUG-040: steady crowd noise becomes silence within the window", () => {
   );
 });
 
-test("BUG-040: speech over crowd noise is speech, and the pause after it is silence", () => {
+test("speech over crowd noise is speech, and the pause after it is silence", () => {
   const gate = createVoiceGate(FRAMES_3S);
   run(gate, Array(40).fill(0.03)); // the hall
   const words = run(gate, [0.12, 0.09, 0.15, 0.04, 0.11, 0.13, 0.1, 0.035, 0.14, 0.12]);

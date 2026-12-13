@@ -43,13 +43,18 @@ export function createCommands(deps: {
     if (!voice.micUsable()) return;
     stopSpeaking();
     // During the read-back the mic button stops it, as Esc does, instead of opening a second mic
-    // while the read-back waits for its answer (BUG-031).
+    // while the read-back waits for its answer.
     if (readBack.active()) return readBack.cancel();
-    // While the consent question is playing or listening, the mic button cancels it (BUG-017).
+    // While the consent question is playing or listening, the mic button cancels it.
     if (s.stage === "consent") return consent.asking() ? consent.cancel() : consent.ask();
     if (s.stage === "done") return;
     if (s.stage === "talk" && !s.visit.consent?.given) {
-      toast("Consent first. Ask the patient on the Consent step.", { tone: "warn" });
+      toast(
+        s.visit.consent
+          ? "Recording is off for this patient. Ask again only if they have changed their mind."
+          : "Consent first. Ask the patient before recording.",
+        { tone: "warn" },
+      );
       goto("consent");
       return;
     }
@@ -121,7 +126,7 @@ export function createCommands(deps: {
         break;
       case "play_patient":
         if (s.locked) await send.playInstructions(s.patient.preferredLanguage);
-        else toast("Confirm first — then the instructions are spoken to the patient.");
+        else toast("Confirm first. Then the instructions are spoken to the patient.");
         break;
       case "send":
         if (s.locked) goto("done");

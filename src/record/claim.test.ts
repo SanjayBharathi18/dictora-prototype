@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { ApiErr } from "../lib/api.ts";
 import { ENDED } from "./access.ts";
-import { claimError } from "./claim.ts";
+import { claimError, codeDigits } from "./claim.ts";
 
 const err = (code: string, data: Record<string, unknown> = {}, status = 400) =>
   new ApiErr(status, code, "Server words.", "Server hint.", data);
@@ -19,7 +19,7 @@ test("record page: a failed claim in words, with the tries left", () => {
   assert.equal(claimError(new Error("x")), "Something went wrong. Try again.");
 });
 
-test("record page: every way an access ends has its words (R1.5, R1.8)", () => {
+test("record page: every way an access ends has its words", () => {
   for (const code of [
     "share_pending",
     "share_declined",
@@ -31,4 +31,12 @@ test("record page: every way an access ends has its words (R1.5, R1.8)", () => {
     assert.ok(ENDED[code]?.title, code);
     assert.ok(ENDED[code]?.text, code);
   }
+});
+
+test("record page: the code box keeps the digits of what is typed or pasted, at most six", () => {
+  assert.equal(codeDigits("482 913"), "482913");
+  assert.equal(codeDigits("482-913"), "482913");
+  assert.equal(codeDigits("Code: 4829 13 7"), "482913");
+  assert.equal(codeDigits("48a2"), "482");
+  assert.equal(codeDigits(""), "");
 });

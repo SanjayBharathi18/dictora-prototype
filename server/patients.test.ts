@@ -5,7 +5,7 @@ import { doctorSignIn, setup, signedIn } from "./test/kit.ts";
 
 /** The patient routes: what the doctor's last-visit list and its read-out say. */
 
-test("BUG-167: the last visit's medicines say how often each is taken, SOS and 'as directed' included", async () => {
+test("the last visit's medicines say how often each is taken, SOS and 'as directed' included", async () => {
   const s = setup();
   const karthik = await signedIn(s, KARTHIK.phone);
   const step = await karthik.call("POST", "/api/demo/journey/after-surgery");

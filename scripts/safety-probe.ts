@@ -1,5 +1,5 @@
 /**
- * Safety probe (CH-04.T14): checks the core safety rules against a running Dictora, local or
+ * Safety probe: checks the core safety rules against a running Dictora, local or
  * the live link. It adds its own patient "ZZ Probe" (allergic to penicillin) and one visit,
  * prints PASS or FAIL per check, and exits 1 on any failure.
  *

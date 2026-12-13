@@ -1,5 +1,5 @@
 {
-  "name": "Dictora · My health record",
+  "name": "Dictora: my health record",
   "short_name": "Dictora",
   "description": "Your health record from every hospital, in your language.",
   "id": "/me/",
@@ -7,11 +7,21 @@
   "scope": "/me/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f7f9",
-  "theme_color": "#0a6e6e",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "lang": "en-IN",
   "icons": [
-    { "src": "/me-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
-    { "src": "/me-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable" }
+    {
+      "src": "/me-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/me-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
   ]
 }

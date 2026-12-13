@@ -1,16 +1,15 @@
 /**
- * CH-12 (P2 · talk to my prescription): this feature's own schema. Owned by CH-12.
+ * P2 · talk to my prescription: this feature's own schema.
  *
  * Append one SQL string per migration; never edit, remove or reorder a merged one. Each string runs
  * once, in its own transaction, after the core migrations in `server/db/connection.ts`;
  * `schema_migration` row 'p2' counts how many have run. A foreign key to a core table (patient,
- * visit, account, hospital, doctor, …) uses `ON DELETE CASCADE`: a demo reset deletes the core rows
- * (CH-09 design, "Demo data").
+ * visit, account, hospital, doctor, …) uses `ON DELETE CASCADE`: a demo reset deletes the core rows.
  */
 export const migrations: string[] = [
   // 1: her thread with the assistant. One row per message: her question, the assistant's answer (with
-  // its sources or a fixed phrase, C15), a forward to her doctor, the doctor's reply (English, the
-  // translation she gets and its back-translation, C5), an emergency alert (one per doctor, C17) and
+  // its sources or a fixed phrase), a forward to her doctor, the doctor's reply (English, the
+  // translation she gets and its back-translation), an emergency alert (one per doctor) and
   // her daily feeling. Only the patient is a foreign key; the other ids are kept as text.
   `
   CREATE TABLE thread_message (

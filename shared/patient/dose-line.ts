@@ -4,7 +4,7 @@ import { t } from "../i18n/t.ts";
 import { WORDS } from "../i18n/instructions.ts";
 
 /**
- * The words the app says for one dose (CH-09.R5.2), from fixed phrases (`say.*`) and the instruction
+ * The words the app says for one dose, from fixed phrases (`say.*`) and the instruction
  * words (`WORDS`), never free text, so it needs no AI and no translation service. The medicine name
  * stays as the doctor wrote it.
  *
@@ -19,7 +19,7 @@ export function doseLine(
 }
 
 /** The dose without the question: when, what, how much, and with food or not. A dash after the strength, as on
-    the visit page: "Amlodipine 5 — 1 tablet", not "Amlodipine 5, 1 tablet" (BUG-148). */
+    the visit page: "Amlodipine 5 — 1 tablet", not "Amlodipine 5, 1 tablet". */
 export function doseWhat(
   dose: Pick<Dose, "dueAt" | "medicine" | "strength" | "dose" | "timing">,
   lang: LangCode,

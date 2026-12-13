@@ -19,7 +19,7 @@ const KEYS = [
   "ondansetron|4 mg|tablet",
 ];
 
-test("CH-14.R2.2: demo stock is deterministic and about 75% in stock", () => {
+test("demo stock is deterministic and about 75% in stock", () => {
   assert.equal(demoInStock("osm-node-1", KEYS[0]!), demoInStock("osm-node-1", KEYS[0]!));
   let yes = 0;
   let all = 0;

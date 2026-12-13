@@ -10,7 +10,7 @@ async function ipFor(trust: TrustProxy, headers: Record<string, string>): Promis
   return (await app.request("/", { headers })).text();
 }
 
-test("BUG-041: the client address comes only from a header our proxy sets", async () => {
+test("the client address comes only from a header our proxy sets", async () => {
   const spoofed = { "x-forwarded-for": "1.2.3.4", "x-real-ip": "5.6.7.8" };
   // No proxy: both headers are the caller's own words. In-process requests have no socket.
   assert.equal(await ipFor("off", spoofed), "local");
@@ -23,7 +23,7 @@ test("BUG-041: the client address comes only from a header our proxy sets", asyn
   assert.equal(await ipFor("on", { "x-forwarded-for": "9.9.9.9, junk" }), "local");
 });
 
-test("BUG-082: one request can count as several upstream calls", () => {
+test("one request can count as several upstream calls", () => {
   let t = 0;
   const allow = createRateLimiter(10, 60_000, () => t);
   assert.ok(allow("a", 7));
@@ -34,7 +34,7 @@ test("BUG-082: one request can count as several upstream calls", () => {
   assert.ok(allow("a", 10), "the window slid past the old calls");
 });
 
-test("BUG-083: keys that went quiet are swept, so the map can't grow without bound", () => {
+test("keys that went quiet are swept, so the map can't grow without bound", () => {
   let t = 0;
   const allow = createRateLimiter(5, 1_000, () => t);
   for (let i = 0; i < 500; i++) allow(`ip-${i}`);

@@ -30,7 +30,7 @@ test("a heading sends a dictation elsewhere; findings and diagnosis headings are
 test("the filing toast says where items went and that Rules mode filed them", () => {
   const rules = [{ mode: "rules" as const, warnings: [] }];
   assert.deepEqual(filedNotice(rules, [{ section: "exam" }, { section: "diagnosis" }], []), {
-    text: "Filed under Examination · Diagnosis (Rules mode)",
+    text: "Filed under Examination and Diagnosis (Rules mode)",
     tone: "info",
     undo: true,
   });
@@ -43,12 +43,12 @@ test("the filing toast says where items went and that Rules mode filed them", ()
 test("an update or nothing recognised offers no undo; warnings follow the message", () => {
   const live = [{ mode: "live" as const, warnings: ["Dose unclear", "Dose unclear"] }];
   assert.deepEqual(filedNotice(live, [], ["r1"]), {
-    text: "Updated the existing medicine row · Dose unclear",
+    text: "Updated the existing medicine row. Dose unclear",
     tone: "info",
     undo: false,
   });
   assert.deepEqual(filedNotice([{ mode: "live" as const, warnings: [] }], [], []), {
-    text: "Nothing new recognised — check the wording.",
+    text: "Nothing new recognised. Check the wording.",
     tone: "warn",
     undo: false,
   });

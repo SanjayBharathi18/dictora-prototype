@@ -19,7 +19,7 @@ test("every fact has an id, a [P] or [N] tag, a source, an https link and a date
   assert.ok(FACTS.length >= 25, `only ${FACTS.length} facts`);
 });
 
-test("nothing the research marks [UNVERIFIED] is a fact (C21)", () => {
+test("nothing the research marks [UNVERIFIED] is a fact", () => {
   for (const f of FACTS) {
     assert.doesNotMatch(f.text, /unverified/i, f.id);
     // The research leaves these unverified: GST in the caps, paid upgrades, both knees, the national rate,

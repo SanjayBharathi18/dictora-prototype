@@ -3,7 +3,7 @@ import { h, replace } from "./dom.ts";
 
 /**
  * Runs one start-up step of a page. If it fails, the page says why with a Retry button instead of
- * staying blank, and start-up stops there (BUG-036). Covers a stopped server, a venue Wi-Fi login
+ * staying blank, and start-up stops there. Covers a stopped server, a venue Wi-Fi login
  * page and a visit that no longer exists.
  */
 export async function boot<T>(step: () => Promise<T>): Promise<T> {

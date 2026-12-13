@@ -71,11 +71,9 @@ export const Visit = z.object({
   durationSeconds: z.number().nullable(),
   consent: Consent.nullable(),
   shareCode: z.string().nullable(),
-  dispensedAt: z.string().nullable(),
-  teachBackAt: z.string().nullable(),
-  /** The hospital the visit was made at (CH-09); visits from before CH-09 are at `h-default`. */
+  /** The hospital the visit was made at; older visits are at `h-default`. */
   hospitalId: z.string(),
-  /** Who made the visit: the signed-in doctor, else the env doctor `d-default`; null before CH-09. */
+  /** Who made the visit: the signed-in doctor, else the env doctor `d-default`; null for older visits. */
   doctorId: z.string().nullable(),
   /** The patient hid it from doctors she shares with. Her own hospital still sees it. */
   hidden: z.boolean(),
@@ -86,6 +84,11 @@ export const QueueRow = z.object({
   visit: Visit,
   patient: Patient,
   returning: z.boolean(),
+  /**
+   * On the doctor's queue (`GET /api/queue`): when the signed-in doctor's access to this patient's shared record
+   * ends, or null when there is none. Other lists leave it out.
+   */
+  sharedUntil: z.string().nullable().optional(),
 });
 export type QueueRow = z.infer<typeof QueueRow>;
 
@@ -120,18 +123,27 @@ export const LookupInput = z.object({
 
 export const CreateVisitInput = z.object({
   patientId: z.string(),
-  /** Left out: the next free token today at the doctor's hospital (CH-09). */
+  /** Left out: the next free token today at the doctor's hospital. */
   tokenNo: z.number().int().min(1).max(9999).optional(),
 });
 
 export const ConsentInput = Consent.omit({ at: true });
 
+/**
+ * Who spoke a transcript line: the doctor, the patient, or someone with the patient (a parent, a spouse,
+ * a son or daughter, an attendant), whose relation goes in `label` ("Father"). "unknown" when nobody can tell.
+ */
+export const SpeakerRole = z.enum(["doctor", "patient", "companion", "unknown"]);
+export type SpeakerRole = z.infer<typeof SpeakerRole>;
+
 export const SegmentInput = z.object({
   stage: z.string(),
-  speaker: z.enum(["doctor", "patient", "unknown"]),
+  speaker: SpeakerRole,
+  /** A companion's relation to the patient, as heard ("Father", "Mother", "Son"); null for the others. */
+  label: z.string().trim().max(40).nullish(),
   lang: z.string(),
   text: z.string().min(1).max(4000),
-  /** The speech service's English for words said in another language (BUG-022). */
+  /** The speech service's English for words said in another language. */
   english: z.string().max(4000).nullish(),
   source: z.enum(["webspeech", "wispr", "typed", "scripted", "cloud"]),
   confidence: z.number().nullable(),
@@ -142,6 +154,7 @@ export type SegmentInput = z.infer<typeof SegmentInput>;
 /** A stored transcript line, as `GET /visits/:id/segments` returns it (oldest first). */
 export type SegmentOut = Pick<SegmentInput, "speaker" | "lang" | "text" | "source" | "at"> & {
   english: string | null;
+  label: string | null;
 };
 
 export const NotePut = z.object({ note: ConsultationNote, version: z.number().int() });
@@ -162,7 +175,7 @@ export const ConfirmInput = z.object({
   overrides: z
     .array(
       z.object({ itemId: z.string(), override: Override }).refine(
-        // An allergy warning is only overridden with a real reason (BUG-070).
+        // An allergy warning is only overridden with a real reason.
         (o) => o.override.kind !== "allergy" || o.override.reason.trim().length >= 3,
         {
           message: "An allergy override needs a reason of at least 3 characters.",
@@ -171,7 +184,7 @@ export const ConfirmInput = z.object({
       ),
     )
     .default([]),
-  /** The note version the doctor last saw; when given and stale, confirm answers 409 (BUG-091). */
+  /** The note version the doctor last saw; when given and stale, confirm answers 409. */
   version: z.number().int().optional(),
 });
 
@@ -198,11 +211,11 @@ export const AppConfig = z.object({
   tts: z.boolean(),
   defaultPatientLanguage: LangCode,
   demo: z.boolean(),
-  /** Public deployment shared by many people: demo reset needs the admin code (BUG-064). */
+  /** Public deployment shared by many people: demo reset needs the admin code. */
   hosted: z.boolean(),
-  /** PUBLIC_URL or https://RAILWAY_PUBLIC_DOMAIN; null when not hosted (BUG-042). */
+  /** PUBLIC_URL or https://RAILWAY_PUBLIC_DOMAIN; null when not hosted. */
   publicUrl: z.string().nullable(),
-  /** The signed-in doctor's hospital when a doctor is signed in (CH-09), else the env clinic. */
+  /** The signed-in doctor's hospital when a doctor is signed in, else the env clinic. */
   clinic: z.object({ name: z.string(), address: z.string(), phone: z.string(), department: z.string() }),
   /** The signed-in doctor when there is one, else the env doctor. */
   doctor: z.object({ name: z.string(), qualification: z.string(), regNo: z.string(), specialty: z.string() }),

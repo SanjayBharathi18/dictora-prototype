@@ -10,7 +10,7 @@ import { rxText } from "../../shared/record/chunks.ts";
 import type { RecordVisit } from "../../shared/record/view.ts";
 
 /**
- * Live extraction of stopped medicines and watch-fors, per visit (CH-10.R4.2). With an LLM key, each visit's
+ * Live extraction of stopped medicines and watch-fors, per visit. With an LLM key, each visit's
  * doctor-said words go to the LLM once; a find is kept only if its `sourceText` is grounded in those words
  * (`isGrounded`), a stopped drug is named in it, and a reason is in it too. Results are cached in
  * `visit_extract` per visit and note version; a failure is cached as `failed` and tried again after 10 min.

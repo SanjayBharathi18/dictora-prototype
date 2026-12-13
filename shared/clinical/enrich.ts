@@ -7,7 +7,7 @@ import { frequencyFromPattern, patternFromFrequency } from "../parse/rx-line.ts"
 
 export type PatientContext = {
   allergies: string[];
-  /** Allergies said in today's conversation (`note.mentioned.allergies`), BUG-069. */
+  /** Allergies said in today's conversation (`note.mentioned.allergies`). */
   mentionedAllergies?: string[];
 };
 
@@ -86,8 +86,8 @@ export function computeRxFlags(rx: RxItem, patient: PatientContext, allRx: RxIte
   const flags: Flag[] = [];
   const name = rx.generic ?? rx.drugSpoken;
   const entry = rx.formularyId ? FORMULARY_BY_ID.get(rx.formularyId) : null;
-  // Every row is checked, in the hospital list or not (BUG-068), against recorded allergies and the
-  // ones mentioned today (BUG-069).
+  // Every row is checked, in the hospital list or not, against recorded allergies and the
+  // ones mentioned today.
   const hit = allergyHit(
     { generic: rx.generic, drugSpoken: rx.drugSpoken, drugClass: entry?.drugClass ?? null },
     { recorded: patient.allergies, mentioned: patient.mentionedAllergies ?? [] },
@@ -120,8 +120,8 @@ export function computeRxFlags(rx: RxItem, patient: PatientContext, allRx: RxIte
       kind: "not_in_formulary",
       field: "drug",
       severity: "amber",
-      // It blocks confirm (BUG-073). The blocking list shows "<name>: <message>", so no colon here.
-      message: "Not in our list — confirm the name or keep as said",
+      // It blocks confirm. The blocking list shows "<name>: <message>", so no colon here.
+      message: "Not in our list. Check the name or keep it as said",
       options: guess && guess.score >= 0.8 ? [guess.entry.generic] : [],
     });
   } else {
@@ -158,7 +158,7 @@ export function computeRxFlags(rx: RxItem, patient: PatientContext, allRx: RxIte
       });
   }
   for (const f of flags) f.key ??= rxFlagKey(f.kind, f.field, rx);
-  // An override silences only the exact flag it was given for (BUG-070). Old overrides without a
+  // An override silences only the exact flag it was given for. Old overrides without a
   // value still silence amber flags, but never an allergy.
   return flags.filter(
     (f) =>

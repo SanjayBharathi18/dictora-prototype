@@ -2,7 +2,7 @@ import type { Visit } from "../../shared/schemas/api.ts";
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
 
 export type Stage = "consent" | "talk" | "diagnose" | "plan" | "review" | "done";
-/** The tabs. Consent is a gate shown inside the Q&A step; "done" is the Send step. */
+/** The four steps of the note. The step row adds Consent before them and Send ("done") after them. */
 export const STAGES: { id: Stage; label: string }[] = [
   { id: "talk", label: "Q&A" },
   { id: "diagnose", label: "Diagnosis" },

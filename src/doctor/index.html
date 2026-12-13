@@ -3,107 +3,129 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a6e6e" />
-    <title>Dictora · Doctor · Patients and queue</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>Dictora · Queue</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <header id="app-header"></header>
     <div id="app-banner"></div>
-    <main class="page" id="main">
-      <section class="hero card" aria-labelledby="hero-title">
-        <div class="hero-text">
-          <p class="eyebrow">Voice scribe for OPD doctors</p>
-          <h1 id="hero-title">The doctor talks. Dictora writes. The patient understands.</h1>
-          <p class="muted">
-            Speak with the patient in any Indian language. Dictora writes the English history, findings,
-            diagnosis and prescription, reads each medicine back, and explains the schedule to the patient in
-            their own language.
-          </p>
-        </div>
-        <div class="hero-actions">
-          <button class="btn lg" id="add-btn" type="button">+ Add patient by voice</button>
-        </div>
+    <main class="dmain" id="main">
+      <section class="dgreet">
+        <h1 class="reveal" id="greeting"></h1>
+        <p class="reveal" id="dline"></p>
+        <p class="visually-hidden" id="q-live" aria-live="polite"></p>
       </section>
 
-      <section aria-labelledby="stats-title">
-        <h2 id="stats-title" class="visually-hidden">Today</h2>
-        <div class="stats" id="stats"></div>
-      </section>
+      <div class="qgrid">
+        <section id="queue" aria-labelledby="queue-title" aria-busy="true">
+          <h2 id="queue-title" class="visually-hidden">Today's queue</h2>
+          <h3 class="qlabel" id="qnow-label">With you</h3>
+          <ol class="qlist" id="qnow" aria-labelledby="qnow-label">
+            <li class="skel qskel" aria-hidden="true"></li>
+          </ol>
+          <p class="qnone" id="qnow-none" hidden>No one yet. Call the next patient.</p>
+          <h3 class="qlabel" id="qwait-label">Waiting</h3>
+          <ol class="qlist" id="qwait" aria-labelledby="qwait-label">
+            <li class="skel qskel" aria-hidden="true"></li>
+            <li class="skel qskel" aria-hidden="true"></li>
+          </ol>
+          <p class="qnone" id="qwait-none" hidden>No one is waiting.</p>
+          <details class="qmore" id="q-seen" hidden>
+            <summary>Seen today <span class="qn" id="q-seen-n"></span></summary>
+            <ol class="qlist" id="q-seen-list"></ol>
+          </details>
+          <details class="qmore" id="q-earlier" hidden>
+            <summary>Earlier days <span class="qn" id="q-earlier-n"></span></summary>
+            <div class="qdays" id="q-earlier-list"></div>
+          </details>
+        </section>
 
-      <section class="card" aria-labelledby="queue-title">
-        <div class="row between">
-          <h2 id="queue-title">
-            Previous queue <span class="muted" id="queue-date"></span>
-            <span class="chip info" id="queue-hospital" hidden></span>
-          </h2>
-          <div class="row">
-            <span class="muted" id="projection"></span>
-          </div>
-        </div>
-        <div class="table-wrap">
-          <table class="data" id="queue">
-            <thead>
-              <tr>
-                <th scope="col">Date</th>
-                <th scope="col">Token</th>
-                <th scope="col">Patient</th>
-                <th scope="col" class="num">Age</th>
-                <th scope="col">Sex</th>
-                <th scope="col">Language</th>
-                <th scope="col">Status</th>
-                <th scope="col"><span class="visually-hidden">Action</span></th>
-              </tr>
-            </thead>
-            <tbody></tbody>
-          </table>
-        </div>
-      </section>
+        <aside class="side-card" aria-labelledby="today-title">
+          <h2 id="today-title">Today</h2>
+          <dl class="kv">
+            <div>
+              <dt>Seen</dt>
+              <dd><b id="st-seen">0</b></dd>
+            </div>
+            <div>
+              <dt>Waiting</dt>
+              <dd><b id="st-waiting">0</b></dd>
+            </div>
+            <div id="st-clears-row" hidden>
+              <dt>Queue clears by</dt>
+              <dd id="st-clears"></dd>
+            </div>
+            <div>
+              <dt>Average consult</dt>
+              <dd id="st-avg"></dd>
+            </div>
+            <div title="Against a 4-minute consult written by hand">
+              <dt>Time saved</dt>
+              <dd id="st-saved"></dd>
+            </div>
+            <div title="AI-filled fields the doctor changed before confirming">
+              <dt>AI fields edited</dt>
+              <dd id="st-edits"></dd>
+            </div>
+            <div>
+              <dt>Hospital</dt>
+              <dd id="st-where"></dd>
+            </div>
+          </dl>
+          <button class="btn primary lg block" id="call-next" type="button" aria-keyshortcuts="N">
+            Call next
+          </button>
+          <button class="btn block" id="add-btn" type="button">Add a patient by voice</button>
+          <p class="why">Tip: press <kbd>N</kbd> for the next patient.</p>
+        </aside>
+      </div>
     </main>
 
     <dialog id="add-dialog" aria-labelledby="add-title">
       <form method="dialog" id="add-form" novalidate>
-        <div class="row between">
-          <h2 id="add-title">Add patient</h2>
-          <button class="icon-btn" type="button" data-close aria-label="Close">✕</button>
+        <div class="dialog-head">
+          <div>
+            <h2 id="add-title">Add a patient</h2>
+            <p class="muted">Say the token, name, age, sex, phone and language in one go, or type them.</p>
+          </div>
+          <button class="icon-btn" type="button" data-close aria-label="Close"></button>
         </div>
-        <p class="muted">
-          Say: <strong>"Token 14, Ramesh Kumar, 45, male, phone 98450 12345, Hindi"</strong>
-        </p>
-        <div class="row align-start" id="quick-row"></div>
-        <div class="form-grid">
+        <div class="quick-row" id="quick-row"></div>
+        <div class="form-grid add-grid">
           <label class="field"
-            >Token <input name="tokenNo" type="number" min="1" max="9999" inputmode="numeric" required
+            >Token
+            <input name="tokenNo" class="mono" type="number" min="1" max="9999" inputmode="numeric" required
           /></label>
-          <label class="field">Name <input name="name" required autocomplete="off" /></label>
+          <label class="field widest">Name <input name="name" required autocomplete="off" /></label>
           <label class="field"
             >Age <input name="ageYears" type="number" min="0" max="130" inputmode="numeric"
           /></label>
           <label class="field"
             >Sex
-            <select name="sex">
-              <option value="">—</option>
+            <select name="sex" class="text">
+              <option value="">Not said</option>
               <option value="M">Male</option>
               <option value="F">Female</option>
               <option value="O">Other</option>
             </select>
           </label>
-          <label class="field"
-            >Phone <input name="phone" inputmode="numeric" maxlength="10" autocomplete="off"
-          /></label>
-          <label class="field"
-            >ABHA (optional) <input name="abha" inputmode="numeric" maxlength="14" autocomplete="off"
-          /></label>
-          <label class="field"
+          <label class="field wide"
             >Language
-            <select name="language"></select>
+            <select name="language" class="text"></select>
           </label>
+          <label class="field wide"
+            >Phone <input name="phone" type="tel" inputmode="numeric" maxlength="10" autocomplete="off"
+          /></label>
+          <label class="field wide"
+            >ABHA number (optional) <input name="abha" inputmode="numeric" maxlength="14" autocomplete="off"
+          /></label>
         </div>
-        <div id="lookup-result"></div>
+        <div id="lookup-result" class="lookup" aria-live="polite"></div>
         <p class="error-text" id="add-error" role="alert"></p>
         <div class="row end">
-          <button class="btn" type="button" data-close>Cancel</button>
-          <button class="btn primary lg" id="add-submit" type="submit">Add to queue</button>
+          <button class="btn ghost" type="button" data-close>Cancel</button>
+          <button class="btn primary" id="add-submit" type="submit">Add to queue</button>
         </div>
       </form>
     </dialog>

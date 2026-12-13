@@ -10,8 +10,8 @@ import { parseCover } from "../../shared/cover/parse-cover.ts";
 import { CardImage, CardInput, ParseInput, type ParseResult } from "../../shared/schemas/cover.ts";
 
 /**
- * CH-13 (P3 · is it covered here): the patient app's API. Owned by CH-13. Mounted once under `/api` by
- * `server/app.ts`. Every route calls `requireAccess` first (401, then 403); family may use all of them (R2.5).
+ * P3 · is it covered here: the patient app's API. Mounted once under `/api` by
+ * `server/app.ts`. Every route calls `requireAccess` first (401, then 403); family may use all of them.
  *
  *   GET  /me/patients/:pid/cover/start      hospitals, procedures, the planned one, her card, her age
  *   GET  /me/patients/:pid/cover            the four answers (?hospital=&procedure=&lang=)
@@ -64,7 +64,7 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
     );
   });
 
-  // Her words: the rules at once; the LLM only when they found nothing and a key exists (R2.3).
+  // Her words: the rules at once; the LLM only when they found nothing and a key exists.
   r.post("/me/patients/:pid/cover/parse", async (c) => {
     requireProfile(c, d);
     const input = await body(c, ParseInput);
@@ -79,7 +79,7 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
     return c.json(out);
   });
 
-  // A photo of her card (R2.1): read by the LLM, the number cut to its last 4, the photo dropped.
+  // A photo of her card: read by the LLM, the number cut to its last 4, the photo dropped.
   r.post("/me/patients/:pid/cover/card/read", async (c) => {
     requireProfile(c, d);
     const image = await body(c, CardImage);
@@ -89,7 +89,7 @@ export function p3CoverRoutes(d: Deps, limits: Limits): Hono {
     return c.json(read);
   });
 
-  // Saved only after her yes, said or tapped (R2.4), by her or her family (R2.5).
+  // Saved only after her yes, said or tapped, by her or her family.
   r.put("/me/patients/:pid/cover/card", async (c) => {
     const { accountId, profile } = requireProfile(c, d);
     const { patientId } = profile;

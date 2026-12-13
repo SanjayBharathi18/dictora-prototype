@@ -1,38 +1,60 @@
+/* The theme: every colour, shadow, radius, font family and motion curve (docs/design.md, "Signal").
+   Components use only these custom properties; `npm run css:check` fails on any other colour value. */
 :root {
   color-scheme: light;
 
-  --c-bg: #f4f7f9;
-  --c-surface: #ffffff;
-  --c-surface-2: #eaf0f3;
-  --c-line: #cbd5dc;
-  --c-ink: #0f1e2a;
-  --c-ink-2: #3f5262;
-  --c-ink-3: #647887;
+  /* Neutrals. Pages are white; cards and panels are the cool tint; wells sit one step darker. */
+  --c-bg: #ffffff;
+  --c-surface: #eef2f7;
+  --c-surface-2: #e3e9f1;
+  --c-line: #dce3ec;
+  /* Edges a user must find: an input, a control's track (≥ 3:1 on white). */
+  --c-line-strong: #8792a6;
+  --c-ink: #0e0f1a;
+  --c-ink-2: #4a5165;
+  --c-ink-3: #656c7a;
 
-  --c-primary: #0a6e6e;
-  --c-primary-strong: #075353;
-  --c-primary-tint: #e3f2f1;
-  --c-record: #c0264f;
-  --c-record-tint: #fbe7ec;
-  --c-ai: #5b4bc4;
-  --c-ai-tint: #eeebfb;
-  --c-verified: #1b7a3e;
-  --c-verified-tint: #e3f4e8;
-  --c-warn: #9a5b00;
+  /* Brand: one blue for actions and links. */
+  --c-primary: #2f4bff;
+  --c-primary-top: #4b64ff;
+  --c-primary-strong: #2238d6;
+  --c-primary-tint: #e6eaff;
+
+  /* Lime has one job: the microphone is live (the mic, its ring, the Listening chip). Never text. */
+  --c-record: #d4f53c;
+  --c-record-tint: #f3fbd0;
+  --c-on-record: #1f1d47;
+
+  /* The navy band: the logo, the patient in the chair now, the printer, the dock. */
+  --c-band: #1f1d47;
+  --c-band-2: #2c2a63;
+  --c-on-band: #ffffff;
+  --c-on-band-2: #b8b6e8;
+
+  /* One-job colours: violet = AI draft, green = verified, amber = check it, red = stop, slate = info. */
+  --c-ai: #7c3aed;
+  --c-ai-tint: #f2ebff;
+  --c-verified: #0b7a43;
+  --c-verified-tint: #e2f4e9;
+  --c-warn: #a35200;
   --c-warn-tint: #fff1d6;
   --c-warn-line: #e8a23a;
-  --c-danger: #b42318;
-  --c-danger-tint: #fde8e6;
-  --c-info: #1f5fae;
-  --c-info-tint: #e6effa;
+  --c-danger: #c81e1e;
+  --c-danger-tint: #fde8e8;
+  --c-info: #475569;
+  --c-info-tint: #eef2f6;
 
-  /* Text and icons on a filled colour: the brand mark, filled buttons, the active step, the mic, the toast. */
+  /* Text and icons on a filled colour: filled buttons, the toast, the band. */
   --c-on-fill: #fff;
   --c-on-fill-line: rgb(255 255 255 / 0.5);
-  /* Behind an open dialog. */
-  --c-backdrop: rgb(15 30 42 / 0.45);
+  /* Behind an open dialog or sheet. */
+  --c-backdrop: rgb(14 15 26 / 0.42);
+  /* The phone the patient's screens sit in on a laptop (the stage), and its shadow. */
+  --c-device: #0b0b0f;
+  /* Masks only read alpha: an opaque colour keeps, transparent hides. */
+  --c-mask: #000;
 
-  /* Printed documents stay black on white whatever the screen look (docs/documents.md). */
+  /* Printed documents stay black on white whatever the screen look (docs/product.md). */
   --c-paper: #fff;
   --c-paper-ink: #000;
   --c-paper-ink-2: #333;
@@ -41,17 +63,25 @@
   --c-paper-line-strong: #777;
   --c-paper-well: #f0f0f0;
 
+  /* Anek in every script we serve (Latin, Devanagari for Hindi and Marathi, Kannada, Tamil, Telugu, Bangla). */
   --f-ui:
-    "Inter Variable", "Inter", "Noto Sans", "Nirmala UI", "Noto Sans Devanagari", "Noto Sans Kannada",
-    "Noto Sans Tamil", "Noto Sans Telugu", "Noto Sans Bengali", system-ui, sans-serif;
+    "Anek Latin Variable", "Anek Devanagari Variable", "Anek Kannada Variable", "Anek Tamil Variable",
+    "Anek Telugu Variable", "Anek Bangla Variable", "Nirmala UI", system-ui, sans-serif;
+  /* Codes, tokens, times and doses: things a person reads out or types back. */
+  --f-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --f-head-stretch: 87.5%;
+  --f-head-weight: 720;
+  --f-body-weight: 450;
+  --f-head-track: -0.02em;
 
   --t-xs: 0.8125rem;
-  --t-sm: 0.875rem;
-  --t-md: 1rem;
-  --t-lg: 1.25rem;
-  --t-xl: 1.5625rem;
-  --t-2xl: 1.953rem;
-  --t-3xl: 2.441rem;
+  --t-sm: 0.9375rem;
+  --t-md: 1.0625rem;
+  --t-lg: 1.3125rem;
+  --t-xl: 1.75rem;
+  --t-2xl: 2.25rem;
+  --t-3xl: 3rem;
+  --t-hero: clamp(2.6rem, 5.4vw, 4.6rem);
 
   --s-1: 4px;
   --s-2: 8px;
@@ -62,21 +92,61 @@
   --s-7: 48px;
   --s-8: 64px;
 
-  --r-sm: 6px;
-  --r-md: 10px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 20px;
   --r-full: 999px;
 
-  --shadow: 0 8px 24px rgb(15 30 42 / 0.12);
-  /* Focus halo of a dictation box. */
-  --shadow-focus: 0 0 0 3px var(--c-primary-tint);
-  /* Left-edge marks. In any look they keep their meaning: violet = AI draft, amber = check it, red = stop. */
+  /* Menus, dialogs, sheets: the only things that float. */
+  --shadow: 0 16px 40px rgb(14 15 26 / 0.14), 0 2px 8px rgb(14 15 26 / 0.06);
+  --shadow-sm: 0 1px 2px rgb(14 15 26 / 0.08), 0 1px 1px rgb(14 15 26 / 0.04);
+  /* The lit queue row: lifted off the list. */
+  --shadow-lift: 0 10px 24px rgb(14 15 26 / 0.08);
+  --shadow-focus: 0 0 0 4px rgb(47 75 255 / 0.18);
+  /* Lit: the primary pill catches light at the top and sits on a soft edge; pressed, it flips. */
+  --shadow-lit:
+    inset 0 1px 0 rgb(255 255 255 / 0.35), inset 0 -2px 0 rgb(0 0 0 / 0.2), 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-lit-press: inset 0 2px 4px rgb(0 0 0 / 0.3);
+  --shadow-device: 0 40px 80px rgb(14 15 26 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --shadow-ticket: drop-shadow(0 0 0.6px rgb(14 15 26 / 0.45)) drop-shadow(0 14px 22px rgb(14 15 26 / 0.12));
+  /* Left-edge marks keep their meaning in any look: violet = AI draft, amber = check it, red = stop. */
   --mark-ai: inset 3px 0 0 var(--c-ai);
   --mark-warn: inset 4px 0 0 var(--c-warn-line);
   --mark-danger: inset 4px 0 0 var(--c-danger);
+  /* A hairline edge drawn inside the box, so it never shifts the layout. */
+  --ring: inset 0 0 0 1.5px var(--c-line);
+  --ring-strong: inset 0 0 0 1.5px var(--c-line-strong);
+  --ring-danger: inset 0 0 0 1.5px var(--c-danger);
+  --ring-primary: inset 0 0 0 2px var(--c-primary);
+  --ring-ink: inset 0 0 0 1.5px var(--c-ink);
 
+  /* Motion (docs/design.md). Out for what arrives, in-out for what moves on screen, sheet for drawers. */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in: cubic-bezier(0.55, 0, 1, 0.45);
+  --ease-io: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-reveal: cubic-bezier(0.165, 0.84, 0.44, 1);
+  --spring: linear(
+    0,
+    0.009,
+    0.035 2.1%,
+    0.141 4.4%,
+    0.723 15.5%,
+    0.938 21.5%,
+    1.017 26.4%,
+    1.048 30.9%,
+    1.052 35.6%,
+    1.039 41.2%,
+    1.006 53.5%,
+    0.998 65.9%,
+    1
+  );
   --m-fast: 120ms;
   --m-base: 200ms;
   --m-slow: 320ms;
+  --m-page: 300ms;
+  /* How long the doctor holds Confirm. */
+  --hold-ms: 900ms;
 }
 
 :root.large-text {
@@ -88,5 +158,6 @@
     --m-fast: 0ms;
     --m-base: 0ms;
     --m-slow: 0ms;
+    --m-page: 0ms;
   }
 }

@@ -4,10 +4,10 @@ import type { LangCode } from "../schemas/api.ts";
 import { dx, lines, note, said, type DemoLine } from "./notes.ts";
 
 /**
- * The knee journey after the GP visits (CH-16, platform.md §5): the "After surgery" demo step adds Dr Vikram
+ * The knee journey after the GP visits: the "After surgery" demo step adds Dr Vikram
  * Shetty's planning visit (if his live consult of beat 4 did not plan the knee replacement) and his discharge
  * visit after her right total knee replacement. Everyone and everything here is fictional, and every visit the
- * step adds or moves carries TIME_SKIP_LABEL (C9).
+ * step adds or moves carries TIME_SKIP_LABEL.
  */
 
 export const TIME_SKIP_LABEL = "Demo: time skipped to after surgery";
@@ -18,10 +18,6 @@ export const DISCHARGE_DAYS_AGO = 7;
 
 export const PLANNING_VISIT_ID = "v-meenakshi-tkr-plan";
 export const DISCHARGE_VISIT_ID = "v-meenakshi-discharge";
-
-/** The runbook, for the Demo steps box (it is not served by the app). */
-export const RUNBOOK_URL =
-  "https://github.com/SanjayBharathi18/dictora-prototype/blob/main/specs/quality/knee-journey-runbook.md";
 
 export const JourneyVisitKind = z.enum(["planning", "discharge", "consult"]);
 export type JourneyVisitKind = z.infer<typeof JourneyVisitKind>;
@@ -49,10 +45,6 @@ export const AfterSurgeryStatus = z.object({
   visits: z.array(JourneyVisitStatus),
 });
 export type AfterSurgeryStatus = z.infer<typeof AfterSurgeryStatus>;
-
-/** `GET /api/demo/journey`. */
-export const JourneyStatus = z.object({ afterSurgery: AfterSurgeryStatus });
-export type JourneyStatus = z.infer<typeof JourneyStatus>;
 
 /** `POST /api/demo/journey/after-surgery`: the status, and whether this call changed anything. */
 export const AfterSurgeryResult = AfterSurgeryStatus.extend({ changed: z.boolean() });
@@ -161,7 +153,7 @@ export const PLANNING_VISIT: JourneyVisit = {
   }),
 };
 
-// --- Discharge, at Banyan Tree, after her right total knee replacement (contracts.md, "After surgery")
+// --- Discharge, at Banyan Tree, after her right total knee replacement ("After surgery")
 const dischargeLines = lines(
   ["qa", "doctor", "Meenakshi amma, the operation went well. You can go home today."],
   [
@@ -194,7 +186,7 @@ const dischargeLines = lines(
   ],
 );
 
-/** "Continue as before": no duration, accepted as directed (hard rule 3). */
+/** "Continue as before": no duration, accepted as directed (docs/safety.md). */
 const asDirected = [
   {
     kind: "missing_field" as const,
@@ -235,7 +227,7 @@ export const DISCHARGE_VISIT: JourneyVisit = {
           durationValue: 14,
           durationUnit: "days",
           instructions: "Blood thinner, to prevent clots",
-          // Not in the hospital list: Dr Vikram kept the name as said (BUG-073).
+          // Not in the hospital list: Dr Vikram kept the name as said.
           overrides: [
             { kind: "not_in_formulary", field: "drug", reason: "Kept as said: apixaban", value: null },
           ],

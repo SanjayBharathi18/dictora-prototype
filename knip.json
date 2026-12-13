@@ -2,5 +2,14 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["scripts/*.ts", "src/*/main.ts", "e2e/**/*.spec.ts", "**/*.test.ts"],
   "project": ["**/*.ts"],
-  "includeEntryExports": true
+  "includeEntryExports": true,
+  "ignoreDependencies": [
+    "@fontsource-variable/anek-latin",
+    "@fontsource-variable/anek-devanagari",
+    "@fontsource-variable/anek-kannada",
+    "@fontsource-variable/anek-tamil",
+    "@fontsource-variable/anek-telugu",
+    "@fontsource-variable/anek-bangla",
+    "@fontsource-variable/jetbrains-mono"
+  ]
 }

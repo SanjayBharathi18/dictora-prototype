@@ -1,4 +1,4 @@
-// Fails when a file in the repo looks like it contains an API key (C8, BUG-001).
+// Fails when a file in the repo looks like it contains an API key.
 // Scans tracked files plus new files that git would add (it respects .gitignore).
 // Prints file, line and pattern name only — never the matched value.
 //
@@ -18,7 +18,7 @@ const PATTERNS: { name: string; re: RegExp }[] = [
   },
 ];
 
-// SHA-256 of the speech key that was committed in Round 2 and must be revoked (BUG-001).
+// SHA-256 of the speech key that was committed in an early version and must be revoked.
 // Only the hash is stored, so this file is safe to publish.
 const REVOKED_KEY_SHA256 = new Set(["ec263774945398d8f3e5f4f2c7010711a5d1817ba753817124b43515eb718cc1"]);
 

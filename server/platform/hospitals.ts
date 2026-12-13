@@ -5,9 +5,9 @@ import { nowIso } from "../db/repos.ts";
 import type { Doctor, DoctorListItem, Hospital } from "../../shared/schemas/platform.ts";
 
 /**
- * Hospitals and doctors (CH-09, B8). All are fictional and flagged `demo`. The env clinic and
- * doctor become `h-default` and `d-default` at every boot, so the Round 2 flows keep working
- * unchanged (B6): with no doctor signed in, everything is at the default hospital.
+ * Hospitals and doctors. All are fictional and flagged `demo`. The env clinic and
+ * doctor become `h-default` and `d-default` at every boot, so the first demo flows keep working
+ * unchanged: with no doctor signed in, everything is at the default hospital.
  */
 export const DEFAULT_HOSPITAL_ID = "h-default";
 export const DEFAULT_DOCTOR_ID = "d-default";
@@ -18,7 +18,7 @@ export const DEFAULT_DOCTOR_ID = "d-default";
  */
 export const OTHER_HOSPITAL_FIRST_TOKEN = 501;
 
-/** The default hospital is a fictional government district hospital (platform.md §5). */
+/** The default hospital is a fictional government district hospital. */
 const DEFAULT_PMJAY = {
   empanelled: ["general_medicine"],
   pilotNoReferral: false,
@@ -99,7 +99,7 @@ function toDoctor(r: DoctorRow): Doctor {
 }
 
 /**
- * Writes `h-default` and `d-default` from the env (CH-09.R1.1). An existing row keeps its other
+ * Writes `h-default` and `d-default` from the env. An existing row keeps its other
  * fields (PM-JAY facts, ownership), so a feature that set them is not undone at the next boot.
  */
 export function ensureDefaults(db: Db, cfg: Config): void {
@@ -134,7 +134,7 @@ export function ensureDefaults(db: Db, cfg: Config): void {
   );
 }
 
-/** Who made a visit: its doctor, or for a visit from before CH-09 at the default hospital, the env doctor. */
+/** Who made a visit: its doctor, or for an older visit at the default hospital, the env doctor. */
 export function visitDoctorId(visit: { hospitalId: string; doctorId: string | null }): string | null {
   return visit.doctorId ?? (visit.hospitalId === DEFAULT_HOSPITAL_ID ? DEFAULT_DOCTOR_ID : null);
 }
@@ -149,7 +149,7 @@ export function createHospitals(db: Db) {
       const r = db.prepare("SELECT * FROM doctor WHERE id = ?").get(id) as DoctorRow | undefined;
       return r ? toDoctor(r) : null;
     },
-    /** Where a visit was made and by whom (visits from before CH-09: the default ones). */
+    /** Where a visit was made and by whom (older visits: the default ones). */
     forVisit(visit: { hospitalId: string; doctorId: string | null }): {
       hospital: Hospital | null;
       doctor: Doctor | null;

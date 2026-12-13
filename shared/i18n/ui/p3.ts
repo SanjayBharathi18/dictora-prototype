@@ -1,11 +1,11 @@
 import type { Dict } from "../t.ts";
 
 /**
- * Interface text for cover and PM-JAY (P3), owned by CH-13. Keys start with "p3." and have all 7 languages
+ * Interface text for cover and PM-JAY (P3). Keys start with "p3." and have all 7 languages
  * (machine-quality, needs review; Tamil, the demo language, was checked first).
  *
  * The answer phrases are fixed: numbers, amounts, phone numbers, dates, hospital and doctor names go in as
- * variables (C5), so "₹65,000", "1800 425 8330" and "14555" reach every language unchanged. Digits in the
+ * variables, so "₹65,000", "1800 425 8330" and "14555" reach every language unchanged. Digits in the
  * phrases themselves ("70+") are Latin in every language for the same reason. None says "you are covered".
  */
 export const ui: Dict = {
@@ -67,31 +67,31 @@ export const ui: Dict = {
     "mr-IN": "तपशील पाहण्यासाठी एक रुग्णालय निवडा.",
   },
   "p3.a1.unknown": {
-    "en-IN": "It is not known whether {hospital} is empanelled for PM-JAY.",
-    "hi-IN": "पता नहीं कि {hospital} PM-JAY में सूचीबद्ध है या नहीं।",
-    "kn-IN": "{hospital} PM-JAY ಪಟ್ಟಿಯಲ್ಲಿ ಇದೆಯೇ ಎಂದು ತಿಳಿದಿಲ್ಲ.",
-    "ta-IN": "{hospital} PM-JAY பட்டியலில் உள்ளதா என்று தெரியவில்லை.",
-    "te-IN": "{hospital} PM-JAY జాబితాలో ఉందో లేదో తెలియదు.",
-    "bn-IN": "{hospital} PM-JAY-এর তালিকায় আছে কি না, জানা নেই।",
-    "mr-IN": "{hospital} PM-JAY यादीत आहे का, हे माहीत नाही.",
+    "en-IN": "It is not known whether {hospital} is on this insurance's hospital list.",
+    "hi-IN": "पता नहीं कि {hospital} इस बीमा की अस्पताल सूची में है या नहीं।",
+    "kn-IN": "{hospital} ಈ ವಿಮೆಯ ಆಸ್ಪತ್ರೆ ಪಟ್ಟಿಯಲ್ಲಿ ಇದೆಯೇ ಎಂದು ತಿಳಿದಿಲ್ಲ.",
+    "ta-IN": "{hospital} இந்தக் காப்பீட்டின் மருத்துவமனைப் பட்டியலில் உள்ளதா என்று தெரியவில்லை.",
+    "te-IN": "{hospital} ఈ బీమా ఆసుపత్రుల జాబితాలో ఉందో లేదో తెలియదు.",
+    "bn-IN": "{hospital} এই বিমার হাসপাতাল-তালিকায় আছে কি না, জানা নেই।",
+    "mr-IN": "{hospital} या विम्याच्या रुग्णालय यादीत आहे का, हे माहीत नाही.",
   },
   "p3.a1.listed": {
-    "en-IN": "{hospital} is listed for PM-JAY in {speciality}.",
-    "hi-IN": "{hospital} PM-JAY में {speciality} के लिए सूचीबद्ध है।",
-    "kn-IN": "{hospital} PM-JAY ಯಲ್ಲಿ {speciality} ವಿಭಾಗಕ್ಕೆ ಪಟ್ಟಿಯಲ್ಲಿದೆ.",
-    "ta-IN": "{hospital}, PM-JAY-யில் {speciality} பிரிவுக்குப் பட்டியலில் உள்ளது.",
-    "te-IN": "{hospital} PM-JAYలో {speciality} విభాగానికి జాబితాలో ఉంది.",
-    "bn-IN": "{hospital} PM-JAY-তে {speciality} বিভাগের জন্য তালিকাভুক্ত।",
-    "mr-IN": "{hospital} PM-JAY मध्ये {speciality} विभागासाठी यादीत आहे.",
+    "en-IN": "{hospital} is on this insurance's list for {speciality}.",
+    "hi-IN": "{hospital} इस बीमा की सूची में {speciality} के लिए है।",
+    "kn-IN": "{hospital} ಈ ವಿಮೆಯ ಪಟ್ಟಿಯಲ್ಲಿ {speciality} ವಿಭಾಗಕ್ಕೆ ಇದೆ.",
+    "ta-IN": "{hospital}, இந்தக் காப்பீட்டின் பட்டியலில் {speciality} பிரிவுக்கு உள்ளது.",
+    "te-IN": "{hospital} ఈ బీమా జాబితాలో {speciality} విభాగానికి ఉంది.",
+    "bn-IN": "{hospital} এই বিমার তালিকায় {speciality} বিভাগের জন্য আছে।",
+    "mr-IN": "{hospital} या विम्याच्या यादीत {speciality} विभागासाठी आहे.",
   },
   "p3.a1.notListed": {
-    "en-IN": "{hospital} is not listed for PM-JAY in {speciality}.",
-    "hi-IN": "{hospital} PM-JAY में {speciality} के लिए सूचीबद्ध नहीं है।",
-    "kn-IN": "{hospital} PM-JAY ಯಲ್ಲಿ {speciality} ವಿಭಾಗಕ್ಕೆ ಪಟ್ಟಿಯಲ್ಲಿಲ್ಲ.",
-    "ta-IN": "{hospital}, PM-JAY-யில் {speciality} பிரிவுக்குப் பட்டியலில் இல்லை.",
-    "te-IN": "{hospital} PM-JAYలో {speciality} విభాగానికి జాబితాలో లేదు.",
-    "bn-IN": "{hospital} PM-JAY-তে {speciality} বিভাগের জন্য তালিকাভুক্ত নয়।",
-    "mr-IN": "{hospital} PM-JAY मध्ये {speciality} विभागासाठी यादीत नाही.",
+    "en-IN": "{hospital} is not on this insurance's list for {speciality}.",
+    "hi-IN": "{hospital} इस बीमा की सूची में {speciality} के लिए नहीं है।",
+    "kn-IN": "{hospital} ಈ ವಿಮೆಯ ಪಟ್ಟಿಯಲ್ಲಿ {speciality} ವಿಭಾಗಕ್ಕೆ ಇಲ್ಲ.",
+    "ta-IN": "{hospital}, இந்தக் காப்பீட்டின் பட்டியலில் {speciality} பிரிவுக்கு இல்லை.",
+    "te-IN": "{hospital} ఈ బీమా జాబితాలో {speciality} విభాగానికి లేదు.",
+    "bn-IN": "{hospital} এই বিমার তালিকায় {speciality} বিভাগের জন্য নেই।",
+    "mr-IN": "{hospital} या विम्याच्या यादीत {speciality} विभागासाठी नाही.",
   },
   "p3.a1.checkSite": {
     "en-IN": "Any hospital can be checked on hospitals.pmjay.gov.in, by speciality.",
@@ -526,13 +526,13 @@ export const ui: Dict = {
 
   // ---- Eligibility and enrolment, when no card is known
   "p3.elig.all70": {
-    "en-IN": "Everyone aged 70 or more can get PM-JAY, whatever their income, with a separate card.",
-    "hi-IN": "70 या उससे ज़्यादा उम्र के सभी लोग, आमदनी चाहे जो हो, अलग कार्ड के साथ PM-JAY पा सकते हैं।",
-    "kn-IN": "70 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ವಯಸ್ಸಿನ ಎಲ್ಲರೂ, ಆದಾಯ ಎಷ್ಟೇ ಇರಲಿ, ಪ್ರತ್ಯೇಕ ಕಾರ್ಡ್‌ನೊಂದಿಗೆ PM-JAY ಪಡೆಯಬಹುದು.",
-    "ta-IN": "70 வயதும் அதற்கு மேலும் உள்ள அனைவரும், வருமானம் எதுவாக இருந்தாலும், தனி அட்டையுடன் PM-JAY பெறலாம்.",
-    "te-IN": "70 లేదా అంతకంటే ఎక్కువ వయసున్న అందరూ, ఆదాయం ఎంతైనా, ప్రత్యేక కార్డుతో PM-JAY పొందవచ్చు.",
-    "bn-IN": "70 বা তার বেশি বয়সী সবাই, আয় যা-ই হোক, আলাদা কার্ড নিয়ে PM-JAY পেতে পারেন।",
-    "mr-IN": "70 किंवा त्याहून अधिक वयाचे सर्वजण, उत्पन्न कितीही असो, वेगळ्या कार्डसह PM-JAY मिळवू शकतात.",
+    "en-IN": "Everyone aged 70 or more can get this insurance, whatever their income, with a separate card.",
+    "hi-IN": "70 या उससे ज़्यादा उम्र के सभी लोग, आमदनी चाहे जो हो, अलग कार्ड के साथ यह बीमा पा सकते हैं।",
+    "kn-IN": "70 ಅಥವಾ ಅದಕ್ಕಿಂತ ಹೆಚ್ಚು ವಯಸ್ಸಿನ ಎಲ್ಲರೂ, ಆದಾಯ ಎಷ್ಟೇ ಇರಲಿ, ಪ್ರತ್ಯೇಕ ಕಾರ್ಡ್‌ನೊಂದಿಗೆ ಈ ವಿಮೆ ಪಡೆಯಬಹುದು.",
+    "ta-IN": "70 வயதும் அதற்கு மேலும் உள்ள அனைவரும், வருமானம் எதுவாக இருந்தாலும், தனி அட்டையுடன் இந்தக் காப்பீட்டைப் பெறலாம்.",
+    "te-IN": "70 లేదా అంతకంటే ఎక్కువ వయసున్న అందరూ, ఆదాయం ఎంతైనా, ప్రత్యేక కార్డుతో ఈ బీమా పొందవచ్చు.",
+    "bn-IN": "70 বা তার বেশি বয়সী সবাই, আয় যা-ই হোক, আলাদা কার্ড নিয়ে এই বিমা পেতে পারেন।",
+    "mr-IN": "70 किंवा त्याहून अधिक वयाचे सर्वजण, उत्पन्न कितीही असो, वेगळ्या कार्डसह हा विमा मिळवू शकतात.",
   },
   "p3.elig.age70": {
     "en-IN":
@@ -555,14 +555,14 @@ export const ui: Dict = {
   },
   "p3.elig.topup": {
     "en-IN":
-      "A person aged 70+ whose family already has PM-JAY gets a separate top-up of ₹{lakh} lakh a year.",
-    "hi-IN": "जिस 70+ व्यक्ति का परिवार पहले से PM-JAY में है, उसे हर साल ₹{lakh} लाख का अलग टॉप-अप मिलता है।",
-    "kn-IN": "ಕುಟುಂಬ ಈಗಾಗಲೇ PM-JAY ಯಲ್ಲಿದ್ದರೆ, 70+ ವ್ಯಕ್ತಿಗೆ ವರ್ಷಕ್ಕೆ ₹{lakh} ಲಕ್ಷದ ಪ್ರತ್ಯೇಕ ಟಾಪ್-ಅಪ್ ಸಿಗುತ್ತದೆ.",
+      "A person aged 70+ whose family already has this insurance gets a separate top-up of ₹{lakh} lakh a year.",
+    "hi-IN": "जिस 70+ व्यक्ति का परिवार पहले से इस बीमा में है, उसे हर साल ₹{lakh} लाख का अलग टॉप-अप मिलता है।",
+    "kn-IN": "ಕುಟುಂಬ ಈಗಾಗಲೇ ಈ ವಿಮೆಯಲ್ಲಿದ್ದರೆ, 70+ ವ್ಯಕ್ತಿಗೆ ವರ್ಷಕ್ಕೆ ₹{lakh} ಲಕ್ಷದ ಪ್ರತ್ಯೇಕ ಟಾಪ್-ಅಪ್ ಸಿಗುತ್ತದೆ.",
     "ta-IN":
-      "குடும்பம் ஏற்கனவே PM-JAY-யில் இருந்தால், 70+ வயதுடையவருக்கு ஆண்டுக்கு ₹{lakh} லட்சம் தனிக் கூடுதல் காப்பீடு கிடைக்கும்.",
-    "te-IN": "కుటుంబం ఇప్పటికే PM-JAYలో ఉంటే, 70+ వ్యక్తికి ఏటా ₹{lakh} లక్షల ప్రత్యేక టాప్-అప్ వస్తుంది.",
-    "bn-IN": "যাঁর পরিবার আগে থেকেই PM-JAY-তে আছে, এমন 70+ ব্যক্তি বছরে ₹{lakh} লাখের আলাদা টপ-আপ পান।",
-    "mr-IN": "ज्यांचे कुटुंब आधीच PM-JAY मध्ये आहे, अशा 70+ व्यक्तीला दरवर्षी ₹{lakh} लाखांचे वेगळे टॉप-अप मिळते.",
+      "குடும்பம் ஏற்கனவே இந்தக் காப்பீட்டில் இருந்தால், 70+ வயதுடையவருக்கு ஆண்டுக்கு ₹{lakh} லட்சம் தனிக் கூடுதல் காப்பீடு கிடைக்கும்.",
+    "te-IN": "కుటుంబం ఇప్పటికే ఈ బీమాలో ఉంటే, 70+ వ్యక్తికి ఏటా ₹{lakh} లక్షల ప్రత్యేక టాప్-అప్ వస్తుంది.",
+    "bn-IN": "যাঁর পরিবার আগে থেকেই এই বিমায় আছে, এমন 70+ ব্যক্তি বছরে ₹{lakh} লাখের আলাদা টপ-আপ পান।",
+    "mr-IN": "ज्यांचे कुटुंब आधीच या विम्यात आहे, अशा 70+ व्यक्तीला दरवर्षी ₹{lakh} लाखांचे वेगळे टॉप-अप मिळते.",
   },
   "p3.elig.karnataka": {
     "en-IN": "On {date}, Karnataka extended AB-ArK to everyone aged 70+, with no income limit.",
@@ -625,7 +625,7 @@ export const ui: Dict = {
     "mr-IN": "किंवा कॉमन सर्व्हिस सेंटर, रुग्णालय, किंवा WhatsApp {whatsapp} वर मदत घ्या.",
   },
 
-  // ---- The end of every answer (C21)
+  // ---- The end of every answer
   "p3.closing": {
     "en-IN": "Indicative only; the scheme decides.",
     "hi-IN": "यह सिर्फ़ अनुमानित जानकारी है; फ़ैसला योजना करती है।",
@@ -686,15 +686,6 @@ export const ui: Dict = {
     "bn-IN": "অস্থি চিকিৎসা (অর্থোপেডিক্স)",
     "mr-IN": "अस्थिरोग (ऑर्थोपेडिक्स)",
   },
-  "p3.spec.general_medicine": {
-    "en-IN": "general medicine",
-    "hi-IN": "सामान्य चिकित्सा",
-    "kn-IN": "ಸಾಮಾನ್ಯ ವೈದ್ಯಕೀಯ",
-    "ta-IN": "பொது மருத்துவம்",
-    "te-IN": "జనరల్ మెడిసిన్",
-    "bn-IN": "সাধারণ চিকিৎসা",
-    "mr-IN": "सामान्य वैद्यकीय",
-  },
   "p3.fact.checked": {
     "en-IN": "checked {date}",
     "hi-IN": "{date} को जाँचा गया",
@@ -705,7 +696,7 @@ export const ui: Dict = {
     "mr-IN": "{date} रोजी तपासले",
   },
 
-  // ---- The spoken script: short, fixed phrases (C5)
+  // ---- The spoken script: short, fixed phrases
   "p3.say.intro": {
     "en-IN": "About {procedure} at {hospital}.",
     "hi-IN": "{hospital} में {procedure} के बारे में।",
@@ -791,20 +782,6 @@ export const ui: Dict = {
   },
 
   // ---- The page (`#/cover`): its steps, voice states, the card, and the parts of the answer
-  "p3.intro": {
-    "en-IN":
-      "Whether PM-JAY may pay for an operation at a hospital. Indicative only, with sources, and who to ask.",
-    "hi-IN": "क्या किसी अस्पताल में ऑपरेशन का ख़र्च PM-JAY दे सकती है। यह केवल अनुमान है, स्रोतों के साथ, और किससे पूछें।",
-    "kn-IN":
-      "ಒಂದು ಆಸ್ಪತ್ರೆಯಲ್ಲಿ ಶಸ್ತ್ರಚಿಕಿತ್ಸೆಯ ವೆಚ್ಚವನ್ನು PM-JAY ಭರಿಸಬಹುದೇ ಎಂಬುದು. ಇದು ಅಂದಾಜು ಮಾತ್ರ, ಮೂಲಗಳೊಂದಿಗೆ, ಮತ್ತು ಯಾರನ್ನು ಕೇಳಬೇಕು ಎಂಬುದರೊಂದಿಗೆ.",
-    "ta-IN":
-      "ஒரு மருத்துவமனையில் அறுவை சிகிச்சைச் செலவை PM-JAY ஏற்குமா என்பது. இது தோராயமான தகவல் மட்டுமே; ஆதாரங்களும், யாரிடம் கேட்க வேண்டும் என்பதும் உடன் உள்ளன.",
-    "te-IN": "ఒక ఆసుపత్రిలో శస్త్రచికిత్స ఖర్చును PM-JAY భరిస్తుందా అనేది. ఇది సూచన మాత్రమే; ఆధారాలు, ఎవరిని అడగాలి అనేవి కూడా ఉన్నాయి.",
-    "bn-IN":
-      "কোনো হাসপাতালে অস্ত্রোপচারের খরচ PM-JAY দিতে পারে কি না। এটি শুধু আনুমানিক, সূত্রসহ, আর কাকে জিজ্ঞেস করবেন তা-ও।",
-    "mr-IN":
-      "एखाद्या रुग्णालयात शस्त्रक्रियेचा खर्च PM-JAY देऊ शकते का. हे केवळ अंदाजे आहे, स्रोतांसह, आणि कोणाला विचारायचे तेही.",
-  },
   "p3.talk": {
     "en-IN": "Ask by voice, step by step",
     "hi-IN": "आवाज़ से पूछें, एक-एक करके",
@@ -967,6 +944,15 @@ export const ui: Dict = {
     "bn-IN": "দেখান",
     "mr-IN": "दाखवा",
   },
+  "p3.proc.pick": {
+    "en-IN": "Pick or say the operation",
+    "hi-IN": "ऑपरेशन चुनें या बोलें",
+    "kn-IN": "ಶಸ್ತ್ರಚಿಕಿತ್ಸೆಯನ್ನು ಆರಿಸಿ ಅಥವಾ ಹೇಳಿ",
+    "ta-IN": "அறுவை சிகிச்சையைத் தேர்ந்தெடுங்கள் அல்லது சொல்லுங்கள்",
+    "te-IN": "శస్త్రచికిత్సను ఎంచుకోండి లేదా చెప్పండి",
+    "bn-IN": "অস্ত্রোপচার বেছে নিন বা বলুন",
+    "mr-IN": "शस्त्रक्रिया निवडा किंवा सांगा",
+  },
   "p3.card.title": {
     "en-IN": "PM-JAY card",
     "hi-IN": "PM-JAY कार्ड",
@@ -984,6 +970,15 @@ export const ui: Dict = {
     "te-IN": "ఇంకా ఏ కార్డూ సేవ్ కాలేదు.",
     "bn-IN": "এখনও কোনো কার্ড সংরক্ষিত নেই।",
     "mr-IN": "अजून कोणतेही कार्ड जतन केलेले नाही.",
+  },
+  "p3.card.add": {
+    "en-IN": "Add your card",
+    "hi-IN": "अपना कार्ड जोड़ें",
+    "kn-IN": "ನಿಮ್ಮ ಕಾರ್ಡ್ ಸೇರಿಸಿ",
+    "ta-IN": "உங்கள் அட்டையைச் சேர்க்கவும்",
+    "te-IN": "మీ కార్డును జోడించండి",
+    "bn-IN": "আপনার কার্ড যোগ করুন",
+    "mr-IN": "तुमचे कार्ड जोडा",
   },
   "p3.card.ending": {
     "en-IN": "ending {last4}",
@@ -1306,13 +1301,13 @@ export const ui: Dict = {
     "mr-IN": "कार्ड नाही",
   },
   "p3.answer.title": {
-    "en-IN": "What PM-JAY may cover",
-    "hi-IN": "PM-JAY क्या दे सकती है",
-    "kn-IN": "PM-JAY ಏನನ್ನು ಭರಿಸಬಹುದು",
-    "ta-IN": "PM-JAY எதை ஏற்கக்கூடும்",
-    "te-IN": "PM-JAY ఏమి భరించవచ్చు",
-    "bn-IN": "PM-JAY কী দিতে পারে",
-    "mr-IN": "PM-JAY काय देऊ शकते",
+    "en-IN": "What your insurance may cover",
+    "hi-IN": "आपका बीमा क्या दे सकता है",
+    "kn-IN": "ನಿಮ್ಮ ವಿಮೆ ಏನನ್ನು ಭರಿಸಬಹುದು",
+    "ta-IN": "உங்கள் காப்பீடு எதை ஏற்கக்கூடும்",
+    "te-IN": "మీ బీమా ఏమి భరించవచ్చు",
+    "bn-IN": "আপনার বিমা কী দিতে পারে",
+    "mr-IN": "तुमचा विमा काय देऊ शकतो",
   },
   "p3.answer.play": {
     "en-IN": "Play the answer",

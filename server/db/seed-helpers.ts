@@ -68,8 +68,8 @@ export function addDoneVisit(
     doctorId: opts.doctorId,
   });
   // Times on the visit's own day, in order: arrival 5–20 min before the start, then the confirm
-  // (BUG-011: every arrival was the seed time, after the start; past visits started today).
-  // A past visit starts between 09:30 and 17:22 (BUG-127: token 501 used to start it 66 h later).
+  // (before, every arrival was the seed time, after the start, and past visits started today).
+  // A past visit starts between 09:30 and 17:22 (token 501 used to start it 66 h later).
   const start =
     date === istDay()
       ? Math.max(

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { labelDate, sourceLabel } from "./provenance.ts";
 import { SourceKey } from "../schemas/platform.ts";
 
-test("sourceLabel gives the fixed words of platform.md §4.0", () => {
+test("sourceLabel gives the fixed label words", () => {
   const m = { doctor: "Dr Ananya Rao", hospital: "City District Hospital", date: "2026-08-12" };
   assert.deepEqual(sourceLabel("doctor_confirmed", m), {
     key: "doctor_confirmed",
@@ -59,7 +59,7 @@ test("sourceLabel speaks her language, date included", () => {
       assert.notEqual(sourceLabel(key, m, lang).text, sourceLabel(key, m).text, `${key} ${lang}`);
 });
 
-test("a recording with only her words never claims an AI summary (C9)", () => {
+test("a recording with only her words never claims an AI summary", () => {
   assert.equal(
     sourceLabel("patient_recording", { summarised: false }).text,
     "Words from your recording · not checked by a doctor",
@@ -75,7 +75,7 @@ test("a recording with only her words never claims an AI summary (C9)", () => {
   assert.match(sourceLabel("patient_recording", { summarised: false }, "ta-IN").text, /சொற்கள்/);
 });
 
-test("a doctor she shares with reads “her upload” and “her recording”; she reads “your” (C19)", () => {
+test("a doctor she shares with reads “her upload” and “her recording”; she reads “your”", () => {
   const doctor = { reader: "doctor" as const };
   assert.equal(
     sourceLabel("ai_read_upload", doctor).text,

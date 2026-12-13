@@ -33,10 +33,10 @@ import type { RecordData } from "../../shared/patient/record-lines.ts";
 import type { MedicineTerms } from "../../shared/patient/drug-classes.ts";
 
 /**
- * The assistant's pipeline (CH-12, platform.md §4.2): emergency rules → her English → intent → an answer from
+ * The assistant's pipeline: emergency rules → her English → intent → an answer from
  * her record, a forward to her doctor, the offer to search, or a fixed reply. Every reply is a `thread_message`
- * row with sources or a fixed phrase (C15). No AI runs for an emergency (C17); a treatment question is never
- * answered (C16). Her words, the doctor's and the topic are never logged.
+ * row with sources or a fixed phrase. No AI runs for an emergency; a treatment question is never
+ * answered. Her words, the doctor's and the topic are never logged.
  */
 
 /** Who asks, in which language she reads, and the route's limits. */
@@ -91,7 +91,7 @@ function citationSource(c: AskResult["citations"][number], data: RecordData): Re
   };
 }
 
-/** `askRecord` is the ask engine (CH-10); a test gives a fake one. */
+/** `askRecord` is the ask engine; a test gives a fake one. */
 export function createAssistant(d: Deps, opts: { askRecord?: typeof askRecord } = {}) {
   const thread = createThread(d.db);
   const askEngine = opts.askRecord ?? askRecord;
@@ -345,7 +345,7 @@ export function createAssistant(d: Deps, opts: { askRecord?: typeof askRecord } 
       const data = loadRecordData(d, who.patientId);
       const q = () => ({ text, lang: qLang, english, meta });
 
-      // 1. Emergency rules first, on her words and on the speech-to-text English: no AI, no limit (C17).
+      // 1. Emergency rules first, on her words and on the speech-to-text English: no AI, no limit.
       const hit = detectEmergency(text) ?? (heard ? detectEmergency(heard) : null);
       if (hit) return emergency(who, q(), hit.kind, data);
 

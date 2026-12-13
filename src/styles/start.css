@@ -1,0 +1,247 @@
+/* The start page: the "statement" (docs/design.md). Only colours, shadows and fonts from tokens.css. */
+
+.site {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow: hidden;
+}
+
+.site-head {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding: 22px clamp(20px, 5vw, 64px);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--c-ink);
+  font-size: 1.375rem;
+  font-weight: 760;
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.02em;
+  text-decoration: none;
+}
+
+.logo .logo-mark {
+  width: 30px;
+  height: 30px;
+}
+
+.hero {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1.1fr) minmax(320px, 0.9fr);
+  gap: clamp(28px, 5vw, 72px);
+  align-items: center;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: clamp(24px, 6vh, 72px) clamp(20px, 5vw, 64px) 56px;
+}
+
+/* The statement sits on calm paper (the team's review, 13 Dec): the dots fade out around the whole text, the headline
+   and the lines under it alike, over a long soft edge, so no line sits on the dots and nothing reads as a box. The
+   field's own hole (components.css) is placed by the window's size, and missed the lines below at most sizes. */
+.site > .texture {
+  mask-image: linear-gradient(var(--c-mask) 60%, transparent);
+}
+
+.statement {
+  position: relative;
+}
+
+.statement::before {
+  content: "";
+  position: absolute;
+  inset: -40px -48px;
+  z-index: -1;
+  border-radius: 64px;
+  background: var(--c-bg);
+  filter: blur(28px);
+  pointer-events: none;
+}
+
+.hero h1 {
+  max-width: 15ch;
+  font-size: var(--t-hero);
+  line-height: 0.98;
+}
+
+/* The payoff line: the brand blue, lit from above as the primary button is. Each word carries the gradient,
+   since each word moves on its own in the reveal; top to bottom, so the words read as one line. */
+.hero h1 .own {
+  color: var(--c-primary);
+}
+
+@supports (background-clip: text) {
+  .hero h1 .own .wd {
+    background: linear-gradient(180deg, var(--c-primary-top), var(--c-primary-strong));
+    background-clip: text;
+    color: transparent;
+  }
+}
+
+.hero .lead {
+  max-width: 40ch;
+  margin-top: 22px;
+  color: var(--c-ink-2);
+  font-size: 1.1875rem;
+}
+
+.hero .lead strong {
+  color: var(--c-ink);
+  font-weight: 650;
+}
+
+.roles {
+  display: grid;
+  gap: 10px;
+}
+
+.roles h2 {
+  margin-bottom: 4px;
+  color: var(--c-ink-2);
+  font-size: 1rem;
+  font-weight: 650;
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+
+.role {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 18px;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  color: var(--c-ink);
+  text-decoration: none;
+  box-shadow: var(--ring);
+  transition:
+    box-shadow var(--m-base) var(--ease-out),
+    background-color var(--m-base) var(--ease-out),
+    transform var(--m-fast) var(--ease-out);
+}
+
+.role .ri {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-ink);
+}
+
+.role .ri .icon {
+  width: 22px;
+  height: 22px;
+}
+
+.role b {
+  display: block;
+  font-size: 1.375rem;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.role span.d {
+  display: block;
+  margin-top: 3px;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+  text-wrap: pretty;
+}
+
+.role .go {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
+  /* The pace of the arrow reveal (.btn.cta): its circle grows in 500 ms. */
+  transition:
+    background-color 500ms var(--ease-reveal),
+    color 500ms var(--ease-reveal);
+}
+
+.role .go .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.role:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .role:hover {
+    box-shadow: var(--ring-strong);
+  }
+
+  .role:hover .go {
+    background: var(--c-primary);
+    color: var(--c-on-fill);
+  }
+
+  .role:hover .go .icon {
+    animation: arrow-shift 600ms;
+  }
+}
+
+/* The arrow leaves on the right and comes back from the left at the pace of the button's arrow (.btn.cta):
+   out in 210 ms, then in from -70% with the button's ease-out and fade. The curves are --ease-in and --ease-out
+   written out: Chromium ignores var() in a keyframe's timing function. */
+@keyframes arrow-shift {
+  0% {
+    transform: translateX(0);
+    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
+  }
+
+  35% {
+    opacity: 1;
+    transform: translateX(140%);
+  }
+
+  35.1% {
+    opacity: 0;
+    transform: translateX(-70%);
+    animation-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+  }
+
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* One column on a phone or a narrow window: the statement, then the roles. */
+@media (max-width: 860px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .site-head {
+    gap: 12px;
+  }
+}

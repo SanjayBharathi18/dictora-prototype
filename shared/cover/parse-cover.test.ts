@@ -4,7 +4,7 @@ import { last4Of, latinDigits, maskLast4, parseCover } from "./parse-cover.ts";
 
 const scheme = (text: string) => parseCover(text).scheme;
 
-test("CH-13.T4 parse: 'I have the Ayushman card' in 7 languages, native and romanised", () => {
+test("parse: 'I have the Ayushman card' in 7 languages, native and romanised", () => {
   for (const text of [
     "I have the Ayushman card",
     "Ayushman Bharat card hai mere paas",
@@ -23,7 +23,7 @@ test("CH-13.T4 parse: 'I have the Ayushman card' in 7 languages, native and roma
     assert.equal(scheme(text), "pmjay", text);
 });
 
-test("CH-13.T4 parse: the 70+ Vay Vandana card wins over 'Ayushman' in the same words", () => {
+test("parse: the 70+ Vay Vandana card wins over 'Ayushman' in the same words", () => {
   for (const text of [
     "Ayushman Vay Vandana card",
     "the 70+ card",
@@ -42,7 +42,7 @@ test("CH-13.T4 parse: the 70+ Vay Vandana card wins over 'Ayushman' in the same 
     assert.equal(scheme(text), "vay_vandana", text);
 });
 
-test("CH-13.T4 parse: Arogya Karnataka", () => {
+test("parse: Arogya Karnataka", () => {
   for (const text of [
     "Arogya Karnataka card",
     "AB-ArK card",
@@ -55,7 +55,7 @@ test("CH-13.T4 parse: Arogya Karnataka", () => {
     assert.equal(scheme(text), "abark", text);
 });
 
-test("CH-13.T4 parse: 'no card' wins, unless the 'no' is about the number", () => {
+test("parse: 'no card' wins, unless the 'no' is about the number", () => {
   for (const text of [
     "no card",
     "No",
@@ -82,7 +82,7 @@ test("CH-13.T4 parse: 'no card' wins, unless the 'no' is about the number", () =
   assert.deepEqual(parseCover("card no 4821"), { scheme: null, last4: "4821" });
 });
 
-test("CH-13.T4 parse: 'not sure' is no answer yet, and nothing known is null", () => {
+test("parse: 'not sure' is no answer yet, and nothing known is null", () => {
   assert.equal(scheme("I'm not sure"), null);
   assert.equal(scheme("पता नहीं"), null);
   assert.equal(scheme("தெரியல"), null);
@@ -91,7 +91,7 @@ test("CH-13.T4 parse: 'not sure' is no answer yet, and nothing known is null", (
   assert.deepEqual(parseCover("my knee hurts"), { scheme: null, last4: null });
 });
 
-test("CH-13.T4 parse: only the last 4 of a spoken number, in any script", () => {
+test("parse: only the last 4 of a spoken number, in any script", () => {
   assert.deepEqual(parseCover("Ayushman card ending 4821"), { scheme: "pmjay", last4: "4821" });
   assert.equal(last4Of("1234 5678 9012"), "9012");
   assert.equal(last4Of("1234-5678-9012-3456"), "3456");

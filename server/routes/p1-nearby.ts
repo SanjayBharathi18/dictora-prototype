@@ -9,7 +9,7 @@ import { HomeInput } from "../../shared/schemas/nearby.ts";
 const VisitId = z.string().trim().min(1).max(100);
 
 /**
- * CH-14 (P1 · my medicines nearby): this feature's API, mounted under `/api` by `server/app.ts`.
+ * P1 · my medicines nearby: this feature's API, mounted under `/api` by `server/app.ts`.
  *
  *   GET  /me/patients/:pid/home                  her home pincode
  *   PUT  /me/patients/:pid/home                  { pincode, method: voice | typed }: she or family sets it

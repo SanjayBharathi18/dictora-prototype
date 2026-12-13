@@ -3,7 +3,7 @@ import type { CheckinAnswer, Dose, DoseStatus, FollowUpDue } from "../schemas/pl
 import { addDays, daysBetween } from "../time/days.ts";
 
 /**
- * Today's doses from her confirmed prescriptions (CH-09.R5). Pure: the same plans, day, clock and
+ * Today's doses from her confirmed prescriptions. Pure: the same plans, day, clock and
  * check-ins always give the same doses.
  *
  *   Which:  the Rx rows of confirmed visits whose duration covers the day, counted from the visit
@@ -14,6 +14,8 @@ import { addDays, daysBetween } from "../time/days.ts";
  *           interval or weekly ones: no reminder.
  *   Status: due within ±60 minutes, missed once past that, upcoming before it. Her latest
  *           check-in for the dose wins ("unsure" leaves the time-based status).
+ *   Course: which day of the course the day is ("for 14 days", 2 days after the visit → day 3 of
+ *           14), only when the doctor said how long; the 30 days assumed otherwise are not shown.
  */
 export type VisitPlan = {
   visitId: string;
@@ -95,6 +97,8 @@ export function dosesForDay(
       const key = medicineKey(rx);
       if (seen.has(key) || age >= courseDays(rx)) continue;
       seen.add(key);
+      const said = rx.durationValue != null && rx.durationValue > 0 && rx.durationUnit !== null;
+      const course = said ? { day: age + 1, days: courseDays(rx) } : null;
       for (const time of doseTimes(rx)) {
         const dueAt = `${day}T${time}:00+05:30`;
         doses.push({
@@ -107,6 +111,7 @@ export function dosesForDay(
           status: statusOf(v.visitId, rx.id, dueAt, n, checkins),
           strength: rx.strength,
           form: rx.form,
+          course,
         });
       }
     }

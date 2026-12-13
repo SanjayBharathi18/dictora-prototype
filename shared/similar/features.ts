@@ -17,7 +17,7 @@ import {
 } from "./similarity.ts";
 
 /**
- * Her clinical picture for P5 (R1), read from her record, each detail with where it came from (C19):
+ * Her clinical picture for P5, read from her record, each detail with where it came from:
  *
  *   age, sex            her profile
  *   condition (ICD-10)  a diagnosis her doctor confirmed, or a report's impression ("OA right knee" → M17)
@@ -29,7 +29,7 @@ import {
  *
  * Sources are read in order: confirmed visits (newest first), then record items (newest first), then her
  * profile; the first that says it wins. Unknown stays unknown (null): it never counts as "no". Medicines are
- * never read (C1, C20): prescriptions, medicine lines and "current medicines" are skipped. Which visits and
+ * never read: prescriptions, medicine lines and "current medicines" are skipped. Which visits and
  * items are passed in is the caller's choice: doctors never get hidden ones.
  */
 

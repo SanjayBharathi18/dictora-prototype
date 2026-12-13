@@ -2,7 +2,7 @@ import { normalizeForRules, phraseRe } from "./phrases.ts";
 import type { DrugClassId } from "./drug-classes-data.ts";
 
 /**
- * Health topics she may ask about in general (CH-12.R5): the ten saved MedlinePlus topics
+ * Health topics she may ask about in general: the ten saved MedlinePlus topics
  * (`server/patient/data/medlineplus.json`, ids as in `platform-data/p2/topics.json`), the words that name
  * each in 7 languages, and the English term the live search sends to MedlinePlus (only this term leaves
  * the server, never her words).

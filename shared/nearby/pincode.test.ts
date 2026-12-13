@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pincodeFromSpeech, spokenDigits, typedPincode } from "./pincode.ts";
 
-test("CH-14.R1.2: a pincode said as digits, however the recogniser writes them", () => {
+test("a pincode said as digits, however the recogniser writes them", () => {
   for (const said of [
     "560011",
     "5 6 0 0 1 1",
@@ -20,7 +20,7 @@ test("CH-14.R1.2: a pincode said as digits, however the recogniser writes them",
     assert.equal(pincodeFromSpeech(said), "560011", said);
 });
 
-test("CH-14.R1.2: a pincode said in words, in English and in her language", () => {
+test("a pincode said in words, in English and in her language", () => {
   for (const said of [
     "five six zero zero one one",
     "Five six double zero one one",
@@ -42,7 +42,7 @@ test("CH-14.R1.2: a pincode said in words, in English and in her language", () =
     assert.equal(pincodeFromSpeech(said), "560011", said);
 });
 
-test("CH-14.R1.2: anything but exactly 6 digits is not a pincode", () => {
+test("anything but exactly 6 digits is not a pincode", () => {
   for (const said of [
     "",
     "I don't know",

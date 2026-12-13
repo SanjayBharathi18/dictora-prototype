@@ -4,14 +4,16 @@ import { canSpeak, mayAutoSpeak } from "../../voice/speak.ts";
 import type { Vars } from "../../../shared/i18n/t.ts";
 import type { NearbyResponse } from "../../../shared/schemas/nearby.ts";
 import type { ViewCtx } from "../ctx.ts";
-import { nearbyCards } from "./nearby-cards.ts";
-import { homeCard } from "./nearby-home.ts";
+import { contextRow, nearbyCards, openSheet } from "./nearby-cards.ts";
+import { homePincode } from "./nearby-home.ts";
 
 /**
- * `#/nearby` (CH-14, P1): pharmacies near her home that may have her medicines. Her home pincode (typed, or said
- * and read back before it is saved), her prescription with its source label, then the places that have every
- * item (nearest first) and those with the most, each with real prices and sources, "demo stock", Call, Directions
- * and Send ahead. The best match is said in her language through fixed phrases; names stay as written.
+ * `#/nearby` (P1): pharmacies near her home that may have her medicines. The best match leads, said in
+ * her language through fixed phrases (names stay as written). Her home pincode, her prescription and, after
+ * surgery, PM-JAY's medicines are rows of one card, each opening a sheet. Then the places that have every item
+ * (nearest first) and those with the most, each a card with its distance, its stock against her list, one pack
+ * of each with real prices and their sources, Call, Directions and Send prescription. Stock is demo data, and
+ * every card says so.
  */
 
 /** The best match was said once on opening: per tab, profile, prescription and language. */
@@ -46,31 +48,28 @@ export async function render(ctx: ViewCtx): Promise<void> {
   };
 
   const data = await load(wanted);
+  const root = h("div", { class: "sv nb" });
   const reload = () => render(ctx);
-  const { rxCard, list, bestMatch } = nearbyCards(ctx, p1, data);
+  const { rxRow, list, bestMatch } = nearbyCards(ctx, p1, data, root);
+  const home = homePincode(ctx, p1, data.home, reload, root);
+  const { status } = data;
 
-  const pmjayCard = () =>
-    data.pmjay
-      ? h(
-          "section",
-          { class: "card stack", role: "note" },
-          h("p", {}, icon("info"), " ", data.pmjay.text),
-          h(
-            "a",
-            { class: "small faint", href: data.pmjay.url, target: "_blank", rel: "noopener" },
-            data.pmjay.source,
-          ),
-        )
-      : null;
-
-  const note = h("p", { class: "small muted", role: "status" });
+  // The best match, as the lead, with Listen beside it.
+  const note = h("p", { class: "nb-note-say", role: "status" });
+  const listen = h(
+    "button",
+    { class: "icon-btn nb-listen", type: "button", "aria-label": p1("play"), title: p1("play") },
+    icon("volume"),
+  );
   const say = async () => {
+    listen.classList.add("on");
     note.textContent = t("me.speaking");
     const r = await ctx.speak(bestMatch());
-    note.textContent = r.blocked ? t("me.soundBlocked") : "";
+    listen.classList.remove("on");
+    note.textContent = r.blocked ? t("me.soundBlocked") : !r.spoken && !r.stopped ? t("me.noVoice") : "";
   };
+  listen.addEventListener("click", () => void say());
 
-  const status = data.status;
   const statusText =
     status === "ok"
       ? null
@@ -79,41 +78,85 @@ export async function render(ctx: ViewCtx): Promise<void> {
         : status === "none_near"
           ? p1("status.none_near", { pincode: data.home.pincode ?? "", km: data.maxKm })
           : p1(`status.${status}`);
+  // No pincode yet, or one the demo has no data for: the form is the screen's one action.
+  const askPincode = status === "no_home" || status === "unknown_pincode";
   const complete = data.pharmacies.filter((p) => p.complete);
   const partial = data.pharmacies.filter((p) => !p.complete);
+  // PM-JAY (after surgery under the scheme, the first 15 days of medicines are in the package): one row, the
+  // full sentence and its source in a sheet.
+  const pmjay = data.pmjay;
+  const pmjayRow = pmjay
+    ? contextRow("cover", p1("pmjay.label"), p1("pmjay.row"), () =>
+        openSheet(
+          root,
+          { title: p1("pmjay.label"), close: t("me.close") },
+          h("p", { class: "nb-pmjay" }, pmjay.text),
+          h(
+            "a",
+            { class: "src", href: pmjay.url, target: "_blank", rel: "noopener" },
+            icon("open"),
+            pmjay.source,
+          ),
+        ),
+      )
+    : null;
+  const rows = [askPincode ? null : home.row(), rxRow(), pmjayRow].filter(
+    (r): r is HTMLElement => r !== null,
+  );
 
   replace(
-    ctx.el,
-    h("h1", {}, icon("mapPin"), " ", t("me.tile.nearby")),
-    h("p", { class: "muted" }, p1("intro")),
-    homeCard(ctx, p1, data.home, reload),
-    statusText ? h("p", { class: "card", role: "status" }, statusText) : null,
-    rxCard(),
-    pmjayCard(),
+    root,
+    h(
+      "header",
+      { class: "sv-head" },
+      h("h1", {}, t("me.tile.nearby")),
+      status === "ok"
+        ? h("div", { class: "nb-lead" }, h("p", { class: "sv-lead" }, bestMatch()), listen)
+        : null,
+      status === "ok" ? note : null,
+    ),
+    askPincode
+      ? h(
+          "section",
+          { class: "sv-card nb-ask", "aria-labelledby": "p1-home-h" },
+          h("h2", { id: "p1-home-h" }, p1("home.title")),
+          h("p", { class: "nb-status-text", role: "status" }, statusText),
+          home.form(),
+        )
+      : null,
+    rows.length ? h("div", { class: "sv-rows" }, rows) : null,
+    !askPincode && statusText ? h("p", { class: "sv-empty", role: "status" }, statusText) : null,
     status === "ok"
       ? [
-          h(
-            "button",
-            { class: "btn primary play-big", type: "button", onclick: () => void say() },
-            icon("play"),
-            p1("play"),
-          ),
-          note,
           list("p1-all", p1("list.all", { n: data.items.length }), complete, p1("list.noneAll")),
           partial.length ? list("p1-some", p1("list.some"), partial, null) : null,
         ]
       : null,
     h(
       "footer",
-      { class: "stack small muted" },
-      h("p", {}, data.labels.distance),
+      { class: "sv-foot" },
       h("p", {}, p1("note.stock")),
-      data.attribution.map((a) => h("p", { class: "faint" }, a)),
+      h(
+        "details",
+        {},
+        h("summary", {}, p1("about"), icon("expand")),
+        h(
+          "div",
+          { class: "sv-foot-in" },
+          status === "ok" ? h("p", {}, data.labels.distance) : null,
+          data.attribution.map((a) => h("p", {}, a)),
+        ),
+      ),
     ),
   );
+  replace(ctx.el, root);
 
   if (status !== "ok") return;
-  if (!(await canSpeak(lang))) note.textContent = t("me.noVoice");
-  else if (mayAutoSpeak() && once(`${SAID_KEY}.${patient.patientId}.${data.visit?.id ?? ""}.${lang}`))
+  // With no voice for her language the screen stays quiet; tapping the speaker says why (`say`).
+  if (
+    (await canSpeak(lang)) &&
+    mayAutoSpeak() &&
+    once(`${SAID_KEY}.${patient.patientId}.${data.visit?.id ?? ""}.${lang}`)
+  )
     await say();
 }

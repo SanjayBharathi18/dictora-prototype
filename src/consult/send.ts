@@ -62,10 +62,11 @@ export function createSend(deps: { cfg: AppConfig; store: Store; audit: Audit })
         return false;
       }
     };
+    const lang = languageName(s.patient.preferredLanguage);
     if (channel === "copy") {
       if (await copy()) {
-        sent(); // a copied message is a sent one too (BUG-053)
-        store.ui({ sent: "Message copied — paste it into any chat app." });
+        sent(); // a copied message is a sent one too
+        store.ui({ sent: `Message in ${lang} copied. Paste it into any chat app.` });
       } else {
         toast("Could not copy. Select the message preview and copy it.", { tone: "warn" });
       }
@@ -84,21 +85,21 @@ export function createSend(deps: { cfg: AppConfig; store: Store; audit: Audit })
     }
     sent();
     // Copied first, while this tab has focus: WhatsApp can open a chat without a long message, and
-    // a computer may have no SMS app, so the doctor can paste it instead (BUG-054).
+    // a computer may have no SMS app, so the doctor can paste it instead.
     const copied = await copy();
     const ios = isIos(navigator.userAgent, navigator.maxTouchPoints);
     const link = sendLink(channel, phone, msg, ios);
     if (channel === "whatsapp") {
       window.open(link, "_blank", "noopener");
       store.ui({
-        sent: `WhatsApp opened for +91 ${phone} with the prescription — tap Send there.${copied ? " If the message is missing or cut short, paste it: it is copied." : ""}`,
+        sent: `WhatsApp is open for +91 ${phone} with the message in ${lang}. Tap Send there.${copied ? " If the message is cut short, paste it: it is copied." : ""}`,
       });
     } else {
       location.href = link;
       store.ui({
         sent: copied
-          ? `SMS app asked to open for +91 ${phone}. If nothing opened, paste the copied message into any app.`
-          : `SMS app asked to open for +91 ${phone} with the prescription.`,
+          ? `The SMS app was asked to open for +91 ${phone}, with the message in ${lang}. If nothing opened, paste the copied message into any app.`
+          : `The SMS app was asked to open for +91 ${phone}, with the message in ${lang}.`,
       });
     }
   }
@@ -131,14 +132,14 @@ export function createSend(deps: { cfg: AppConfig; store: Store; audit: Audit })
     audit("play_patient", { lang });
     if (!(await canSpeak(lang))) {
       toast(
-        `No ${languageName(lang)} voice on this device — show the text to the patient, or use the take-home QR on their phone.`,
+        `No ${languageName(lang)} voice on this device. Show the text to the patient, or use the take-home QR on their phone.`,
         { tone: "warn", ms: 7000 },
       );
       return;
     }
     const r = await speak(text, lang, { rate: 0.9 });
     if (r.blocked)
-      toast("The browser blocked sound on this page — click anywhere on it once, then try again.", {
+      toast("The browser blocked sound on this page. Click anywhere on it once, then try again.", {
         tone: "warn",
         ms: 7000,
       });

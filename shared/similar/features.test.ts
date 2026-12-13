@@ -27,7 +27,7 @@ const upload: SourceLabel = {
   text: "Read by AI from your upload · not checked by a doctor",
 };
 
-/** Her record as CH-09 seeds it: three GP visits, newest first, and her profile. */
+/** Her record as the platform seed adds it: three GP visits, newest first, and her profile. */
 function meenakshi(): HerRecord {
   return {
     ageYears: MEENAKSHI_PATIENT.ageYears,
@@ -250,7 +250,7 @@ test("conditions said in words, with negation and doubt", () => {
   assert.equal(hypertensionIn("k/c/o HTN"), true);
   assert.equal(hypertensionIn("Normotensive"), false);
   assert.equal(hypertensionIn("Pulmonary hypertension"), null);
-  assert.equal(hypertensionIn("BP 150/90"), null, "a reading is not a diagnosis (C1)");
+  assert.equal(hypertensionIn("BP 150/90"), null, "a reading is not a diagnosis");
 });
 
 test("the condition group of a knee or hip replacement", () => {

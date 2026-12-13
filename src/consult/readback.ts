@@ -15,7 +15,7 @@ import type { Store } from "./store.ts";
 import type { Voice } from "./voice.ts";
 
 /**
- * The read-back (hard rule 3): each medicine is read aloud and the doctor says yes or no, or taps
+ * The read-back (docs/safety.md): each medicine is read aloud and the doctor says yes or no, or taps
  * Correct or Change. A missing field is asked for by voice; an allergy stops the read-back. Skipping it
  * is allowed and audited.
  */
@@ -34,7 +34,7 @@ export function createReadBack(deps: {
 
   let pendingAnswer: ((a: "yes" | "no") => void) | null = null;
   let readingBack = false;
-  /** The read-back in progress; leaving the Prescription tab cancels it (BUG-038). */
+  /** The read-back in progress; leaving the Prescription tab cancels it. */
   let readBackAbort: AbortController | null = null;
 
   function cancelReadBack(): void {
@@ -49,7 +49,7 @@ export function createReadBack(deps: {
       for (const r of n.plan.rx) if (r.readBack === "pending") r.readBack = "skipped";
     });
     audit("readback_skip");
-    toast("Read-back skipped — this is recorded in the audit log.", { tone: "warn" });
+    toast("Read-back skipped. The audit log records it.", { tone: "warn" });
   }
 
   function waitAnswer(timeoutMs: number, signal: AbortSignal): Promise<"yes" | "no" | null> {
@@ -60,7 +60,7 @@ export function createReadBack(deps: {
         if (done) return;
         done = true;
         pendingAnswer = null;
-        listening.abort(); // a tap answer closes the mic before the next row is read (BUG-032)
+        listening.abort(); // a tap answer closes the mic before the next row is read
         signal.removeEventListener("abort", cancel);
         resolve(a);
       };
@@ -69,11 +69,11 @@ export function createReadBack(deps: {
       signal.addEventListener("abort", cancel, { once: true });
       pendingAnswer = (a) => finish(a);
       if (cfg.sttProvider === "cloud" || speechRecognitionAvailable()) {
-        dock.setState("listening", "Say yes / haan — or no", "Or tap ✓ / Change");
+        dock.setState("listening", "Say yes, haan or no", "Or tap Yes or Change");
         earcon.start();
         void voice.hear("en-IN", timeoutMs, "dictation", listening.signal).then((t) => {
           earcon.stop();
-          dock.setState("idle", dock.label("review"), done ? "" : "Tap ✓ Correct or Change");
+          dock.setState("idle", dock.label("review"), done ? "" : "Tap Yes or Change");
           const yn = t ? parseYesNo(t) : null;
           if (yn === "yes" || yn === "no") finish(yn);
         });
@@ -99,7 +99,7 @@ export function createReadBack(deps: {
         document
           .querySelector(`[data-rx="${rx.id}"]`)
           ?.scrollIntoView({ block: "center", behavior: "smooth" });
-        // A tap on ✓ Correct / Change while the row is read stops the voice and is the answer (BUG-044).
+        // A tap on Yes or Change while the row is read stops the voice and is the answer.
         let tapped: "yes" | "no" | null = null;
         pendingAnswer = (a) => {
           tapped = a;
@@ -109,7 +109,7 @@ export function createReadBack(deps: {
         pendingAnswer = null;
         if (signal.aborted) return;
         if (rx.flags.some((f) => f.kind === "allergy")) {
-          toast(`${rxDisplayName(rx)}: allergy warning — remove it or override.`, { tone: "danger" });
+          toast(`${rxDisplayName(rx)}: allergy warning. Remove it or override.`, { tone: "danger" });
           goto("review");
           return;
         }
@@ -149,7 +149,7 @@ export function createReadBack(deps: {
           audit("readback_no");
           goto("review");
           store.ui({ editing: { id: rx.id, field: "dose" } });
-          toast(`Correct ${rxDisplayName(rx)} — click a cell or dictate “${rx.generic ?? rx.drugSpoken} …”.`);
+          toast(`Correct ${rxDisplayName(rx)}: click a cell, or dictate “${rx.generic ?? rx.drugSpoken} …”.`);
           return;
         } else {
           return;

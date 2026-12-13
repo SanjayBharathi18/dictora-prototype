@@ -9,7 +9,7 @@ import { numbersIn } from "./verify.ts";
  * The faithfulness check for patient instructions written by a machine (the LLM, or the speech
  * service's translation of the English template). The text must name every confirmed medicine and,
  * on that medicine's own line, its dose, its times of day and its duration, with no number the plan
- * does not have (BUG-074). Numbers are read like the grounding guard reads them: digits of any
+ * does not have. Numbers are read like the grounding guard reads them: digits of any
  * script and number words. A text that fails is not shown; the native template is used instead.
  */
 

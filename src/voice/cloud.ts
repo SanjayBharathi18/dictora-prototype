@@ -7,7 +7,17 @@ import { createVoiceGate } from "./level.ts";
  * The server holds the key and returns the original words plus English.
  */
 
-export type Transcript = { text: string; english: string; lang: string };
+/** One person's turn in a clip, as the server heard it: who, their relation if a companion, the words. */
+type HeardTurn = {
+  speaker: "doctor" | "patient" | "companion" | "unknown";
+  label: string | null;
+  lang: string;
+  text: string;
+  english: string;
+};
+
+/** `turns` splits the clip by voice when the server could tell (the model heard it); else it is absent or one line. */
+export type Transcript = { text: string; english: string; lang: string; turns?: HeardTurn[] };
 export type SttMode = "conversation" | "dictation";
 
 const TARGET_RATE = 16_000;
@@ -15,7 +25,7 @@ const FRAME = 4096;
 
 /**
  * How long one chunk may take. Results are shown in order, so a slow chunk held back all the text
- * after it, and the stop, for up to 25 s (BUG-062). A conversation chunk is heard and translated,
+ * after it, and the stop, for up to 25 s. A conversation chunk is heard and translated,
  * so it gets longer.
  */
 export const CHUNK_TIMEOUT_MS: Record<SttMode, number> = { dictation: 10_000, conversation: 15_000 };
@@ -32,7 +42,7 @@ function tookTooLong(): ApiErr {
 
 const isTimeout = (err: unknown) => err instanceof DOMException && err.name === "TimeoutError";
 
-/** `visitId` ties conversation audio to a consult, so the server can check its consent (BUG-003). */
+/** `visitId` ties conversation audio to a consult, so the server can check its consent. */
 export async function transcribe(
   wav: Blob,
   lang: string,
@@ -80,7 +90,7 @@ export async function transcribe(
 export type ChunkRecorderOptions = {
   onChunk: (wav: Blob, info: { ms: number }) => void;
   onLevel?: (v: number) => void;
-  /** A frame of speech (not background noise): keeps an auto-stop timer from firing (BUG-040). */
+  /** A frame of speech (not background noise): keeps an auto-stop timer from firing. */
   onSpeech?: () => void;
   /** Cut a chunk after this much silence following speech. */
   silenceMs?: number;
@@ -109,11 +119,11 @@ export function createChunkRecorder(opts: ChunkRecorderOptions): ChunkRecorder {
   let samples = 0;
   let voiced = 0;
   let silence = 0;
-  // Speech or background: the floor follows the room, so a noisy hall still has pauses (BUG-040).
+  // Speech or background: the floor follows the room, so a noisy hall still has pauses.
   let gate = createVoiceGate(35);
   let active = false;
   // stop() can arrive while getUserMedia is still waiting (permission prompt, double click, a timeout).
-  // Then the stream must be closed the moment it arrives, never left recording (BUG-016).
+  // Then the stream must be closed the moment it arrives, never left recording.
   let stopped = false;
 
   const ms = (n: number) => (n / rate) * 1000;
@@ -205,9 +215,9 @@ export function listenOnceCloud(
     onStatus?: (s: string) => void;
     /** Abort = cancel: the mic closes and nothing is transcribed. */
     signal?: AbortSignal;
-    /** The speech service failed (the answer is still null), so the caller can fall back (BUG-033). */
+    /** The speech service failed (the answer is still null), so the caller can fall back. */
     onError?: (err: unknown) => void;
-    /** The microphone did not start: not a speech-service failure, so no fallback (BUG-046). */
+    /** The microphone did not start: not a speech-service failure, so no fallback. */
     onMicError?: (err: unknown) => void;
   } = {},
 ): Promise<Transcript | null> {

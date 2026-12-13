@@ -12,7 +12,7 @@ export function blockingIssues(note: ConsultationNote): BlockingIssue[] {
   const issues: BlockingIssue[] = [];
   const p = note.plan;
   if (!note.diagnosis.length && !p.rx.length && !p.investigations.length && !p.advice.length) {
-    // Confirming nothing would print an empty, signed prescription (BUG-008).
+    // Confirming nothing would print an empty, signed prescription.
     issues.push({
       itemId: "note",
       kind: "empty_note",
@@ -28,7 +28,7 @@ export function blockingIssues(note: ConsultationNote): BlockingIssue[] {
       }
     }
     // "Skip read-back" marks the rows present at that moment as skipped. A row added later is
-    // pending again and must be read back (BUG-030); `readBackSkipped` is kept for old notes only.
+    // pending again and must be read back; `readBackSkipped` is kept for old notes only.
     if (rx.readBack === "pending") {
       issues.push({
         itemId: rx.id,

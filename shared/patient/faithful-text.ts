@@ -13,7 +13,7 @@ import { escapeRe } from "../parse/words.ts";
 import { namesIn } from "./drug-classes.ts";
 
 /**
- * Checks for a machine translation of an English text the server already trusts (CH-12, decision 3): an answer
+ * Checks for a machine translation of an English text the server already trusts: an answer
  * from her record, a grounded summary, or her doctor's reply. The translation must keep every number written
  * in the English (and add none), keep every medicine name in English letters (names are never translated),
  * and be of a sane length; with the prescription rows the English is about, it must also pass `checkFaithful`

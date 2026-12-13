@@ -3,27 +3,46 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a6e6e" />
-    <title>Dictora · Nurse board</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>Dictora · Nursing</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <header id="app-header"></header>
     <div id="app-banner"></div>
-    <main class="page">
-      <div class="row between">
-        <h1>Nurse board · today's orders</h1>
-        <p class="muted">Orders arrive when the doctor confirms. Say or tap “Done”.</p>
-      </div>
-      <div class="columns">
-        <section aria-labelledby="pending-h">
-          <h2 id="pending-h">Pending</h2>
-          <div class="stack" id="pending"></div>
+    <main class="dmain" id="main">
+      <section class="dgreet">
+        <h1>Nursing orders</h1>
+        <p id="n-line"></p>
+      </section>
+      <div class="qgrid">
+        <section id="board" aria-labelledby="board-title" aria-busy="true">
+          <h2 class="visually-hidden" id="board-title">Today's orders</h2>
+          <h3 class="qlabel" id="pending-h">To do</h3>
+          <ol class="qlist" id="pending" aria-labelledby="pending-h">
+            <li class="skel qskel" aria-hidden="true"></li>
+          </ol>
+          <h3 class="qlabel" id="done-h">Done</h3>
+          <ol class="qlist" id="done" aria-labelledby="done-h"></ol>
         </section>
-        <section aria-labelledby="done-h">
-          <h2 id="done-h">Done</h2>
-          <div class="stack" id="done"></div>
-        </section>
+        <aside class="side-card" aria-labelledby="n-today">
+          <h2 id="n-today">Today</h2>
+          <dl class="kv">
+            <div>
+              <dt>To do</dt>
+              <dd><b id="pending-count">0</b></dd>
+            </div>
+            <div>
+              <dt>Done</dt>
+              <dd><b id="done-count">0</b></dd>
+            </div>
+            <div>
+              <dt>Hospital</dt>
+              <dd id="n-where"></dd>
+            </div>
+          </dl>
+          <p class="why">Tip: hold a button to mark an order done. It can't be undone.</p>
+        </aside>
       </div>
     </main>
     <script type="module" src="./main.ts"></script>

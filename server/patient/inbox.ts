@@ -14,7 +14,7 @@ import {
 } from "../../shared/schemas/patient.ts";
 
 /**
- * The doctor inbox (CH-12.R6): the questions forwarded to the signed-in doctor and the emergency alerts about
+ * The doctor inbox: the questions forwarded to the signed-in doctor and the emergency alerts about
  * their patients. A doctor sees only rows addressed to them (others: 404). The doctor replies in English; the
  * preview shows her-language text and its back-translation, and the reply stores exactly the previewed
  * translation (an HMAC token with a per-boot secret), or the English alone.

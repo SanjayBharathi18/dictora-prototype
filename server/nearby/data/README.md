@@ -1,6 +1,6 @@
 # P1 reference data: pharmacies, prices and pincodes near Jayanagar
 
-Real, sourced reference data for P1 · my medicines nearby (CH-14). The three JSON files are copied unchanged from
+Real, sourced reference data for P1 · my medicines nearby. The three JSON files are copied unchanged from
 the research (retrieved on 2026-12-10, centred on Jayanagar 4th Block, Bengaluru, 12.9250, 77.5938). Every record
 keeps its `source` and `sourceRef`/`sourceUrl`. `server/nearby/reference.ts` checks them with zod and loads them
 into the tables `pharmacy`, `medicine_price` and `pincode`.

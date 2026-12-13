@@ -14,12 +14,12 @@ import { bodyLimitFor } from "./hardening.ts";
 import { LlmUnusable, type LlmCall } from "./ai/llm.ts";
 import type { LlmExtract } from "../shared/schemas/sources.ts";
 import { createItems, dataRootOf, resolveInside, sweepFiles } from "./record/items.ts";
-import { MAX_TRANSCRIPT_CHARS, MAX_UPLOADS } from "./routes/p4-sources.ts";
+import { MAX_UPLOADS } from "./routes/p4-sources.ts";
 import { createAccounts } from "./platform/accounts.ts";
 import { createSessions } from "./auth/sessions.ts";
 import { setup as kitSetup, signedIn, type Browser } from "./test/kit.ts";
 
-/** CH-11: uploads, demo files, ABHA (demo) and her recordings, through the API. */
+/** Uploads, demo files and ABHA (demo), through the API. */
 
 /** The kit's app, in live mode when it has a fake LLM; `root` is where her files are kept. */
 function setup(env: Record<string, string> = {}, llm: LlmCall | null = null) {
@@ -67,7 +67,7 @@ const upload = (b: Browser, over: Record<string, unknown> = {}, pid = PID) =>
     ...over,
   });
 
-test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file served only with access", async () => {
+test("upload with zero keys: stored, 'not read', in her timeline, its file served only with access", async () => {
   const s = setup();
   const her = await signedIn(s, MEENAKSHI_PHONE);
   const up = await upload(her, { date: "2026-11-02" });
@@ -81,7 +81,7 @@ test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file
   assert.deepEqual(item.lines, []);
   assert.equal(item.canRead, false, "no key: nothing can read it");
   assert.equal(item.demo, false);
-  // In her language (Tamil, her account's), from CH-09's label words.
+  // In her language (Tamil, her account's), from the platform's label words.
   assert.deepEqual(item.label, {
     key: "ai_read_upload",
     text: "நீங்கள் பதிவேற்றியதிலிருந்து AI படித்தது · மருத்துவர் சரிபார்க்கவில்லை",
@@ -98,7 +98,7 @@ test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file
   assert.equal(row.created_by, "a-meenakshi");
   assert.deepEqual(readFileSync(join(s.root, row.file_path)), JPEG);
 
-  // In her timeline, with its one label (CH-09 builds it from the kind).
+  // In her timeline, with its one label (the platform builds it from the kind).
   const rec = await her.call("GET", `/api/me/patients/${PID}/record`);
   const entry = rec.json.entries.find((e: any) => e.id === item.id);
   assert.equal(entry.title, "Lab report (photo) · not read");
@@ -128,7 +128,7 @@ test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file
   assert.equal((await stranger.call("GET", `/api/me/patients/${PID}/items`)).status, 403);
   assert.equal((await stranger.call("POST", `/api/me/patients/${PID}/uploads`, {})).status, 403);
 
-  // Hiding is hers alone (CH-09's PATCH, C18); a hidden item stays in her view, marked.
+  // Hiding is hers alone (the record's PATCH); a hidden item stays in her view, marked.
   assert.equal(
     (await son.call("PATCH", `/api/me/patients/${PID}/items/${item.id}`, { hidden: true })).status,
     403,
@@ -167,7 +167,7 @@ test("CH-11 upload with zero keys: stored, 'not read', in her timeline, its file
   assert.equal((await son.call("GET", `/api/me/patients/${PID}/items/nope/file`)).status, 404);
 });
 
-test("CH-11 uploads are judged by their bytes: type, size, pages and how many", async () => {
+test("uploads are judged by their bytes: type, size, pages and how many", async () => {
   const s = setup();
   const her = await signedIn(s, MEENAKSHI_PHONE);
   const gif = await upload(her, { mime: "image/png", data: GIF.toString("base64") });
@@ -225,7 +225,7 @@ test("CH-11 uploads are judged by their bytes: type, size, pages and how many", 
   assert.equal(full.json.error.code, "too_many_uploads");
 });
 
-test("CH-11 files: only inside DATA_DIR; the upload route alone takes 8 MB; orphans are swept", async () => {
+test("files: only inside DATA_DIR; the upload route alone takes 8 MB; orphans are swept", async () => {
   assert.equal(resolveInside("/data", "uploads/a.jpg"), "/data/uploads/a.jpg");
   assert.equal(resolveInside("/data", "../etc/passwd"), null);
   assert.equal(resolveInside("/data", "uploads/../../etc/passwd"), null);
@@ -235,7 +235,7 @@ test("CH-11 files: only inside DATA_DIR; the upload route alone takes 8 MB; orph
 
   assert.equal(bodyLimitFor("POST", "/api/me/patients/p-1/uploads"), 8 * 1024 * 1024);
   assert.equal(bodyLimitFor("POST", "/api/me/patients/p-1/uploads/x"), 64 * 1024);
-  assert.equal(bodyLimitFor("POST", "/api/me/patients/p-1/recordings"), 64 * 1024);
+  assert.equal(bodyLimitFor("POST", "/api/me/patients/p-1/demo-files"), 64 * 1024);
   assert.equal(bodyLimitFor("PATCH", "/api/me/patients/p-1/items/x"), 64 * 1024);
 
   // A row whose path leaves DATA_DIR is never read.
@@ -308,7 +308,7 @@ const RENAL: LlmExtract = {
   ],
 };
 
-test("CH-11 read with a key: the fake LLM's lines are stored live, conclusions first, label unchanged", async () => {
+test("read with a key: the fake LLM's lines are stored live, conclusions first, label unchanged", async () => {
   const { llm, calls } = fakeLlm(RENAL);
   const s = setup({}, llm);
   const her = await signedIn(s, MEENAKSHI_PHONE);
@@ -351,7 +351,7 @@ test("CH-11 read with a key: the fake LLM's lines are stored live, conclusions f
   assert.equal(again.json.error.code, "already_read");
 });
 
-test("CH-11 a failed read is stored as failed, says so, and can be tried again", async () => {
+test("a failed read is stored as failed, says so, and can be tried again", async () => {
   const { llm } = fakeLlm(
     new LlmUnusable("no model answered: timeout"),
     { ...RENAL, readable: false },
@@ -384,7 +384,7 @@ test("CH-11 a failed read is stored as failed, says so, and can be tried again",
   );
 });
 
-test("CH-11 zero keys: reading says it needs a key; LLM_MODE=rules with a key reads nothing either", async () => {
+test("zero keys: reading says it needs a key; LLM_MODE=rules with a key reads nothing either", async () => {
   const s = setup();
   const her = await signedIn(s, MEENAKSHI_PHONE);
   const up = await upload(her);
@@ -433,7 +433,7 @@ async function newcomer(s: Setup, phone: string, name = "Lakshmi Devi") {
   return { b, pid: p.json.patientId as string };
 }
 
-test("CH-11 seed: Karthik sees her X-ray (demo) with its impression lines, the old prescription and ABHA records", async () => {
+test("seed: Karthik sees her X-ray (demo) with its impression lines, the old prescription and ABHA records", async () => {
   const s = setup();
   const son = await signedIn(s, KARTHIK_PHONE);
   const list = await son.call("GET", `/api/me/patients/${PID}/items?lang=en-IN`);
@@ -498,8 +498,8 @@ test("CH-11 seed: Karthik sees her X-ray (demo) with its impression lines, the o
   assert.equal((await son.call("POST", `/api/me/patients/${PID}/items/ri-m-xray/read`, {})).status, 409);
 });
 
-test("CH-11 seed: runs twice without change, writes the papers into DATA_DIR and survives a reset", () => {
-  const dir = mkdtempSync(join(tmpdir(), "ch11-seed-"));
+test("seed: runs twice without change, writes the papers into DATA_DIR and survives a reset", () => {
+  const dir = mkdtempSync(join(tmpdir(), "seed-"));
   try {
     const cfg = loadConfig({ DATA_DIR: dir, DEMO_MODE: "on" } as NodeJS.ProcessEnv);
     const db = openDb(dir);
@@ -530,7 +530,7 @@ test("CH-11 seed: runs twice without change, writes the papers into DATA_DIR and
   }
 });
 
-test("CH-11 demo picker: adds a pre-read file once; demo mode only; only the picker's files", async () => {
+test("demo picker: adds a pre-read file once; demo mode only; only the picker's files", async () => {
   const s = setup();
   const { b, pid } = await newcomer(s, "9123400002");
   const add = await b.call("POST", `/api/me/patients/${pid}/demo-files?lang=en-IN`, {
@@ -577,7 +577,7 @@ test("CH-11 demo picker: adds a pre-read file once; demo mode only; only the pic
   );
 });
 
-test("CH-11 ABHA (demo): any 14 digits link once and import two labelled records; the number is never kept", async () => {
+test("ABHA (demo): any 14 digits link once and import two labelled records; the number is never kept", async () => {
   const s = setup();
   const { b, pid } = await newcomer(s, "9123400004");
   const before = await b.call("GET", `/api/me/patients/${pid}/abha`);
@@ -636,294 +636,25 @@ test("CH-11 ABHA (demo): any 14 digits link once and import two labelled records
   assert.equal(no.json.error.code, "abha_unavailable");
 });
 
-const CONSENT = {
-  doctorAgreed: true,
-  given: true,
-  method: "voice",
-  transcript: "ஆமாம்",
-  language: "ta-IN",
-};
-
-const startRecording = (b: Browser, over: Record<string, unknown> = {}, pid = PID) =>
-  b.call("POST", `/api/me/patients/${pid}/recordings?lang=en-IN`, {
-    consent: CONSENT,
-    language: "ta-IN",
-    stt: "browser",
-    doctor: "Dr Rao",
-    place: "Lakeside Clinic",
-    ...over,
-  });
-
-const WORDS = [
-  { text: "முழங்கால் வலி மூணு மாசமா இருக்கு", english: null },
-  { text: "Take paracetamol 650 twice a day for five days" },
-];
-
-test("CH-11 her recording with zero keys: consent first, words in batches, kept as words only", async () => {
-  const s = setup();
-  const her = await signedIn(s, MEENAKSHI_PHONE);
-  // No doctor's yes, or no yes of hers: nothing opens.
-  const noDoctor = await startRecording(her, { consent: { ...CONSENT, doctorAgreed: false } });
-  assert.equal(noDoctor.status, 400);
-  assert.equal(noDoctor.json.error.code, "consent_required");
-  assert.equal((await startRecording(her, { consent: { ...CONSENT, given: false } })).status, 400);
-  assert.equal((await startRecording(her, { consent: { ...CONSENT, method: "nod" } })).status, 400);
-
-  const start = await startRecording(her);
-  assert.equal(start.status, 201, JSON.stringify(start.json));
-  const item = start.json.item;
-  assert.equal(item.kind, "recording");
-  assert.equal(item.title, "Visit recording · Dr Rao, Lakeside Clinic · in progress");
-  assert.equal(item.recording.status, "recording");
-  assert.equal(item.label.key, "patient_recording");
-  assert.equal(item.author, null);
-  assert.equal(item.file, null, "audio is never stored");
-  // The consent is kept with the recording: how, in which language, and her words.
-  const sess = s.db.prepare("SELECT * FROM recording_session WHERE item_id = ?").get(item.id) as any;
-  assert.deepEqual(
-    [sess.doctor_ok, sess.consent_method, sess.consent_transcript, sess.consent_language, sess.by_account],
-    ["tap", "voice", "ஆமாம்", "ta-IN", "a-meenakshi"],
-  );
-  const audit = s.db
-    .prepare("SELECT payload_json FROM audit_event WHERE type = 'recording_consent'")
-    .get() as any;
-  assert.deepEqual(JSON.parse(audit.payload_json), {
-    patientId: PID,
-    itemId: item.id,
-    doctorAgreed: true,
-    given: true,
-    method: "voice",
-    language: "ta-IN",
-  });
-
-  const lines = (seq: number, batch: unknown[], stt = "browser") =>
-    her.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/lines`, { seq, stt, lines: batch });
-  const first = await lines(1, WORDS);
-  assert.deepEqual(first.json, { ok: true, lineCount: 2, duplicate: false });
-  assert.deepEqual(
-    (await lines(1, WORDS)).json,
-    { ok: true, lineCount: 2, duplicate: true },
-    "sent twice, kept once",
-  );
-  const third = await lines(
-    2,
-    [{ text: "ரெண்டு வாரம் கழிச்சு வாங்க", english: "Come back after two weeks" }],
-    "cloud",
-  );
-  assert.equal(third.json.lineCount, 3);
-  assert.equal((await lines(3, [])).status, 400);
-  assert.equal((await lines(4, [{ text: "   " }])).status, 400);
-
-  const open = await her.call("GET", `/api/me/patients/${PID}/items/${item.id}`);
-  assert.deepEqual(open.json.transcript, [
-    { text: "முழங்கால் வலி மூணு மாசமா இருக்கு", english: null },
-    { text: "Take paracetamol 650 twice a day for five days", english: null },
-    { text: "ரெண்டு வாரம் கழிச்சு வாங்க", english: "Come back after two weeks" },
-  ]);
-  assert.deepEqual(open.json.recording.stt, ["browser", "cloud"]);
-  assert.equal(open.json.canRead, false, "open: nothing to summarise yet");
-  assert.equal(
-    (await her.call("POST", `/api/me/patients/${PID}/items/${item.id}/read`, {})).json.error.code,
-    "not_readable",
-  );
-
-  const fin = await her.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/finish?lang=en-IN`, {
-    durationSec: 95,
-  });
-  assert.equal(fin.status, 200, JSON.stringify(fin.json));
-  assert.equal(fin.json.discarded, false);
-  assert.equal(fin.json.item.extractMode, "none");
-  assert.equal(fin.json.item.title, "Visit recording · Dr Rao, Lakeside Clinic · not summarised");
-  assert.equal(fin.json.item.recording.status, "done");
-  assert.equal(fin.json.item.recording.durationSec, 95);
-  assert.equal(fin.json.item.recording.lineCount, 3);
-  assert.deepEqual(fin.json.item.lines, []);
-  assert.equal(fin.json.item.canRead, false);
-  // Done: no more words; finishing again changes nothing.
-  assert.equal((await lines(5, WORDS)).json.error.code, "recording_closed");
-  const again = await her.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/finish`, {
-    durationSec: 1,
-  });
-  assert.equal(again.json.item.recording.durationSec, 95);
-
-  // In her timeline and her son's, labelled as her words (no AI summary with zero keys); hiding stays hers.
-  const son = await signedIn(s, KARTHIK_PHONE);
-  const rec = await son.call("GET", `/api/me/patients/${PID}/record?lang=en-IN`);
-  const entry = rec.json.entries.find((e: any) => e.id === item.id);
-  assert.equal(entry.label.text, "Words from your recording · not checked by a doctor");
-  assert.match(entry.summary, /^முழங்கால் வலி/);
-  assert.equal(entry.date, istDay());
-  const row = s.db
-    .prepare("SELECT text, source, extract_mode FROM record_item WHERE id = ?")
-    .get(item.id) as any;
-  assert.equal(row.source, "patient_recording");
-  assert.match(row.text, /\[English: Come back after two weeks\]$/);
-  assert.equal(
-    (await son.call("PATCH", `/api/me/patients/${PID}/items/${item.id}`, { hidden: true })).status,
-    403,
-  );
-  // Not hers: 403.
-  const stranger = await signedIn(s, "9123400006");
-  assert.equal(
-    (await stranger.call("POST", `/api/me/patients/${PID}/recordings/${item.id}/lines`, {})).status,
-    403,
-  );
-});
-
-test("CH-11 an empty recording is not kept; one left open ends when the next starts; a cap on words", async () => {
-  const s = setup();
-  const son = await signedIn(s, KARTHIK_PHONE);
-  const empty = await startRecording(son, { doctor: null, place: null, stt: "typed" });
-  assert.equal(empty.json.item.title, "Visit recording · in progress");
-  const gone = await son.call("POST", `/api/me/patients/${PID}/recordings/${empty.json.item.id}/finish`, {
-    durationSec: 4,
-  });
-  assert.deepEqual(gone.json, { item: null, discarded: true, reason: null });
-  assert.equal((await son.call("GET", `/api/me/patients/${PID}/items/${empty.json.item.id}`)).status, 404);
-
-  const a = await startRecording(son);
-  await son.call("POST", `/api/me/patients/${PID}/recordings/${a.json.item.id}/lines`, {
-    seq: 1,
-    stt: "browser",
-    lines: WORDS,
-  });
-  const next = await startRecording(son);
-  assert.equal(next.status, 201);
-  const left = await son.call("GET", `/api/me/patients/${PID}/items/${a.json.item.id}`);
-  assert.equal(left.json.recording.status, "done");
-  assert.equal(left.json.title, "Visit recording · Dr Rao, Lakeside Clinic · not summarised");
-  assert.equal(left.json.transcript.length, 2, "her words are kept");
-
-  // One left open (a closed tab) is stopped later from its page: its length is not known.
-  const c = await startRecording(son);
-  await son.call("POST", `/api/me/patients/${PID}/recordings/${c.json.item.id}/lines`, {
-    seq: 1,
-    stt: "browser",
-    lines: WORDS,
-  });
-  const later = await son.call("POST", `/api/me/patients/${PID}/recordings/${c.json.item.id}/finish`, {
-    durationSec: null,
-  });
-  assert.equal(later.status, 200);
-  assert.equal(later.json.item.recording.status, "done");
-  assert.equal(later.json.item.recording.durationSec, null);
-  const b = await startRecording(son);
-
-  // A recording keeps at most MAX_TRANSCRIPT_CHARS of words.
-  s.db
-    .prepare("UPDATE record_item SET text = ? WHERE id = ?")
-    .run("x".repeat(MAX_TRANSCRIPT_CHARS - 10), b.json.item.id);
-  const long = await son.call("POST", `/api/me/patients/${PID}/recordings/${b.json.item.id}/lines`, {
-    seq: 1,
-    stt: "browser",
-    lines: [{ text: "one more sentence than fits" }],
-  });
-  assert.equal(long.status, 413);
-  assert.equal(long.json.error.code, "recording_too_long");
-  assert.equal(
-    (await son.call("POST", `/api/me/patients/${PID}/recordings/nope/finish`, { durationSec: 1 })).status,
-    404,
-  );
-  assert.equal(
-    (
-      await son.call("POST", `/api/me/patients/${PID}/recordings/ri-m-xray/lines`, {
-        seq: 1,
-        stt: "browser",
-        lines: WORDS,
-      })
-    ).status,
-    404,
-    "not a recording",
-  );
-});
-
-const SUMMARY = {
-  readable: true,
-  docType: "visit_recording",
-  title: "Visit recording",
-  date: null,
-  facility: null,
-  author: null,
-  lines: [
-    {
-      page: 1,
-      kind: "medicine",
-      text: "Paracetamol 650 twice a day for 5 days",
-      test: null,
-      value: null,
-      unit: null,
-      refRange: null,
-      flag: null,
-      side: null,
-      medicine: {
-        name: "Paracetamol",
-        strength: "650",
-        dose: null,
-        frequency: "twice a day",
-        duration: "5 days",
-      },
-      sourceText: "Take paracetamol 650 twice a day for five days",
-    },
-    {
-      page: 1,
-      kind: "diagnosis",
-      text: "Gout",
-      test: null,
-      value: null,
-      unit: null,
-      refRange: null,
-      flag: null,
-      side: null,
-      medicine: null,
-      sourceText: "the doctor said it is gout",
-    },
-  ],
-};
-
-test("CH-11 her recording with a key: a grounded summary, labelled as hers and unchecked", async () => {
-  const { llm, calls } = fakeLlm(new LlmUnusable("no model answered: timeout"), SUMMARY);
+test("recording a visit was removed: its routes answer 404, and an old recording is never read by AI", async () => {
+  const { llm, calls } = fakeLlm(RENAL);
   const s = setup({}, llm);
   const her = await signedIn(s, MEENAKSHI_PHONE);
-  const start = await startRecording(her, { stt: "cloud" });
-  const id = start.json.item.id;
-  await her.call("POST", `/api/me/patients/${PID}/recordings/${id}/lines`, {
-    seq: 1,
-    stt: "cloud",
-    lines: WORDS,
-  });
-  // The first summary fails: kept as words, "summary failed", and she can try again.
-  const fin = await her.call("POST", `/api/me/patients/${PID}/recordings/${id}/finish?lang=en-IN`, {
-    durationSec: 30,
-  });
-  assert.equal(fin.json.item.extractMode, "failed");
-  assert.equal(fin.json.reason, "llm_failed");
-  assert.equal(fin.json.item.title, "Visit recording · Dr Rao, Lakeside Clinic · summary failed");
-  assert.equal(fin.json.item.canRead, true);
-  assert.equal(fin.json.item.transcript.length, 2);
-  const read = await her.call("POST", `/api/me/patients/${PID}/items/${id}/read?lang=en-IN`, {});
-  assert.equal(read.status, 200, JSON.stringify(read.json));
-  const item = read.json.item;
-  assert.equal(item.extractMode, "live");
-  assert.equal(item.title, "Visit recording · Dr Rao, Lakeside Clinic");
-  assert.equal(item.docType, "visit_recording");
-  assert.deepEqual(
-    item.lines.map((l: any) => [l.text, l.sourceText]),
-    [["Paracetamol 650 twice a day for 5 days", "Take paracetamol 650 twice a day for five days"]],
-    "'Gout' was never said: dropped",
-  );
-  assert.equal(item.label.text, "AI summary of your recording · not checked by a doctor");
-  assert.equal(calls.at(-1)!.label, "summarise_recording");
-  assert.match(calls.at(-1)!.user, /Take paracetamol 650 twice a day for five days/);
-  const audit = s.db
-    .prepare("SELECT payload_json FROM audit_event WHERE type = 'recording_summary'")
-    .all() as any[];
-  assert.deepEqual(
-    audit.map((a) => JSON.parse(a.payload_json).mode),
-    ["failed", "live"],
-  );
-  assert.equal(JSON.parse(audit[1].payload_json).dropped, 1);
-  // The transcript stays the item's text.
-  const row = s.db.prepare("SELECT text, extract_json FROM record_item WHERE id = ?").get(id) as any;
-  assert.match(row.text, /^முழங்கால் வலி/);
-  assert.equal(JSON.parse(row.extract_json).lines.length, 1);
+  for (const path of ["recordings", "recordings/ri-x/lines", "recordings/ri-x/finish"]) {
+    const res = await her.call("POST", `/api/me/patients/${PID}/${path}`, {});
+    assert.equal(res.status, 404, path);
+    assert.equal(res.json.error.code, "not_found", path);
+  }
+  // A recording kept from before the removal (the table still allows the kind) is never read or summarised.
+  s.db
+    .prepare(
+      `INSERT INTO record_item (id, patient_id, kind, title, item_date, source, text, extract_mode, hidden, demo, created_at)
+       VALUES ('ri-old', ?, 'recording', 'Visit recording', '2026-11-02', 'patient_recording', ?, 'none', 0, 0, ?)`,
+    )
+    .run(PID, "Take rest for a week.", new Date().toISOString());
+  assert.equal((await her.call("GET", `/api/me/patients/${PID}/items/ri-old`)).json.canRead, false);
+  const read = await her.call("POST", `/api/me/patients/${PID}/items/ri-old/read`, {});
+  assert.equal(read.status, 409);
+  assert.equal(read.json.error.code, "not_readable");
+  assert.equal(calls.length, 0);
 });

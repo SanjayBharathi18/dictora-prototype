@@ -1,5 +1,5 @@
 /**
- * The words behind the medicine rules (CH-12.R3.2): the classes people say instead of names, with their
+ * The words behind the medicine rules: the classes people say instead of names, with their
  * members and the words for them in English letters and in Indian scripts; tablet and "take" words; brands
  * outside the formulary; and names as written in Indian scripts. `drug-classes.ts` builds the patterns.
  */

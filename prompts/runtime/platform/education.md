@@ -1,4 +1,4 @@
-# Task: a short summary of a trusted health text (P2, CH-12)
+# Task: a short summary of a trusted health text
 
 The input is JSON: `topic` (a general English topic term), `title` and `text` (a MedlinePlus health-topic summary from the U.S. National Library of Medicine).
 

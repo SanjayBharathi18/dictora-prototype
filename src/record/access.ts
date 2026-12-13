@@ -4,7 +4,7 @@ import { ACCESS_ID_RE, SHARE_TOKEN_RE } from "../../shared/schemas/record.ts";
 const ACCESS_KEY = "dictora.record.access";
 const TOKEN_KEY = "dictora.record.token";
 
-/** Why the doctor's access ended, in words, for the 403 codes of the share check (R1.5, R1.8). */
+/** Why the doctor's access ended, in words, for the 403 codes of the share check. */
 export const ENDED: Record<string, { title: string; text: string }> = {
   share_pending: {
     title: "Waiting for her approval",
@@ -33,9 +33,9 @@ export const ENDED: Record<string, { title: string; text: string }> = {
 };
 
 /**
- * The doctor's access to one shared record (CH-10): the `accessId` from the claim, kept in this tab's
+ * The doctor's access to one shared record: the `accessId` from the claim, kept in this tab's
  * sessionStorage only and checked against its shape, and the API under `/record-access/<id>`. Any 403 from
- * the share check (or a 404 for an unknown access) calls `onEnded`, which replaces the page (R1.5).
+ * the share check (or a 404 for an unknown access) calls `onEnded`, which replaces the page.
  */
 export function createAccess(onEnded: (code: string) => void) {
   const stored = sessionStorage.getItem(ACCESS_KEY);

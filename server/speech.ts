@@ -5,7 +5,7 @@ import { log } from "./log.ts";
 /**
  * Cloud speech service for Indian languages: speech-to-text (with English
  * translation), text translation and text-to-speech. Server-only; the browser
- * talks to /api/speech/* and never sees the key. Contract: docs/integration.md.
+ * talks to /api/speech/* and never sees the key. Contract: docs/voice.md.
  */
 type Transcript = {
   /** What was said, in the script of the language spoken. */
@@ -17,14 +17,20 @@ type Transcript = {
 };
 
 export type Speech = {
-  transcribe(audio: Blob, mode: "conversation" | "dictation", hint: string): Promise<Transcript>;
+  /** `signal` ends the call early: the time a listener has left before the browser gives up. */
+  transcribe(
+    audio: Blob,
+    mode: "conversation" | "dictation",
+    hint: string,
+    signal?: AbortSignal,
+  ): Promise<Transcript>;
   /** `signal` lets the caller end every chunk's call early (the instructions route's deadline). */
   translate(text: string, from: string, to: string, signal?: AbortSignal): Promise<string>;
   speak(text: string, lang: string): Promise<string[]>;
 };
 
 /**
- * Why a call failed; the route maps it to what the browser hears (BUG-097):
+ * Why a call failed; the route maps it to what the browser hears:
  *   busy (429) → 429 speech_busy · auth (401/403) → 503 speech_unavailable ·
  *   upstream (5xx, other 4xx), timeout, connection, bad_response → 502 speech_failed
  */
@@ -80,7 +86,7 @@ export function createSpeech(
 
   /**
    * One provider call. SPEECH_TIMEOUT_MS covers both attempts: a 5xx is retried once; a 429,
-   * 401/403, other 4xx, a timeout or an unreadable reply is not (BUG-097). Logs codes, never content.
+   * 401/403, other 4xx, a timeout or an unreadable reply is not. Logs codes, never content.
    */
   async function call<S extends z.ZodType>(
     path: string,
@@ -150,13 +156,13 @@ export function createSpeech(
     for (const [k, v] of Object.entries(fields)) fd.append(k, v);
     return fd;
   };
-  /** The pinned model or voice fields, when set (BUG-095); empty ones are left out. */
+  /** The pinned model or voice fields, when set; empty ones are left out. */
   const pins = (fields: Record<string, string>): Record<string, string> =>
     Object.fromEntries(Object.entries(fields).filter(([, v]) => v));
   const sttTranslatePins = pins({ model: cfg.SPEECH_STT_TRANSLATE_MODEL });
 
   return {
-    async transcribe(audio, mode, hint) {
+    async transcribe(audio, mode, hint, signal) {
       if (mode === "dictation") {
         // The doctor dictates for the English record: always return English.
         const r = await call(
@@ -164,6 +170,7 @@ export function createSpeech(
           { method: "POST", body: form(audio, sttTranslatePins) },
           "stt_en",
           SttReply,
+          signal,
         );
         const text = r.transcript.trim();
         return { text, english: text, lang: r.language_code ?? "en-IN" };
@@ -179,12 +186,14 @@ export function createSpeech(
           },
           "stt",
           SttReply,
+          signal,
         ),
         call(
           "speech-to-text-translate",
           { method: "POST", body: form(audio, sttTranslatePins) },
           "stt_en",
           SttReply,
+          signal,
         ).catch(() => null),
       ]);
       const text = orig.transcript.trim();
@@ -227,7 +236,7 @@ export function createSpeech(
             {
               method: "POST",
               headers: { "content-type": "application/json" },
-              // The provider's text-to-speech field is `language_code` (BUG-065).
+              // The provider's text-to-speech field is `language_code`.
               body: JSON.stringify({
                 text: part,
                 language_code: lang,

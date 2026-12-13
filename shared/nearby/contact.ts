@@ -1,7 +1,7 @@
 import type { Phone } from "../schemas/nearby.ts";
 
 /**
- * Call and Directions for a place (CH-14.R5.1, R5.2). Phones are as OpenStreetMap writes them: several in one field
+ * Call and Directions for a place. Phones are as OpenStreetMap writes them: several in one field
  * ("+91 99006 16965;+91 81477 90774"), with or without +91 or a leading 0. A value that is not an Indian number is
  * dropped, and a place with none gets no Call button.
  */

@@ -8,7 +8,7 @@ const EN = rxInstructionLine(TEST_APIXABAN, "en-IN");
 const TA = rxInstructionLine(TEST_APIXABAN, "ta-IN");
 const rx = [TEST_APIXABAN];
 
-test("CH-12.T4 a translation that keeps the medicine, its numbers and its times passes", () => {
+test("a translation that keeps the medicine, its numbers and its times passes", () => {
   assert.equal(EN, "APIXABAN 2.5 — 1 tablet, morning and night, for 14 days.");
   assert.deepEqual(checkTranslation({ english: EN, translated: TA, lang: "ta-IN", rx }), {
     ok: true,
@@ -18,7 +18,7 @@ test("CH-12.T4 a translation that keeps the medicine, its numbers and its times 
   assert.ok(checkTranslation({ english: EN, translated: hi, lang: "hi-IN", rx }).ok);
 });
 
-test("CH-12.T4 a changed number, a dropped name or a dropped time of day fails", () => {
+test("a changed number, a dropped name or a dropped time of day fails", () => {
   const days = checkTranslation({ english: EN, translated: TA.replace("14", "10"), lang: "ta-IN", rx });
   assert.equal(days.ok, false);
   assert.ok(days.problems.includes("missing number 14"));
@@ -39,7 +39,7 @@ test("CH-12.T4 a changed number, a dropped name or a dropped time of day fails",
   assert.ok(night.problems.includes("missing night for APIXABAN"), night.problems.join());
 });
 
-test("CH-12.T4 free text (a doctor's reply): numbers and names kept, 'a tablet' may become a word", () => {
+test("free text (a doctor's reply): numbers and names kept, 'a tablet' may become a word", () => {
   const reply =
     "Do not take diclofenac. Take paracetamol 650 only if the pain is bad, not more than 3 a day.";
   const ok =
@@ -65,7 +65,7 @@ test("CH-12.T4 free text (a doctor's reply): numbers and names kept, 'a tablet' 
   );
 });
 
-test("CH-12.T4 empty or far too short is not a translation", () => {
+test("empty or far too short is not a translation", () => {
   assert.deepEqual(checkTranslation({ english: EN, translated: "  ", lang: "ta-IN", rx }).problems, [
     "empty",
   ]);
@@ -77,7 +77,7 @@ test("CH-12.T4 empty or far too short is not a translation", () => {
   assert.ok(short.problems.includes("length"));
 });
 
-test("CH-12.T4 an English text that already misses a time of day is judged against itself, not failed twice", () => {
+test("an English text that already misses a time of day is judged against itself, not failed twice", () => {
   const en = "Take APIXABAN 2.5, 1 tablet twice a day, for 14 days.";
   const ta = "APIXABAN 2.5, 1 மாத்திரை ஒரு நாளைக்கு இரண்டு முறை, 14 நாட்கள் எடுங்கள்.";
   assert.ok(checkTranslation({ english: en, translated: ta, lang: "ta-IN", rx }).ok);

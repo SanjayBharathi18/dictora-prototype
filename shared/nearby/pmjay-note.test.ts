@@ -19,7 +19,7 @@ const afterTkr = (): ConsultationNote => {
   return n;
 };
 
-test("CH-14.R6.1: the note shows for a visit naming a procedure, 0 to 14 days old", () => {
+test("the note shows for a visit naming a procedure, 0 to 14 days old", () => {
   const today = "2026-12-11";
   assert.equal(pmjayProcedure(afterTkr(), "2026-12-11", today), "tkr");
   assert.equal(pmjayProcedure(afterTkr(), "2026-12-08", today), "tkr");
@@ -32,7 +32,7 @@ test("CH-14.R6.1: the note shows for a visit naming a procedure, 0 to 14 days ol
   assert.equal(pmjayProcedure(cc, "2026-12-10", today), "thr");
 });
 
-test("CH-14.R6.1: her GP visit names knee replacement (a referral) but is 60 days old", () => {
+test("her GP visit names knee replacement (a referral) but is 60 days old", () => {
   const v3 = MEENAKSHI_VISITS.find((v) => v.id === "v-meenakshi-3")!;
   assert.equal(pmjayProcedure(v3.note, "2026-10-12", "2026-12-11"), null);
   assert.equal(pmjayProcedure(v3.note, "2026-12-05", "2026-12-11"), "tkr");

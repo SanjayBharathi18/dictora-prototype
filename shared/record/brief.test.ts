@@ -13,7 +13,7 @@ const TODAY = "2026-12-11";
 const brief = (rec = demoRecord(TODAY)) =>
   buildBrief(rec, { today: TODAY, since: null, extraction: "rules" });
 
-/** Every line carries its source (R3.2): key, label, visit or item, quote. */
+/** Every line carries its source: key, label, visit or item, quote. */
 function sourced(l: BriefLine) {
   assert.ok(l.sourceKey && l.label && l.quote.trim(), `${l.id} has a source`);
   assert.ok(l.visitId || l.itemId, `${l.id} points at a visit or an item`);

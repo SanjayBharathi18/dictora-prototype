@@ -2,7 +2,7 @@ import type { Feeling, FeelingAsk } from "../schemas/patient.ts";
 import { normalizeForRules, phraseRe } from "./phrases.ts";
 
 /**
- * Her daily feeling (CH-12.R7): "How is your knee today? Better, same or worse?", answered by voice or a
+ * Her daily feeling: "How is your knee today? Better, same or worse?", answered by voice or a
  * tap, in any of the 7 languages. Pure functions.
  */
 

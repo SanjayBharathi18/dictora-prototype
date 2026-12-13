@@ -1,7 +1,7 @@
 import type { LangCode } from "../schemas/api.ts";
 
 /**
- * Numbers and dates for P3's phrases (C5). They go into every language as variables, written with Indian
+ * Numbers and dates for P3's phrases. They go into every language as variables, written with Indian
  * grouping and Latin digits, so "₹65,000" and "2,16,265" read the same in Tamil, Marathi or Bengali (whose
  * default digits differ) and a check can find them.
  */

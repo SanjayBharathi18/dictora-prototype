@@ -1,0 +1,321 @@
+/* The take-home page (/patient/?code=…) in the patient look (.p-top, .greet, .sec-h, .dose,
+   .card, .banner), inside the phone stage from components.css: on a laptop the page sits in
+   a phone (its screen is 366 px wide), on a phone it fills the screen. Under the status bar come the top bar and
+   .scroll, the one scrolling part. Touch targets are 48 px. Only colours, shadows and fonts from tokens.css. */
+
+.th {
+  background: var(--c-surface);
+}
+
+@media (max-width: 760px) {
+  .th {
+    background: var(--c-bg);
+  }
+}
+
+/* The top bar, above the scrolling part: the mark, and her language. On a wide phone it lines up with the column. */
+.p-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  min-height: 60px;
+  padding-block: 6px;
+  padding-inline: max(20px, (100% - 480px) / 2 + 20px) max(16px, (100% - 480px) / 2 + 16px);
+}
+
+.p-top .sp {
+  margin-inline-start: auto;
+}
+
+.th .logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--c-ink);
+  font-size: 1.25rem;
+  font-weight: 760;
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.02em;
+}
+
+.th .logo .logo-mark {
+  width: 28px;
+  height: 28px;
+}
+
+/* The language: a native select inside the pill. */
+.th-lang {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.th-lang .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+}
+
+.th-lang select {
+  appearance: none;
+  min-height: 48px;
+  margin-inline-end: -26px;
+  padding: 0 26px 0 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.th-lang select:focus-visible {
+  outline: none;
+}
+
+.th-lang:focus-within {
+  box-shadow: var(--shadow-focus);
+}
+
+/* The column inside .scroll: the phone's width, at most 480 px on a wide phone. */
+.th-app .p-pad {
+  max-width: 480px;
+  margin-inline: auto;
+  padding: 8px 20px 44px;
+}
+
+/* Hello, the visit, who wrote it. */
+.greet h1 {
+  overflow-wrap: break-word;
+  font-size: 2.125rem;
+  line-height: 1.05;
+}
+
+.greet p {
+  margin-top: 8px;
+  color: var(--c-ink-2);
+  font-size: 1.0625rem;
+}
+
+.greet .src {
+  margin-top: 6px;
+  font-size: var(--t-sm);
+}
+
+.greet .src .icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
+.th-play {
+  margin-top: 22px;
+}
+
+.th-note:not(:empty) {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+  font-weight: 600;
+}
+
+/* The medicines, by the time of day. */
+.th-title {
+  margin: 30px 0 4px;
+  font-size: 1.5rem;
+}
+
+.sec-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 18px 0 8px;
+}
+
+.sec-h h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.25rem;
+}
+
+.sec-h .part::first-letter {
+  text-transform: uppercase;
+}
+
+.sec-h .tm {
+  padding: 5px 8px;
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+
+.sec-h .listen {
+  width: 48px;
+  height: 48px;
+  background: var(--c-primary-tint);
+  color: var(--c-primary);
+}
+
+.sec-h .listen[aria-pressed="true"] {
+  background: var(--c-primary);
+  color: var(--c-on-fill);
+}
+
+/* A time of day: its medicines in one card, a hairline between them. */
+.dose {
+  display: grid;
+  margin: 0;
+  padding: 4px 16px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  list-style: none;
+}
+
+.dose li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+}
+
+.dose li + li {
+  border-top: 1px solid var(--c-line);
+}
+
+.dose .nm {
+  overflow-wrap: anywhere;
+  font-size: 1.3125rem;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+
+.dose .how {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+/* Her instructions, whole, in her language. */
+.th-text {
+  padding: 16px;
+}
+
+.th-text p {
+  overflow-wrap: break-word;
+  font-size: 1.125rem;
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+.th-error {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+.th-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 26px;
+  padding: 0.6em 0.9em;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.th-banner .icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--c-verified);
+}
+
+.th-valid {
+  margin-top: 10px;
+  color: var(--c-ink-3);
+  font-size: var(--t-xs);
+  text-align: center;
+}
+
+/* Loading shapes, the size of what comes. */
+.th-skel {
+  display: block;
+  height: 20px;
+  margin-top: 10px;
+}
+
+.th-skel.short {
+  width: 60%;
+}
+
+.th-skel.title {
+  width: 70%;
+  height: 40px;
+  margin-top: 24px;
+}
+
+.th-skel.button {
+  height: 52px;
+  margin-top: 22px;
+  border-radius: var(--r-full);
+}
+
+.th-skel.card {
+  height: 96px;
+  margin-top: 14px;
+  border-radius: var(--r-lg);
+}
+
+/* When the page cannot open: what happened, and the one thing to do. */
+.th-fail {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding-top: 64px;
+}
+
+.th-fail h1 {
+  font-size: 1.75rem;
+  line-height: 1.15;
+}
+
+.th-fail p {
+  color: var(--c-ink-2);
+}
+
+.th-fail-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.th-fail-icon .icon {
+  width: 28px;
+  height: 28px;
+}
+
+/* Tamil sits a little larger. */
+.th-app:lang(ta) {
+  font-size: 1.04em;
+}

@@ -1,7 +1,7 @@
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
 
 /**
- * Three-way merge of the note after a version conflict (BUG-024). `base` is the last note the
+ * Three-way merge of the note after a version conflict. `base` is the last note the
  * server acknowledged, `local` is this screen's note, `server` is what another tab saved since.
  * Lists merge item by item (by id); single fields merge as a whole:
  *   - a change on one side only wins;

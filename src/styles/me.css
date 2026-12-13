@@ -1,0 +1,2203 @@
+/* me: the patient app (/me/), the patient phone screens. The page is the
+   phone: a translucent top bar whose title grows in as the big heading scrolls away, a 20 px gutter, tinted
+   cards, rows with icon tiles, and the tab bar with the mic at the foot of the top-level screens. Only colours, shadows and fonts from tokens.css
+   (npm run css:check). The patient app no longer loads boards.css. */
+
+/* ---------- The phone: top bar, content, dock ---------- */
+/* index.html puts the app in the phone stage (components.css: .stage, .phone, .phone-screen): inside a phone on a
+   laptop, the whole screen on a phone. The screen is 366 px wide in the phone, so everything here fits that. */
+.me-body {
+  background: var(--c-surface);
+}
+
+.me-bar {
+  position: relative;
+  z-index: 4;
+  flex: none;
+  padding-top: env(safe-area-inset-top);
+  background: var(--c-bg);
+}
+
+/* Before sign-in: no bar, only the language button, floating level with the logo. The bar takes no room but
+   keeps its place under the status bar (a box taken out of the flex column would sit on top of it). */
+.me-bar.bare {
+  height: 0;
+  padding-top: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.me-bar.bare .me-top-in {
+  position: absolute;
+  top: env(safe-area-inset-top);
+  inset-inline: 0;
+  min-height: 0;
+  padding: 17px 12px 0 20px;
+}
+
+.me-bar.bare .me-menu-wrap {
+  pointer-events: auto;
+}
+
+.me-top-in {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 2px 12px 2px 20px;
+}
+
+.me-top-in:has(> .me-back) {
+  padding-inline-start: 6px;
+}
+
+.me-bar .icon-btn {
+  width: 48px;
+  height: 48px;
+  color: var(--c-ink);
+}
+
+.me-top-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 1.125rem;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: var(--f-head-track);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: var(--title-in, 0);
+  transform: translateY(calc((1 - var(--title-in, 0)) * 6px));
+}
+
+.me-top-sp {
+  flex: 1;
+}
+
+/* The language menu (lang-menu.ts): a quiet pill with the language's own
+   name that opens a short list, the chosen one ticked. It opens upward (.up) when there is no room below. */
+.me-menu-wrap {
+  position: relative;
+  flex: none;
+}
+
+.me-menu-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 48px;
+  padding: 0 10px 0 12px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--m-base) var(--ease-out);
+}
+
+.me-menu-btn:hover {
+  background: color-mix(in srgb, var(--c-ink) 6%, var(--c-surface));
+}
+
+.me-menu-btn > .icon {
+  color: var(--c-ink-2);
+}
+
+.me-menu-btn > .icon:last-child {
+  width: 1.1em;
+  height: 1.1em;
+  transition: rotate var(--m-base) var(--ease-out);
+}
+
+.me-menu-btn[aria-expanded="true"] > .icon:last-child {
+  rotate: 180deg;
+}
+
+.me-menu {
+  position: absolute;
+  z-index: 40;
+  inset-inline-end: 0;
+  top: calc(100% + 6px);
+  display: grid;
+  min-width: 200px;
+  padding: 6px;
+  border-radius: calc(var(--r-md) + 6px);
+  background: var(--c-bg);
+  box-shadow: var(--shadow), var(--ring);
+  transform-origin: top right;
+  animation: me-menu-in var(--m-fast) var(--ease-out) both;
+}
+
+.me-menu.up {
+  top: auto;
+  bottom: calc(100% + 6px);
+  transform-origin: bottom right;
+}
+
+.me-menu [role="menuitemradio"] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-weight: 560;
+  text-align: start;
+  cursor: pointer;
+}
+
+.me-menu [role="menuitemradio"]:hover,
+.me-menu [role="menuitemradio"]:focus-visible {
+  outline: none;
+  background: var(--c-surface);
+}
+
+.me-menu [aria-checked="true"] {
+  color: var(--c-primary);
+  font-weight: 700;
+}
+
+@keyframes me-menu-in {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+/* The one scrolling part of the phone screen (.scroll), and the gutter inside it. */
+.me-app {
+  display: block;
+}
+
+.me-pad {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  min-height: 100%;
+  padding: 8px 20px 24px;
+}
+
+.me-app.has-dock .me-pad {
+  padding-bottom: 120px;
+}
+
+.me-view {
+  display: block;
+  min-width: 0;
+}
+
+.me-stage {
+  display: none;
+}
+
+.me-view h1 {
+  font-size: 2.125rem;
+  line-height: 1.02;
+}
+
+.me-view h1:focus,
+.me-view h1:focus-visible {
+  outline: none;
+}
+
+/* While a screen loads (only when it takes a while). */
+.me-skel {
+  display: grid;
+  gap: 12px;
+  padding-top: 8px;
+}
+
+.me-skel-title {
+  width: 70%;
+  height: 36px;
+}
+
+.me-skel-line {
+  width: 45%;
+  height: 18px;
+}
+
+.me-skel-card {
+  height: 120px;
+  border-radius: var(--r-lg);
+}
+
+/* The banner (docs/safety.md). */
+.me-app .me-banner {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 14px 0 0;
+  padding: 0.6em 0.9em;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 560;
+  line-height: 1.35;
+}
+
+.me-banner .icon {
+  flex: none;
+  color: var(--c-verified);
+}
+
+.me-foot {
+  display: grid;
+  justify-items: start;
+  align-self: end;
+  gap: 8px;
+  margin-top: 28px;
+  color: var(--c-ink-3);
+  font-size: 0.8125rem;
+}
+
+/* The tab bar at the foot of the top-level screens: Today, Record, the raised
+   lime mic, Nearby and More, on a translucent pill. It shrinks a little while she scrolls down (.small, set by
+   app.ts) and grows back as she scrolls up. */
+.me-dock {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  bottom: 0;
+  padding: 10px 14px calc(26px + env(safe-area-inset-bottom));
+  pointer-events: none;
+}
+
+.me-dock:empty {
+  display: none;
+}
+
+.me-tabbar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto repeat(2, minmax(0, 1fr));
+  align-items: center;
+  padding: 6px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--c-bg) 94%, transparent);
+  box-shadow: var(--shadow), var(--ring);
+  backdrop-filter: blur(12px);
+  pointer-events: auto;
+  transition: transform 260ms var(--ease-out);
+}
+
+.me-dock.small .me-tabbar {
+  transform: scale(0.92) translateY(6px);
+}
+
+.me-tab {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 2px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-ink-3);
+  font: inherit;
+  font-size: 0.6875rem;
+  font-weight: 650;
+  line-height: 1.1;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color var(--m-base) var(--ease-out);
+}
+
+.me-tab > span {
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.me-tab .icon {
+  width: 1.45rem;
+  height: 1.45rem;
+}
+
+.me-tab:hover {
+  color: var(--c-ink-2);
+}
+
+.me-tab[aria-current="page"] {
+  color: var(--c-ink);
+}
+
+.me-tab[aria-current="page"] .icon {
+  animation: me-tab-bump 420ms var(--spring);
+}
+
+@keyframes me-tab-bump {
+  40% {
+    transform: translateY(-4px);
+  }
+}
+
+/* The mic: Ask, raised out of the bar. */
+.me-mic {
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  margin: -18px 4px 0;
+  border-radius: var(--r-full);
+  background: var(--c-record);
+  color: var(--c-on-record);
+  box-shadow: var(--shadow-lift);
+  transition:
+    transform var(--m-fast) var(--ease-out),
+    background-color var(--m-base) var(--ease-out);
+}
+
+.me-mic .icon {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.me-mic:active {
+  transform: scale(0.94);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .me-dock.small .me-tabbar {
+    transform: none;
+  }
+
+  .me-tab[aria-current="page"] .icon {
+    animation: none;
+  }
+}
+
+/* More: the sheet over the bar (tabbar.ts), with a row for each place the bar does not open. */
+.me-more .rows {
+  margin-top: -4px;
+}
+
+.me-failure {
+  display: grid;
+  justify-items: start;
+  gap: 16px;
+  margin-top: 8px;
+}
+
+.me-failure p {
+  display: flex;
+  gap: 8px;
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+/* ---------- Shared parts ---------- */
+.me-lead {
+  margin-top: 8px;
+  color: var(--c-ink-2);
+  font-size: 1.0625rem;
+}
+
+.me-lead b {
+  color: var(--c-ink);
+  font-weight: 650;
+}
+
+/* A screen's parts keep apart: a form after the lead, a note or an error after anything. */
+.me-lead + .me-form {
+  margin-top: 22px;
+}
+
+.me-view > .me-note,
+.me-view > .me-error {
+  margin-top: 12px;
+}
+
+.me-view > .rows.me-members,
+.me-view > h1 + .rows {
+  margin-top: 16px;
+}
+
+.sec-h {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 26px 0 10px;
+}
+
+.sec-h h2 {
+  font-size: 1.25rem;
+}
+
+.sec-h > span {
+  flex: none;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.sec-h .btn {
+  align-self: center;
+  flex: none;
+}
+
+.me-app .card {
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.visit-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.me-app a.visit-card,
+.me-app button.visit-card {
+  width: 100%;
+  border: 0;
+  color: var(--c-ink);
+  font: inherit;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    transform var(--m-fast) var(--ease-out);
+}
+
+.me-app a.visit-card:active,
+.me-app button.visit-card:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .me-app a.visit-card:hover,
+  .me-app button.visit-card:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+.visit-card > .icon {
+  flex: none;
+  color: var(--c-ink);
+}
+
+.visit-card .vc {
+  display: grid;
+  min-width: 0;
+}
+
+.visit-card .vc b {
+  font-weight: 650;
+}
+
+.visit-card .vc > span {
+  color: var(--c-ink-2);
+}
+
+.visit-card .vc .src {
+  margin-top: 2px;
+}
+
+.when {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  min-width: 54px;
+  padding: 8px 6px;
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.when small {
+  display: block;
+  color: var(--c-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.me-list {
+  display: grid;
+  gap: 10px;
+}
+
+/* Rows: a hairline above each, an icon tile, a chevron. */
+.me-app .rows {
+  display: grid;
+  overflow: visible;
+  margin-top: 8px;
+  border-radius: 0;
+  background: none;
+}
+
+.me-app .rowlink {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 60px;
+  padding: 0 4px;
+  border: 0;
+  border-top: 1px solid var(--c-line);
+  border-radius: 0;
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.me-app .rowlink + .rowlink::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  inset-inline: 0;
+  height: 1px;
+  border: 0;
+}
+
+.me-app .rowlink .ri {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-ink);
+}
+
+.me-app .rowlink .rt {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.me-app .rowlink .rt small {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.me-app .rowlink .chev {
+  margin-inline-start: auto;
+  color: var(--c-ink-3);
+}
+
+.me-app .rowlink > .switch {
+  margin-inline-start: auto;
+}
+
+.me-app .rowlink.danger {
+  color: var(--c-danger);
+}
+
+.me-app .rowlink.danger .ri {
+  background: var(--c-danger-tint);
+  color: var(--c-danger);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .me-app .rowlink:hover {
+    background: linear-gradient(90deg, transparent, var(--c-surface) 8%, var(--c-surface) 92%, transparent);
+  }
+
+  .me-app .rowlink:hover .chev {
+    translate: 3px 0;
+  }
+}
+
+.me-app .rowlink:active {
+  background: var(--c-surface);
+}
+
+/* The demo clock's badge (ok, warn and info badges are in components.css). */
+.me-app .badge.demo {
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+}
+
+.me-app .src {
+  font-size: 0.8125rem;
+}
+
+.me-app .src .icon {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+.me-app .src.ok .icon {
+  color: var(--c-verified);
+}
+
+.me-app .src.ai {
+  color: var(--c-ai);
+}
+
+.me-app .src.warn {
+  color: var(--c-warn);
+}
+
+.me-hint {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+}
+
+.me-hint:empty,
+.me-error:empty,
+.me-note:empty {
+  display: none;
+}
+
+.me-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--c-danger);
+  font-size: 0.9375rem;
+  font-weight: 620;
+}
+
+.me-note {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.me-empty {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--c-ink-2);
+}
+
+.me-empty > .icon {
+  flex: none;
+  color: var(--c-ink-3);
+}
+
+.me-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* Room for long words on a 366 px screen, as the old boards sheet gave on a phone: a word too
+   long for its box breaks inside it, columns may shrink below their content, a button wraps its words. */
+.me-app {
+  overflow-wrap: anywhere;
+}
+
+.me-app .stack,
+.me-app label.field {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.me-app .btn {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
+.me-app .btn .num {
+  white-space: nowrap;
+}
+
+.me-app .row > .btn {
+  flex-shrink: 0;
+}
+
+/* The ticket waits while the first-load cover is up (the words' reveal waits in components.css). */
+html.cover-up .ticket-wrap,
+html.cover-up .code-big b {
+  animation-play-state: paused;
+}
+
+/* ---------- Home ---------- */
+.greet {
+  padding-top: 4px;
+}
+
+.greet h1 {
+  font-size: 2.125rem;
+  line-height: 1.02;
+}
+
+.greet .me-lead .roll {
+  vertical-align: -0.15em;
+}
+
+.me-family {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.me-app.private .me-lead b {
+  filter: blur(7px);
+  transition: filter 300ms var(--ease-out);
+}
+
+#me-replied {
+  margin-top: 12px;
+}
+
+/* A dose: the time token, the medicine, how to take it, the three answers and who prescribed it. */
+.dose {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    opacity 300ms var(--ease-out);
+}
+
+.dose + .dose {
+  margin-top: 10px;
+}
+
+.dose .row1 {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.dose .tm {
+  flex: none;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.dose .me-med {
+  flex: 1;
+  min-width: 0;
+}
+
+/* A dose whose time has passed: small red words after how to take it. */
+.dose .me-missed {
+  color: var(--c-danger);
+  font-weight: 650;
+}
+
+.dose .me-missed.after {
+  margin-inline-start: 0.6em;
+}
+
+.dose .nm {
+  font-size: 1.3125rem;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  line-height: 1.1;
+  letter-spacing: -0.01em;
+}
+
+.dose .how {
+  margin-top: 2px;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.dose.later {
+  opacity: 0.72;
+}
+
+/* Which day of the course: the words over a thin bar that fills as the screen opens. */
+.dose .me-course {
+  display: grid;
+  gap: 6px;
+  color: var(--c-ink-2);
+  font-size: var(--t-xs);
+  font-weight: 560;
+}
+
+.me-course .bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r-full);
+  background: var(--c-bg);
+}
+
+.me-course .bar i {
+  display: block;
+  width: var(--p);
+  height: 100%;
+  border-radius: inherit;
+  background: var(--c-verified);
+  animation: course-fill 700ms var(--ease-out) 120ms both;
+}
+
+@keyframes course-fill {
+  from {
+    width: 0;
+  }
+}
+
+.dose .src {
+  color: var(--c-ink-2);
+  text-decoration: none;
+}
+
+.dose a.src {
+  justify-self: start;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dose a.src:hover {
+    color: var(--c-ink);
+    text-decoration: underline;
+  }
+}
+
+.nm,
+.how,
+.dx {
+  transition: filter 300ms var(--ease-out);
+}
+
+.me-app.private .nm,
+.me-app.private .how,
+.me-app.private .dx {
+  filter: blur(7px);
+}
+
+.pulse-ok {
+  animation: me-pulse 700ms var(--ease-out);
+}
+
+@keyframes me-pulse {
+  from {
+    outline: 0 solid color-mix(in srgb, var(--c-verified) 45%, transparent);
+    outline-offset: 0;
+  }
+
+  to {
+    outline: 14px solid transparent;
+    outline-offset: 0;
+  }
+}
+
+/* The three-way answer, with a highlight that slides (and springs) to the one picked. */
+.me-seg {
+  --n: 3;
+  --i: 0;
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  padding: 4px;
+  border-radius: calc(var(--r-md) + 4px);
+  background: var(--c-bg);
+}
+
+.me-seg button {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  min-height: 48px;
+  padding: 0 0.6em;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink-2);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+  transition: color var(--m-base) var(--ease-out);
+}
+
+.me-seg button .w {
+  grid-area: 1 / 1;
+}
+
+/* A hidden bold copy keeps the width. */
+.me-seg button .w + .w {
+  visibility: hidden;
+  font-weight: 760;
+}
+
+.me-seg button[aria-pressed="true"] .w:first-child {
+  font-weight: 760;
+}
+
+.me-seg button[aria-pressed="true"] {
+  color: var(--c-on-fill);
+}
+
+.me-seg button:disabled {
+  cursor: progress;
+}
+
+.me-seg .hl {
+  position: absolute;
+  z-index: 0;
+  top: 4px;
+  bottom: 4px;
+  left: calc(4px + var(--i) * (100% - 8px) / var(--n));
+  width: calc((100% - 8px) / var(--n));
+  border-radius: var(--r-md);
+  background: var(--hl, var(--c-verified));
+  opacity: 0;
+  transition:
+    left 420ms var(--spring),
+    background-color 320ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+
+.me-seg[data-picked] .hl {
+  opacity: 1;
+}
+
+/* In Tamil, Kannada and Telugu the three answers do not fit side by side, so they stack and the highlight
+   slides down instead of across. */
+:is(:lang(ta), :lang(kn), :lang(te)) .me-seg {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+:is(:lang(ta), :lang(kn), :lang(te)) .me-seg button {
+  justify-items: start;
+  padding-inline: 14px;
+  text-align: start;
+}
+
+:is(:lang(ta), :lang(kn), :lang(te)) .me-seg .hl {
+  inset-inline: 4px;
+  left: 4px;
+  width: auto;
+  top: calc(4px + var(--i) * (100% - 8px) / var(--n));
+  bottom: auto;
+  height: calc((100% - 8px) / var(--n));
+  transition:
+    top 420ms var(--spring),
+    background-color 320ms var(--ease-out),
+    opacity 160ms var(--ease-out);
+}
+
+/* ---------- Sign-in: the field and the code boxes ---------- */
+.me-signin {
+  padding-top: 18px;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 1.375rem;
+  font-weight: 760;
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.02em;
+}
+
+.logo .logo-mark {
+  width: 30px;
+  height: 30px;
+}
+
+.me-signin h1 {
+  margin-top: 38px;
+}
+
+.me-signin-body {
+  margin-top: 22px;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field > label {
+  font-size: 0.9375rem;
+  font-weight: 650;
+}
+
+.field .box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  transition:
+    box-shadow var(--m-base) var(--ease-out),
+    background-color var(--m-base) var(--ease-out);
+}
+
+.field .box:focus-within {
+  background: var(--c-bg);
+  box-shadow: var(--ring-primary);
+}
+
+.field .box.bad {
+  background: var(--c-danger-tint);
+  box-shadow: var(--ring-danger);
+}
+
+.me-app .field .box input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--c-ink);
+  font-family: var(--f-mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.field .pre {
+  color: var(--c-ink-3);
+  font-family: var(--f-mono);
+  font-weight: 600;
+}
+
+.me-tick-slot:empty {
+  display: none;
+}
+
+.field .tick {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--c-verified);
+  color: var(--c-on-fill);
+  animation: me-tick 360ms var(--spring) both;
+}
+
+.field .tick .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@keyframes me-tick {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+.field .me-hint {
+  min-height: 1.3em;
+}
+
+.field .me-hint.bad {
+  color: var(--c-danger);
+  font-weight: 620;
+}
+
+.demo-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.demo-chips button {
+  min-height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 620;
+  cursor: pointer;
+  transition: transform var(--m-fast) var(--ease-out);
+}
+
+.demo-chips button:active {
+  transform: scale(0.97);
+}
+
+.me-get {
+  display: grid;
+  gap: 8px;
+  margin-top: 26px;
+}
+
+.me-get .me-hint {
+  text-align: center;
+}
+
+.me-sent {
+  color: var(--c-ink-2);
+}
+
+.me-sent strong {
+  color: var(--c-ink);
+  font-size: 1.125rem;
+  font-weight: 650;
+}
+
+.me-sent + .me-hint {
+  margin-top: 4px;
+}
+
+.otp + .otp-hint,
+.me-signin-body .demo-chips {
+  margin-top: 10px;
+}
+
+.otp {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 18px;
+  transition: gap 380ms var(--ease-out);
+}
+
+.otp span {
+  display: grid;
+  place-items: center;
+  height: 62px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  font-family: var(--f-mono);
+  font-size: 1.6rem;
+  font-weight: 650;
+  transition:
+    border-radius 380ms var(--ease-out),
+    background-color var(--m-base) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out);
+}
+
+.otp span.cur {
+  background: var(--c-bg);
+  box-shadow: var(--ring-primary);
+}
+
+.otp span b {
+  display: inline-block;
+  font-weight: inherit;
+  animation: me-tick 240ms var(--ease-out) both;
+}
+
+.me-app .otp input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  font-size: 16px;
+  letter-spacing: 3em;
+  cursor: text;
+}
+
+.otp.bad span {
+  background: var(--c-danger-tint);
+}
+
+/* Closure: the boxes close into one shape with a tick. */
+.otp.done {
+  gap: 0;
+}
+
+.otp.done span {
+  border-radius: 0;
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+}
+
+.otp.done span:first-of-type {
+  border-radius: var(--r-md) 0 0 var(--r-md);
+}
+
+.otp.done span:nth-of-type(6) {
+  border-radius: 0 var(--r-md) var(--r-md) 0;
+}
+
+.otp .done-tick {
+  position: absolute;
+  top: -10px;
+  right: -10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--c-verified);
+  color: var(--c-on-fill);
+  animation: me-tick 420ms var(--spring) both;
+}
+
+.otp-hint {
+  min-height: 1.4em;
+  margin-top: 10px;
+  font-size: 0.9rem;
+}
+
+.otp-hint.bad {
+  color: var(--c-danger);
+  font-weight: 620;
+}
+
+.me-change {
+  margin-top: 22px;
+}
+
+.me-signin-foot {
+  margin-top: 32px;
+}
+
+/* ---------- Share: the ticket ---------- */
+.ticket-wrap {
+  margin-top: 8px;
+  filter: var(--shadow-ticket);
+  animation: me-ticket 520ms var(--ease-out) both;
+}
+
+@keyframes me-ticket {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(-1.5deg) scale(0.98);
+  }
+}
+
+.ticket {
+  --notch: 14px;
+  position: relative;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  mask:
+    radial-gradient(circle var(--notch) at 0 var(--cut, 62%), transparent 98%, var(--c-mask)) left / 51% 100%
+      no-repeat,
+    radial-gradient(circle var(--notch) at 100% var(--cut, 62%), transparent 98%, var(--c-mask)) right / 51%
+      100% no-repeat;
+}
+
+.ticket .top {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 18px 20px 14px;
+}
+
+.ticket .top h2 {
+  font-size: 1.375rem;
+  text-align: center;
+}
+
+.ticket .qr {
+  position: relative;
+  width: 196px;
+  height: 196px;
+  padding: 10px;
+  border-radius: 12px;
+  background: var(--c-paper);
+}
+
+.ticket .qr img,
+.ticket .qr svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.finder {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.finder::before {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  --c: var(--c-primary);
+  background:
+    linear-gradient(var(--c), var(--c)) top left / 18px 3px no-repeat,
+    linear-gradient(var(--c), var(--c)) top left / 3px 18px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 18px 3px no-repeat,
+    linear-gradient(var(--c), var(--c)) top right / 3px 18px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 18px 3px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom left / 3px 18px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 18px 3px no-repeat,
+    linear-gradient(var(--c), var(--c)) bottom right / 3px 18px no-repeat;
+  animation: me-finder 900ms var(--ease-reveal) 300ms both;
+}
+
+@keyframes me-finder {
+  from {
+    inset: 12px;
+    opacity: 0;
+  }
+}
+
+.ticket .perf {
+  height: 0;
+  margin: 0 18px;
+  border-top: 2px dashed var(--c-line);
+}
+
+.ticket .bot {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 14px 20px 20px;
+}
+
+.code-big {
+  display: flex;
+  gap: 0.35em;
+  font-family: var(--f-mono);
+  font-size: 2.5rem;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 0.02em;
+}
+
+.code-big span {
+  display: inline-flex;
+}
+
+.code-big b {
+  display: inline-block;
+  font-weight: inherit;
+  animation: me-digit 420ms var(--ease-out) both;
+  animation-delay: calc(var(--k) * 45ms + 250ms);
+}
+
+@keyframes me-digit {
+  from {
+    opacity: 0;
+    transform: translateY(0.4em);
+    filter: blur(4px);
+  }
+}
+
+.valid {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+  font-weight: 560;
+}
+
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.ticket-note {
+  max-width: 34ch;
+  margin-top: 6px;
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+/* No code yet: the ticket waits for one tap. */
+.ticket.blank .top {
+  padding-bottom: 20px;
+}
+
+.ticket .qr.ghost {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  background: var(--c-surface);
+  color: var(--c-ink-3);
+}
+
+.ticket .qr.ghost .icon {
+  width: 56px;
+  height: 56px;
+}
+
+.ticket.blank .ticket-note {
+  margin-top: 0;
+}
+
+.me-share {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.share-row {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.share-row + .share-row {
+  margin-top: 10px;
+}
+
+.share-row b {
+  font-size: 1.125rem;
+}
+
+.share-row > span {
+  color: var(--c-ink-2);
+}
+
+.share-row.only {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--c-ink-2);
+}
+
+.share-row.only > .icon {
+  flex: none;
+}
+
+.share-row.ask {
+  margin-bottom: 14px;
+  background: var(--c-primary-tint);
+}
+
+.share-row .me-ask-title {
+  font-size: 1.25rem;
+}
+
+.share-row .me-q {
+  font-size: 1.0625rem;
+  font-weight: 560;
+  line-height: 1.45;
+}
+
+.share-row .me-yesno-row {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.share-row .me-yesno-row .btn {
+  width: 100%;
+}
+
+.share-row .valid {
+  font-size: 0.875rem;
+}
+
+.me-hidden-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+  font-size: 0.875rem;
+}
+
+.me-hidden-note .icon {
+  flex: none;
+  margin-top: 0.1em;
+}
+
+.me-cancel {
+  margin-top: 4px;
+  color: var(--c-ink-2);
+}
+
+.me-waiting .icon {
+  animation: spin 1.2s linear infinite;
+}
+
+.me-past-list {
+  margin: 0;
+  list-style: none;
+}
+
+.me-past {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+}
+
+.me-past > span {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+}
+
+/* Red stripes fade in towards the one risky button. */
+.risky {
+  position: relative;
+  width: 100%;
+  margin-top: 8px;
+  padding: 14px 0 0;
+}
+
+.risky::before {
+  content: "";
+  position: absolute;
+  inset: 0 -16px -16px;
+  border-radius: 0 0 var(--r-lg) var(--r-lg);
+  background: repeating-linear-gradient(
+    -45deg,
+    transparent 0 8px,
+    color-mix(in srgb, var(--c-danger) 9%, transparent) 8px 10px
+  );
+  mask-image: linear-gradient(transparent, var(--c-mask));
+  pointer-events: none;
+}
+
+.risky .btn {
+  position: relative;
+}
+
+.me-views {
+  width: 100%;
+  font-size: 0.9375rem;
+}
+
+.me-views > summary {
+  min-height: 40px;
+  color: var(--c-ink-2);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.me-views ul {
+  display: grid;
+  gap: 4px;
+  margin: 6px 0 0;
+  padding-inline-start: 18px;
+  color: var(--c-ink-2);
+}
+
+/* A fold: what most people do not need every day, one tap away. */
+.me-fold {
+  margin-top: 26px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.me-fold > summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 16px;
+  border-radius: var(--r-lg);
+  font-weight: 650;
+  list-style: none;
+  cursor: pointer;
+}
+
+.me-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.me-fold > summary > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.me-fold > summary > .icon:last-child {
+  color: var(--c-ink-3);
+  transition: rotate var(--m-base) var(--ease-out);
+}
+
+.me-fold[open] > summary > .icon:last-child {
+  rotate: 180deg;
+}
+
+.me-fold-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 16px 16px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .me-fold > summary:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+@supports selector(::details-content) {
+  .me-fold::details-content {
+    height: 0;
+    overflow: clip;
+    transition:
+      height var(--m-slow) var(--ease-out),
+      content-visibility var(--m-slow) allow-discrete;
+  }
+
+  .me-fold[open]::details-content {
+    height: auto;
+  }
+}
+
+/* ---------- Record and visit ---------- */
+.me-group {
+  display: grid;
+  gap: 2px;
+  padding: 6px;
+}
+
+.me-app a.me-report {
+  align-items: flex-start;
+  padding: 10px;
+  border-radius: var(--r-md);
+}
+
+.me-report > .icon {
+  margin-top: 2px;
+}
+
+.me-add {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 8px 10px;
+  border-radius: var(--r-md);
+  color: var(--c-primary);
+  font-weight: 650;
+  text-decoration: none;
+  transition: background-color var(--m-base) var(--ease-out);
+}
+
+.me-add .ri {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-full);
+  background: var(--c-primary-tint);
+}
+
+.me-add:active {
+  transform: scale(0.985);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .me-add:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+.me-record-empty {
+  margin-top: 14px;
+}
+
+.visit-card .vc .src {
+  align-items: flex-start;
+}
+
+.visit-card .vc .src .icon {
+  margin-top: 0.1em;
+}
+
+/* One line, cut with an ellipsis (a report's name, its date and finding). */
+.me-line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.me-clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.visit-card .vc .me-at {
+  color: var(--c-ink-3);
+  font-size: 0.875rem;
+}
+
+.visit-card .vc .src {
+  margin-top: 4px;
+}
+
+.me-src-line {
+  display: flex;
+  margin-top: 10px;
+}
+
+.me-dx-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.me-rx-line {
+  display: grid;
+  gap: 2px;
+}
+
+.me-rx-line > span {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.me-say .btn {
+  justify-self: stretch;
+}
+
+.me-settings {
+  margin-top: 22px;
+}
+
+.me-self-only {
+  margin-top: 22px;
+}
+
+.me-text {
+  white-space: pre-line;
+}
+
+.me-say {
+  display: grid;
+  gap: 12px;
+}
+
+.me-app .patient-instructions {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 1.1875rem;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.me-mode {
+  color: var(--c-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 560;
+}
+
+.me-items {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.me-items > li {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.me-items > li b {
+  font-weight: 650;
+}
+
+.me-items .chip {
+  justify-self: start;
+}
+
+.me-said {
+  display: grid;
+  gap: 10px;
+}
+
+.me-said p {
+  display: grid;
+  gap: 2px;
+}
+
+.me-said small {
+  color: var(--c-ink-3);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-transform: uppercase;
+}
+
+.me-said .en {
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+/* ---------- Add a report, one item ---------- */
+.me-upload-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.me-upload-note .icon {
+  flex: none;
+  margin-top: 0.15em;
+}
+
+.me-actions + .me-note:not(:empty),
+.me-actions + .me-note + .me-error:not(:empty) {
+  margin-top: 10px;
+}
+
+/* In a fold (already tinted), rows and their tiles stand on white. */
+.me-app .me-fold .rows {
+  margin-top: 0;
+}
+
+.me-app .me-fold .rowlink .ri {
+  background: var(--c-bg);
+}
+
+.me-app .me-fold .rowlink > .icon:last-child {
+  margin-inline-start: auto;
+  color: var(--c-primary);
+}
+
+.me-fold + .me-fold {
+  margin-top: 10px;
+}
+
+/* One item: the pages read, and the paper itself. */
+.me-page {
+  display: grid;
+  gap: 8px;
+}
+
+.me-page + .me-page {
+  margin-top: 14px;
+}
+
+.me-page h3 {
+  color: var(--c-ink-2);
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.me-paper {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 12px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+/* ---------- Settings, family, profiles ---------- */
+.me-form {
+  display: grid;
+  gap: 16px;
+}
+
+.me-form label.field {
+  color: var(--c-ink);
+}
+
+.me-app select.me-select {
+  width: 100%;
+  min-height: 56px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  color: var(--c-ink);
+  font: inherit;
+  font-weight: 560;
+}
+
+.me-app select.me-select:focus {
+  outline: none;
+  background: var(--c-bg);
+  box-shadow: var(--ring-primary);
+}
+
+.me-app .me-form input:is(:not([type]), [type="number"], [type="date"], [type="text"]) {
+  min-height: 56px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.me-app .me-form input:is(:not([type]), [type="number"], [type="date"], [type="text"]):focus {
+  background: var(--c-bg);
+  box-shadow: var(--ring-primary);
+}
+
+.me-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+/* Settings rows: a switch at the end, or a native select laid over the whole row, so the words wrap and the
+   choice shows under them. */
+.me-app .me-set {
+  cursor: default;
+}
+
+.me-app .me-set label {
+  cursor: pointer;
+}
+
+/* A language row: its words, then the language menu at the end. On a narrow
+   screen the words wrap and a long language name ends in an ellipsis inside the pill (its full name is in the
+   pill's accessible name and in the open menu). */
+.me-app .me-settings {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.me-app .me-set .rt {
+  overflow-wrap: anywhere;
+}
+
+.me-app .me-set .me-menu-wrap {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 58%;
+  margin-inline-start: auto;
+}
+
+.me-app .me-set .me-menu-btn {
+  max-width: 100%;
+}
+
+.me-app .me-set .me-menu-btn > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.me-signed {
+  margin-top: 26px;
+}
+
+/* Family: a row for each person who can open the record, Remove at its end. */
+.me-app ul.rows {
+  margin-inline: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.me-app li.rowlink {
+  cursor: default;
+}
+
+.me-app .me-member .btn {
+  flex: none;
+}
+
+.me-fam-none {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.me-fam-none .icon {
+  flex: none;
+  color: var(--c-ink-3);
+}
+
+.me-fam-add,
+section.me-create {
+  margin-top: 26px;
+}
+
+/* Inside a fold (already tinted) the boxes are white. */
+.me-app .me-fold .me-form input:not(.box input),
+.me-app .me-fold select.me-select,
+.me-app .me-fold .field .box {
+  background: var(--c-bg);
+}
+
+/* ---------- The yes or no sheet (yesno.ts): a dialog.sheet rising from the bottom of the phone screen ---------- */
+.me-ask > .dialog-body {
+  display: grid;
+  gap: 14px;
+  padding: 14px 20px calc(30px + env(safe-area-inset-bottom));
+}
+
+.me-ask h2 {
+  font-size: 1.375rem;
+}
+
+.me-ask .me-question {
+  font-size: 1.375rem;
+  font-weight: var(--f-head-weight);
+  font-stretch: var(--f-head-stretch);
+  line-height: 1.15;
+  letter-spacing: var(--f-head-track);
+}
+
+.me-ask h2 + .me-question {
+  color: var(--c-ink-2);
+  font-size: 1.0625rem;
+  font-weight: var(--f-body-weight);
+  font-stretch: 100%;
+  line-height: 1.45;
+  letter-spacing: 0;
+}
+
+.me-ask .me-ask-mic {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 14px;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+  text-align: center;
+}
+
+.me-ask .mic {
+  width: 72px;
+  height: 72px;
+}
+
+.me-ask .mic svg {
+  width: 30px;
+  height: 30px;
+}
+
+.me-ask .mic-label {
+  max-width: none;
+  min-height: 1.4em;
+  color: var(--c-ink-2);
+  font-size: 0.9375rem;
+}
+
+.me-ask .me-yesno {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.me-ask .me-yesno .btn {
+  flex-direction: row;
+  width: 100%;
+  white-space: normal;
+}
+
+/* ---------- Moving between screens: the phone screen slides (phone-fwd, phone-back, grow) ---------- */
+html[data-vt="fwd"]::view-transition-old(root),
+html[data-vt="fwd"]::view-transition-new(root),
+html[data-vt="back"]::view-transition-old(root),
+html[data-vt="back"]::view-transition-new(root),
+html[data-vt="grow"]::view-transition-old(root),
+html[data-vt="grow"]::view-transition-new(root) {
+  animation: none;
+}
+
+html[data-vt="fwd"]::view-transition-old(phone) {
+  animation: me-out-l 300ms var(--ease-out) both;
+}
+
+html[data-vt="fwd"]::view-transition-new(phone) {
+  animation: me-in-r 300ms var(--ease-out) both;
+}
+
+html[data-vt="back"]::view-transition-old(phone) {
+  animation: me-out-r 300ms var(--ease-out) both;
+}
+
+html[data-vt="back"]::view-transition-new(phone) {
+  animation: me-in-l 300ms var(--ease-out) both;
+}
+
+html[data-vt="grow"]::view-transition-old(phone) {
+  animation: me-fade-out 180ms var(--ease-in) both;
+}
+
+html[data-vt="grow"]::view-transition-new(phone) {
+  animation: me-fade-in 280ms var(--ease-out) 120ms both;
+}
+
+::view-transition-group(me-grow) {
+  animation-duration: 420ms;
+  animation-timing-function: var(--ease-out);
+}
+
+@keyframes me-in-r {
+  from {
+    opacity: 0;
+    transform: translateX(28%);
+  }
+}
+
+@keyframes me-out-l {
+  to {
+    opacity: 0;
+    transform: translateX(-18%);
+  }
+}
+
+@keyframes me-in-l {
+  from {
+    opacity: 0;
+    transform: translateX(-28%);
+  }
+}
+
+@keyframes me-out-r {
+  to {
+    opacity: 0;
+    transform: translateX(18%);
+  }
+}
+
+@keyframes me-fade-out {
+  to {
+    opacity: 0;
+    transform: scale(0.99);
+  }
+}
+
+@keyframes me-fade-in {
+  from {
+    opacity: 0;
+  }
+}

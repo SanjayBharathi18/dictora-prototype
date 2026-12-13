@@ -9,7 +9,7 @@ const drug = (drugSpoken: string, generic: string | null = null, drugClass: stri
   drugClass,
 });
 
-test("BUG-068: penicillins outside the hospital list are caught", () => {
+test("penicillins outside the hospital list are caught", () => {
   for (const name of ["Cloxacillin", "Penicillin V", "Flucloxacillin", "Dicloxacillin"]) {
     const hit = allergyHit(drug(name), rec(["Penicillin"]));
     assert.ok(hit, name);
@@ -41,7 +41,7 @@ test("no false alarms", () => {
   assert.equal(allergyHit(drug("Pan", "Pantoprazole", "ppi"), rec(["sulfa"])), null);
 });
 
-test("BUG-069: an allergy mentioned today raises the flag, labelled as such", () => {
+test("an allergy mentioned today raises the flag, labelled as such", () => {
   const hit = allergyHit(drug("Septran"), rec([], ["sulfa"]));
   assert.ok(hit);
   assert.equal(hit.mentionedToday, true);

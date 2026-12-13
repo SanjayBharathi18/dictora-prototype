@@ -14,7 +14,7 @@ import {
 } from "./drug-classes-data.ts";
 
 /**
- * Medicine words in her question (CH-12.R3.2): the classes people say instead of names ("blood thinner",
+ * Medicine words in her question: the classes people say instead of names ("blood thinner",
  * "BP tablet", "இரத்தம் உறைதல் மாத்திரை", "dard ki goli"), and names, typed or in an Indian script
  * ("அபிக்சபான்", "डोलो"). The templates use them to pick her prescription rows; the forward uses them to
  * find the visit a question is about. Pure functions.

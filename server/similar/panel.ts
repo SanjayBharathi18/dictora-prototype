@@ -5,22 +5,21 @@ import type { SimilarResult } from "../../shared/schemas/similar.ts";
 import { createSimilar } from "./similar.ts";
 
 /**
- * "Patients like this one" (P5): de-identified, consented outcomes of similar patients (C20). Owned by
- * CH-15. CH-10 calls it for `GET /api/record-access/:accessId/similar?procedure=` with the doctor's
- * hospital; the reply is `SimilarResult` (shared/schemas/similar.ts), the same shape her app gets.
+ * "Patients like this one" (P5): de-identified, consented outcomes of similar patients, for doctors
+ * only. The share routes call it for `GET /api/record-access/:accessId/similar?procedure=` with the
+ * doctor's hospital, once she has said yes to the share; the reply is `SimilarResult`
+ * (shared/schemas/similar.ts).
  *
  * `procedure` may be an id ("tkr") or words ("knee replacement"); empty = the one planned in her notes.
- * Words that name no known procedure are a 400. A doctor gets cases only after her yes (C4), never from
- * what she hid, and only at their own hospital (null = a guest: `no_hospital`).
+ * Words that name no known procedure are a 400. A doctor never gets cases from what she hid, and only at
+ * their own hospital (null = a guest: `no_hospital`).
  */
 export async function similarPanel(d: Deps, input: PanelInput): Promise<SimilarResult> {
   return createSimilar(d).result({
     patientId: input.patientId,
-    audience: input.audience,
     lang: input.lang,
     hospitalId: input.hospitalId,
     procedure: procedureOf(input.procedure),
-    actor: input.audience === "doctor" ? "doctor" : "patient",
   });
 }
 

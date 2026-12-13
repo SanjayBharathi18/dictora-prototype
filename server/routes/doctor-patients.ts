@@ -6,8 +6,8 @@ import { istDay } from "../../shared/time/days.ts";
 import type { PatientListItem, SessionItem } from "../../shared/schemas/doctor-patients.ts";
 
 /**
- * CH-18 (the doctor's patients), mounted under `/api` by `server/app.ts`. A hospital sees its own patients and
- * its own visits only: another hospital's notes come through her share (C18).
+ * The doctor's patients, mounted under `/api` by `server/app.ts`. A hospital sees its own patients and
+ * its own visits only: another hospital's notes come through her share.
  *
  *   GET /doctor/patients?q=        this hospital's patients, last visit first; `q` matches name, phone or MRN
  *   GET /doctor/patients/:id       the patient and this hospital's sessions with her, newest first

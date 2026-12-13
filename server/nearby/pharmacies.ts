@@ -11,7 +11,7 @@ import { haversineKm, roundKm } from "../../shared/nearby/geo.ts";
 import { itemKey, itemName, resolveKey } from "../../shared/nearby/item-key.ts";
 import { PMJAY_SOURCE_URL, pmjayProcedure } from "../../shared/nearby/pmjay-note.ts";
 import { MAX_KM, ceilingFor, rankPharmacies, stockKey, type RankItem } from "../../shared/nearby/rank.ts";
-import { rxLine } from "../../shared/nearby/send-ahead.ts";
+import { rxLine } from "../../shared/nearby/rx-line.ts";
 import { procedureById } from "../../shared/record/procedures.ts";
 import { sourceLabel } from "../../shared/record/provenance.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
@@ -31,9 +31,9 @@ import type {
 import type { Profile } from "../../shared/schemas/platform.ts";
 
 /**
- * P1 · my medicines nearby (CH-14): her home pincode, and her prescription ranked against the places near it.
- * Deterministic (C7): no outbound call, no AI. Places and prices are reference data with their sources; stock is
- * demo, and every answer says so (C9). Her pincode is never logged.
+ * P1 · my medicines nearby: her home pincode, and her prescription ranked against the places near it.
+ * Deterministic: no outbound call, no AI. Places and prices are reference data with their sources; stock is
+ * demo, and every answer says so. Her pincode is never logged.
  */
 
 type HomeRow = { pincode: string; method: Home["method"]; updated_at: string };
@@ -71,7 +71,7 @@ type PriceDbRow = {
 };
 
 /**
- * Each source as the data writes it, with its name in the 7 languages (BUG-185): the English of each key is the
+ * Each source as the data writes it, with its name in the 7 languages: the English of each key is the
  * source as written, so English answers are unchanged. A source not listed (OpenStreetMap, a name) stays as written.
  */
 export const SOURCE_KEYS: Readonly<Record<string, string>> = {
@@ -88,8 +88,8 @@ const sourceName = (source: string, lang: LangCode): string => {
 };
 
 /**
- * How to take a row, in her language (BUG-180): her visit view's line (`rxInstructionLine`) without the name, which
- * the card shows above it. The pharmacy still gets the English `rxLine`.
+ * How to take a row, in her language: her visit view's line (`rxInstructionLine`) without the name, which
+ * the card shows above it. `asPrescribed` keeps the row in English (`rxLine`).
  */
 function howToTake(rx: RxItem, lang: LangCode): string {
   const line = rxInstructionLine(rx, lang);
@@ -148,7 +148,7 @@ export function createNearby(d: Deps) {
   return {
     home,
 
-    /** She, or family for her, says or types it (CH-14.R1.2). Who set it is kept, not logged. */
+    /** She, or family for her, says or types it. Who set it is kept, not logged. */
     setHome(patientId: string, input: HomeInput, accountId: string): Home {
       d.db
         .prepare(
@@ -232,7 +232,7 @@ export function createNearby(d: Deps) {
             }[]
           ).map((r) => [`${r.pharmacy_id}\u0000${r.item_key}`, r.in_stock === 1]),
         );
-        // Her open orders of this prescription: the ones POST /orders sends back instead of a new one (BUG-182).
+        // Her open orders of this prescription: the ones POST /orders sends back instead of a new one.
         const open = new Map(
           (
             d.db
@@ -293,14 +293,6 @@ export function createNearby(d: Deps) {
           ? {
               ...visit,
               label: sourceLabel("doctor_confirmed", { doctor: visit.doctor, date: visit.date }, lang),
-            }
-          : null,
-        prescription: plan
-          ? {
-              patientName: profile.name,
-              doctor: plan.doctor ?? null,
-              hospital: plan.hospital ?? null,
-              date: plan.visitDate,
             }
           : null,
         items: items.map(({ rank: _rank, ...item }) => item),

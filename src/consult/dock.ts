@@ -1,69 +1,99 @@
-import { $, h } from "../lib/dom.ts";
-import { createMicDock } from "../voice/mic-dock.ts";
+import { $, h, icon } from "../lib/dom.ts";
+import { createMicDock, type MicState } from "../voice/mic-dock.ts";
 import { languageName } from "../../shared/i18n/languages.ts";
-import type { LangCode } from "../../shared/schemas/api.ts";
 import type { Stage } from "./stages.ts";
 import type { State } from "./store.ts";
 
-/**
- * The mic dock beside the steps, with the voice commands and keys under it. It says what the mic button
- * does on each step, what the mic is doing now, and which language it listens in.
- */
-export function createDock(opts: { onToggle: () => void; lang: () => LangCode }) {
-  const dock = createMicDock({ onToggle: opts.onToggle });
-  const area = $("#dock-area");
-  area.append(
-    dock.el,
+/** The voice commands and keys, one tap away instead of always on screen. */
+const COMMANDS = [
+  "next, back",
+  "delete last",
+  "read back",
+  "confirm",
+  "what did we give last time?",
+  "same medicines",
+];
+const KEYS: [string[], string][] = [
+  [["F2"], "Mic on or off (a foot pedal can send F2)"],
+  [["Alt", "→"], "Next step (Alt + ← goes back)"],
+  [["Ctrl", "Enter"], "Confirm"],
+  [["Ctrl", "Z"], "Undo the last change"],
+  [["Esc"], "Stop the mic, the read-back and speech"],
+  [["Shift"], "Hold while the patient speaks (recording)"],
+  [["Ctrl", "Win"], "Wispr Flow in any box (Mac: Fn)"],
+];
+
+function keysHelp(): { button: HTMLElement; popover: HTMLElement } {
+  const popover = h(
+    "div",
+    { id: "voice-help", class: "voice-help", popover: "auto", "aria-label": "Voice commands and keys" },
+    h("h2", {}, "Voice commands"),
+    h("p", { class: "why" }, "Start with “Dictora”, then say:"),
     h(
-      "div",
-      { class: "dock-help" },
-      h("p", { class: "eyebrow" }, "Voice commands"),
-      h(
-        "ul",
-        { class: "plain small" },
-        [
-          "Dictora next / back",
-          "Dictora delete last",
-          "Dictora read back",
-          "Dictora confirm",
-          "Dictora what did we give last time?",
-        ].map((c) => h("li", {}, `“${c}”`)),
-      ),
-      h(
-        "p",
-        { class: "faint small" },
-        h("kbd", {}, "F2"),
-        " mic · ",
-        h("kbd", {}, "Alt"),
-        "+",
-        h("kbd", {}, "→"),
-        " next · ",
-        h("kbd", {}, "Ctrl"),
-        "+",
-        h("kbd", {}, "Enter"),
-        " confirm",
-      ),
+      "ul",
+      { class: "say" },
+      COMMANDS.map((c) => h("li", {}, c)),
+    ),
+    h("h2", {}, "Keys"),
+    h(
+      "dl",
+      { class: "keys" },
+      KEYS.flatMap(([keys, what]) => [
+        h(
+          "dt",
+          {},
+          keys.flatMap((k, i) => [i ? " + " : null, h("kbd", {}, k)]),
+        ),
+        h("dd", {}, what),
+      ]),
     ),
   );
+  const button = h(
+    "button",
+    {
+      class: "icon-btn keys-btn",
+      type: "button",
+      popovertarget: "voice-help",
+      "aria-label": "Voice commands and keys",
+      title: "Voice commands and keys",
+    },
+    icon("keyboard"),
+  );
+  return { button, popover };
+}
+
+/**
+ * The dock at the foot of the conversation: the mic, what a tap does on this step and what
+ * the mic is doing now, the wave, and the voice commands and keys one tap away. A signed note has nothing more to
+ * dictate, and a patient who said no is never recorded: there the mic rests.
+ */
+export function createDock(opts: { onToggle: () => void; locked: () => boolean; declined: () => boolean }) {
+  const dock = createMicDock({ onToggle: opts.onToggle });
+  const area = $("#dock-area");
+  const help = keysHelp();
+  area.append(dock.el, help.button);
+  document.body.append(help.popover);
+  let stage: Stage = "consent";
+  const rests = () => opts.locked() || (stage === "talk" && opts.declined());
 
   return {
-    el: dock.el,
-    setState: dock.setState,
-    setLevel: dock.setLevel,
-    /** The line under the mic button: what it heard, or what it is doing. */
-    setSub(text: string): void {
-      const el = dock.el.querySelector(".mic-sub");
-      if (el) el.textContent = text;
+    el: area,
+    setState(state: MicState, text?: string, sub?: string): void {
+      dock.setState(state === "idle" && rests() ? "blocked" : state, text, sub);
     },
+    setLevel: dock.setLevel,
+    /** The line under the label: what it heard, or what it is doing. */
+    setSub: dock.setSub,
     /** What a tap on the mic button does on this step. */
     label(stage: Stage): string {
+      if (opts.locked()) return "Signed. The note is locked";
       switch (stage) {
         case "consent":
-          return "Tap to ask the patient";
+          return "Tap to ask aloud";
         case "talk":
-          return `Tap to record the conversation (${languageName(opts.lang())})`;
+          return opts.declined() ? "Recording is off for this patient" : "Tap to record";
         case "diagnose":
-          return "Tap to dictate findings and diagnosis";
+          return "Tap to dictate findings";
         case "plan":
           return "Tap to dictate the plan";
         case "review":
@@ -72,19 +102,18 @@ export function createDock(opts: { onToggle: () => void; lang: () => LangCode })
           return "";
       }
     },
-    /**
-     * Hidden on the Send step; elsewhere it says which language the mic listens in. The step is on the dock's
-     * box too: on a tablet the consent step keeps the dock below the card instead of over it (BUG-165).
-     */
+    /** Which language the mic listens in on this step, under the label. */
     render(s: State): void {
+      stage = s.stage;
       area.dataset["stage"] = s.stage;
-      dock.el.hidden = s.stage === "done";
       dock.setLangLabel(
-        s.stage === "talk" || s.stage === "consent"
-          ? `Patient language: ${languageName(s.patient.preferredLanguage)}`
-          : s.stage === "done"
-            ? null
-            : "Dictation → English record",
+        s.locked
+          ? null
+          : rests()
+            ? "Type or dictate your notes in the box"
+            : s.stage === "talk" || s.stage === "consent"
+              ? `${languageName(s.patient.preferredLanguage)} and English`
+              : "Written in English",
       );
     },
   };

@@ -18,7 +18,7 @@ export const AI_TIMEOUT_MS = 30_000;
 /**
  * Every request has a timeout (default 15 s) and every reply is parsed safely: a hung request, a
  * venue Wi-Fi login page or a proxy's HTML error becomes an ApiErr with a clear message, never a
- * crash (BUG-036).
+ * crash.
  */
 export async function api<T>(
   method: "GET" | "POST" | "PUT" | "PATCH",
@@ -45,14 +45,14 @@ export async function api<T>(
         0,
         "timeout",
         "The server took too long to answer.",
-        "Try again — your draft is kept on this screen.",
+        "Try again. Your draft is kept on this screen.",
         {},
       );
     throw new ApiErr(
       0,
       "offline",
       "Can't reach the Dictora server.",
-      "Check the connection — your draft is kept on this screen.",
+      "Check the connection. Your draft is kept on this screen.",
       {},
     );
   }

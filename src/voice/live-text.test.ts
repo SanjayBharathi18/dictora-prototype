@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createLiveText, joinUtterance } from "./live-text.ts";
 
-test("BUG-025: text typed before the mic starts stays in front of the dictation", () => {
+test("text typed before the mic starts stays in front of the dictation", () => {
   const live = createLiveText();
   live.keep("Paracetamol 650 ");
   assert.equal(live.interim("twice"), "Paracetamol 650 twice");
@@ -19,7 +19,7 @@ test("interim words are replaced by the next interim, final words are kept", () 
   assert.equal(live.interim("with chills"), "fever since 3 days with chills");
 });
 
-test("BUG-034: after the box is filed mid-dictation, the next chunk shows only new words", () => {
+test("after the box is filed mid-dictation, the next chunk shows only new words", () => {
   const live = createLiveText();
   live.keep("");
   live.final("Tab Dolo 650 1-0-1 for 5 days");
@@ -38,7 +38,7 @@ test("typing while the mic is live keeps the edited box and adds later chunks af
   );
 });
 
-test("BUG-113: each pause-cut utterance is its own sentence, so Rules mode files every item", () => {
+test("each pause-cut utterance is its own sentence, so Rules mode files every item", () => {
   const live = createLiveText();
   live.keep("");
   live.final("Get CBC");
@@ -49,7 +49,7 @@ test("BUG-113: each pause-cut utterance is its own sentence, so Rules mode files
   );
 });
 
-test("BUG-113: an utterance that carries on the prescription joins it", () => {
+test("an utterance that carries on the prescription joins it", () => {
   assert.equal(joinUtterance("Dolo 650 twice a day", "for 3 days"), "Dolo 650 twice a day for 3 days");
   assert.equal(joinUtterance("Dolo 650 twice a day.", "For 3 days."), "Dolo 650 twice a day for 3 days.");
   assert.equal(joinUtterance("Paracetamol 650", "1 tablet SOS"), "Paracetamol 650 1 tablet SOS");

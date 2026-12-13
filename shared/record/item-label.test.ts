@@ -23,7 +23,7 @@ const recording = (o: Partial<RecordItem> = {}): RecordItem => ({
   ...o,
 });
 
-test("a recording claims an AI summary only when the LLM read it into lines (C9, CH-11)", () => {
+test("a recording claims an AI summary only when the LLM read it into lines", () => {
   assert.equal(itemLabel(recording()).text, "Words from your recording · not checked by a doctor");
   const summary: RecordItem["extract"] = {
     docType: "visit_recording",

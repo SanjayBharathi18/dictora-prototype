@@ -5,7 +5,7 @@ let threshold = RANK.info;
 
 /**
  * LOG_LEVEL: "warn" (or "warning") drops info lines, "error" keeps errors only. Anything else,
- * "debug" included, logs everything (BUG-081 g). Trimmed and case-insensitive, like other env values.
+ * "debug" included, logs everything. Trimmed and case-insensitive, like other env values.
  */
 export function setLogLevel(value: string | undefined): void {
   const v = (value ?? "").trim().toLowerCase();

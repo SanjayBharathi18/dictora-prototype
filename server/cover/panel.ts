@@ -5,11 +5,11 @@ import type { CoverResult } from "../../shared/schemas/cover.ts";
 
 /**
  * "Is it covered here" (P3) on her shared record: whether PM-JAY may cover the procedure at this hospital,
- * indicative and sourced, handed to the Arogya Mitra desk (C21). Owned by CH-13 (R6.2).
+ * indicative and sourced, handed to the Arogya Mitra desk.
  *
- * CH-10 calls it for `GET /api/record-access/:accessId/cover?procedure=` after its share check, with the
+ * The share routes call it for `GET /api/record-access/:accessId/cover?procedure=` after the share check, with the
  * viewing doctor's hospital (null for a guest). A doctor reads it in English, the language of the doctor's
- * screens, and never sees what she hid (C18). Returns `CoverResult` (`shared/schemas/cover.ts`).
+ * screens, and never sees what she hid. Returns `CoverResult` (`shared/schemas/cover.ts`).
  */
 export async function coverPanel(d: Deps, input: PanelInput): Promise<CoverResult> {
   const doctor = input.audience === "doctor";

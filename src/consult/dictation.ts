@@ -12,8 +12,9 @@ export function isDictationStage(stage: Stage): stage is DictStage {
 }
 
 /**
- * The four dictation boxes, one per step, placed in the page. Each takes Wispr Flow text, typing or the
- * in-app mic (hard rule 6); the Q&A box adds conversation lines, the others file into the note.
+ * The four dictation boxes, one per step, in the composer beside the mic; only the open step's box shows. Each takes
+ * Wispr Flow text, typing or the in-app mic (docs/safety.md); the Q&A box adds conversation lines, the others file
+ * into the note. The placeholder is an example of what to say.
  */
 export function createDictationBoxes(on: {
   talk: (text: string, source: DictationSource) => void;
@@ -23,32 +24,33 @@ export function createDictationBoxes(on: {
     talk: createDictationBox({
       id: "talk-box",
       label: "Type or dictate conversation lines",
-      placeholder: "Conversation fallback: dictate with Wispr Flow (Hinglish) — or use the mic",
+      placeholder: "Type or dictate what was said. Start a line with Dr: or Pt: to say who spoke.",
       onSubmit: (t, src) => on.talk(t, src),
     }),
     diagnose: createDictationBox({
       id: "dx-box",
       label: "Dictate findings and diagnosis",
-      placeholder:
-        "Speak: BP 140 by 90, pulse 88, throat congested. Acute pharyngitis. Rule out strep throat.",
+      placeholder: "Say it: BP 140 by 90, pulse 88, throat congested. Acute pharyngitis.",
       onSubmit: (t, src) => on.dictate("diagnose", t, src),
     }),
     plan: createDictationBox({
       id: "plan-box",
       label: "Dictate the plan",
-      placeholder: "Speak: Get CBC and throat swab. Warm saline gargles. Review after 5 days.",
+      placeholder: "Say it: Get CBC and throat swab. Warm saline gargles. Review after 5 days.",
       onSubmit: (t, src) => on.dictate("plan", t, src),
     }),
     review: createDictationBox({
       id: "rx-box",
       label: "Dictate medicines",
-      placeholder: "Speak: Paracetamol 650 one tablet twice daily after food for 5 days…",
+      placeholder: "Say it: Paracetamol 650, one tablet twice daily after food, for 5 days.",
       onSubmit: (t, src) => on.dictate("review", t, src),
     }),
   };
-  $("#talk-dictation").append(boxes.talk.el);
-  $("#diagnose-dictation").append(boxes.diagnose.el);
-  $("#plan-dictation").append(boxes.plan.el);
-  $("#rx-dictation").append(boxes.review.el);
+  const slot = $("#composer-box");
+  for (const [stage, box] of Object.entries(boxes)) {
+    box.el.dataset["stage"] = stage;
+    box.el.hidden = true;
+    slot.append(box.el);
+  }
   return boxes;
 }

@@ -19,7 +19,7 @@ type Words = {
   weeks: string;
   months: string;
   forDuration: (n: number, unit: string) => string;
-  /** The full stop that ends a medicine's line: "।" in Hindi and Bengali (BUG-120). */
+  /** The full stop that ends a medicine's line: "।" in Hindi and Bengali. */
   stop: string;
   tablet: string;
   capsule: string;
@@ -27,19 +27,19 @@ type Words = {
   earlierIf: string;
   closing: (doctor: string) => string;
   times: (n: number) => string;
-  /** The unit for a count of one where it is not the plural: "1 மாதம்", not "1 மாதங்கள்" (BUG-123). */
+  /** The unit for a count of one where it is not the plural: "1 மாதம்", not "1 மாதங்கள்". */
   one?: Record<DurationUnit, string>;
-  /** The doctor's own words, quoted, where there is no translation of them (BUG-143). English: as written. */
+  /** The doctor's own words, quoted, where there is no translation of them. English: as written. */
   asSaid: (text: string) => string;
   /** A next visit given only as the doctor's condition, quoted: "Come back after the orthopaedic opinion." */
   comeBackWhen: (condition: string) => string;
-  /** The tests the doctor ordered, by name (BUG-144). */
+  /** The tests the doctor ordered, by name. */
   tests: (names: string) => string;
-  /** Where the doctor referred her (BUG-144). */
+  /** Where the doctor referred her. */
   referral: (to: string) => string;
 };
 
-/** English unit words are plural: "for 1 day", not "for 1 days" (BUG-116). */
+/** English unit words are plural: "for 1 day", not "for 1 days". */
 const enAmount = (n: number, unit: string) => `${n} ${n === 1 ? unit.replace(/s$/, "") : unit}`;
 
 export const WORDS: Record<LangCode, Words> = {
@@ -255,7 +255,7 @@ type Phrase = { match: RegExp; text: Record<LangCode, string> };
 
 /** Common advice, in each language. The first that matches says the whole line; most specific first. */
 const ADVICE: Phrase[] = [
-  // The knee journey's discharge (BUG-143): every part must be there, so that nothing is added or lost.
+  // The knee journey's discharge: every part must be there, so that nothing is added or lost.
   {
     match:
       /^(?=.*\bphysio(?:therapy)?\b)(?=.*\bwalk(?:ing)?\b)(?=.*\bwalker\b)(?=.*\b(?:every ?day|daily)\b)/i,
@@ -343,7 +343,7 @@ const ADVICE: Phrase[] = [
   },
 ];
 
-/** Common notes a doctor adds to one medicine, in each language (BUG-143). Other notes are not said. */
+/** Common notes a doctor adds to one medicine, in each language. Other notes are not said. */
 const RX_NOTES: Phrase[] = [
   {
     match: /\bif (?:the )?pain is (?:severe|bad|too much)\b|\bsevere pain\b/i,
@@ -383,7 +383,7 @@ const RX_NOTES: Phrase[] = [
   },
 ];
 
-/** The unit word for `n` of `unit` in a language: the singular for one where it differs (BUG-123). */
+/** The unit word for `n` of `unit` in a language: the singular for one where it differs. */
 export function unitWord(lang: LangCode, unit: DurationUnit, n: number): string {
   const w = WORDS[lang];
   return (n === 1 ? w.one?.[unit] : undefined) ?? w[unit];
@@ -394,12 +394,12 @@ export function adviceText(text: string, lang: LangCode): string {
   return ADVICE.find((a) => a.match.test(text))?.text[lang] ?? text;
 }
 
-/** An advice line of the instructions: in her language, or the doctor's own words, quoted (BUG-143). */
+/** An advice line of the instructions: in her language, or the doctor's own words, quoted. */
 function adviceLine(text: string, lang: LangCode): string {
   return ADVICE.find((a) => a.match.test(text))?.text[lang] ?? WORDS[lang].asSaid(text);
 }
 
-/** Her next visit as the instructions say it (BUG-144); a next visit given only as a condition is quoted. */
+/** Her next visit as the instructions say it; a next visit given only as a condition is quoted. */
 export function followUpText(fu: FollowUp | null, lang: LangCode): string | null {
   if (!fu) return null;
   const w = WORDS[lang];

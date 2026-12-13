@@ -9,7 +9,7 @@ import type { DemoDocKey } from "../schemas/sources.ts";
 import { addDays } from "../time/days.ts";
 
 /**
- * The demo documents (CH-11, P4.8): fictional papers that come pre-read, labelled demo (C9). Each has
+ * The demo documents: fictional papers that come pre-read, labelled demo. Each has
  * its printed text, the `RecordExtract` an AI read would give (every line copied from the paper, with its
  * page), and a text-on-paper SVG rendering. Nothing here resembles a scan.
  *
@@ -282,7 +282,7 @@ export function demoExtract(doc: DemoDoc, today: string): RecordExtract {
 
 // ------------------------------------------------------------------ rendering
 
-/** The day the committed renderings in `src/public/demo-docs/<key>.svg` show: the finale. */
+/** The day the committed renderings in `src/public/demo-docs/<key>.svg` show: 13 Dec 2026. */
 const SAMPLE_DAY = "2026-12-13";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -330,7 +330,7 @@ const isHeading = (line: string) => /^[A-Z][A-Z ]{1,30}$/.test(line);
 
 /**
  * The document as a small text-on-paper SVG: the facility, a "DEMO · fictional" mark, the heading, the
- * patient and date, the body as printed and a footer that says it is not a real report (C9).
+ * patient and date, the body as printed and a footer that says it is not a real report.
  */
 export function demoDocSvg(doc: DemoDoc, o: { date: string; patient: string }): string {
   const W = 760;

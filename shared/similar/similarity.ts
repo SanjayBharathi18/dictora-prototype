@@ -1,15 +1,15 @@
 import type { Side } from "../record/procedures.ts";
 
 /**
- * P5 · patients like this one (CH-15, platform.md §4.5): the clinical picture a past case is compared on, its
- * bands, and a weighted similarity. Pure, so the server and both views agree. Medicines are never a feature
- * (C1, C20): there is no field for them.
+ * P5 · patients like this one: the clinical picture a past case is compared on, its
+ * bands, and a weighted similarity. Pure, so the server and both views agree. Medicines are never a feature:
+ * there is no field for them.
  *
  *   ageBand(72) → "70+"        bmiBand(31.2) → "30+"        hba1cBand(7.9) → "7-8.9"
  *   similarity(her, case) → 0–100 (unrounded)              round5(82.5) → 85
  */
 
-/** 10-year bands, top-coded at 70+ (p5-privacy-law.md §1). Under-18s are stored as "0-17" and never shown. */
+/** 10-year bands, top-coded at 70+. Under-18s are stored as "0-17" and never shown. */
 export const AGE_BANDS = ["0-17", "18-29", "30-39", "40-49", "50-59", "60-69", "70+"] as const;
 export type AgeBand = (typeof AGE_BANDS)[number];
 
@@ -21,7 +21,7 @@ export type WideAgeBand = (typeof WIDE_AGE_BANDS)[number];
 export const BMI_BANDS = ["lt18.5", "18.5-24.9", "25-29.9", "30+"] as const;
 export type BmiBand = (typeof BMI_BANDS)[number];
 
-/** HbA1c (%) bands: a result band only, never the value (p5-privacy-law.md §1). */
+/** HbA1c (%) bands: a result band only, never the value. */
 export const HBA1C_BANDS = ["lt7", "7-8.9", "9+"] as const;
 export type Hba1cBand = (typeof HBA1C_BANDS)[number];
 
@@ -77,7 +77,7 @@ export const FEATURE_NAMES: readonly FeatureName[] = [
   "hba1cBand",
 ];
 
-/** How much each feature counts (sum 100) [P5.2]: the condition first, then age and severity. */
+/** How much each feature counts (sum 100): the condition first, then age and severity. */
 export const WEIGHTS: Readonly<Record<FeatureName, number>> = {
   dxGroup: 20,
   ageBand: 15,
@@ -145,7 +145,7 @@ export function klBand(grade: KlGrade): KlBand {
   return grade >= 3 ? "3-4" : "0-2";
 }
 
-/** The similarity % is shown rounded to the nearest 5 [P5.3]. */
+/** The similarity % is shown rounded to the nearest 5. */
 export function round5(x: number): number {
   return Math.round(x / 5) * 5;
 }

@@ -62,7 +62,7 @@ const planOf = (user: string) =>
     followUp: { after: string | null; condition: string | null } | null;
   };
 
-test("BUG-075: a follow-up without a time sends after: null, not 'null null'", async () => {
+test("a follow-up without a time sends after: null, not 'null null'", async () => {
   const note = planNote("Paracetamol 650 one tablet twice daily for 5 days.");
   note.plan.followUp = {
     id: "f1",
@@ -83,7 +83,7 @@ test("BUG-075: a follow-up without a time sends after: null, not 'null null'", a
   assert.equal(plan.medicines[0]!.duration, "5");
 });
 
-test("BUG-088: names and plan text can't close or open the instruction prompt's tags", async () => {
+test("names and plan text can't close or open the instruction prompt's tags", async () => {
   const note = planNote("Paracetamol 650 one tablet twice daily for 5 days.");
   note.plan.advice.push({
     id: "a1",
@@ -102,7 +102,7 @@ test("BUG-088: names and plan text can't close or open the instruction prompt's 
   assert.ok(planOf(user), "the plan is still valid JSON");
 });
 
-test("BUG-098: the route's signal reaches the LLM and the translation", async () => {
+test("the route's signal reaches the LLM and the translation", async () => {
   const note = planNote("Paracetamol 650 one tablet twice daily for 5 days.");
   const ac = new AbortController();
   const { calls, llm } = llmAnswering("not faithful");
@@ -125,7 +125,7 @@ test("BUG-098: the route's signal reaches the LLM and the translation", async ()
   assert.equal(out.mode, "template");
 });
 
-test("BUG-074: an LLM text with the wrong times of day falls back to the template", async () => {
+test("an LLM text with the wrong times of day falls back to the template", async () => {
   const note = planNote("Paracetamol 650 one tablet twice daily after food for 5 days.");
   const lang: LangCode = "hi-IN";
   const template = templateInstructions(note, lang, "Ramesh", "Dr Rao");

@@ -16,7 +16,7 @@ const clone = (n: ConsultationNote) => structuredClone(n);
 
 const base = plan(emptyNote(), "Paracetamol 650 one tablet twice daily for 5 days. Get CBC.");
 
-test("BUG-024: additions on both sides are kept; nothing is overwritten", () => {
+test("additions on both sides are kept; nothing is overwritten", () => {
   const local = plan(clone(base), "Cetirizine 10 one tablet at night for 5 days");
   const server = dx(clone(base), "Acute pharyngitis");
   const m = mergeNotes(base, local, server);
@@ -32,7 +32,7 @@ test("BUG-024: additions on both sides are kept; nothing is overwritten", () => 
   assert.equal(m.note.plan.investigations.length, 1);
 });
 
-test("BUG-024: an edit on one side wins; a delete on one side sticks", () => {
+test("an edit on one side wins; a delete on one side sticks", () => {
   const local = clone(base);
   local.plan.rx[0]!.durationValue = 7; // edited here
   const server = clone(base);
@@ -47,7 +47,7 @@ test("BUG-024: an edit on one side wins; a delete on one side sticks", () => {
   assert.equal(mergeNotes(base, local2, clone(base)).note.plan.rx.length, 0);
 });
 
-test("BUG-024: the same item changed on both sides keeps the server version and counts a clash", () => {
+test("the same item changed on both sides keeps the server version and counts a clash", () => {
   const local = clone(base);
   local.plan.rx[0]!.durationValue = 7;
   const server = clone(base);
@@ -63,7 +63,7 @@ test("BUG-024: the same item changed on both sides keeps the server version and 
   assert.equal(m2.clashes, 1);
 });
 
-test("BUG-024: recomputed flags alone are not an edit", () => {
+test("recomputed flags alone are not an edit", () => {
   const local = clone(base);
   local.plan.rx[0]!.flags = [];
   const server = clone(base);

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { LangCode } from "../shared/schemas/api.ts";
 
-/** Env values are trimmed and lower-cased before checking, so `DEMO_MODE=ON` works (BUG-081). */
+/** Env values are trimmed and lower-cased before checking, so `DEMO_MODE=ON` works. */
 const lower = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === "string" ? v.trim().toLowerCase() : v), schema);
 
@@ -20,12 +20,16 @@ const Env = z.object({
   // Set automatically by Railway; used for share links when PUBLIC_URL is empty.
   RAILWAY_PUBLIC_DOMAIN: z.string().default(""),
   DEMO_MODE: onOff,
-  // Needed on hosted deployments to reset the demo data (BUG-064). Empty there = reset is disabled.
+  // Needed on hosted deployments to reset the demo data. Empty there = reset is disabled.
   DEMO_ADMIN_CODE: z.string().default(""),
   LOG_LEVEL: z.string().default("info"),
-  // Which proxy header names the client for rate limits (BUG-041). Default: "railway" on Railway, else "off".
+  // Which proxy header names the client for rate limits. Default: "railway" on Railway, else "off".
   TRUST_PROXY: lower(z.enum(["railway", "on", "off", ""]).default("")),
-  // Deprecated (BUG-001): the committed speech key was removed. Accepted and ignored, with a warning.
+  // Per-client limits on the paid routes, in upstream calls a minute. A venue's Wi-Fi puts every visitor
+  // behind one address, and a heard conversation clip counts 2, so the defaults leave room for a full room.
+  RATE_AI_PER_MIN: z.coerce.number().int().min(1).default(120),
+  RATE_SPEECH_PER_MIN: z.coerce.number().int().min(1).default(600),
+  // Deprecated: the committed speech key was removed. Accepted and ignored, with a warning.
   USE_BUILTIN_KEYS: z.string().optional(),
   // LLM (Google Gemini)
   LLM_MODE: lower(z.enum(["live", "rules", ""]).default("")),
@@ -40,7 +44,7 @@ const Env = z.object({
   SPEECH_API_BASE: z.string().default("https://api.sarvam.ai"),
   SPEECH_TIMEOUT_MS: z.coerce.number().int().default(15000),
   // Pins for the provider's models and voice, so a provider default change can't silently change
-  // transcripts or the voice (BUG-095). Empty = not sent: the provider's default, as before.
+  // transcripts or the voice. Empty = not sent: the provider's default, as before.
   SPEECH_STT_MODEL: z.string().trim().default(""),
   SPEECH_STT_TRANSLATE_MODEL: z.string().trim().default(""),
   SPEECH_TRANSLATE_MODEL: z.string().trim().default(""),
@@ -58,8 +62,6 @@ const Env = z.object({
   DOCTOR_REG_NO: z.string().default("KMC 12345"),
   DOCTOR_SPECIALTY: z.string().default("General Medicine"),
   BASELINE_CONSULT_SEC: z.coerce.number().int().default(240),
-  // P5 (CH-15): "summary" = the patient app shows similar patients as a summary only; doctors always see cases.
-  P5_PATIENT_VIEW: lower(z.enum(["cases", "summary"]).default("cases")),
 });
 
 export type Config = ReturnType<typeof loadConfig>;
@@ -68,11 +70,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
   const blanksRemoved = Object.fromEntries(
     Object.entries(env).filter(([, v]) => v !== undefined && v !== ""),
   );
-  // The scripted mode was removed (A9). It already filed like rules, so an old .env that asks for it still
+  // The scripted mode was removed. It already filed like rules, so an old .env that asks for it still
   // starts, in rules mode, and the value is reported.
   const scripted = blanksRemoved.LLM_MODE?.trim().toLowerCase() === "scripted";
   const e = Env.parse(scripted ? { ...blanksRemoved, LLM_MODE: "rules" } : blanksRemoved);
-  // Keys only come from the environment (.env or host variables). No key lives in git (C8).
+  // Keys only come from the environment (.env or host variables). No key lives in git.
   const GEMINI_API_KEY = e.GEMINI_API_KEY;
   const SPEECH_API_KEY = e.SPEECH_API_KEY;
   const deprecated = [
@@ -80,7 +82,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env) {
     ...(scripted ? ["LLM_MODE"] : []),
   ];
   const llmMode: "live" | "rules" = e.LLM_MODE || (GEMINI_API_KEY ? "live" : "rules");
-  const sttProvider: "cloud" | "browser" = e.STT_PROVIDER || (SPEECH_API_KEY ? "cloud" : "browser");
+  // The in-app mic records for the server when something there can hear it: the speech service, or the model
+  // when the server runs live (it hears the audio itself). Else the browser's recognizer.
+  const sttProvider: "cloud" | "browser" =
+    e.STT_PROVIDER || (SPEECH_API_KEY || (llmMode === "live" && GEMINI_API_KEY) ? "cloud" : "browser");
   return Object.freeze({
     ...e,
     GEMINI_API_KEY,

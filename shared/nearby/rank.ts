@@ -3,14 +3,14 @@ import { roundKm } from "./geo.ts";
 import { splitKey } from "./item-key.ts";
 
 /**
- * Ranking and cost for P1 (CH-14.R3, R4). Pure: the caller gives the places with their distances, the items, a
+ * Ranking and cost for P1. Pure: the caller gives the places with their distances, the items, a
  * stock lookup and the price list.
  *
  *   1. Places within MAX_KM that can give at least one item.
  *   2. Those with every item first, nearest first.
  *   3. Then the most items, nearest first; each missing item names the nearest listed place that has it.
  *
- * A hospital's pharmacy is ranked like any other place (P1.6). No substitute is ever offered (C1): a Jan Aushadhi
+ * A hospital's pharmacy is ranked like any other place. No substitute is ever offered: a Jan Aushadhi
  * Kendra counts only for a row that names no brand and is written with exactly its product's generic, strength and
  * form.
  */
@@ -34,7 +34,7 @@ export type RankPlace = { id: string; name: string; kind: PlaceKind; distanceKm:
 /** Demo stock: whether this place has this key. */
 export type Stock = (placeId: string, key: string) => boolean;
 
-export type Sell = { ok: boolean; reason: "stock" | "exact" | null };
+type Sell = { ok: boolean; reason: "stock" | "exact" | null };
 
 export type Ranked<P extends RankPlace> = {
   place: P;
@@ -93,7 +93,7 @@ const forStrengthOf = (priced: NonNullable<RankItem["priced"]>) =>
   priced.exact ? null : splitKey(priced.key).strength || null;
 
 /**
- * The price of one pack at this place (CH-14.R4.2). A Kendra: its Jan Aushadhi MRP. Any other place: the MRP of the
+ * The price of one pack at this place. A Kendra: its Jan Aushadhi MRP. Any other place: the MRP of the
  * brand the row names, if listed; else the representative MRP, the first brand listed for the product (the
  * research lists the widely sold brand first). Null when the product has no price.
  */
@@ -116,7 +116,7 @@ export function priceFor(
   return brands[0] ? ref(brands[0], "representative_mrp", forStrength) : null;
 }
 
-/** NPPA's ceiling price per tablet for the product, as context (CH-14.R4.2); null when it is not scheduled. */
+/** NPPA's ceiling price per tablet for the product, as context; null when it is not scheduled. */
 export function ceilingFor(item: RankItem, prices: readonly PriceRow[]): PriceRef | null {
   if (!item.priced) return null;
   const { key } = item.priced;

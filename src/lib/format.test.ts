@@ -7,13 +7,13 @@ import { labelDate } from "../../shared/record/provenance.ts";
 const EVENING = "2026-12-12T15:42:00.000Z";
 const NIGHT = "2026-12-12T20:30:00.000Z";
 
-test("BUG-181: the doctor's screens keep their English dates and times", () => {
+test("the doctor's screens keep their English dates and times", () => {
   assert.equal(fmtDate(EVENING), "12 Dec 2026");
   assert.equal(fmtDate("2026-12-05"), "5 Dec 2026");
   assert.equal(fmtTime(EVENING), "9:12 pm");
 });
 
-test("BUG-181: a date and time in her language, as her other screens write them, on India's clock", () => {
+test("a date and time in her language, as her other screens write them, on India's clock", () => {
   for (const lang of ["ta-IN", "hi-IN", "bn-IN"] as const) {
     assert.equal(fmtDate(EVENING, lang), labelDate("2026-12-12", lang), lang);
     assert.equal(fmtDate(NIGHT, lang), labelDate("2026-12-13", lang), `${lang}: the day in India`);
@@ -29,7 +29,7 @@ test("BUG-181: a date and time in her language, as her other screens write them,
   assert.match(fmtTime(NIGHT, "ta-IN"), /2:00/);
 });
 
-test("BUG-172: items that are sentences join with a space, not '; ' after their full stop", () => {
+test("items that are sentences join with a space, not '; ' after their full stop", () => {
   // The knee discharge's advice (shared/demo/knee-journey.ts).
   assert.equal(
     joinItems([
@@ -53,7 +53,7 @@ test("items that are not sentences keep their separator", () => {
   assert.equal(joinItems(["Only one."]), "Only one.");
 });
 
-test("BUG-173: a consultation's length reads as minutes, not as a clock time", () => {
+test("a consultation's length reads as minutes, not as a clock time", () => {
   assert.equal(fmtMinutes(480), "8 min", "not 8:00");
   assert.equal(fmtMinutes(540), "9 min");
   assert.equal(fmtMinutes(452), "8 min", "rounded to the minute");

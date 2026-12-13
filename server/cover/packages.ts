@@ -4,9 +4,9 @@ import type { Db } from "../db/connection.ts";
 import { PmjayPackage } from "../../shared/schemas/cover.ts";
 
 /**
- * The curated PM-JAY packages (CH-13.R1.2). They ship with the code in `pmjay-packages.json` (there is
- * no machine-readable package list, research §6), the seed loads them into `pmjay_package`, and the answers
- * read them from there. A database the seed never reached (DEMO_MODE off, or a volume seeded before CH-13)
+ * The curated PM-JAY packages. They ship with the code in `pmjay-packages.json` (there is
+ * no machine-readable package list), the seed loads them into `pmjay_package`, and the answers
+ * read them from there. A database the seed never reached (DEMO_MODE off, or a volume seeded before the cover feature)
  * reads the shipped file instead, so the answer is the same everywhere.
  */
 const FILE = new URL("./pmjay-packages.json", import.meta.url);

@@ -8,7 +8,7 @@ import { languageName } from "../../shared/i18n/languages.ts";
 import { checkTranslation } from "../../shared/patient/faithful-text.ts";
 
 /**
- * Saying a trusted English text in her language (CH-12, decision 3): the speech service first, then the LLM
+ * Saying a trusted English text in her language: the speech service first, then the LLM
  * (`answer.md`), each result kept only if it passes `checkTranslation` (numbers, medicine names, and
  * `checkFaithful` on the rows the text names). Nothing passes, or no service: the English, and a mode that says
  * why. Never logs the text.

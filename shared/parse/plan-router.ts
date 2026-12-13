@@ -18,7 +18,7 @@ const PREFIXES: [RegExp, ClauseKind][] = [
 
 const NURSING_RE =
   /\b(give|administer|start)\b.*\b(inj|injection|nebuli[sz]|drip|fluids?)\b|\binj(ection)?\b.*\b(im|iv|sc|stat)\b|nebuli[sz]|\bdressing\b|\biv fluids?\b|\b(ns|rl|dns)\b.*\bdrip\b|\brecheck\b|\bcheck (bp|sugar|temp|temperature|spo2|grbs)\b|\becg now\b|\bcollect (sample|blood)\b|\b(oxygen|o2)\b/i;
-// BUG-105: "Stop Pan 40" or "Pan 40 band karo" stops a medicine: advice, never a new prescription.
+// "Stop Pan 40" or "Pan 40 band karo" stops a medicine: advice, never a new prescription.
 const STOP_RE =
   /^\s*(stop|discontinue|hold|withdraw|band karo|band kar do|bandh karo)\b|\b(band|bandh|stop)\s*(karo|kar ?do|kar dijiye|kardo|kar dena)?\s*[.!]?\s*$/i;
 const FOLLOW_RE = /\b(review|follow[- ]?up|come back|revisit|dikhana|dikhaiye|see (me|him|her) after)\b/i;
@@ -54,7 +54,7 @@ function splitClauses(text: string): string[] {
   return out.flatMap(splitUnlisted).flatMap(splitMixed);
 }
 
-// BUG-114: "Dolo 650 SOS and get CBC" or "Get CBC and review after 5 days" is two items of different
+// "Dolo 650 SOS and get CBC" or "Get CBC and review after 5 days" is two items of different
 // kinds. Filed as one clause, one kind won and the other item was silently lost. Split at "and",
 // "aur" or a comma when the two sides are items of different kinds. Words that carry on an item
 // ("… and earlier if fever", "… and at night") stay with it, a side that is advice only because
@@ -74,7 +74,7 @@ function splitMixed(piece: string): string[] {
   return [piece];
 }
 
-// BUG-006: "… and Vitamin D 60000 weekly" is a second medicine even though the formulary does not
+// "… and Vitamin D 60000 weekly" is a second medicine even though the formulary does not
 // know it; left in one clause, its duration would also overwrite the first medicine's.
 function splitUnlisted(piece: string): string[] {
   if (NURSING_RE.test(piece)) return [piece];
@@ -96,7 +96,7 @@ function classifyClause(clause: string): { kind: ClauseKind; body: string; fallb
   if (FOLLOW_RE.test(clause)) return { kind: "follow_up", body: clause };
   if (NURSING_RE.test(clause)) return { kind: "nursing", body: clause };
   if (STOP_RE.test(clause)) return { kind: "advice", body: clause };
-  // BUG-006: a form word alone ("stop all tablets", "ice cream") is not a medicine; a drug name is,
+  // A form word alone ("stop all tablets", "ice cream") is not a medicine; a drug name is,
   // even one the formulary does not know.
   const hasDrug = findDrugs(clause).length > 0 || unlistedDrug(normalizeNumbers(clause)) !== null;
   const tests = matchTests(clause);
@@ -133,7 +133,7 @@ export function parsePlan(text: string): LlmPlan {
     const { kind, body } = classifyClause(clause);
     switch (kind) {
       case "rx": {
-        // BUG-006: an Rx clause always yields a row, never advice, so it is read back and flagged.
+        // An Rx clause always yields a row, never advice, so it is read back and flagged.
         const rx = parseRxLine(body) ?? minimalRx(body);
         plan.rx.push({ ...rx, sourceText: cleanSpaces(clause) });
         break;
@@ -169,8 +169,8 @@ export function parsePlan(text: string): LlmPlan {
         break;
       case "advice": {
         // A form word with no drug name ("avoid cold drinks and ice cream") stays one item, as it
-        // did before BUG-006 made it advice, so no part loses its "avoid".
-        // BUG-110: "Avoid oily food and cold drinks" stays one item, so "cold drinks" keeps its "avoid".
+        // did before such clauses became advice, so no part loses its "avoid".
+        // "Avoid oily food and cold drinks" stays one item, so "cold drinks" keeps its "avoid".
         const whole =
           FORM_WORD_RE.test(body) ||
           /^\s*(avoid|no|don'?t|do not|never|stop|limit|reduce|less|kam|mat|parhez)\b/i.test(body);
@@ -209,7 +209,7 @@ export function parsePlan(text: string): LlmPlan {
   return plan;
 }
 
-// BUG-006: a row with only the spoken name (the first 1–3 words before the first number, or the
+// A row with only the spoken name (the first 1–3 words before the first number, or the
 // whole clause) and nothing guessed; enrich adds the missing-field and not-in-formulary flags.
 function minimalRx(body: string): LlmRx {
   const words = cleanSpaces(normalizeNumbers(body)).split(" ");

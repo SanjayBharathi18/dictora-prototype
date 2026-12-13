@@ -1,13 +1,13 @@
 import type { Dict } from "../t.ts";
 
 /**
- * Interface text for the assistant (P2), owned by CH-12. Keys start with "p2." and have all 7 languages
+ * Interface text for the assistant (P2). Keys start with "p2." and have all 7 languages
  * (machine-quality, needs review; Tamil checked for the demo). `p2.say.*` are the fixed sentences the
  * assistant shows and speaks; the server builds replies from them, so a reply never depends on an AI.
  * Medicine names, 108 and 14416 are never translated.
  */
 export const ui: Dict = {
-  // ── Emergency (C17): one fixed reply, nothing else answers ──
+  // ── Emergency: one fixed reply, nothing else answers ──
   "p2.say.emergency": {
     "en-IN": "This could be an emergency. Go to the nearest hospital now or call 108.",
     "hi-IN": "यह आपातकाल हो सकता है। अभी नज़दीकी अस्पताल जाइए या 108 पर कॉल कीजिए।",
@@ -163,16 +163,7 @@ export const ui: Dict = {
     "bn-IN": "ডাক্তার এই পরীক্ষাটি করাতে বলেছেন: {test}",
     "mr-IN": "डॉक्टरांनी ही तपासणी करायला सांगितली: {test}",
   },
-  // ── Treatment questions: never answered, sent to her doctor (C16) ──
-  "p2.say.doctorDecides": {
-    "en-IN": "Only your doctor can decide this.",
-    "hi-IN": "यह सिर्फ़ आपके डॉक्टर तय कर सकते हैं।",
-    "kn-IN": "ಇದನ್ನು ನಿಮ್ಮ ವೈದ್ಯರು ಮಾತ್ರ ನಿರ್ಧರಿಸಬಹುದು.",
-    "ta-IN": "இதை உங்கள் மருத்துவர் மட்டுமே முடிவு செய்ய முடியும்.",
-    "te-IN": "దీన్ని మీ డాక్టర్ మాత్రమే నిర్ణయించగలరు.",
-    "bn-IN": "এটা শুধু আপনার ডাক্তারই ঠিক করতে পারেন।",
-    "mr-IN": "हे फक्त तुमचे डॉक्टरच ठरवू शकतात.",
-  },
+  // ── Treatment questions: never answered, sent to her doctor ──
   "p2.say.forwarded": {
     "en-IN": "I've sent this to {doctor}. You'll hear the reply here.",
     "hi-IN": "मैंने यह {doctor} को भेज दिया है। जवाब यहीं मिलेगा।",
@@ -194,7 +185,7 @@ export const ui: Dict = {
       "এটা শুধু আপনার ডাক্তারই ঠিক করতে পারেন। এখনও কোনো নিশ্চিত সাক্ষাৎ নেই, তাই পরের সাক্ষাতে জিজ্ঞাসা করুন।",
     "mr-IN": "हे फक्त तुमचे डॉक्टरच ठरवू शकतात. अजून कोणतीही पक्की भेट नाही, म्हणून पुढच्या भेटीत विचारा.",
   },
-  // ── General health questions: asked each time before any search (P2.3) ──
+  // ── General health questions: asked each time before any search ──
   "p2.say.offerEducation": {
     "en-IN":
       "This is a general health question. Shall I search trusted health sites? It would be general information, not from your doctor.",
@@ -209,7 +200,7 @@ export const ui: Dict = {
     "mr-IN":
       "हा एक सामान्य आरोग्य प्रश्न आहे. विश्वासार्ह आरोग्य वेबसाइटवर शोधू का? ही सामान्य माहिती असेल, तुमच्या डॉक्टरांकडून नाही.",
   },
-  // ── General information, after her yes (P2.3): the warning, the credit, each saved topic's fixed title ──
+  // ── General information, after her yes: the warning, the credit, each saved topic's fixed title ──
   "p2.say.educationWarning": {
     "en-IN": "This is general information, not from your doctor.",
     "hi-IN": "यह सामान्य जानकारी है, आपके डॉक्टर की ओर से नहीं।",
@@ -345,7 +336,7 @@ export const ui: Dict = {
     "bn-IN": "ব্যথানাশক ওষুধ",
     "mr-IN": "वेदनाशामक औषधे",
   },
-  // ── Her daily feeling (R7) ──
+  // ── Her daily feeling ──
   "p2.feeling.better": {
     "en-IN": "Better",
     "hi-IN": "बेहतर",
@@ -458,15 +449,6 @@ export const ui: Dict = {
     "bn-IN": "ভাবছি…",
     "mr-IN": "विचार करत आहे…",
   },
-  "p2.talk.heard": {
-    "en-IN": "I heard: {text}",
-    "hi-IN": "मैंने सुना: {text}",
-    "kn-IN": "ನಾನು ಕೇಳಿದ್ದು: {text}",
-    "ta-IN": "நான் கேட்டது: {text}",
-    "te-IN": "నేను విన్నది: {text}",
-    "bn-IN": "আমি শুনলাম: {text}",
-    "mr-IN": "मी ऐकले: {text}",
-  },
   "p2.talk.unclear": {
     "en-IN": "I didn't catch that. Please say it again, or type it.",
     "hi-IN": "ठीक से सुनाई नहीं दिया। फिर से बोलिए या लिखिए।",
@@ -504,22 +486,13 @@ export const ui: Dict = {
     "mr-IN": "पुन्हा प्रयत्न करा",
   },
   "p2.talk.play": {
-    "en-IN": "Play",
+    "en-IN": "Listen",
     "hi-IN": "सुनें",
     "kn-IN": "ಕೇಳಿ",
-    "ta-IN": "ஒலிக்க",
+    "ta-IN": "கேளுங்கள்",
     "te-IN": "వినండి",
     "bn-IN": "শুনুন",
     "mr-IN": "ऐका",
-  },
-  "p2.talk.empty": {
-    "en-IN": "No questions yet. Ask your first one.",
-    "hi-IN": "अभी कोई सवाल नहीं। पहला सवाल पूछिए।",
-    "kn-IN": "ಇನ್ನೂ ಪ್ರಶ್ನೆಗಳಿಲ್ಲ. ನಿಮ್ಮ ಮೊದಲ ಪ್ರಶ್ನೆ ಕೇಳಿ.",
-    "ta-IN": "இன்னும் கேள்விகள் இல்லை. உங்கள் முதல் கேள்வியைக் கேளுங்கள்.",
-    "te-IN": "ఇంకా ప్రశ్నలు లేవు. మీ మొదటి ప్రశ్న అడగండి.",
-    "bn-IN": "এখনও কোনো প্রশ্ন নেই। প্রথম প্রশ্নটি করুন।",
-    "mr-IN": "अजून प्रश्न नाहीत. पहिला प्रश्न विचारा.",
   },
   "p2.talk.askedBy": {
     "en-IN": "Asked by: {who}",
@@ -549,13 +522,13 @@ export const ui: Dict = {
     "mr-IN": "{doctor} यांना पाठवले",
   },
   "p2.talk.general": {
-    "en-IN": "General information · not from your doctor",
-    "hi-IN": "सामान्य जानकारी · आपके डॉक्टर की ओर से नहीं",
-    "kn-IN": "ಸಾಮಾನ್ಯ ಮಾಹಿತಿ · ನಿಮ್ಮ ವೈದ್ಯರಿಂದ ಅಲ್ಲ",
-    "ta-IN": "பொதுவான தகவல் · உங்கள் மருத்துவரிடமிருந்து அல்ல",
-    "te-IN": "సాధారణ సమాచారం · మీ డాక్టర్ నుండి కాదు",
-    "bn-IN": "সাধারণ তথ্য · আপনার ডাক্তারের কাছ থেকে নয়",
-    "mr-IN": "सामान्य माहिती · तुमच्या डॉक्टरांकडून नाही",
+    "en-IN": "General information, not from your doctor",
+    "hi-IN": "सामान्य जानकारी, आपके डॉक्टर की ओर से नहीं",
+    "kn-IN": "ಸಾಮಾನ್ಯ ಮಾಹಿತಿ, ನಿಮ್ಮ ವೈದ್ಯರಿಂದ ಅಲ್ಲ",
+    "ta-IN": "பொதுவான தகவல், உங்கள் மருத்துவரிடமிருந்து அல்ல",
+    "te-IN": "సాధారణ సమాచారం, మీ డాక్టర్ నుండి కాదు",
+    "bn-IN": "সাধারণ তথ্য, আপনার ডাক্তারের কাছ থেকে নয়",
+    "mr-IN": "सामान्य माहिती, तुमच्या डॉक्टरांकडून नाही",
   },
   "p2.talk.savedCopy": {
     "en-IN": "saved copy",
@@ -584,15 +557,6 @@ export const ui: Dict = {
     "bn-IN": "না",
     "mr-IN": "नको",
   },
-  "p2.talk.sendToDoctor": {
-    "en-IN": "Send to my doctor",
-    "hi-IN": "मेरे डॉक्टर को भेजें",
-    "kn-IN": "ನನ್ನ ವೈದ್ಯರಿಗೆ ಕಳುಹಿಸಿ",
-    "ta-IN": "என் மருத்துவருக்கு அனுப்புங்கள்",
-    "te-IN": "నా డాక్టర్‌కు పంపండి",
-    "bn-IN": "আমার ডাক্তারকে পাঠান",
-    "mr-IN": "माझ्या डॉक्टरांना पाठवा",
-  },
   "p2.talk.replied": {
     "en-IN": "{doctor} replied",
     "hi-IN": "{doctor} ने जवाब दिया",
@@ -620,32 +584,77 @@ export const ui: Dict = {
     "bn-IN": "ডাক্তার যাচাই করেননি",
     "mr-IN": "डॉक्टरांनी तपासलेले नाही",
   },
-  "p2.feeling.ask.knee": {
-    "en-IN": "How is your knee today? Better, same or worse?",
-    "hi-IN": "आज आपका घुटना कैसा है? बेहतर, वैसा ही, या ज़्यादा ख़राब?",
-    "kn-IN": "ಇಂದು ನಿಮ್ಮ ಮೊಣಕಾಲು ಹೇಗಿದೆ? ಉತ್ತಮ, ಹಾಗೆಯೇ, ಅಥವಾ ಹೆಚ್ಚು ಕೆಟ್ಟದಾಗಿದೆಯೇ?",
-    "ta-IN": "இன்று உங்கள் முழங்கால் எப்படி இருக்கிறது? நல்லா இருக்கா, அப்படியே இருக்கா, இல்லை மோசமா இருக்கா?",
-    "te-IN": "ఈ రోజు మీ మోకాలు ఎలా ఉంది? మెరుగ్గా, అలాగే, లేక అధ్వాన్నంగా?",
-    "bn-IN": "আজ আপনার হাঁটু কেমন? ভালো, একই রকম, না খারাপ?",
-    "mr-IN": "आज तुमचा गुडघा कसा आहे? बरा, तसाच, की जास्त वाईट?",
+  "p2.talk.hint": {
+    "en-IN": "Tap the mic and ask",
+    "hi-IN": "माइक दबाइए और पूछिए",
+    "kn-IN": "ಮೈಕ್ ಒತ್ತಿ ಕೇಳಿ",
+    "ta-IN": "மைக்கைத் தொட்டுக் கேளுங்கள்",
+    "te-IN": "మైక్ నొక్కి అడగండి",
+    "bn-IN": "মাইক টিপে জিজ্ঞাসা করুন",
+    "mr-IN": "माइक दाबा आणि विचारा",
   },
-  "p2.feeling.ask.hip": {
-    "en-IN": "How is your hip today? Better, same or worse?",
-    "hi-IN": "आज आपका कूल्हा कैसा है? बेहतर, वैसा ही, या ज़्यादा ख़राब?",
-    "kn-IN": "ಇಂದು ನಿಮ್ಮ ಸೊಂಟ ಹೇಗಿದೆ? ಉತ್ತಮ, ಹಾಗೆಯೇ, ಅಥವಾ ಹೆಚ್ಚು ಕೆಟ್ಟದಾಗಿದೆಯೇ?",
-    "ta-IN": "இன்று உங்கள் இடுப்பு எப்படி இருக்கிறது? நல்லா இருக்கா, அப்படியே இருக்கா, இல்லை மோசமா இருக்கா?",
-    "te-IN": "ఈ రోజు మీ తుంటి ఎలా ఉంది? మెరుగ్గా, అలాగే, లేక అధ్వాన్నంగా?",
-    "bn-IN": "আজ আপনার কোমর কেমন? ভালো, একই রকম, না খারাপ?",
-    "mr-IN": "आज तुमचे कंबरेचे हाड कसे आहे? बरे, तसेच, की जास्त वाईट?",
+  "p2.talk.where": {
+    "en-IN": "Where this came from",
+    "hi-IN": "यह कहाँ से आया",
+    "kn-IN": "ಇದು ಎಲ್ಲಿಂದ ಬಂತು",
+    "ta-IN": "இது எங்கிருந்து வந்தது",
+    "te-IN": "ఇది ఎక్కడి నుంచి వచ్చింది",
+    "bn-IN": "এটি কোথা থেকে এল",
+    "mr-IN": "हे कुठून आले",
   },
-  "p2.feeling.ask.general": {
-    "en-IN": "How are you feeling today? Better, same or worse?",
-    "hi-IN": "आज आप कैसा महसूस कर रहे हैं? बेहतर, वैसा ही, या ज़्यादा ख़राब?",
-    "kn-IN": "ಇಂದು ನಿಮಗೆ ಹೇಗೆ ಅನಿಸುತ್ತಿದೆ? ಉತ್ತಮ, ಹಾಗೆಯೇ, ಅಥವಾ ಹೆಚ್ಚು ಕೆಟ್ಟದಾಗಿದೆಯೇ?",
-    "ta-IN": "இன்று நீங்கள் எப்படி இருக்கிறீர்கள்? நல்லா இருக்கா, அப்படியே இருக்கா, இல்லை மோசமா இருக்கா?",
-    "te-IN": "ఈ రోజు మీరు ఎలా ఉన్నారు? మెరుగ్గా, అలాగే, లేక అధ్వాన్నంగా?",
-    "bn-IN": "আজ আপনি কেমন আছেন? ভালো, একই রকম, না খারাপ?",
-    "mr-IN": "आज तुम्हाला कसे वाटते? बरे, तसेच, की जास्त वाईट?",
+  "p2.talk.sentWith": {
+    "en-IN": "Sent with your question",
+    "hi-IN": "आपके सवाल के साथ भेजा गया",
+    "kn-IN": "ನಿಮ್ಮ ಪ್ರಶ್ನೆಯೊಂದಿಗೆ ಕಳುಹಿಸಲಾಗಿದೆ",
+    "ta-IN": "உங்கள் கேள்வியுடன் அனுப்பப்பட்டது",
+    "te-IN": "మీ ప్రశ్నతో పాటు పంపబడింది",
+    "bn-IN": "আপনার প্রশ্নের সঙ্গে পাঠানো হয়েছে",
+    "mr-IN": "तुमच्या प्रश्नासोबत पाठवले",
+  },
+  "p2.talk.fixed": {
+    "en-IN": "Fixed reply, not AI",
+    "hi-IN": "तय जवाब, AI नहीं",
+    "kn-IN": "ನಿಗದಿತ ಉತ್ತರ, AI ಅಲ್ಲ",
+    "ta-IN": "நிலையான பதில், AI அல்ல",
+    "te-IN": "నిర్ణీత సమాధానం, AI కాదు",
+    "bn-IN": "নির্দিষ্ট উত্তর, AI নয়",
+    "mr-IN": "ठरलेले उत्तर, AI नाही",
+  },
+  "p2.talk.askDoctor": {
+    "en-IN": "Ask my doctor",
+    "hi-IN": "मेरे डॉक्टर से पूछें",
+    "kn-IN": "ನನ್ನ ವೈದ್ಯರನ್ನು ಕೇಳಿ",
+    "ta-IN": "என் மருத்துவரிடம் கேளுங்கள்",
+    "te-IN": "నా డాక్టర్‌ను అడగండి",
+    "bn-IN": "আমার ডাক্তারকে জিজ্ঞাসা করুন",
+    "mr-IN": "माझ्या डॉक्टरांना विचारा",
+  },
+  "p2.talk.suggest.when": {
+    "en-IN": "When do I take {medicine}?",
+    "hi-IN": "{medicine} कब लेनी है?",
+    "kn-IN": "{medicine} ಯಾವಾಗ ತೆಗೆದುಕೊಳ್ಳಬೇಕು?",
+    "ta-IN": "{medicine} எப்போது சாப்பிட வேண்டும்?",
+    "te-IN": "{medicine} ఎప్పుడు వేసుకోవాలి?",
+    "bn-IN": "{medicine} কখন খেতে হবে?",
+    "mr-IN": "{medicine} कधी घ्यायची?",
+  },
+  "p2.talk.suggest.visit": {
+    "en-IN": "When is my next visit?",
+    "hi-IN": "मेरी अगली मुलाकात कब है?",
+    "kn-IN": "ನನ್ನ ಮುಂದಿನ ಭೇಟಿ ಯಾವಾಗ?",
+    "ta-IN": "என் அடுத்த வருகை எப்போது?",
+    "te-IN": "నా తదుపరి సందర్శన ఎప్పుడు?",
+    "bn-IN": "আমার পরের ভিজিট কবে?",
+    "mr-IN": "माझी पुढची भेट कधी आहे?",
+  },
+  "p2.talk.suggest.pain": {
+    "en-IN": "Can I take my old pain tablet?",
+    "hi-IN": "क्या पुरानी दर्द की गोली ले सकते हैं?",
+    "kn-IN": "ನನ್ನ ಹಳೆಯ ನೋವಿನ ಮಾತ್ರೆ ತೆಗೆದುಕೊಳ್ಳಬಹುದೇ?",
+    "ta-IN": "என் பழைய வலி மாத்திரையைச் சாப்பிடலாமா?",
+    "te-IN": "నా పాత నొప్పి మాత్ర వేసుకోవచ్చా?",
+    "bn-IN": "আমার পুরনো ব্যথার ওষুধ খেতে পারি?",
+    "mr-IN": "माझी जुनी वेदनेची गोळी घेऊ का?",
   },
   "p2.feeling.today": {
     "en-IN": "Today: {feeling}",

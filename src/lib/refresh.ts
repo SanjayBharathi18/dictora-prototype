@@ -2,7 +2,7 @@ import { toast } from "./toast.ts";
 
 /**
  * Refreshes a board every `ms`. While the server can't be reached it says so once, not every
- * 10 s, and says when the board is up to date again (BUG-049).
+ * 10 s, and says when the board is up to date again.
  */
 export function autoRefresh(load: () => Promise<void>, ms = 10_000): void {
   let failing = false;
@@ -11,7 +11,7 @@ export function autoRefresh(load: () => Promise<void>, ms = 10_000): void {
       () => {
         if (!failing) return;
         failing = false;
-        toast("Back online — the board is up to date.");
+        toast("Back online. The board is up to date.");
       },
       () => {
         if (failing) return;

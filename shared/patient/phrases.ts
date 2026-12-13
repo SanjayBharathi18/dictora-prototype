@@ -1,5 +1,5 @@
 /**
- * Phrase matching for the assistant's rules (CH-12): one spelling for her words, and one way to build a
+ * Phrase matching for the assistant's rules: one spelling for her words, and one way to build a
  * pattern from phrases in English letters and in Indian scripts. Shared by the emergency, intent, drug-class,
  * topic and feeling rules.
  */

@@ -3,7 +3,7 @@ import { LangCode } from "./api.ts";
 import { SourceLabel } from "./platform.ts";
 
 /**
- * Shapes of P3, "Is it covered here?" (CH-13): her PM-JAY card, what the routes take and return, the LLM
+ * Shapes of P3, "Is it covered here?": her PM-JAY card, what the routes take and return, the LLM
  * contracts for reading a card and her words, and the answer itself. One schema per shape.
  */
 
@@ -21,29 +21,29 @@ export type ReadMode = z.infer<typeof ReadMode>;
 
 const AnswerMethod = z.enum(["voice", "tap"]);
 
-/** The last 4 characters of a card number: never more (R2.1). */
+/** The last 4 characters of a card number: never more. */
 const Last4 = z
   .string()
   .trim()
   .toUpperCase()
   .regex(/^[A-Z0-9]{4}$/);
 
-/** `hospital.pmjay_json`: the hospital's PM-JAY data. Demo data for the fictional hospitals (C9). */
+/** `hospital.pmjay_json`: the hospital's PM-JAY data. Demo data for the fictional hospitals. */
 export const HospitalPmjay = z.object({
   /** Specialities it is empanelled for: "orthopaedics", "general_medicine". */
   empanelled: z.array(z.string()).default([]),
-  /** One of the four Bengaluru pilot hospitals that need no referral (research §2). */
+  /** One of the four Bengaluru pilot hospitals that need no referral. */
   pilotNoReferral: z.boolean().default(false),
   /** Where its Arogya Mitra desk is, in English: the desk's draft is in English. */
   desk: z.string().nullable().default(null),
-  /** The same, in the languages the hospital gives it; her answers use hers, else `desk` (BUG-184). */
+  /** The same, in the languages the hospital gives it; her answers use hers, else `desk`. */
   deskText: z.partialRecord(LangCode, z.string()).optional(),
 });
 export type HospitalPmjay = z.infer<typeof HospitalPmjay>;
 
 /**
  * One curated package (`pmjay_package`, loaded from `server/cover/pmjay-packages.json`): a rate only
- * where a source gives one (research §3, §6), with that source's tag, link and date.
+ * where a source gives one, with that source's tag, link and date.
  */
 export const PmjayPackage = z.object({
   id: z.string().min(1),
@@ -80,7 +80,7 @@ export const CoverCard = z.object({
 });
 export type CoverCard = z.infer<typeof CoverCard>;
 
-/** `PUT /api/me/patients/:pid/cover/card`: saved only after her yes (R2.4). */
+/** `PUT /api/me/patients/:pid/cover/card`: saved only after her yes. */
 export const CardInput = z.object({
   scheme: CoverScheme,
   last4: Last4.nullable().default(null),
@@ -137,7 +137,7 @@ export const LlmCoverWords = z.object({
 /** Where a line of the answer comes from: a fact, demo data, her record, a gap, advice, or a step. */
 const LineKind = z.enum(["fact", "demo", "record", "unknown", "advice", "step"]);
 
-/** A visit or record item a line quotes, with its source label (C19). */
+/** A visit or record item a line quotes, with its source label. */
 export const RecordRef = z.object({
   kind: z.enum(["visit", "item"]),
   id: z.string(),
@@ -147,7 +147,7 @@ export const RecordRef = z.object({
 });
 export type RecordRef = z.infer<typeof RecordRef>;
 
-/** One line: a fixed phrase in her language with its numbers as variables (C5), and its sources. */
+/** One line: a fixed phrase in her language with its numbers as variables, and its sources. */
 export const CoverLine = z.object({
   key: z.string(),
   text: z.string(),
@@ -173,7 +173,7 @@ export type CoverAnswer = z.infer<typeof CoverAnswer>;
 const ChecklistId = z.enum(["card", "aadhaar", "referral", "doctor_note", "xray"]);
 type ChecklistId = z.infer<typeof ChecklistId>;
 
-/** "Usually asked for": ticked only when her record has it (R4.4). */
+/** "Usually asked for": ticked only when her record has it. */
 export const ChecklistItem = z.object({
   id: ChecklistId,
   label: z.string(),
@@ -264,7 +264,7 @@ export const CoverResult = z.object({
   caps: z.array(z.object({ component: z.string(), cap: z.string() })).nullable(),
   /** "Indicative only; the scheme decides." and the desk: the end of every answer. */
   closing: z.array(z.string()),
-  /** The spoken script: fixed phrases in her language, numbers as variables (C5). */
+  /** The spoken script: fixed phrases in her language, numbers as variables. */
   say: z.array(z.string()),
   /** Every fact the answer cites. */
   facts: z.array(FactOut),
@@ -291,7 +291,7 @@ export const CoverStart = z.object({
   ageYears: z.number().nullable(),
   /** An LLM key is set: a photo of the card can be read. */
   readCard: z.boolean(),
-  /** Demo mode: the fictional demo card she may use (C9). */
+  /** Demo mode: the fictional demo card she may use. */
   demoCard: z.object({ scheme: CoverScheme, last4: z.string(), nameOnCard: z.string() }).nullable(),
 });
 export type CoverStart = z.infer<typeof CoverStart>;

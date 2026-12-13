@@ -1,7 +1,7 @@
 import type { CoverScheme } from "../schemas/cover.ts";
 
 /**
- * Which card she says she has (CH-13.R2.3), by rules, in 7 languages, native script and romanised: "I have the
+ * Which card she says she has, by rules, in 7 languages, native script and romanised: "I have the
  * Ayushman card", "the 70+ Vay Vandana card", "Arogya Karnataka card", "no card". The LLM (`parse_cover`) runs
  * only when these find nothing and a key exists.
  *

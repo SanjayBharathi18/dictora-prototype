@@ -29,15 +29,15 @@ import { count, dateText, inr, monthText } from "./format.ts";
 import { draftRequest, type DraftEvidence } from "./draft-request.ts";
 
 /**
- * P3's rules engine (CH-13.R3–R5): from the fact base, the hospital's PM-JAY data, her age, her card and her
+ * P3's rules engine: from the fact base, the hospital's PM-JAY data, her age, her card and her
  * record, the four answers (cashless here? is the operation covered? anything to pay? pre-authorisation help),
  * eligibility when no card is known, the checklist, the draft request and the spoken script.
  *
  * Pure and deterministic: no LLM writes an answer. Every line is a fixed phrase from `shared/i18n/ui/p3.ts` with
- * numbers, amounts, phone numbers and dates as variables (C5), and carries the facts it rests on, the record
- * line it quotes (C19), or the demo label (C9). It never says "you are covered" or "you are not covered"; each
- * answer ends "Indicative only; the scheme decides" and names a desk (C21). It finds a procedure only where a
- * doctor wrote it or she named it, never from a diagnosis (C1).
+ * numbers, amounts, phone numbers and dates as variables, and carries the facts it rests on, the record
+ * line it quotes, or the demo label. It never says "you are covered" or "you are not covered"; each
+ * answer ends "Indicative only; the scheme decides" and names a desk. It finds a procedure only where a
+ * doctor wrote it or she named it, never from a diagnosis.
  */
 
 /** The hospital being asked about, with its `pmjay_json` parsed. */
@@ -49,7 +49,7 @@ export type CoverHospital = {
   pmjay: HospitalPmjay;
 };
 
-/** A confirmed visit of hers, newest first. For a doctor, hidden visits are already left out (C18). */
+/** A confirmed visit of hers, newest first. For a doctor, hidden visits are already left out. */
 export type CoverVisit = {
   id: string;
   date: string;
@@ -57,7 +57,7 @@ export type CoverVisit = {
   hospitalName: string | null;
   hospitalOwnership: "private" | "public" | null;
   doctor: string | null;
-  /** In the reader's language (C19). */
+  /** In the reader's language. */
   label: SourceLabel;
   /** The same label in English, for the draft the desk reads. */
   labelEn: string;
@@ -112,7 +112,7 @@ const referralText = (note: ConsultationNote): string | null => {
   return r ? `${r.to} ${r.reason ?? ""}`.trim() : null;
 };
 
-/** The procedure her newest confirmed visit names, with where it was found (R3.1). */
+/** The procedure her newest confirmed visit names, with where it was found. */
 export function findPlanned(visits: readonly CoverVisit[], lang: LangCode): PlannedRef | null {
   for (const v of visits) {
     const hit = plannedProcedures(v.note)[0];
@@ -149,12 +149,12 @@ export function procedureOptions(lang: LangCode): { id: string; name: string; sh
   return PROCEDURES.map((p) => ({ id: p.id, name: p.names[lang], short: p.short }));
 }
 
-export type Resolved =
+type Resolved =
   | { status: "ok"; procedure: Procedure; asked: null }
   | { status: "unknown_procedure"; procedure: null; asked: string }
   | { status: "no_procedure"; procedure: null; asked: null };
 
-/** An id or her words → a curated procedure; words that name none → unknown (R3.2); nothing → the planned one. */
+/** An id or her words → a curated procedure; words that name none → unknown; nothing → the planned one. */
 export function resolveProcedure(asked: string | null, planned: PlannedRef | null): Resolved {
   const a = asked?.trim() || null;
   if (a) {
@@ -171,7 +171,7 @@ export function resolveProcedure(asked: string | null, planned: PlannedRef | nul
 
 type Found = { visit: CoverVisit; quote: string };
 
-/** The newest referral for the procedure or its speciality; a government hospital's first (R4.2). */
+/** The newest referral for the procedure or its speciality; a government hospital's first. */
 function findReferral(
   visits: readonly CoverVisit[],
   proc: Procedure,
@@ -281,7 +281,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
       }
     : null;
 
-  // Eligibility and enrolment when no card is known (R4.5).
+  // Eligibility and enrolment when no card is known.
   const eligibility = noCard
     ? answer("eligibility", "p3.elig.title", [
         line("p3.elig.all70", {}, "fact", ["nat-70plus-all"]),
@@ -290,7 +290,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
           : age >= 70
             ? [line("p3.elig.age70", { age }, "record", ["nat-70plus-all"])]
             : [line("p3.elig.under70", { age, helpline: DESK.helpline }, "record", ["nat-helpline"])]),
-        // The phrase writes "lakh" in her language (BUG-184).
+        // The phrase writes "lakh" in her language.
         line("p3.elig.topup", { lakh: NUMBERS.topUpLakh }, "fact", ["nat-70plus-topup"]),
         line("p3.elig.karnataka", { date: dateText(DATES.karnatakaNotification, lang) }, "fact", [
           "ka-70plus-notification",
@@ -347,7 +347,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
   const xray = findXray(input.items, proc);
   const speciality = tr(`p3.spec.${proc.specialty}`);
 
-  // 1. Cashless here? (R4.1)
+  // 1. Cashless here?
   const a1: CoverLine[] = [];
   if (!hospital) a1.push(line("p3.a1.noHospital", {}, "advice"));
   else if (!hospital.pmjay.empanelled.length)
@@ -382,7 +382,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
       ),
     );
 
-  // 2. Is the operation covered? (R4.2)
+  // 2. Is the operation covered?
   const a2: CoverLine[] = [
     line("p3.a2.inPrinciple", { procedure: procName }, "fact", COVERED_FACTS[proc.id]),
   ];
@@ -454,7 +454,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
       ),
     );
 
-  // 3. Anything to pay? (R4.3)
+  // 3. Anything to pay?
   const a3: CoverLine[] = [
     pkg
       ? line("p3.a3.package", { procedure: procName, amount: inr(pkg.rateInr!) }, "fact", [pkg.factId])
@@ -478,7 +478,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
       ]),
     );
 
-  // 4. Pre-authorisation help (R4.4): the checklist, ticked only from her record or her saved card.
+  // 4. Pre-authorisation help: the checklist, ticked only from her record or her saved card.
   const have = tr("p3.check.have");
   const notInRecord = tr("p3.check.missing");
   const item = (
@@ -537,7 +537,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
   const foundCount = counted.filter((c) => c.status === "have").length;
   const a4: CoverLine[] = [line("p3.a4.mitra", {}, "fact", ["nat-arogya-mitra"])];
   if (hospital?.pmjay.desk) {
-    // Where the desk is, in her language when the hospital gives it (BUG-184); the desk's draft keeps `desk`.
+    // Where the desk is, in her language when the hospital gives it; the desk's draft keeps `desk`.
     const desk = hospital.pmjay.deskText?.[lang] ?? hospital.pmjay.desk;
     a4.push(line("p3.a4.where", { hospital: hospital.name, desk }, hospitalKind));
   }
@@ -595,7 +595,7 @@ export function coverAnswers(input: CoverInput): CoverResult {
         : null,
   });
 
-  // The spoken script: the same fixed phrases, short (C5).
+  // The spoken script: the same fixed phrases, short.
   const say: string[] = [
     hospital
       ? tr("p3.say.intro", { procedure: procName, hospital: hospital.name })

@@ -1,4 +1,4 @@
-# Task: which health-cover card does she say she has (`parse_cover`, CH-13)
+# Task: which health-cover card does she say she has (`parse_cover`)
 
 You get what an older patient (or her family) said or typed when asked which health-cover card she has, and the language she speaks (`hi-IN`, `kn-IN`, `ta-IN`, `te-IN`, `bn-IN`, `mr-IN` or `en-IN`). The words may be in that language's script, romanised, or mixed with English. Return the JSON object.
 

@@ -24,8 +24,9 @@ import { LANGUAGES } from "../../shared/i18n/languages.ts";
 import type { Visit } from "../../shared/schemas/api.ts";
 import { doctorSession, scopeHospitalId } from "../auth/guard.ts";
 import { createHospitals, DEFAULT_DOCTOR_ID, DEFAULT_HOSPITAL_ID } from "../platform/hospitals.ts";
+import { createShares } from "../record/share.ts";
 
-/** Longest audit payload kept, as JSON. The app's own events are a few fields (BUG-081 d). */
+/** Longest audit payload kept, as JSON. The app's own events are a few fields. */
 const MAX_AUDIT_PAYLOAD_BYTES = 2048;
 
 const AuditPost = AuditInput.refine(
@@ -33,7 +34,7 @@ const AuditPost = AuditInput.refine(
   { message: "Audit payload is over 2 KB.", path: ["payload"] },
 );
 
-/** An empty `status` is no filter; anything else must be a task status (BUG-081 b). */
+/** An empty `status` is no filter; anything else must be a task status. */
 const NursingQuery = z.object({
   status: z.preprocess((v) => (v === "" ? undefined : v), z.enum(["pending", "done"]).optional()),
 });
@@ -44,6 +45,7 @@ const INSTRUCTIONS_EXTRA_MS = 5000;
 export function visitRoutes(d: Deps, limits: Limits) {
   const r = new Hono();
   const hospitals = createHospitals(d.db);
+  const shares = createShares(d);
 
   /** A confirmed visit by its share code. The take-home page says "valid for 30 days", so it is. */
   function shareVisit(code: string): Visit {
@@ -58,20 +60,25 @@ export function visitRoutes(d: Deps, limits: Limits) {
 
   r.get("/queue", (c) => {
     // No ?date= → every day's visits (newest day first); `date` in the reply is then today.
-    // Stats are always for one day: today, or the day asked for (BUG-089).
-    // Only the visits of the signed-in doctor's hospital; with no doctor, the default one (CH-09.R1.4).
+    // Stats are always for one day: today, or the day asked for.
+    // Only the visits of the signed-in doctor's hospital; with no doctor, the default one.
     const today = istDay();
     d.repos.visits.sweepNoShows(today);
     const hospitalId = scopeHospitalId(c, d);
     const date = c.req.query("date") || undefined;
-    const visits = d.repos.visits.listByDate(date, undefined, hospitalId);
+    // A patient whose record the signed-in doctor can open now carries when that ends: "Record shared".
+    const doc = doctorSession(c, d);
+    const shared = doc ? shares.sharedWith(doc.doctor.id) : new Map<string, string>();
+    const visits = d.repos.visits
+      .listByDate(date, undefined, hospitalId)
+      .map((row) => ({ ...row, sharedUntil: shared.get(row.patient.id) ?? null }));
     return c.json({
       date: date ?? today,
       visits,
-      // All days lists the latest visits only; `total` says how many there are (BUG-101).
+      // All days lists the latest visits only; `total` says how many there are.
       total: date ? visits.length : d.repos.visits.count(hospitalId),
       stats: d.repos.visits.stats(date ?? today, d.cfg.BASELINE_CONSULT_SEC, hospitalId),
-      // The next free token today at this hospital, for the "Add patient" form (CH-09).
+      // The next free token today at this hospital, for the "Add patient" form.
       nextToken: hospitals.nextToken(hospitalId, today),
     });
   });
@@ -81,7 +88,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const { patientId } = input;
     if (!d.repos.patients.get(patientId)) throw notFound("Patient");
     const today = istDay();
-    // The visit is the signed-in doctor's, at their hospital; with no doctor, the default ones (CH-09.R1.4).
+    // The visit is the signed-in doctor's, at their hospital; with no doctor, the default ones.
     const signed = doctorSession(c, d);
     const at = {
       hospitalId: signed?.hospital.id ?? DEFAULT_HOSPITAL_ID,
@@ -104,7 +111,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
   r.get("/visits/:id", (c) => {
     const visit = d.repos.visits.get(c.req.param("id"));
     if (!visit) throw notFound("Visit");
-    // Her last visit at this hospital only: another hospital's notes come through her share (C18).
+    // Her last visit at this hospital only: another hospital's notes come through her share.
     const s = summary(d, visit.patientId, visit.hospitalId)!;
     const n = d.repos.notes.get(visit.id)!;
     return c.json({
@@ -127,7 +134,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const input = await body(c, ConsentInput);
     const current = d.repos.visits.get(c.req.param("id"));
     if (!current) throw notFound("Visit");
-    // A confirmed record keeps the consent it was made under (BUG-003, SV-25).
+    // A confirmed record keeps the consent it was made under.
     if (current.status === "done")
       throw new ApiError(
         409,
@@ -199,7 +206,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     assertCaptureAllowed(visit, input.stage === "qa" ? "conversation" : "dictation");
     const patient = d.repos.patients.get(visit.patientId)!;
     const n = d.repos.notes.get(visit.id)!;
-    // A confirmed note is final: nothing may be filed into it any more (BUG-028).
+    // A confirmed note is final: nothing may be filed into it any more.
     if (n.locked)
       throw new ApiError(
         423,
@@ -235,7 +242,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const { visitId, language } = await body(c, InstructionsInput);
     const visit = d.repos.visits.get(visitId);
     if (!visit) throw notFound("Visit");
-    // The patient hears only what the doctor confirmed (BUG-076). No page asks before confirm.
+    // The patient hears only what the doctor confirmed. No page asks before confirm.
     if (!d.repos.notes.get(visit.id)?.locked)
       throw new ApiError(
         409,
@@ -260,7 +267,7 @@ export function visitRoutes(d: Deps, limits: Limits) {
     const n = d.repos.notes.get(id)!;
     if (n.locked)
       throw new ApiError(409, "locked", "This consultation is already confirmed.", "Open the outputs.");
-    // The doctor confirms the note they saw, not one changed since in another tab (BUG-091).
+    // The doctor confirms the note they saw, not one changed since in another tab.
     if (version !== undefined && version !== n.version)
       throw new ApiError(
         409,
@@ -294,13 +301,13 @@ export function visitRoutes(d: Deps, limits: Limits) {
       );
     }
     const at = nowIso();
-    // A visit never started has no consult time to record: null, not a made-up 1 s (BUG-077).
+    // A visit never started has no consult time to record: null, not a made-up 1 s.
     const duration = visit.startedAt
       ? Math.max(1, Math.round((Date.parse(at) - Date.parse(visit.startedAt)) / 1000))
       : null;
     let response: unknown;
     d.repos.db.transaction(() => {
-      // Override audits only for a confirm that went through (BUG-070).
+      // Override audits only for a confirm that went through.
       for (const o of added)
         d.repos.audit.add(id, "override", { kind: o.kind, field: o.field, reason: o.reason });
       d.repos.notes.forcePut(id, note, true);
@@ -322,30 +329,8 @@ export function visitRoutes(d: Deps, limits: Limits) {
     return c.json(response);
   });
 
-  r.get("/pharmacy", (c) => {
-    const date = c.req.query("date") || istDay(); // "?date=" is today too (BUG-081 a)
-    const rows = d.repos.visits
-      .listByDate(date, undefined, scopeHospitalId(c, d))
-      .filter((q) => q.visit.status === "done")
-      // One unreadable note is logged and left out; the board still shows everyone else (BUG-100).
-      .flatMap((q) => {
-        const n = d.repos.notes.tryGet(q.visit.id);
-        return n ? [{ ...q, note: n.note }] : [];
-      })
-      .sort((a, b) => (b.visit.confirmedAt ?? "").localeCompare(a.visit.confirmedAt ?? ""));
-    return c.json({ date, rows });
-  });
-
-  r.post("/visits/:id/mark", async (c) => {
-    const { field } = await body(c, z.object({ field: z.enum(["dispensed", "teachback"]) }));
-    const id = c.req.param("id");
-    if (!d.repos.visits.get(id)) throw notFound("Visit");
-    d.repos.visits.mark(id, field === "dispensed" ? "dispensed_at" : "teachback_at");
-    return c.json(d.repos.visits.get(id));
-  });
-
   r.get("/nursing", (c) => {
-    const date = c.req.query("date") || istDay(); // "?date=" is today too (BUG-081 a)
+    const date = c.req.query("date") || istDay(); // "?date=" is today too
     const q = NursingQuery.safeParse({ status: c.req.query("status") });
     if (!q.success)
       throw new ApiError(400, "invalid_query", "Unknown task status.", "Use status=pending or status=done.");
@@ -371,12 +356,12 @@ export function visitRoutes(d: Deps, limits: Limits) {
   r.post("/nursing/:id/done", async (c) => {
     const { by } = await body(c, z.object({ by: z.string().min(1).max(60).default("Nurse") }));
     const id = c.req.param("id");
-    if (!d.repos.nursing.exists(id)) throw notFound("Task"); // BUG-081 c
+    if (!d.repos.nursing.exists(id)) throw notFound("Task");
     // ok is false when the task was already done.
     return c.json({ ok: d.repos.nursing.done(id, by) });
   });
 
-  // The take-home page works by share code only: no internal IDs or contact details (BUG-007).
+  // The take-home page works by share code only: no internal IDs or contact details.
   r.get("/share/:code", (c) => {
     const v = shareVisit(c.req.param("code"));
     const p = d.repos.patients.get(v.patientId)!;

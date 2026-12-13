@@ -19,7 +19,6 @@ import { p3CoverRoutes } from "./routes/p3-cover.ts";
 import { p1NearbyRoutes } from "./routes/p1-nearby.ts";
 import { orderRoutes } from "./routes/orders.ts";
 import { doctorPatientRoutes } from "./routes/doctor-patients.ts";
-import { p5SimilarRoutes } from "./routes/p5-similar.ts";
 import { demoJourneyRoutes } from "./routes/demo-journey.ts";
 import { doctorSession } from "./auth/guard.ts";
 import { ensureDefaults } from "./platform/hospitals.ts";
@@ -37,7 +36,7 @@ function isDemoAdmin(sent: string | undefined, code: string): boolean {
 
 export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean }) {
   const app = new Hono();
-  // The env clinic and doctor are the default hospital and doctor, at every boot (CH-09.R1.1).
+  // The env clinic and doctor are the default hospital and doctor, at every boot.
   ensureDefaults(d.db, d.cfg);
 
   app.use("*", async (c, next) => {
@@ -55,7 +54,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
       log("info", "request", {
         reqId,
         method: c.req.method,
-        // Share codes and record-access ids are bearer secrets: never log them (BUG-007, hard rule 9).
+        // Share codes and record-access ids are bearer secrets: never log them (docs/safety.md).
         path: c.req.path
           .replace(/^\/api\/share\/[^/]+/, "/api/share/***")
           .replace(/^\/api\/record-access\/(?!claim$)[^/]+/, "/api/record-access/***"),
@@ -106,7 +105,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
 
   const api = new Hono();
   api.get("/config", (c) => {
-    // A signed-in demo doctor's hospital and name replace the env clinic and doctor (CH-09.R1.4).
+    // A signed-in demo doctor's hospital and name replace the env clinic and doctor.
     const signed = doctorSession(c, d);
     const body: AppConfig = {
       llmMode: d.cfg.llmMode,
@@ -155,7 +154,7 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   });
   api.post("/demo/reset", (c) => {
     if (!d.cfg.DEMO_MODE) throw new ApiError(404, "not_found", "Demo mode is off.", "Set DEMO_MODE=on.");
-    // On a shared public link one visitor must not wipe everyone else's session (BUG-064).
+    // On a shared public link one visitor must not wipe everyone else's session.
     if (d.cfg.hosted && !isDemoAdmin(c.req.header("x-demo-admin"), d.cfg.DEMO_ADMIN_CODE)) {
       throw new ApiError(
         403,
@@ -173,16 +172,15 @@ export function createApp(d: Deps, opts: { distDir: string; ready: () => boolean
   api.route("/", speechRoutes(d, limits));
   api.route("/", patientRoutes(d, limits));
   api.route("/", visitRoutes(d, limits));
-  // The platform features (CH-10 to CH-15), each in its own file, mounted once here (CH-09 scaffold).
+  // The platform features, each in its own file, mounted once here.
   api.route("/", p4ShareRoutes(d, limits));
   api.route("/", p4SourcesRoutes(d, limits));
   api.route("/", p2AssistantRoutes(d, limits));
   api.route("/", p3CoverRoutes(d, limits));
   api.route("/", p1NearbyRoutes(d, limits));
-  api.route("/", p5SimilarRoutes(d, limits));
   api.route("/", orderRoutes(d, limits));
   api.route("/", doctorPatientRoutes(d, limits));
-  // The knee journey's demo steps (CH-16): demo mode only; hosted, the reset's admin code.
+  // The knee journey's demo steps: demo mode only; hosted, the reset's admin code.
   api.route(
     "/",
     demoJourneyRoutes(d, (sent) => isDemoAdmin(sent, d.cfg.DEMO_ADMIN_CODE)),

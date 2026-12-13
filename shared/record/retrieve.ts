@@ -3,7 +3,7 @@ import { findDrugs } from "../clinical/match.ts";
 import type { Chunk } from "./chunks.ts";
 
 /**
- * Retrieval for "Ask the record" (CH-10.R5.2): which chunks of her record answer a question, by keyword plus
+ * Retrieval for "Ask the record": which chunks of her record answer a question, by keyword plus
  * synonym scoring, with no external service. A question in any of our 7 languages, typed or said:
  *
  *   words       NFKC, lower case, a light English stemmer ("bleeding" = "bleed"), Indic words by prefix
@@ -399,7 +399,7 @@ function classMembers(word: string): string[] {
   return [...new Set(names.flatMap((n) => words(n)))];
 }
 
-export type QueryTerm = { term: string; weight: number; concept: string };
+type QueryTerm = { term: string; weight: number; concept: string };
 
 /** The question's terms: its own words (weight 1), their synonyms, generics of brands, members of classes. */
 /**

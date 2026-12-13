@@ -1,12 +1,11 @@
-import { isGrounded, tokens } from "../clinical/verify.ts";
 import { asciiDigits } from "../parse/numbers.ts";
 import { clip } from "../parse/words.ts";
 import type { ExtractLine, RecordExtract } from "../schemas/record-extract.ts";
-import type { LlmExtract, SpokenLine, UploadDocType, UploadMime } from "../schemas/sources.ts";
+import type { LlmExtract, UploadDocType, UploadMime } from "../schemas/sources.ts";
 
 /**
- * Pure rules of the record sources (CH-11): what a file really is, how many pages a PDF has, the ABHA
- * number, how an extract is kept, a recording's words and which summary lines may stay (C1). No I/O.
+ * Pure rules of the record sources: what type a file is by its bytes, how many pages a PDF has, the ABHA
+ * number and how an extract is kept. No I/O.
  */
 
 const ascii = (b: Uint8Array, from: number, to: number) => String.fromCharCode(...b.subarray(from, to));
@@ -72,33 +71,11 @@ const DOC_TITLE: Record<UploadDocType, string> = {
 
 /**
  * The title of an upload that the AI has not read: what she said it is, photo or PDF, and that it was
- * not read (or that reading failed), so the timeline never makes it look read (C9, C19).
+ * not read (or that reading failed), so the timeline never makes it look read.
  */
 export function uploadTitle(docType: UploadDocType, mime: string, state: "not_read" | "failed"): string {
   const what = mime === "application/pdf" ? "PDF" : "photo";
   return `${DOC_TITLE[docType]} (${what}) · ${state === "failed" ? "reading failed" : "not read"}`;
-}
-
-/** Where a recording is: open, summarised, kept as words only (no key), or its summary failed. */
-export type RecordingState = "open" | "summarised" | "not_summarised" | "summary_failed";
-
-const RECORDING_STATE: Record<RecordingState, string> = {
-  open: "in progress",
-  summarised: "",
-  not_summarised: "not summarised",
-  summary_failed: "summary failed",
-};
-
-/**
- * "Visit recording · Dr Rao, Lakeside Clinic", then its state ("in progress", "not summarised", "summary
- * failed"): CH-09's label for a recording always says "AI summary", so the title carries the truth (C9).
- */
-export function recordingTitle(doctor: string | null, place: string | null, state: RecordingState): string {
-  const who = [doctor, place]
-    .map((x) => x?.trim())
-    .filter(Boolean)
-    .join(", ");
-  return ["Visit recording", who, RECORDING_STATE[state]].filter(Boolean).join(" · ");
 }
 
 /** A real calendar date, not after `today` (both YYYY-MM-DD). */
@@ -116,13 +93,10 @@ const clean = (s: string | null | undefined, max: number): string | null => {
 
 /**
  * An extract as the server keeps it: blank lines gone, ids "l1", "l2", … in order, every page within the
- * file, a real date that isn't in the future (else null), and `sourceText` only where words are quoted
- * (recordings). Values stay exactly as read.
+ * file, a real date that isn't in the future (else null), and no `sourceText` (a paper quotes no words).
+ * Values stay exactly as read.
  */
-export function cleanExtract(
-  x: RecordExtract,
-  o: { pages: number | null; today: string; keepSourceText: boolean },
-): RecordExtract {
+export function cleanExtract(x: RecordExtract, o: { pages: number | null; today: string }): RecordExtract {
   const maxPage = Math.max(1, Math.min(50, o.pages ?? 50));
   const lines = x.lines.flatMap((l) => {
     const text = clean(l.text, 500);
@@ -132,7 +106,7 @@ export function cleanExtract(
         ...l,
         text,
         page: Math.min(Math.max(1, Math.trunc(l.page) || 1), maxPage),
-        sourceText: o.keepSourceText ? clean(l.sourceText, 500) : null,
+        sourceText: null,
       },
     ];
   });
@@ -146,7 +120,7 @@ export function cleanExtract(
   };
 }
 
-/** A field within its limit, or null: a value too long to be a value is dropped, never cut (C1). */
+/** A field within its limit, or null: a value too long to be a value is dropped, never cut. */
 const within = (s: string | null, max: number): string | null => {
   const v = s?.replace(/\s+/g, " ").trim();
   return v && v.length <= max ? v : null;
@@ -156,10 +130,7 @@ const within = (s: string | null, max: number): string | null => {
  * The LLM's answer as an extract: ids "l1", "l2", …, the schema's limits applied (a too-long name, value
  * or unit is dropped, the line's text keeps it; a too-long line is cut with "…"), then `cleanExtract`.
  */
-export function fromLlm(
-  raw: LlmExtract,
-  o: { pages: number | null; today: string; keepSourceText: boolean },
-): RecordExtract {
+export function fromLlm(raw: LlmExtract, o: { pages: number | null; today: string }): RecordExtract {
   const lines: ExtractLine[] = raw.lines.map((l, i) => {
     const text = l.text.replace(/\s+/g, " ").trim();
     const name = within(l.medicine?.name ?? null, 80);
@@ -212,67 +183,4 @@ export function itemText(x: RecordExtract): string {
   return [...byPage.filter((l) => CONCLUSIONS.has(l.kind)), ...byPage.filter((l) => !CONCLUSIONS.has(l.kind))]
     .map((l) => l.text)
     .join("\n");
-}
-
-const ENGLISH_LINE = /^\[English:\s*(.*)\]$/;
-
-const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();
-
-/**
- * A recording's words as `record_item.text`: one line per utterance, its English (from cloud speech) on
- * the next line as "[English: …]", the scribe's transcript format (`parseTranscriptLines`).
- */
-export function transcriptText(lines: readonly SpokenLine[]): string {
-  return lines
-    .flatMap((l) => {
-      const text = oneLine(l.text);
-      const english = l.english ? oneLine(l.english) : "";
-      if (!text) return [];
-      return english && english !== text ? [text, `[English: ${english}]`] : [text];
-    })
-    .join("\n");
-}
-
-/** The utterances of a stored transcript, each with its English when there is one. */
-export function transcriptLines(text: string | null | undefined): { text: string; english: string | null }[] {
-  const out: { text: string; english: string | null }[] = [];
-  for (const raw of (text ?? "").split("\n")) {
-    const line = raw.trim();
-    if (!line) continue;
-    const en = ENGLISH_LINE.exec(line);
-    const prev = out.at(-1);
-    if (en && prev && prev.english === null) prev.english = en[1]!.trim() || null;
-    else out.push({ text: line, english: null });
-  }
-  return out;
-}
-
-const NUMBER = /^\d+(?:\.\d+)?$/;
-
-/** The numbers in a text, as `tokens()` reads them (digits of any script, number words). */
-function numbersIn(text: string): string[] {
-  return tokens(text).filter((t) => NUMBER.test(t));
-}
-
-/**
- * Which summary lines of her recording may stay (C1, C15): a line stays only if it quotes the words it
- * comes from (`sourceText`), those words were said (`isGrounded` against the transcript), and every number
- * in the line (text, value, strength, dose) was said too. Everything else is dropped.
- */
-export function groundRecordingLines(
-  lines: readonly ExtractLine[],
-  transcript: string,
-): { kept: ExtractLine[]; dropped: ExtractLine[] } {
-  const said = new Set(tokens(transcript));
-  const kept: ExtractLine[] = [];
-  const dropped: ExtractLine[] = [];
-  for (const l of lines) {
-    const quote = l.sourceText?.trim() ?? "";
-    const numbers = [l.text, l.value, l.medicine?.strength, l.medicine?.dose]
-      .filter((x): x is string => Boolean(x))
-      .flatMap(numbersIn);
-    const ok = quote !== "" && isGrounded(quote, transcript) && numbers.every((n) => said.has(n));
-    (ok ? kept : dropped).push(l);
-  }
-  return { kept, dropped };
 }

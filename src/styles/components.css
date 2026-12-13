@@ -1,317 +1,715 @@
-/* Header, banner, badges */
+/* Shared components in the Signal look (docs/design.md). Page files add only what one page needs. */
+
+/* ---------- Header (one row: the mark, the page links, the tools) ---------- */
 .app-header {
   position: sticky;
   top: 0;
-  z-index: 20;
+  z-index: 50;
   display: flex;
-  flex-wrap: wrap; /* BUG-128: a second row, never a sideways scroll that hides the badges */
   align-items: center;
-  gap: var(--s-2) var(--s-4);
-  padding: var(--s-2) var(--s-5);
-  min-height: 56px;
-  background: var(--c-surface);
+  gap: var(--s-5);
+  min-height: 64px;
+  padding: 12px 22px;
+  background: color-mix(in srgb, var(--c-bg) 92%, transparent);
   border-bottom: 1px solid var(--c-line);
+  backdrop-filter: blur(10px);
+  view-transition-name: app-header;
 }
 
 .brand {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: var(--s-2);
-  font-weight: 700;
-  font-size: var(--t-lg);
-  color: var(--c-primary-strong);
+  gap: 10px;
+  flex: none;
+  font-size: 1.375rem;
+  font-weight: 760;
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.02em;
+  color: var(--c-ink);
   text-decoration: none;
-  letter-spacing: -0.01em;
 }
 
-.brand .mark {
-  display: grid;
-  place-items: center;
+.logo-mark {
+  flex: none;
   width: 32px;
   height: 32px;
-  border-radius: var(--r-sm);
-  background: var(--c-primary);
-  color: var(--c-on-fill);
 }
 
-.app-header .where {
-  color: var(--c-ink-2);
-  font-size: var(--t-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+.logo-mark rect {
+  fill: var(--c-band);
 }
 
+.logo-mark path {
+  fill: none;
+  stroke: var(--c-record);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* The links sit in a row with a hairline drawn in each gap. */
 .app-header nav {
   display: flex;
-  gap: var(--s-1);
-  margin-left: auto;
+  align-items: center;
+  column-gap: 13px;
+  column-rule: 1px solid var(--c-line);
+  min-width: 0;
 }
 
 .app-header nav a {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-sm);
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-full);
   color: var(--c-ink-2);
+  font-weight: 600;
   text-decoration: none;
-  font-size: var(--t-sm);
-  font-weight: 550;
+  white-space: nowrap;
+  transition:
+    color var(--m-base) var(--ease-out),
+    background-color var(--m-base) var(--ease-out);
 }
 
-.app-header nav a:hover,
 .app-header nav a[aria-current="page"] {
-  background: var(--c-surface-2);
   color: var(--c-ink);
+  background: var(--c-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-header nav a:hover {
+    color: var(--c-ink);
+  }
+}
+
+.app-header nav .count {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--c-primary);
+  color: var(--c-on-fill);
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 20px;
+  text-align: center;
 }
 
 .header-tools {
   display: flex;
   align-items: center;
   gap: var(--s-2);
+  margin-inline-start: auto;
 }
 
+/* The language the patients speak: a quiet pill around a native select. */
 .lang-pick {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: var(--s-1);
-  padding: 2px 4px 2px 8px;
-  border: 1px solid var(--c-primary);
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 4px 0 12px;
   border-radius: var(--r-full);
-  background: var(--c-primary-tint);
-  color: var(--c-primary-strong);
-  font-size: var(--t-xs);
-  font-weight: 650;
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+  font-weight: 560;
   white-space: nowrap;
 }
 
 .lang-pick .icon {
-  width: 16px;
-  height: 16px;
+  color: var(--c-ink-3);
 }
 
 .lang-select {
+  min-height: 36px;
+  padding: 0 28px 0 8px;
   border: 0;
-  background: var(--c-surface);
   border-radius: var(--r-full);
-  padding: 3px 6px;
-  font: inherit;
+  background: var(--c-bg)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -960 960 960' fill='%234a5165'%3E%3Cpath d='M480-361q-8 0-15-2.5t-13-8.5L268-556q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-6 6-13 8.5t-15 2.5Z'/%3E%3C/svg%3E")
+    no-repeat right 6px center / 18px;
   color: var(--c-ink);
+  font-weight: 620;
   cursor: pointer;
-  max-width: 16rem; /* BUG-128: a long demo doctor name; the open list still shows it whole */
-  text-overflow: ellipsis;
+  appearance: none;
 }
 
-.lang-select:focus-visible {
-  outline: 2px solid var(--c-primary);
-  outline-offset: 1px;
-}
-
+/* The mode badges (docs/safety.md): small, quiet, always there. */
 .badges {
   display: flex;
-  gap: var(--s-1);
   flex-wrap: wrap;
+  gap: 4px;
 }
 
-@media (max-width: 1400px) {
-  .app-header .where {
-    display: none;
-  }
+/* In the header the mode badges read as one quiet pill, a hairline between each. */
+.app-header .badges {
+  flex-wrap: nowrap;
+  gap: 0;
+  padding: 0 4px;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
 }
 
-@media (max-width: 1100px) {
-  .lang-pick > span {
-    display: none;
-  }
+.app-header .badges .badge {
+  background: transparent;
+  padding: 0.62em 0.6em;
+}
+
+.app-header .badges .badge + .badge {
+  border-radius: 0;
+  border-inline-start: 1px solid var(--c-line);
 }
 
 .badge {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 0.35em;
+  padding: 0.4em 0.7em;
   border-radius: var(--r-full);
-  font-size: var(--t-xs);
-  font-weight: 650;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-  border: 1px solid var(--c-line);
+  background: var(--c-surface);
   color: var(--c-ink-2);
-  background: var(--c-surface-2);
+  font-size: var(--t-xs);
+  font-weight: 620;
+  line-height: 1;
   white-space: nowrap;
 }
 
-.badge.live {
-  border-color: var(--c-primary);
-  color: var(--c-primary);
-  background: var(--c-surface);
-}
-
-.badge.rules {
-  border-color: var(--c-warn-line);
-  color: var(--c-warn);
-  background: var(--c-surface);
-}
-
-.badge.wispr {
-  border-color: var(--c-info);
-  color: var(--c-info);
-  background: var(--c-info-tint);
-}
-
+/* Demo data, Rules mode and Browser mic are honest labels, not warnings: they stay grey. Scripted output is amber. */
 .badge.scripted {
-  border-color: var(--c-ai);
-  color: var(--c-ai);
-  background: var(--c-ai-tint);
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
 }
 
+.badge.live {
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+}
+
+.badge.ai {
+  background: var(--c-ai-tint);
+  color: var(--c-ai);
+}
+
+.badge.danger {
+  background: var(--c-danger-tint);
+  color: var(--c-danger);
+}
+
+/* Status tones for chips in a panel: done, waiting, neutral facts. */
+.badge.ok {
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+}
+
+.badge.warn {
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+}
+
+.badge.info {
+  background: var(--c-info-tint);
+  color: var(--c-info);
+}
+
+/* The header's menu: sound, large text, demo sign-in, switch role. A native popover. */
+.menu {
+  position: fixed;
+  inset: 68px var(--s-5) auto auto;
+  margin: 0;
+  min-width: 260px;
+  max-width: calc(100vw - 24px);
+  padding: 6px;
+  border: 0;
+  border-radius: calc(var(--r-md) + 4px);
+  background: var(--c-bg);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+  outline: 1px solid var(--c-line);
+  transform-origin: top right;
+  opacity: 0;
+  scale: 0.96;
+  transition:
+    opacity var(--m-fast) var(--ease-out),
+    scale var(--m-fast) var(--ease-out),
+    overlay var(--m-fast) allow-discrete,
+    display var(--m-fast) allow-discrete;
+}
+
+.menu:popover-open {
+  opacity: 1;
+  scale: 1;
+}
+
+@starting-style {
+  .menu:popover-open {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+
+.menu .menu-head {
+  display: grid;
+  gap: 2px;
+  padding: 10px 12px 8px;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+}
+
+.menu .menu-head strong {
+  color: var(--c-ink);
+  font-size: var(--t-md);
+  font-weight: 680;
+}
+
+/* The menu's button: the signed-in person's initials. */
+.app-header .who {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 4px 6px 4px 4px;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-ink-2);
+  cursor: pointer;
+  transition: background-color var(--m-base) var(--ease-out);
+}
+
+.app-header .who .who-name {
+  margin-inline: 8px 2px;
+  color: var(--c-ink);
+  font-weight: 620;
+  white-space: nowrap;
+}
+
+.app-header .who .av {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--c-band);
+  color: var(--c-on-band);
+  font-size: var(--t-sm);
+  font-weight: 700;
+}
+
+.app-header .who .av .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.app-header .who:has(+ .menu:popover-open) {
+  background: var(--c-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .app-header .who:hover {
+    background: var(--c-surface);
+  }
+}
+
+.menu .item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink);
+  font-weight: 560;
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.menu .item > .icon {
+  color: var(--c-ink-3);
+}
+
+.menu .item > :is(.switch, select) {
+  margin-inline-start: auto;
+}
+
+.menu .item:focus-visible {
+  outline: none;
+  background: var(--c-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu .item:hover {
+    background: var(--c-surface);
+  }
+}
+
+.menu hr {
+  margin: 6px 4px;
+  border: 0;
+  border-top: 1px solid var(--c-line);
+}
+
+.menu select {
+  max-width: 170px;
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: var(--c-surface);
+  font-size: var(--t-sm);
+}
+
+/* ---------- The banner (docs/safety.md) ---------- */
 .banner {
   display: flex;
   align-items: center;
-  gap: var(--s-2);
-  padding: 6px var(--s-5);
-  background: var(--c-surface-2);
-  color: var(--c-ink-2);
-  font-size: var(--t-sm);
+  gap: 8px;
+  padding: 7px var(--s-6);
+  background: var(--c-bg);
   border-bottom: 1px solid var(--c-line);
+  color: var(--c-ink-2);
+  font-size: var(--t-xs);
+  font-weight: 560;
+}
+
+.banner .icon {
+  width: 16px;
+  height: 16px;
+  color: var(--c-verified);
 }
 
 .banner strong {
   color: var(--c-ink);
+  font-weight: 650;
 }
 
-.icon-btn {
-  display: inline-grid;
-  place-items: center;
-  width: 40px;
-  height: 40px;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-sm);
-  background: var(--c-surface);
-  cursor: pointer;
-  color: var(--c-ink-2);
-}
-
-.icon-btn[aria-pressed="true"] {
-  background: var(--c-primary-tint);
-  color: var(--c-primary);
-  border-color: var(--c-primary);
-}
-
-/* Buttons */
+/* ---------- Buttons (pill, lit, press, arrow reveal) ---------- */
 .btn {
+  --py: 0.62em;
+  --px: calc(var(--py) + (1lh - 1cap) / 2);
+  position: relative;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--s-2);
+  gap: 0.45em;
   min-height: 44px;
-  padding: 0 var(--s-4);
-  border-radius: var(--r-sm);
-  border: 1px solid var(--c-line);
-  background: var(--c-surface);
-  color: var(--c-ink);
-  font-weight: 600;
-  cursor: pointer;
+  padding: var(--py) var(--px);
+  border: 0;
+  border-radius: var(--r-full);
+  background: var(--c-primary-tint);
+  color: var(--c-primary);
+  font-size: var(--t-md);
+  font-weight: 620;
+  line-height: 1.2;
   text-decoration: none;
-  transition:
-    background var(--m-fast),
-    border-color var(--m-fast);
   white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    color var(--m-base) var(--ease-out),
+    box-shadow var(--m-fast) var(--ease-out),
+    transform var(--m-fast) var(--ease-out),
+    opacity var(--m-base) var(--ease-out);
 }
 
-.btn:hover {
-  border-color: var(--c-ink-3);
-}
-
-.btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.btn > .icon:first-child {
+  margin-inline-start: calc((var(--py) - var(--px)) / 1.5);
 }
 
 .btn.primary {
-  background: var(--c-primary);
-  border-color: var(--c-primary);
+  background: linear-gradient(var(--c-primary-top), var(--c-primary));
   color: var(--c-on-fill);
-}
-
-.btn.primary:hover {
-  background: var(--c-primary-strong);
+  box-shadow: var(--shadow-lit);
 }
 
 .btn.verified {
   background: var(--c-verified);
-  border-color: var(--c-verified);
   color: var(--c-on-fill);
 }
 
-.btn.danger {
-  color: var(--c-danger);
-  border-color: var(--c-danger);
-}
-
 .btn.ghost {
-  border-color: transparent;
   background: transparent;
-  color: var(--c-ink-2);
+  color: var(--c-ink);
 }
 
-.btn.ghost:hover {
-  background: var(--c-surface-2);
+.btn.outline {
+  background: var(--c-bg);
+  color: var(--c-ink);
+  box-shadow: var(--ring);
 }
 
-.btn.lg {
-  min-height: 56px;
-  padding: 0 var(--s-5);
-  font-size: var(--t-lg);
-}
-
-.btn.xl {
-  min-height: 64px;
-  width: 100%;
-  font-size: var(--t-lg);
+.btn.danger {
+  background: transparent;
+  color: var(--c-danger);
+  box-shadow: var(--ring-danger);
 }
 
 .btn.sm {
-  min-height: 32px;
-  padding: 0 var(--s-2);
+  --py: 0.5em;
+  min-height: 36px;
   font-size: var(--t-sm);
 }
 
-/* Layout */
-.page {
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: var(--s-5);
+.btn.lg {
+  --py: 0.72em;
+  min-height: 52px;
+  font-size: 1.1875rem;
+}
+
+.btn.block {
+  width: 100%;
+}
+
+/* A blocked button (disabled, or aria-disabled while it explains itself) never lights up under the mouse. */
+@media (hover: hover) and (pointer: fine) {
+  .btn:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--c-surface-2);
+  }
+
+  .btn.primary:hover:not(:disabled, [aria-disabled="true"]) {
+    background: linear-gradient(var(--c-primary-top), var(--c-primary-strong));
+  }
+
+  .btn.verified:hover:not(:disabled, [aria-disabled="true"]) {
+    background-color: var(--c-verified);
+    opacity: 0.92;
+  }
+
+  .btn.ghost:hover:not(:disabled, [aria-disabled="true"]),
+  .btn.outline:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--c-surface);
+  }
+
+  .btn.danger:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--c-danger-tint);
+  }
+}
+
+/* A press shrinks to 97%. The lit pill flips its light as it goes in. */
+.btn:active:not(:disabled, [aria-disabled="true"]) {
+  transform: scale(0.97);
+}
+
+.btn.primary:active:not(:disabled, [aria-disabled="true"]) {
+  background: linear-gradient(var(--c-primary), var(--c-primary-top));
+  box-shadow: var(--shadow-lit-press);
+}
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  background: var(--c-surface-2);
+  color: var(--c-ink-3);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+/* The arrow reveal (details.so Vault): on hover the pill gives up room on the right and a round arrow grows into it; the
+   outer width never changes. Markup from cta() in src/lib/ui.ts. */
+.btn.cta {
+  --h: max(48px, 2.8em);
+  --room: calc(var(--h) + 4px);
+  height: var(--h);
+  padding-block: 0;
+  padding-inline: calc(var(--px) + var(--room) / 2);
+}
+
+.btn.primary.cta:not(:disabled, [aria-disabled="true"]) {
+  background: transparent;
+  box-shadow: none;
+}
+
+.btn.cta::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(var(--c-primary-top), var(--c-primary));
+  box-shadow: var(--shadow-lit);
+  transition: inset-inline-end 500ms var(--ease-reveal);
+}
+
+.btn.cta .lbl {
+  transition: translate 500ms var(--ease-reveal);
+}
+
+.btn.cta .arr {
+  position: absolute;
+  top: 0;
+  inset-inline-end: 0;
   display: grid;
-  gap: var(--s-5);
+  place-items: center;
+  width: var(--h);
+  height: var(--h);
+  border-radius: var(--r-full);
+  background: linear-gradient(var(--c-primary-top), var(--c-primary));
+  box-shadow: var(--shadow-lit);
+  color: var(--c-on-fill);
+  scale: 0;
+  transform-origin: left center;
+  transition: scale 500ms var(--ease-reveal);
+}
+
+.btn.cta .arr .icon {
+  translate: -70% 0;
+  opacity: 0;
+  transition:
+    translate 300ms var(--ease-out) 100ms,
+    opacity 200ms var(--ease-out) 100ms;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .btn.cta:hover:not(:disabled, [aria-disabled="true"])::before {
+    inset-inline-end: var(--room);
+  }
+
+  .btn.cta:hover:not(:disabled, [aria-disabled="true"]) .lbl {
+    translate: calc(var(--room) / -2) 0;
+  }
+
+  .btn.cta:hover:not(:disabled, [aria-disabled="true"]) .arr {
+    scale: 1;
+  }
+
+  .btn.cta:hover:not(:disabled, [aria-disabled="true"]) .arr .icon {
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+
+.btn.cta:active:not(:disabled, [aria-disabled="true"])::before {
+  background: linear-gradient(var(--c-primary), var(--c-primary-top));
+  box-shadow: var(--shadow-lit-press);
+}
+
+/* Hold to confirm. The green fills left to right over --hold-ms; letting go early runs it back. */
+.btn.hold {
+  overflow: hidden;
+}
+
+.btn.hold .fill {
+  position: absolute;
+  inset: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: inherit;
+  padding: inherit;
+  border-radius: inherit;
+  background: var(--c-verified);
+  color: var(--c-on-fill);
+  clip-path: inset(0 100% 0 0);
+  transition: clip-path 180ms var(--ease-out);
+  pointer-events: none;
+}
+
+.btn.hold.holding .fill {
+  clip-path: inset(0 0 0 0);
+  transition: clip-path var(--hold-ms) linear;
+}
+
+/* A round icon button: 44 px, quiet until pressed. */
+.icon-btn {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-ink-2);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    color var(--m-base) var(--ease-out),
+    transform var(--m-fast) var(--ease-out);
+}
+
+.icon-btn[aria-pressed="true"],
+.icon-btn[aria-expanded="true"] {
+  background: var(--c-primary-tint);
+  color: var(--c-primary);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .icon-btn:hover {
+    background: var(--c-surface);
+    color: var(--c-ink);
+  }
+}
+
+.icon-btn:active {
+  transform: scale(0.94);
+}
+
+/* A spinner: the progress arc turning. */
+.spin {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+/* ---------- Layout ---------- */
+.page {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--s-6) var(--s-6) var(--s-8);
 }
 
 .card {
-  background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
   padding: var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
 }
 
-/* Start-up failed: say why, offer Retry (BUG-036). */
+.card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-3);
+  margin-bottom: var(--s-4);
+}
+
+.card > h2 {
+  margin-bottom: var(--s-3);
+  font-size: var(--t-lg);
+}
+
+.card > header h2 {
+  font-size: var(--t-lg);
+}
+
 .boot-error {
   max-width: 560px;
-  margin: var(--s-7) auto;
-  display: grid;
-  gap: var(--s-3);
-}
-
-.card > h2,
-.card > header h2 {
-  margin-bottom: var(--s-3);
+  margin: var(--s-8) auto;
+  padding: var(--s-5);
+  border-radius: var(--r-lg);
+  background: var(--c-danger-tint);
+  color: var(--c-danger);
 }
 
 .row {
   display: flex;
-  gap: var(--s-3);
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-2);
 }
 
 .row.end {
@@ -324,122 +722,235 @@
 
 .stack {
   display: grid;
-  gap: var(--s-3);
+  gap: var(--s-4);
 }
 
 .eyebrow {
-  font-size: var(--t-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  font-weight: 700;
   color: var(--c-ink-3);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-/* Stats */
-.stats {
+/* A field of dots with a calm hole in it, behind a hero or an empty state. */
+.texture {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image: radial-gradient(var(--c-ink-3) 1.2px, transparent 1.4px);
+  background-size: 22px 22px;
+  opacity: 0.5;
+  mask-image:
+    radial-gradient(ellipse 34% 30% at 32% 46%, transparent 55%, var(--c-mask) 80%),
+    linear-gradient(var(--c-mask) 60%, transparent);
+  mask-composite: intersect;
+}
+
+/* ---------- Lists of rows (the patient's menu, the doctor's lists) ---------- */
+.rows {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: var(--s-3);
-}
-
-.stat {
+  overflow: hidden;
+  border-radius: var(--r-lg);
   background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-4);
+}
+
+.rowlink {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--s-3) var(--s-4);
+  border: 0;
+  background: transparent;
+  color: var(--c-ink);
+  font-size: var(--t-md);
+  text-align: start;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--m-base) var(--ease-out);
+}
+
+.rowlink + .rowlink::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  inset-inline: var(--s-4);
+  border-top: 1px solid var(--c-line);
+}
+
+.rowlink .ri {
   display: grid;
-  gap: 2px;
-}
-
-.stat .value {
-  font-size: var(--t-2xl);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.1;
-}
-
-.stat .label {
-  font-size: var(--t-sm);
-  color: var(--c-ink-2);
-}
-
-.stat.accent .value {
+  place-items: center;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--r-md);
+  background: var(--c-bg);
   color: var(--c-primary);
 }
 
-/* Tables */
+.rowlink .rt {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+
+.rowlink .rt strong {
+  font-weight: 650;
+}
+
+.rowlink .rt small {
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+}
+
+.rowlink .chev {
+  flex: none;
+  color: var(--c-ink-3);
+  transition: translate var(--m-base) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rowlink:hover {
+    background: var(--c-surface-2);
+  }
+
+  .rowlink:hover .chev {
+    translate: 3px 0;
+  }
+}
+
+.rowlink:active {
+  background: var(--c-surface-2);
+}
+
+/* ---------- Tables ---------- */
 table.data {
   width: 100%;
   border-collapse: collapse;
-  background: var(--c-surface);
+  font-size: var(--t-md);
 }
 
-table.data th,
+table.data th {
+  padding: var(--s-2) var(--s-3);
+  border-bottom: 1px solid var(--c-line);
+  color: var(--c-ink-3);
+  font-size: var(--t-xs);
+  font-weight: 650;
+  text-align: start;
+  white-space: nowrap;
+}
+
 table.data td {
   padding: var(--s-3);
-  text-align: left;
   border-bottom: 1px solid var(--c-line);
   vertical-align: middle;
 }
 
-table.data th {
-  background: var(--c-surface-2);
-  font-size: var(--t-sm);
-  color: var(--c-ink-2);
-  font-weight: 650;
+table.data tbody tr:last-child td {
+  border-bottom: 0;
 }
 
-table.data td.num,
-table.data th.num {
-  font-variant-numeric: tabular-nums;
+table.data th.num,
+table.data td.num {
+  text-align: end;
 }
 
+/* ---------- Tokens and chips ---------- */
+/* The queue token: a small perforated ticket (notches top and bottom), the number in mono. Two lines with
+   <small>TOKEN</small><b>502</b>; .live is the patient in the chair now. */
 .token {
+  --n: 6px;
+  position: relative;
   display: inline-grid;
   place-items: center;
-  min-width: 44px;
-  height: 36px;
-  padding: 0 var(--s-2);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-  font-weight: 750;
-  font-size: var(--t-lg);
-  font-variant-numeric: tabular-nums;
+  min-width: 3.4em;
+  padding: 0.3em 0.6em;
+  border-radius: 10px;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--f-mono);
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-weight: 650;
+  line-height: 1.15;
+  text-align: center;
+  box-shadow: var(--ring);
+  mask:
+    radial-gradient(circle var(--n) at 50% 0, transparent 98%, var(--c-mask)) top / 100% 51% no-repeat,
+    radial-gradient(circle var(--n) at 50% 100%, transparent 98%, var(--c-mask)) bottom / 100% 51% no-repeat;
 }
 
-/* Chips */
+.token small {
+  display: block;
+  font-family: var(--f-ui);
+  font-size: 0.625rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  opacity: 0.75;
+}
+
+.token b {
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+
+.token.live {
+  background: var(--c-band);
+  color: var(--c-on-band);
+  box-shadow: none;
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-1);
+  gap: 6px;
 }
 
 .chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 10px;
+  gap: 0.35em;
+  max-width: 100%;
+  padding: 0.3em 0.75em;
+  border: 0;
   border-radius: var(--r-full);
-  font-size: var(--t-sm);
-  font-weight: 550;
   background: var(--c-surface-2);
   color: var(--c-ink-2);
-  border: 1px solid transparent;
-  line-height: 1.4;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.chip .icon {
+  width: 1.05em;
+  height: 1.05em;
 }
 
 button.chip {
+  min-height: 36px;
   cursor: pointer;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    transform var(--m-fast) var(--ease-out);
+}
+
+button.chip:active {
+  transform: scale(0.97);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  button.chip:hover {
+    background: var(--c-line);
+  }
 }
 
 .chip.waiting {
   background: var(--c-surface-2);
-}
-
-.chip.no_show {
-  background: transparent;
-  color: var(--c-ink-3);
-  border-color: var(--c-line);
+  color: var(--c-ink-2);
 }
 
 .chip.in_consultation {
@@ -447,22 +958,26 @@ button.chip {
   color: var(--c-primary);
 }
 
-.chip.done,
-.chip.verified {
+.chip.verified,
+.chip.done {
   background: var(--c-verified-tint);
   color: var(--c-verified);
+}
+
+.chip.no_show {
+  background: transparent;
+  color: var(--c-ink-3);
+  box-shadow: var(--ring);
 }
 
 .chip.warn {
   background: var(--c-warn-tint);
   color: var(--c-warn);
-  border-color: var(--c-warn-line);
 }
 
 .chip.danger {
   background: var(--c-danger-tint);
   color: var(--c-danger);
-  border-color: var(--c-danger);
 }
 
 .chip.info {
@@ -475,88 +990,318 @@ button.chip {
   color: var(--c-ai);
 }
 
-/* Forms */
+/* ---------- Forms ---------- */
 label.field {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  color: var(--c-ink-2);
   font-size: var(--t-sm);
   font-weight: 600;
-  color: var(--c-ink-2);
 }
 
-.field input,
-.field select,
-input.text,
-select.text {
-  min-height: 44px;
-  padding: 0 var(--s-3);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-sm);
+input:where(
+  [type="text"],
+  [type="search"],
+  [type="tel"],
+  [type="number"],
+  [type="email"],
+  [type="password"],
+  [type="date"],
+  :not([type])
+),
+select.text,
+textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1.5px solid var(--c-line);
+  border-radius: var(--r-md);
   background: var(--c-surface);
-  font-size: var(--t-md);
   color: var(--c-ink);
-  font-weight: 450;
+  font-size: var(--t-md);
+  font-weight: var(--f-body-weight);
+  transition:
+    border-color var(--m-base) var(--ease-out),
+    background-color var(--m-base) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out);
+}
+
+input:where(
+    [type="text"],
+    [type="search"],
+    [type="tel"],
+    [type="number"],
+    [type="email"],
+    [type="password"],
+    [type="date"],
+    :not([type])
+  ):focus,
+select.text:focus,
+textarea:focus {
+  outline: none;
+  border-color: var(--c-primary);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-focus);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--c-ink-3);
+}
+
+input[aria-invalid="true"],
+textarea[aria-invalid="true"] {
+  border-color: var(--c-danger);
 }
 
 .field input.ai-filled {
   border-color: var(--c-ai);
-  box-shadow: var(--mark-ai);
+  background: var(--c-ai-tint);
 }
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: var(--s-3);
 }
 
+/* A segmented choice whose highlight slides to the picked option. Works on any .seg of buttons that mark
+   the pick with aria-selected, aria-checked or aria-pressed; up to five options. */
 .seg {
-  display: inline-flex;
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-sm);
-  overflow: hidden;
+  --n: 2;
+  --i: 0;
+  position: relative;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding: 4px;
+  border-radius: var(--r-full);
+  background: var(--c-surface-2);
 }
 
-.seg button {
+.seg:has(> button:nth-of-type(3)) {
+  --n: 3;
+}
+
+.seg:has(> button:nth-of-type(4)) {
+  --n: 4;
+}
+
+.seg:has(> button:nth-of-type(5)) {
+  --n: 5;
+}
+
+.seg:has(> button:nth-of-type(2):is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"])) {
+  --i: 1;
+}
+
+.seg:has(> button:nth-of-type(3):is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"])) {
+  --i: 2;
+}
+
+.seg:has(> button:nth-of-type(4):is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"])) {
+  --i: 3;
+}
+
+.seg:has(> button:nth-of-type(5):is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"])) {
+  --i: 4;
+}
+
+.seg::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(4px + var(--i) * (100% - 8px) / var(--n));
+  width: calc((100% - 8px) / var(--n));
+  border-radius: var(--r-full);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-sm);
+  transition:
+    left 420ms var(--spring),
+    opacity var(--m-base) var(--ease-out);
+}
+
+.seg:not(:has(> button:is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"])))::before {
+  opacity: 0;
+}
+
+.seg > button {
+  position: relative;
+  z-index: 1;
+  min-height: 40px;
+  padding: 0 14px;
   border: 0;
-  background: var(--c-surface);
-  min-height: 44px;
-  padding: 0 var(--s-4);
-  cursor: pointer;
+  border-radius: var(--r-full);
+  background: transparent;
+  color: var(--c-ink-2);
   font-weight: 600;
+  cursor: pointer;
+  transition: color var(--m-base) var(--ease-out);
 }
 
-.seg button[aria-pressed="true"],
-.seg button[aria-selected="true"] {
-  background: var(--c-primary);
-  color: var(--c-on-fill);
-}
-
-/* Dialog */
-dialog {
-  border: 0;
-  border-radius: var(--r-md);
-  padding: 0;
-  width: min(760px, calc(100vw - 32px));
-  box-shadow: var(--shadow);
+.seg > button:is([aria-selected="true"], [aria-checked="true"], [aria-pressed="true"]) {
   color: var(--c-ink);
 }
 
+.card .seg {
+  background: var(--c-bg);
+}
+
+.card .seg::before {
+  background: var(--c-surface-2);
+  box-shadow: none;
+}
+
+/* A switch that grows its knob when on, and squeezes it while pressed. A native checkbox underneath. */
+input[type="checkbox"].switch {
+  position: relative;
+  flex: none;
+  width: 52px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--r-full);
+  background: var(--c-bg);
+  box-shadow: var(--ring-strong);
+  cursor: pointer;
+  appearance: none;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out);
+}
+
+input[type="checkbox"].switch::before {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 16px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--c-line-strong);
+  translate: -50% -50%;
+  transition:
+    left 300ms var(--spring),
+    width 220ms var(--spring),
+    height 220ms var(--spring),
+    background-color var(--m-base) var(--ease-out);
+}
+
+input[type="checkbox"].switch:checked {
+  background: var(--c-primary);
+  box-shadow: none;
+}
+
+input[type="checkbox"].switch:checked::before {
+  left: 36px;
+  width: 24px;
+  height: 24px;
+  background: var(--c-on-fill);
+}
+
+input[type="checkbox"].switch:active::before {
+  width: 22px;
+  height: 22px;
+}
+
+input[type="checkbox"].switch:checked:active::before {
+  width: 28px;
+}
+
+/* ---------- Dialogs and sheets ---------- */
+dialog {
+  width: min(560px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+  opacity: 0;
+  translate: 0 10px;
+  scale: 0.98;
+  transition:
+    opacity var(--m-base) var(--ease-out),
+    translate var(--m-slow) var(--ease-out),
+    scale var(--m-slow) var(--ease-out),
+    overlay var(--m-base) allow-discrete,
+    display var(--m-base) allow-discrete;
+}
+
+dialog[open] {
+  opacity: 1;
+  translate: 0 0;
+  scale: 1;
+}
+
+@starting-style {
+  dialog[open] {
+    opacity: 0;
+    translate: 0 10px;
+    scale: 0.98;
+  }
+}
+
 dialog::backdrop {
+  background: transparent;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    overlay var(--m-base) allow-discrete,
+    display var(--m-base) allow-discrete;
+}
+
+dialog[open]::backdrop {
   background: var(--c-backdrop);
 }
 
-dialog.ask-dialog {
-  width: min(480px, calc(100vw - 32px));
+@starting-style {
+  dialog[open]::backdrop {
+    background: transparent;
+  }
 }
 
-dialog > form,
-dialog > .dialog-body {
-  padding: var(--s-5);
+dialog > .dialog-body,
+dialog > form {
   display: grid;
   gap: var(--s-4);
+  padding: var(--s-5);
 }
 
-/* Dictation box */
+dialog h2 {
+  font-size: var(--t-xl);
+}
+
+dialog.ask-dialog {
+  width: min(640px, calc(100vw - 32px));
+}
+
+/* On a phone a dialog is a sheet from the bottom. */
+@media (max-width: 640px) {
+  dialog {
+    width: 100%;
+    max-width: 100%;
+    margin: auto 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    translate: 0 100%;
+    scale: 1;
+    transition:
+      opacity var(--m-base) var(--ease-out),
+      translate 420ms var(--ease-sheet),
+      overlay 420ms allow-discrete,
+      display 420ms allow-discrete;
+  }
+
+  @starting-style {
+    dialog[open] {
+      opacity: 1;
+      translate: 0 100%;
+      scale: 1;
+    }
+  }
+}
+
+/* ---------- Dictation boxes (Wispr Flow types here; docs/safety.md) ---------- */
 .dictation {
   position: relative;
   display: grid;
@@ -564,37 +1309,27 @@ dialog > .dialog-body {
 }
 
 .dictation textarea {
-  width: 100%;
   min-height: 92px;
   resize: vertical;
   padding: var(--s-3) var(--s-4);
-  border: 2px solid var(--c-line);
-  border-radius: var(--r-md);
   font-size: 1.125rem;
   line-height: 1.45;
-  background: var(--c-surface);
-}
-
-.dictation textarea:focus {
-  outline: none;
-  border-color: var(--c-primary);
-  box-shadow: var(--shadow-focus);
 }
 
 .dictation .hint {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
   align-items: center;
-  font-size: var(--t-sm);
+  gap: var(--s-2);
   color: var(--c-ink-3);
+  font-size: var(--t-sm);
 }
 
 /* Hidden, not removed: the box keeps its height when it loses focus, so a click that blurs it
-   (a flag's Remove or Override) still lands on its button (BUG-122). */
+   (a flag's Remove or Override) still lands on its button. */
 .dictation .ready {
+  order: 1;
   visibility: hidden;
-  order: 1; /* after the hint text, so its reserved space is at the end of the line */
 }
 
 .dictation:focus-within .ready {
@@ -602,47 +1337,44 @@ dialog > .dialog-body {
 }
 
 kbd {
-  font-family: var(--f-ui);
-  font-size: var(--t-xs);
-  font-weight: 650;
-  padding: 1px 6px;
-  border: 1px solid var(--c-line);
-  border-bottom-width: 2px;
-  border-radius: 4px;
-  background: var(--c-surface);
-  color: var(--c-ink-2);
+  position: relative;
+  top: -0.1em;
+  display: inline-block;
+  padding: 0.3em 0.45em;
+  border-radius: 0.35em;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font: 600 0.8em/1 var(--f-mono);
+  box-shadow: var(--ring);
 }
 
-/* Mic */
-.mic-dock {
-  display: grid;
-  justify-items: center;
-  gap: var(--s-2);
-  padding: var(--s-4);
-  background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  box-shadow: var(--shadow);
-  text-align: center;
-}
-
+/* ---------- The microphone ---------- */
 .mic {
   position: relative;
-  width: 112px;
-  height: 112px;
-  border-radius: var(--r-full);
-  border: 0;
   display: grid;
   place-items: center;
-  cursor: pointer;
-  background: var(--c-primary);
+  width: 96px;
+  height: 96px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-full);
+  background: linear-gradient(var(--c-primary-top), var(--c-primary));
+  box-shadow: var(--shadow-lit);
   color: var(--c-on-fill);
-  transition: background var(--m-base);
+  cursor: pointer;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    color var(--m-base) var(--ease-out),
+    transform var(--m-fast) var(--ease-out);
 }
 
 .mic svg {
-  width: 44px;
-  height: 44px;
+  width: 40px;
+  height: 40px;
+}
+
+.mic:active:not(:disabled) {
+  transform: scale(0.96);
 }
 
 .mic::before,
@@ -650,32 +1382,35 @@ kbd {
   content: "";
   position: absolute;
   inset: 0;
-  border-radius: inherit;
   border: 3px solid var(--c-record);
+  border-radius: inherit;
   opacity: 0;
   pointer-events: none;
 }
 
 .mic[data-state="listening"] {
   background: var(--c-record);
+  color: var(--c-on-record);
+  box-shadow: none;
 }
 
 .mic[data-state="listening"]::before {
-  animation: pulse 1.6s ease-out infinite;
+  animation: ring 1.8s var(--ease-out) infinite;
 }
 
 .mic[data-state="listening"]::after {
-  animation: pulse 1.6s ease-out 0.8s infinite;
+  animation: ring 1.8s var(--ease-out) 0.9s infinite;
 }
 
 .mic[data-state="processing"] {
-  background: var(--c-ink-3);
+  background: var(--c-band);
+  box-shadow: none;
 }
 
 .mic[data-state="processing"]::before {
-  opacity: 1;
   inset: -6px;
   border-color: var(--c-primary) transparent transparent transparent;
+  opacity: 1;
   animation: spin 0.9s linear infinite;
 }
 
@@ -683,170 +1418,709 @@ kbd {
 .mic:disabled {
   background: var(--c-surface-2);
   color: var(--c-ink-3);
+  box-shadow: none;
   cursor: not-allowed;
 }
 
-@keyframes pulse {
+@keyframes ring {
   0% {
+    opacity: 0.9;
     transform: scale(1);
-    opacity: 0.8;
   }
-  100% {
-    transform: scale(1.55);
-    opacity: 0;
-  }
-}
 
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
+  100% {
+    opacity: 0;
+    transform: scale(1.5);
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .mic[data-state="listening"]::before {
-    animation: none;
-    opacity: 1;
     inset: -8px;
+    opacity: 1;
   }
+
   .mic[data-state="listening"]::after {
-    animation: none;
-    opacity: 0.5;
     inset: -16px;
+    opacity: 0.5;
   }
-  /* Transcribing: a still ring instead of a spinning arc (BUG-061). */
+
+  /* Transcribing: a still ring instead of a spinning arc. */
   .mic[data-state="processing"]::before {
-    animation: none;
     border-color: var(--c-primary);
   }
 }
 
 .mic-label {
+  max-width: 240px;
   font-weight: 650;
-  max-width: 220px;
-}
-
-.mic-sub {
-  font-size: var(--t-sm);
-  color: var(--c-ink-3);
-}
-
-.level {
-  width: 140px;
-  height: 6px;
-  background: var(--c-surface-2);
-  border-radius: var(--r-full);
-  overflow: hidden;
-}
-
-.level > span {
-  display: block;
-  height: 100%;
-  width: 0;
-  background: var(--c-record);
-  transition: width 80ms linear;
 }
 
 .timer {
+  font-family: var(--f-mono);
   font-variant-numeric: tabular-nums;
-  font-weight: 650;
-  color: var(--c-record);
+  font-weight: 600;
 }
 
-/* Toasts */
+/* ---------- Toasts (stacked like Sonner: newest in front, two older ones peek above) ---------- */
 .toasts {
   position: fixed;
-  inset: auto auto var(--s-5) 50%;
+  inset: auto auto 24px 50%;
+  z-index: 100;
+  display: grid;
+  align-items: end;
+  width: min(460px, calc(100vw - 24px));
   margin: 0;
   padding: 0;
   border: 0;
-  background: transparent;
   overflow: visible;
-  transform: translateX(-50%);
-  display: grid;
-  gap: var(--s-2);
-  z-index: 60;
-  width: min(560px, calc(100vw - 32px));
+  background: transparent;
+  translate: -50% 0;
+  pointer-events: none;
 }
 
 .toast {
+  grid-area: 1 / 1;
   display: flex;
   align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-3) var(--s-4);
-  border-radius: var(--r-md);
+  gap: 10px;
+  min-height: 52px;
+  padding: 8px 8px 8px 16px;
+  border-radius: calc(var(--r-md) + 2px);
   background: var(--c-ink);
-  color: var(--c-on-fill);
+  color: var(--c-bg);
+  font-size: var(--t-sm);
+  font-weight: 520;
   box-shadow: var(--shadow);
-  animation: rise var(--m-base) ease-out;
+  translate: 0 calc(var(--back, 0) * -11px);
+  scale: calc(1 - var(--back, 0) * 0.05);
+  opacity: calc(1 - var(--back, 0) * 0.35);
+  transform-origin: 50% 0;
+  pointer-events: auto;
+  animation: toast-in 400ms var(--ease-out) both;
+  transition:
+    translate 400ms var(--ease-out),
+    scale 400ms var(--ease-out),
+    opacity 400ms var(--ease-out);
 }
 
-.toast .btn {
-  margin-left: auto;
-  min-height: 32px;
-  background: transparent;
-  color: var(--c-on-fill);
-  border-color: var(--c-on-fill-line);
+.toast > .icon {
+  color: var(--c-on-band-2);
 }
 
-.toast.warn {
-  background: var(--c-warn);
+.toast.warn > .icon {
+  color: var(--c-warn-line);
 }
 
 .toast.danger {
   background: var(--c-danger);
+  color: var(--c-on-fill);
 }
 
-@keyframes rise {
+.toast.danger > .icon {
+  color: var(--c-on-fill);
+}
+
+.toast .msg {
+  flex: 1;
+  padding-block: 6px;
+}
+
+.toast .btn {
+  min-height: 36px;
+  background: transparent;
+  color: inherit;
+  font-size: var(--t-sm);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.toast.out {
+  animation: toast-out 200ms var(--ease-in) both;
+}
+
+@keyframes toast-in {
   from {
-    transform: translateY(6px);
     opacity: 0;
+    transform: translateY(12px) scale(0.97);
   }
 }
 
-/* Provenance */
+@keyframes toast-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+/* ---------- AI draft (docs/safety.md) and new items ---------- */
 .ai-draft {
   box-shadow: var(--mark-ai);
 }
 
 .ai-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  padding: 0.2em 0.6em;
+  border-radius: var(--r-full);
+  background: var(--c-ai-tint);
+  color: var(--c-ai);
   font-size: var(--t-xs);
   font-weight: 650;
-  color: var(--c-ai);
   white-space: nowrap;
 }
 
+/* A value the AI drafted: a violet dotted underline until the doctor confirms. */
+.ai-text {
+  text-decoration: underline dotted var(--c-ai) 2px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color 400ms var(--ease-out);
+}
+
+.verified .ai-text {
+  text-decoration-color: transparent;
+}
+
 .new-item {
-  animation: rise var(--m-base) ease-out;
+  animation: arrive 600ms var(--ease-out) both;
 }
 
-.empty {
-  padding: var(--s-6);
-  text-align: center;
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+    background-color: var(--c-primary-tint);
+  }
+}
+
+/* Where an answer came from: a quiet line with a source icon. */
+.src {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35em;
   color: var(--c-ink-2);
+  font-size: var(--t-xs);
+  font-weight: 560;
 }
 
-/* Touch screens (a tablet at the desk): every control is at least 48 px, as docs/design.md asks
-   (BUG-060). A mouse keeps the compact sizes. */
+/* A thing that just arrived: rises 6 px and fades in. Lists stagger it with --d (ms). */
+.enter {
+  animation: arrive-soft 420ms var(--ease-out) both;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+
+@keyframes arrive-soft {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+/* Words that arrive one by one; build them with words() in src/lib/ui.ts. They wait while
+   the first-load cover is up, so they start as it lifts. */
+.reveal .wd {
+  display: inline-block;
+  opacity: 0;
+  transform: translateY(0.35em);
+  filter: blur(4px);
+  animation: word-in 520ms var(--ease-out) forwards;
+  animation-delay: calc(var(--d, 0) * 1ms);
+}
+
+@keyframes word-in {
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+html.cover-up .reveal .wd {
+  animation-play-state: paused;
+}
+
+/* A wrong answer shakes, once. */
+.shake {
+  animation: shake 360ms var(--ease-out);
+}
+
+@keyframes shake {
+  20% {
+    translate: -6px 0;
+  }
+
+  40% {
+    translate: 5px 0;
+  }
+
+  60% {
+    translate: -3px 0;
+  }
+
+  80% {
+    translate: 2px 0;
+  }
+}
+
+/* Numbers that change roll to the new value (rollNumber() in src/lib/ui.ts). */
+.roll {
+  display: inline-flex;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  height: 1.15em;
+  line-height: 1.15;
+  vertical-align: text-bottom;
+}
+
+.roll > span {
+  display: flex;
+  flex-direction: column;
+  align-self: flex-start;
+  transition: transform 520ms var(--ease-out);
+}
+
+.roll i {
+  display: block;
+  height: 1.15em;
+  font-style: normal;
+}
+
+/* Loading: a soft shimmer instead of a spinner where the shape is known. */
+.skel {
+  border-radius: var(--r-md);
+  background: linear-gradient(90deg, var(--c-surface) 25%, var(--c-surface-2) 50%, var(--c-surface) 75%) 0 0 /
+    200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+/* ---------- The phone stage: patient screens sit in a phone on a laptop; on a phone they fill the screen ---------- */
+.stage {
+  display: grid;
+  min-height: 100dvh;
+  grid-template-columns: auto;
+  place-content: center;
+  gap: clamp(24px, 4vw, 64px);
+  padding: 20px 24px 40px;
+  background: var(--c-surface);
+}
+
+/* The guide beside the phone (src/me/guide.ts): what the open screen is for and what to try. */
+.stage:has(> .stage-aside:not([hidden])) {
+  grid-template-columns: minmax(240px, 340px) auto;
+  align-items: center;
+}
+
+.stage-aside {
+  display: grid;
+  align-content: center;
+  gap: 10px;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  view-transition-name: guide;
+}
+
+.stage-aside .eyebrow {
+  margin: 0;
+}
+
+.stage-aside h2 {
+  color: var(--c-ink);
+  font-size: var(--t-lg);
+  line-height: 1.15;
+}
+
+.stage-line {
+  margin: 0;
+}
+
+.stage-steps {
+  display: grid;
+  gap: 10px;
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+}
+
+.stage-steps li {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  counter-increment: step;
+}
+
+/* The step's number in a small white disc, level with the first line. */
+.stage-steps li::before {
+  content: counter(step);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-full);
+  background: var(--c-bg);
+  box-shadow: var(--ring);
+  color: var(--c-ink-2);
+  font: 600 var(--t-xs) / 1 var(--f-mono);
+}
+
+.stage-steps b {
+  color: var(--c-ink);
+  font-weight: 650;
+}
+
+/* A new screen: the old note fades, the new one rises in a beat later, while the phone slides. */
+::view-transition-old(guide) {
+  animation: guide-out var(--m-fast) var(--ease-in) both;
+}
+
+::view-transition-new(guide) {
+  animation: guide-in var(--m-slow) var(--ease-out) 60ms both;
+}
+
+@keyframes guide-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes guide-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+.phone {
+  position: relative;
+  width: 390px;
+  height: min(844px, calc(100dvh - 60px));
+  min-height: 640px;
+  padding: 12px;
+  border-radius: 54px;
+  background: var(--c-device);
+  box-shadow: var(--shadow-device);
+}
+
+/* The screen is a flex column: status bar, top bar, the one scrolling main, the dock. An absolutely placed child is
+   placed against the whole screen, so it sits under the status bar unless it adds the bar's height. */
+.phone-screen {
+  position: relative;
+  anchor-name: --phone;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border-radius: 43px;
+  background: var(--c-bg);
+  view-transition-name: phone;
+}
+
+.phone-screen .status {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  padding: 6px 30px 0 34px;
+  color: var(--c-ink);
+  font: 600 15px/1 var(--f-ui);
+}
+
+.phone-screen .status .island {
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  width: 112px;
+  height: 32px;
+  border-radius: 20px;
+  background: var(--c-device);
+  translate: -50% 0;
+}
+
+.phone-screen .status .sys {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.phone-screen .status .bat {
+  position: relative;
+  width: 24px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: var(--ring-ink);
+}
+
+.phone-screen .status .bat::after {
+  content: "";
+  position: absolute;
+  inset: 2.5px 6px 2.5px 2.5px;
+  border-radius: 1.5px;
+  background: currentColor;
+}
+
+/* The one scrolling part of a phone screen; scrollbars hidden like a phone's. */
+.phone-screen .scroll {
+  position: relative;
+  flex: 1;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+
+.phone-screen .scroll::-webkit-scrollbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .stage {
+    display: block;
+    padding: 0;
+  }
+
+  .stage-aside {
+    display: none;
+  }
+
+  .phone {
+    width: 100vw;
+    height: 100dvh;
+    min-height: 0;
+    padding: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .phone-screen {
+    border-radius: 0;
+  }
+
+  .phone-screen .status {
+    display: none;
+  }
+}
+
+/* A sheet inside the phone: a modal <dialog class="sheet"> that rises from the bottom of the phone screen it
+   belongs to (CSS anchor positioning); on a real phone that is the bottom of the screen. */
+dialog.sheet {
+  position-anchor: --phone;
+  inset: auto;
+  left: anchor(left);
+  bottom: anchor(bottom);
+  width: anchor-size(width);
+  max-width: none;
+  max-height: calc(anchor-size(height) - 60px);
+  margin: 0;
+  border-radius: 28px 28px 43px 43px;
+  translate: 0 100%;
+  scale: 1;
+  transition:
+    opacity var(--m-base) var(--ease-out),
+    translate 420ms var(--ease-sheet),
+    overlay 420ms allow-discrete,
+    display 420ms allow-discrete;
+}
+
+dialog.sheet[open] {
+  translate: 0 0;
+}
+
+@starting-style {
+  dialog.sheet[open] {
+    opacity: 1;
+    translate: 0 100%;
+  }
+}
+
+dialog.sheet::before {
+  content: "";
+  display: block;
+  width: 40px;
+  height: 5px;
+  margin: 10px auto 0;
+  border-radius: var(--r-full);
+  background: var(--c-line);
+}
+
+@media (max-width: 760px) {
+  dialog.sheet {
+    border-radius: 28px 28px 0 0;
+  }
+}
+
+/* Toasts inside a phone (toast.ts places the stack over [data-toast-host]). */
+.toasts.in-host {
+  translate: -50% 0;
+}
+
+/* ---------- The cover: first load, every reload, and moving between roles (src/lib/cover.ts) ---------- */
+.cover {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  background: var(--c-band);
+  color: var(--c-on-band);
+}
+
+.cover svg {
+  width: min(360px, 60vw);
+  height: auto;
+  overflow: visible;
+}
+
+.cover .trace {
+  fill: none;
+  stroke: var(--c-record);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cover .trace.draw {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: draw 620ms cubic-bezier(0.65, 0, 0.35, 1) forwards;
+}
+
+.cover .word {
+  fill: currentColor;
+  font-family: var(--f-ui);
+  font-size: 56px;
+  font-weight: 760;
+  font-stretch: var(--f-head-stretch);
+  letter-spacing: -0.02em;
+  clip-path: inset(0 100% 0 0);
+  animation: wipe-in 520ms cubic-bezier(0.22, 1, 0.36, 1) 180ms forwards;
+}
+
+/* The slide up into a role (coverTo): the wave and the word finish drawing as the cover lands, 420 ms, so the next
+   page takes it over exactly as it is. */
+.cover.rise .trace.draw {
+  animation-duration: 420ms;
+}
+
+.cover.rise .word {
+  animation-duration: 340ms;
+  animation-delay: 80ms;
+}
+
+/* A cover carried from the start page: the word is already in. */
+.cover .word.still {
+  clip-path: none;
+  animation: none;
+}
+
+@keyframes draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wipe-in {
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+/* While a cover is up, entrances wait for it to lift. */
+html.cover-up .enter,
+html.cover-up .new-item {
+  animation-play-state: paused;
+}
+
+/* ---------- Touch screens: every control at least 48 px; a mouse keeps the compact sizes ---------- */
 @media (pointer: coarse) {
   .btn,
   .btn.sm,
-  .seg button,
-  .field input,
-  .field select,
-  input.text,
-  select.text,
+  .seg > button,
   .toast .btn,
-  button.chip {
+  button.chip,
+  .lang-select,
+  .menu select {
     min-height: 48px;
   }
-  .icon-btn,
-  .icon-btn.tiny {
+
+  .icon-btn {
     width: 48px;
     height: 48px;
   }
-  .lang-select {
-    min-height: 48px;
-    padding: 0 var(--s-3);
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 1360px) {
+  .lang-pick .lang-word,
+  .app-header .who .who-name {
+    display: none;
+  }
+}
+
+@media (max-width: 1100px) {
+  .app-header {
+    gap: var(--s-3);
+    padding-inline: var(--s-4);
+  }
+
+  .app-header .brand {
+    font-size: 0;
+    gap: 0;
+  }
+
+  .app-header .brand .logo-mark {
+    width: 36px;
+    height: 36px;
+  }
+
+  .app-header nav a {
+    padding: 0 10px;
+  }
+
+  .banner {
+    padding-inline: var(--s-4);
+  }
+
+  .page {
+    padding: var(--s-5) var(--s-4) var(--s-7);
+  }
+}
+
+/* A phone: the brand, the language and the menu on the first line; the mode badges (docs/safety.md) and the links
+   each get a line of their own, so nothing scrolls sideways. */
+@media (max-width: 760px) {
+  .app-header {
+    flex-wrap: wrap;
+    row-gap: var(--s-2);
+  }
+
+  .app-header .header-tools {
+    flex: 1;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    min-width: 0;
+    row-gap: var(--s-2);
+  }
+
+  .app-header .badges {
+    order: 3;
+    flex-wrap: wrap;
+  }
+
+  .app-header nav {
+    order: 3;
+    width: 100%;
+    overflow-x: auto;
   }
 }

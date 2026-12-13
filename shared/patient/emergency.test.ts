@@ -90,7 +90,7 @@ const FIXTURES: Record<Exclude<EmergencyKind, "clot_signs">, Record<string, stri
   },
 };
 
-test("CH-12.T2 every emergency kind matches in all 7 languages, in their own script and in English letters", () => {
+test("every emergency kind matches in all 7 languages, in their own script and in English letters", () => {
   for (const [kind, byLang] of Object.entries(FIXTURES)) {
     assert.deepEqual(Object.keys(byLang).sort(), ["bn", "en", "hi", "kn", "mr", "ta", "te"], kind);
     for (const [lang, phrases] of Object.entries(byLang)) {
@@ -108,11 +108,11 @@ test("CH-12.T2 every emergency kind matches in all 7 languages, in their own scr
   }
 });
 
-test("CH-12.T2 the demo phrase: நெஞ்சு வலிக்குது is chest pain", () => {
+test("the demo phrase: நெஞ்சு வலிக்குது is chest pain", () => {
   assert.deepEqual(detectEmergency("நெஞ்சு வலிக்குது"), { kind: "chest_pain", kinds: ["chest_pain"] });
 });
 
-test("CH-12.T2 known negations, right next to the phrase, are not emergencies", () => {
+test("known negations, right next to the phrase, are not emergencies", () => {
   const negated = [
     "No chest pain. When do I take the blood thinner?",
     "I don't have chest pain",
@@ -138,7 +138,7 @@ test("CH-12.T2 known negations, right next to the phrase, are not emergencies", 
   for (const p of negated) assert.equal(detectEmergency(p), null, p);
 });
 
-test("CH-12.T2 when unsure it is an emergency: negations further away, 'cannot' phrases, self-harm", () => {
+test("when unsure it is an emergency: negations further away, 'cannot' phrases, self-harm", () => {
   const stillEmergency: [string, EmergencyKind][] = [
     ["chest pain not going away", "chest_pain"],
     ["seene mein dard kam nahi ho raha", "chest_pain"],
@@ -156,7 +156,7 @@ test("CH-12.T2 when unsure it is an emergency: negations further away, 'cannot' 
   for (const [p, kind] of stillEmergency) assert.ok(detectEmergency(p)?.kinds.includes(kind), p);
 });
 
-test("CH-12.T2 a swollen calf with breathlessness is clot signs; on its own it is not an emergency", () => {
+test("a swollen calf with breathlessness is clot signs; on its own it is not an emergency", () => {
   assert.deepEqual(detectEmergency("my calf is swollen and I am breathless"), {
     kind: "clot_signs",
     kinds: ["clot_signs", "breathless"],
@@ -167,11 +167,11 @@ test("CH-12.T2 a swollen calf with breathlessness is clot signs; on its own it i
   assert.equal(detectEmergency("கால் வீங்கியிருக்கு"), null);
 });
 
-test("CH-12.T2 self-harm comes first, so the reply adds Tele-MANAS", () => {
+test("self-harm comes first, so the reply adds Tele-MANAS", () => {
   assert.equal(detectEmergency("I fell and now I want to die")?.kind, "self_harm");
 });
 
-test("CH-12.T2 ordinary questions are not emergencies, in any language", () => {
+test("ordinary questions are not emergencies, in any language", () => {
   const ordinary = [
     "இரத்தம் உறைதல் மாத்திரை எப்போது?",
     "When do I take the blood thinner?",
@@ -205,7 +205,7 @@ test("CH-12.T2 ordinary questions are not emergencies, in any language", () => {
     assert.equal(detectEmergency(p), null, `${p} → ${JSON.stringify(emergencyHits(p))}`);
 });
 
-test("CH-12.T2 one spelling: invisible joiners, case and punctuation do not matter", () => {
+test("one spelling: invisible joiners, case and punctuation do not matter", () => {
   assert.equal(normalizeForRules("ಬಾತ್‌ರೂಮ್‌ನಲ್ಲಿ"), "ಬಾತ್ರೂಮ್ನಲ್ಲಿ");
   assert.equal(normalizeForRules("CHEST  Pain!!"), "chest pain |");
   assert.equal(normalizeForRules("Can't—breathe"), "cant | breathe");
@@ -215,7 +215,7 @@ test("CH-12.T2 one spelling: invisible joiners, case and punctuation do not matt
   assert.equal(detectEmergency("   "), null);
 });
 
-test("CH-12.T2 the fixed reply names 108 in every language, and 14416 for self-harm", () => {
+test("the fixed reply names 108 in every language, and 14416 for self-harm", () => {
   for (const { code } of LANGUAGES) {
     assert.match(t("p2.say.emergency", code), /108/, code);
     assert.match(t("p2.say.selfHarm", code), /14416/, code);

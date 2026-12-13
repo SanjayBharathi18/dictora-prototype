@@ -13,7 +13,7 @@ import {
 } from "../../shared/schemas/patient.ts";
 
 /**
- * Her thread with the assistant (CH-12), one `thread_message` row per message. Rows ↔ `ThreadMessage`; stored
+ * Her thread with the assistant, one `thread_message` row per message. Rows ↔ `ThreadMessage`; stored
  * JSON is checked on read, so one bad row reads as empty sources instead of breaking the page.
  */
 

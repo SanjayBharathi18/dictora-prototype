@@ -4,7 +4,7 @@ import type { Stage } from "./stages.ts";
 export type Section =
   "qa" | "exam" | "diagnosis" | "rx" | "investigations" | "nursing" | "advice" | "followUp" | "referral";
 
-/** The sections "Dictora delete last" may touch on each tab: never a medicine from Diagnosis (BUG-035). */
+/** The sections "Dictora delete last" may touch on each tab: never a medicine from Diagnosis. */
 export const TAB_SECTIONS: Partial<Record<Stage, Section[]>> = {
   talk: ["qa"],
   diagnose: ["diagnosis", "exam"],

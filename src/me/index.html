@@ -1,18 +1,33 @@
 <!doctype html>
-<html lang="en" class="large-text">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a6e6e" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#ffffff" />
     <title>Dictora</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="manifest" href="/me.webmanifest" />
     <link rel="apple-touch-icon" href="/me-icon.svg" />
   </head>
-  <body class="patient-page">
-    <div class="patient-main me-app">
-      <header class="stack me-head" id="me-header"></header>
-      <main class="stack" id="main"></main>
+  <body class="me-body">
+    <!-- On a laptop the patient app sits in a phone, with a note on the open screen beside it; on a phone (760 px and
+         under) it fills the screen. -->
+    <div class="stage">
+      <aside class="stage-aside" id="me-guide" hidden></aside>
+      <div class="phone">
+        <div class="phone-screen" data-toast-host>
+          <div class="status" aria-hidden="true">
+            <span class="clock" id="me-clock">9:41</span><span class="island"></span
+            ><span class="sys">5G <span class="bat"></span></span>
+          </div>
+          <header class="me-bar" id="me-header"></header>
+          <main class="me-app scroll" id="main" data-scroll></main>
+          <div class="me-dock" id="me-dock"></div>
+        </div>
+      </div>
     </div>
     <script type="module" src="./main.ts"></script>
   </body>

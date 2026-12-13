@@ -40,7 +40,7 @@ export function createLastVisit(deps: {
       { snapshot: true },
     );
     goto("review");
-    toast("Copied the last prescription as drafts — each one will be read back.", {
+    toast("Copied the last prescription as drafts. Each one is read back.", {
       action: { label: "Undo", run: () => edits.undo() },
     });
   }

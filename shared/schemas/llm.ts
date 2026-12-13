@@ -29,7 +29,9 @@ export const LlmQa = z.object({
   turns: z.array(
     z.object({
       ...src,
-      speaker: z.enum(["doctor", "patient"]),
+      speaker: z.enum(["doctor", "patient", "companion"]),
+      /** A companion's relation to the patient ("Father"); left out or null for the doctor and the patient. */
+      label: z.string().nullish(),
       english: z.string(),
       original: z.string(),
       originalLang: z.string(),

@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 /**
- * The ask engine's contract (platform.md §6.4). CH-10 builds `askRecord` (server/record/ask.ts); CH-12 (P2)
+ * The ask engine's contract. `askRecord` (server/record/ask.ts) answers; the assistant (P2)
  * calls it for the patient, and the doctor-side "Ask the record" calls it for doctor B. Answers are always
- * English; CH-12 translates for her under checkFaithful (C5).
+ * English; the assistant translates for her under checkFaithful.
  */
 
 export const AskAudience = z.enum(["doctor", "patient"]);
@@ -36,7 +36,7 @@ export const AskResult = z.object({
 });
 export type AskResult = z.infer<typeof AskResult>;
 
-/** "Since last visit" for doctor B's brief (P4.3): built by CH-10 from check-ins, plus CH-12's thread. */
+/** "Since last visit" for doctor B's brief: built from check-ins, plus the assistant's thread. */
 export const SinceLastVisit = z.object({
   since: z.string(),
   doses: z.object({ taken: z.number().int(), notTaken: z.number().int(), unsure: z.number().int() }),

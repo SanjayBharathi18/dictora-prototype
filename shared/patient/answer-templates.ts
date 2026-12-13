@@ -21,11 +21,11 @@ import {
 } from "./record-lines.ts";
 
 /**
- * Answers from her record without an AI (CH-12.R3, rules mode): fixed sentences in her language (`p2.say.*`)
- * around the record's own lines, each with its source (C15, C19). A medicine is rendered with the same words
+ * Answers from her record without an AI (rules mode): fixed sentences in her language (`p2.say.*`)
+ * around the record's own lines, each with its source. A medicine is rendered with the same words
  * as her printed instructions (`rxInstructionLine`); a doctor's advice and a follow-up condition are quoted as
  * written. Nothing here invents a dose, a date or a word of advice. Also: who a treatment question goes to,
- * and which lines of her record go with it (R4).
+ * and which lines of her record go with it.
  */
 
 type TemplateKind = "medicines" | "next_visit" | "lines" | "nothing";
@@ -342,7 +342,7 @@ export function templateAnswer(q: {
   );
 }
 
-// ---------------------------------------------------------------- treatment questions (C16)
+// ---------------------------------------------------------------- treatment questions
 
 /**
  * Who a question goes to: the doctor of her latest confirmed visit whose prescription or advice names the
@@ -363,7 +363,7 @@ export function forwardTarget(terms: MedicineTerms, data: RecordData): RecordVis
 /**
  * The lines of her record that go with a forwarded question, as sources: advice that stops the medicine first
  * (the August "Stop diclofenac"), then other advice naming it, then its latest prescription rows; for a
- * question that names no medicine, the lines that share its words. Only what the doctor may see (C18); at
+ * question that names no medicine, the lines that share its words. Only what the doctor may see; at
  * most `max`.
  */
 export function treatmentQuotes(q: {

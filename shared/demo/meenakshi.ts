@@ -3,12 +3,12 @@ import type { LangCode, PatientInput } from "../schemas/api.ts";
 import { dx, lines, note, said, type DemoLine } from "./notes.ts";
 
 /**
- * The platform demo story (CH-09.R7, platform.md §5): Meenakshi Sundaram, 72, speaks Tamil and lives in
+ * The platform demo story: Meenakshi Sundaram, 72, speaks Tamil and lives in
  * Bengaluru with her son Karthik. Her GP, Dr Ananya Rao at City District Hospital, saw her three times
  * for a painful right knee, then referred her to Orthopaedics; Dr Vikram Shetty at Banyan Tree
  * Orthopaedic Hospital is the next doctor. Everyone and everything here is fictional.
  *
- * The ids are fixed, so later changes (CH-10 to CH-16) can name them. They hold on a fresh or reset
+ * The ids are fixed, so later changes can name them. They hold on a fresh or reset
  * database; seeded once onto an older database, an account that already had one of these phone numbers
  * keeps its own id.
  */
@@ -18,7 +18,7 @@ export const GP = { hospitalId: "h-default", doctorId: "d-default" } as const;
 
 /**
  * Where each demo hospital's Arogya Mitra desk is, in every language (demo data). Her cover answers say it in
- * hers; the desk's draft request uses the English (CH-13).
+ * hers; the desk's draft request uses the English.
  */
 export const DEMO_DESKS: Record<"banyan" | "cityDistrict", Record<LangCode, string>> = {
   banyan: {
@@ -53,7 +53,7 @@ export const BANYAN_TREE = {
   lat: 12.9308,
   lng: 77.5838,
   department: "Orthopaedics OPD",
-  /** CH-13 reads it. */
+  /** The cover feature reads it. */
   pmjay: {
     empanelled: ["orthopaedics"],
     pilotNoReferral: false,

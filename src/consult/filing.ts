@@ -64,7 +64,7 @@ export function createFiling(deps: {
 
   /**
    * Sends one dictation to one or more stages in parallel. Results are applied in the order the
-   * dictations were given, onto the note as it is then (BUG-020). Resolves true when filed.
+   * dictations were given, onto the note as it is then. Resolves true when filed.
    */
   async function structureMany(
     stages: StageName[],
@@ -189,9 +189,13 @@ function quickRules(stage: StageName, text: string) {
   return parseDiagnosis(splitFindingsAndDiagnosis(text).diagnosis);
 }
 
+/** "A", "A and B", "A, B and C". */
+const andList = (items: string[]): string =>
+  items.length > 1 ? `${items.slice(0, -1).join(", ")} and ${items.at(-1)}` : (items[0] ?? "");
+
 /**
  * The toast after a filing: where the items went, "(Rules mode)" when the rule-based parsers filed them
- * (hard rule 7), and the server's warnings. Undo is offered when something new was filed.
+ * (docs/safety.md), and the server's warnings. Undo is offered when something new was filed.
  */
 export function filedNotice(
   results: Pick<StageResponse, "mode" | "warnings">[],
@@ -204,10 +208,11 @@ export function filedNotice(
     updated.length && !added.length
       ? "Updated the existing medicine row"
       : sections.length
-        ? `Filed under ${sections.join(" · ")}`
-        : "Nothing new recognised — check the wording.";
+        ? `Filed under ${andList(sections)}`
+        : "Nothing new recognised. Check the wording.";
+  const rules = results.some((r) => r.mode === "rules") ? " (Rules mode)" : "";
   return {
-    text: `${msg}${results.some((r) => r.mode === "rules") ? " (Rules mode)" : ""}${warnings.length ? ` · ${warnings.join("; ")}` : ""}`,
+    text: `${msg}${rules}${warnings.length ? `. ${warnings.join(". ")}` : ""}`,
     tone: sections.length || updated.length ? "info" : "warn",
     undo: sections.length > 0,
   };

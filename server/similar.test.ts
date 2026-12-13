@@ -5,14 +5,13 @@ import { nowIso } from "./db/repos.ts";
 import { resetDemo } from "./db/seed.ts";
 import { demoCases, seed as seedP5 } from "./db/seed-p5.ts";
 import { similarPanel } from "./similar/panel.ts";
-import { createSimilar } from "./similar/similar.ts";
 import { loadRecord } from "./similar/features.ts";
 import { herFeatures } from "../shared/similar/features.ts";
 import { extractLine } from "../shared/schemas/record-extract.ts";
 import { ProgressPoint } from "../shared/schemas/similar.ts";
 import { setup, signedIn, type Setup } from "./test/kit.ts";
 
-/** CH-15: P5 · patients like this one, on the seeded demo database, through the API. */
+/** P5, patients like this one (the doctor's panel), on the seeded demo database. */
 
 const PID = "p-meenakshi";
 
@@ -41,14 +40,14 @@ function addXray(s: Setup, hidden: boolean) {
     .run(PID, JSON.stringify(extract), hidden ? 1 : 0, nowIso());
 }
 
-test("her record for P5: confirmed visits newest first, the planned knee replacement, labels in her language", () => {
+test("her record for P5: confirmed visits newest first, the planned knee replacement, labels in the language asked", () => {
   const s = setup();
-  const r = loadRecord(s.deps, PID, "patient", "ta-IN")!;
+  const r = loadRecord(s.deps, PID, "ta-IN")!;
   assert.equal(r.record.visits.length, 3);
   assert.equal(r.record.ageYears, 72);
   assert.deepEqual(
-    r.planned.map((p) => [p.id, p.side, p.hospitalId]),
-    [["tkr", null, "h-default"]],
+    r.planned.map((p) => [p.id, p.side]),
+    [["tkr", null]],
   );
   assert.match(r.planned[0]!.sourceText ?? "", /knee replacement/);
   assert.equal(r.planned[0]!.label?.key, "doctor_confirmed");
@@ -56,20 +55,20 @@ test("her record for P5: confirmed visits newest first, the planned knee replace
   const h = herFeatures(r.record, r.planned[0]!);
   assert.equal(h.features.dxGroup, "M17");
   assert.equal(h.features.side, "right");
-  assert.equal(loadRecord(s.deps, "p-nobody", "patient", "en-IN"), null);
+  assert.equal(loadRecord(s.deps, "p-nobody", "en-IN"), null);
 });
 
-test("a doctor never gets what she hid; she still has all of it", () => {
+test("a doctor never gets what she hid", () => {
   const s = setup();
-  // Only this test's own X-ray: CH-11 seeds her demo papers, which would blur what is hidden here.
+  // Only this test's own X-ray: the seed adds her demo papers, which would blur what is hidden here.
   s.db.prepare("DELETE FROM record_item WHERE patient_id = ?").run(PID);
-  addXray(s, true);
+  addXray(s, false);
+  const shown = loadRecord(s.deps, PID, "en-IN")!;
+  assert.equal(shown.record.items.length, 1);
+  assert.equal(herFeatures(shown.record, shown.planned[0] ?? null).features.kl, 4);
+  s.db.prepare("UPDATE record_item SET hidden = 1 WHERE id = 'ri-xray'").run();
   s.repos.visits.setHidden("v-meenakshi-3", true);
-  const mine = loadRecord(s.deps, PID, "patient", "en-IN")!;
-  assert.equal(mine.record.visits.length, 3);
-  assert.equal(mine.record.items.length, 1);
-  assert.equal(herFeatures(mine.record, mine.planned[0] ?? null).features.kl, 4);
-  const doctor = loadRecord(s.deps, PID, "doctor", "en-IN")!;
+  const doctor = loadRecord(s.deps, PID, "en-IN")!;
   assert.equal(doctor.record.visits.length, 2);
   assert.equal(doctor.record.items.length, 0);
   assert.deepEqual(doctor.planned, [], "the referral was in the hidden visit");
@@ -82,11 +81,11 @@ test("an item read neither live nor from a demo file gives no read-out", () => {
   const s = setup();
   addXray(s, false);
   s.db.prepare("UPDATE record_item SET extract_mode = 'none' WHERE id = 'ri-xray'").run();
-  const r = loadRecord(s.deps, PID, "patient", "en-IN")!;
+  const r = loadRecord(s.deps, PID, "en-IN")!;
   assert.equal(r.record.items[0]!.extract, null);
 });
 
-test("C9: her recording kept as words only is labelled as her words, never as an AI summary", () => {
+test("her recording kept as words only is labelled as her words, never as an AI summary", () => {
   const s = setup();
   s.db.prepare("DELETE FROM record_item WHERE patient_id = ?").run(PID);
   s.db
@@ -95,17 +94,15 @@ test("C9: her recording kept as words only is labelled as her words, never as an
        VALUES ('ri-words', ?, 'recording', 'Visit recording', '2026-11-02', 'Her recording', ?, 'none', 0, 0, ?)`,
     )
     .run(PID, "My right knee hurts on the stairs.", nowIso());
-  const item = loadRecord(s.deps, PID, "patient", "en-IN")!.record.items[0]!;
-  assert.equal(item.label.text, "Words from your recording · not checked by a doctor");
-  const forDoctor = loadRecord(s.deps, PID, "doctor", "en-IN")!.record.items[0]!;
+  const item = loadRecord(s.deps, PID, "en-IN")!.record.items[0]!;
   assert.equal(
-    forDoctor.label.text,
+    item.label.text,
     "Words from her recording · not checked by a doctor",
     "the doctor reads “her”",
   );
 });
 
-// --- T4: schema and synthetic cohort
+// --- Schema and synthetic cohort
 
 type CaseRow = {
   id: string;
@@ -246,11 +243,8 @@ test("the tables refuse what they must never hold", () => {
   );
 });
 
-// --- T5: service, routes and the doctor's panel
+// --- The service behind the doctor's panel
 
-const KARTHIK = "9000000022";
-const URL_SIMILAR = `/api/me/patients/${PID}/similar`;
-const yes = { answer: "yes", method: "voice", heard: "ஆமாம்", language: "ta-IN" };
 const panel = (s: Setup, over: Partial<Parameters<typeof similarPanel>[1]> = {}) =>
   similarPanel(s.deps, {
     patientId: PID,
@@ -261,148 +255,16 @@ const panel = (s: Setup, over: Partial<Parameters<typeof similarPanel>[1]> = {})
     ...over,
   });
 
-test("Karthik opens Similar for Amma: the notice first, then knee replacements at Banyan Tree", async () => {
+test("the doctor's panel: knee replacements like hers at his hospital, in English, audited without words", async () => {
   const s = setup();
-  const b = await signedIn(s, KARTHIK);
-  const first = await b.call("GET", URL_SIMILAR);
-  assert.equal(first.status, 200);
-  assert.equal(first.json.status, "notice_required");
-  assert.deepEqual(first.json.notice, { version: 1, answer: null });
-  assert.deepEqual(first.json.cases, []);
-  assert.deepEqual(first.json.features, [], "her record isn't compared before her yes");
-  assert.equal(first.json.summary, null);
-  assert.equal(first.json.procedure.id, "tkr");
-  assert.equal(first.json.procedure.from, "record");
-  assert.match(first.json.procedure.sourceText, /knee replacement/);
-  assert.equal(first.json.hospital.id, "h-banyan");
-  assert.equal(first.json.hospital.from, "has_cases", "the GP's hospital has too few");
-  assert.deepEqual(
-    first.json.hospitals.map((h: { id: string }) => h.id),
-    ["h-default", "h-banyan"],
-  );
-
-  const said = await b.call("POST", `${URL_SIMILAR}/notice`, yes);
-  assert.deepEqual(said.json, { ok: true, answer: "yes" });
-  const row = s.db.prepare("SELECT * FROM p5_notice WHERE patient_id = ?").get(PID) as Record<
-    string,
-    unknown
-  >;
-  assert.equal(row.by_account, "a-karthik");
-  assert.equal(row.method, "voice");
-  assert.equal(row.heard, "ஆமாம்", "her words are kept with her answer");
-  const audits = s.db.prepare("SELECT type, payload_json FROM audit_event WHERE type LIKE 'p5_%'").all() as {
-    type: string;
-    payload_json: string;
-  }[];
-  assert.ok(audits.some((a) => a.type === "p5_notice"));
-  assert.ok(
-    audits.every((a) => !a.payload_json.includes("ஆமாம்")),
-    "never her words in the audit",
-  );
-
-  const r = await b.call("GET", `${URL_SIMILAR}?lang=ta-IN`);
-  assert.equal(r.json.status, "ok");
-  assert.equal(r.json.view, "cases");
-  assert.equal(r.json.k, 5);
-  assert.deepEqual(r.json.labels, { demo: true, deidentified: true });
-  // With CH-11's X-ray report in her record, her KL grade (IV) is known too.
-  assert.equal(r.json.summary.n, 30);
-  assert.deepEqual(r.json.summary.count, { kind: "exact", x: 23 });
-  assert.equal(r.json.cases.length, 8);
-  assert.equal(r.json.someHidden, true);
-  for (const c of r.json.cases) assert.ok(c.similarity >= 80);
-  const dx = r.json.features.find((f: { feature: string }) => f.feature === "dxGroup");
-  assert.equal(dx.value, "M17");
-  assert.equal(dx.source.label.key, "doctor_confirmed");
-  assert.match(dx.source.label.text, /[஀-௿]/, "labels in Tamil");
-  const cases = JSON.stringify(r.json.cases);
-  assert.doesNotMatch(
-    cases,
-    /oc-|h-banyan|Metformin|Amlodipine|Dr |2026-|"id"/,
-    "no ids, dates, medicines, doctors",
-  );
-  assert.ok(audits.length >= 1);
-  const query = s.db
-    .prepare("SELECT payload_json FROM audit_event WHERE type = 'p5_query' ORDER BY at DESC")
-    .get() as {
-    payload_json: string;
-  };
-  assert.deepEqual(JSON.parse(query.payload_json), {
-    patientId: PID,
-    audience: "patient",
-    hospitalId: "h-banyan",
-    procedure: "tkr",
-    status: "ok",
-    shown: 8,
-  });
-});
-
-test("too few at City District: nothing but the reason, not even a count", async () => {
-  const s = setup();
-  const b = await signedIn(s, KARTHIK);
-  await b.call("POST", `${URL_SIMILAR}/notice`, yes);
-  const r = await b.call("GET", `${URL_SIMILAR}?hospitalId=h-default`);
-  assert.equal(r.json.status, "too_few");
-  assert.equal(r.json.hospital.from, "chosen");
-  assert.equal(r.json.summary, null);
-  assert.deepEqual(r.json.cases, []);
-  assert.equal(r.json.someHidden, false);
-});
-
-test("bad queries: an unknown hospital, procedure or language; a procedure not in her notes", async () => {
-  const s = setup();
-  const b = await signedIn(s, KARTHIK);
-  assert.equal((await b.call("GET", `${URL_SIMILAR}?hospitalId=h-nowhere`)).status, 404);
-  for (const q of ["procedure=heart", "lang=xx-XX", `hospitalId=${"h".repeat(65)}`]) {
-    const r = await b.call("GET", `${URL_SIMILAR}?${q}`);
-    assert.equal(r.status, 400, q);
-    assert.equal(r.json.error.code, "invalid_query");
-  }
-  assert.equal((await b.call("GET", `${URL_SIMILAR}?procedure=thr`)).status, 400, "not planned for her");
-  const bad = await b.call("POST", `${URL_SIMILAR}/notice`, {
-    answer: "maybe",
-    method: "tap",
-    heard: null,
-    language: "ta-IN",
-  });
-  assert.equal(bad.status, 400);
-});
-
-test("only accounts with access; a no is respected, and can be changed", async () => {
-  const s = setup();
-  const anon = s.browser();
-  assert.equal((await anon.call("GET", URL_SIMILAR)).status, 401);
-  const stranger = await signedIn(s, "9000000099");
-  assert.equal((await stranger.call("GET", URL_SIMILAR)).status, 403);
-  assert.equal((await stranger.call("POST", `${URL_SIMILAR}/notice`, yes)).status, 403);
-  const her = await signedIn(s, "9000000021");
-  await her.call("POST", `${URL_SIMILAR}/notice`, {
-    answer: "no",
-    method: "tap",
-    heard: null,
-    language: "ta-IN",
-  });
-  const no = await her.call("GET", URL_SIMILAR);
-  assert.equal(no.json.status, "declined");
-  assert.deepEqual([no.json.cases, no.json.summary, no.json.features], [[], null, []]);
-  assert.equal((await panel(s)).status, "declined", "the doctor gets nothing either");
-  await her.call("POST", `${URL_SIMILAR}/notice`, { ...yes, method: "tap", heard: null });
-  assert.equal((await her.call("GET", URL_SIMILAR)).json.status, "ok");
-});
-
-test("the doctor's panel: waits for her yes, then cases at the doctor's hospital, in English", async () => {
-  const s = setup({ env: { P5_PATIENT_VIEW: "summary" } });
-  const pending = await panel(s);
-  assert.equal(pending.status, "notice_pending");
-  assert.deepEqual(pending.cases, []);
-  const b = await signedIn(s, KARTHIK);
-  await b.call("POST", `${URL_SIMILAR}/notice`, yes);
   const r = await panel(s);
   assert.equal(r.status, "ok");
-  assert.equal(r.audience, "doctor");
-  assert.equal(r.view, "cases", "doctors always see cases");
-  assert.equal(r.cases.length, 8);
-  assert.equal(r.hospital?.from, "doctor");
+  assert.equal(r.k, 5);
+  assert.deepEqual(r.labels, { demo: true, deidentified: true });
+  assert.equal(r.procedure?.id, "tkr");
+  assert.equal(r.procedure?.from, "record");
+  assert.match(r.procedure?.sourceText ?? "", /knee replacement/);
+  assert.deepEqual(r.hospital, { id: "h-banyan", name: "Banyan Tree Orthopaedic Hospital", demo: true });
   assert.deepEqual(
     r.procedures.map((p) => [p.id, p.planned]),
     [
@@ -410,27 +272,72 @@ test("the doctor's panel: waits for her yes, then cases at the doctor's hospital
       ["thr", false],
     ],
   );
-  assert.match(r.features.find((f) => f.feature === "dxGroup")!.source!.label!.text, /^Doctor-confirmed/);
+  // With the demo X-ray report in her record, her KL grade (IV) is known too.
+  assert.equal(r.summary?.n, 30);
+  assert.deepEqual(r.summary?.count, { kind: "exact", x: 23 });
+  assert.equal(r.cases.length, 8);
+  assert.equal(r.someHidden, true);
+  for (const c of r.cases) assert.ok(c.similarity >= 80);
+  const dx = r.features.find((f) => f.feature === "dxGroup")!;
+  assert.equal(dx.value, "M17");
+  assert.equal(dx.source?.label?.key, "doctor_confirmed");
+  assert.match(dx.source?.label?.text ?? "", /^Doctor-confirmed/);
+  assert.doesNotMatch(
+    JSON.stringify(r.cases),
+    /oc-|h-banyan|Metformin|Amlodipine|Dr |2026-|"id"/,
+    "no ids, dates, medicines, doctors",
+  );
+  const query = s.db
+    .prepare("SELECT actor, payload_json FROM audit_event WHERE type = 'p5_query' ORDER BY at DESC")
+    .get() as { actor: string; payload_json: string };
+  assert.equal(query.actor, "doctor");
+  assert.deepEqual(JSON.parse(query.payload_json), {
+    patientId: PID,
+    hospitalId: "h-banyan",
+    procedure: "tkr",
+    status: "ok",
+    shown: 8,
+  });
+
   const words = await panel(s, { procedure: "knee replacement" });
   assert.equal(words.procedure?.id, "tkr");
   const hip = await panel(s, { procedure: "thr" });
   assert.equal(hip.status, "too_few", "no hip replacements at Banyan Tree");
   assert.equal(hip.procedure?.from, "doctor");
+  assert.equal(hip.summary, null);
+  assert.deepEqual(hip.cases, []);
   await assert.rejects(panel(s, { procedure: "cataract surgery" }), /not known/);
   const guest = await panel(s, { hospitalId: null });
   assert.equal(guest.status, "no_hospital", "a guest doctor");
   assert.equal(guest.labels.demo, true, "demo mode: the demo label on every state");
-  // Her app, in the summary view: the summary, no cases.
-  const mine = await b.call("GET", URL_SIMILAR);
-  assert.equal(mine.json.view, "summary");
-  assert.equal(mine.json.summary.n, 30);
-  assert.deepEqual(mine.json.cases, []);
+  await assert.rejects(panel(s, { hospitalId: "h-nowhere" }), /Hospital not found/);
+});
+
+test("a no she gave to the one-time notice her app used to ask still stands", async () => {
+  const s = setup();
+  s.db
+    .prepare(
+      "INSERT INTO p5_notice (patient_id, version, answer, method, language, answered_at) VALUES (?, 1, 'no', 'tap', 'ta-IN', ?)",
+    )
+    .run(PID, nowIso());
+  const no = await panel(s);
+  assert.equal(no.status, "declined");
+  assert.deepEqual([no.cases, no.summary, no.features], [[], null, []]);
+  s.db.prepare("UPDATE p5_notice SET answer = 'yes' WHERE patient_id = ?").run(PID);
+  assert.equal((await panel(s)).status, "ok");
+});
+
+test("her app has no similar-patients screen: the routes are gone", async () => {
+  const s = setup();
+  const b = await signedIn(s, "9000000022");
+  const url = `/api/me/patients/${PID}/similar`;
+  assert.equal((await b.call("GET", url)).status, 404);
+  const notice = { answer: "yes", method: "tap", heard: null, language: "ta-IN" };
+  assert.equal((await b.call("POST", `${url}/notice`, notice)).status, 404);
 });
 
 test("a doctor never gets what she hid: the visit with the referral and its diagnosis", async () => {
   const s = setup();
-  const b = await signedIn(s, KARTHIK);
-  await b.call("POST", `${URL_SIMILAR}/notice`, yes);
   s.repos.visits.setHidden("v-meenakshi-3", true);
   assert.equal((await panel(s)).status, "no_procedure", "the planned procedure was in the hidden visit");
   const r = await panel(s, { procedure: "tkr" });
@@ -439,8 +346,6 @@ test("a doctor never gets what she hid: the visit with the referral and its diag
   const json = JSON.stringify(r.features);
   assert.doesNotMatch(json, /Primary osteoarthritis of the right knee, severe/);
   assert.equal(r.features.find((f) => f.feature === "dxGroup")!.value, "M17", "earlier visits say so too");
-  // Her own view still uses all of her record.
-  assert.equal((await b.call("GET", URL_SIMILAR)).json.procedure.id, "tkr");
 });
 
 test("only this hospital's opted-in, eligible cases count", async () => {
@@ -470,65 +375,44 @@ test("only this hospital's opted-in, eligible cases count", async () => {
            months_since, sensitive, consent, demo, created_at) VALUES (?, 'h-test', 'tkr', 'M17', '70+', 'F', 'right', ?, ?, 9, 0, 1, 1, ?)`,
       )
       .run(`t-${i}`, features, progress, at);
-  const b = await signedIn(s, KARTHIK);
-  await b.call("POST", `${URL_SIMILAR}/notice`, yes);
-  const five = await b.call("GET", `${URL_SIMILAR}?hospitalId=h-test`);
-  assert.equal(five.json.status, "ok");
-  assert.equal(five.json.summary.n, 5, "Banyan Tree's cases don't count here");
-  assert.deepEqual(five.json.summary.count, { kind: "all" });
-  assert.equal(five.json.cases[0].similarity, 100);
-  assert.equal(five.json.cases[0].features.ageBand, "70+");
+  const atTest = () => panel(s, { hospitalId: "h-test" });
+  const five = await atTest();
+  assert.equal(five.status, "ok");
+  assert.equal(five.summary?.n, 5, "Banyan Tree's cases don't count here");
+  assert.deepEqual(five.summary?.count, { kind: "all" });
+  assert.equal(five.cases[0]?.similarity, 100);
+  assert.equal(five.cases[0]?.features.ageBand, "70+");
   for (const [column, value] of [
     ["consent", 0],
     ["sensitive", 1],
     ["months_since", 4],
   ] as const) {
     s.db.prepare(`UPDATE outcome_case SET ${column} = ? WHERE id = 't-5'`).run(value);
-    assert.equal((await b.call("GET", `${URL_SIMILAR}?hospitalId=h-test`)).json.status, "too_few", column);
+    assert.equal((await atTest()).status, "too_few", column);
     s.db
       .prepare("UPDATE outcome_case SET consent = 1, sensitive = 0, months_since = 9 WHERE id = 't-5'")
       .run();
   }
   s.db.prepare("UPDATE outcome_case SET features_json = 'not json' WHERE id = 't-1'").run();
-  assert.equal(
-    (await b.call("GET", `${URL_SIMILAR}?hospitalId=h-test`)).json.status,
-    "too_few",
-    "a bad row is skipped",
-  );
+  assert.equal((await atTest()).status, "too_few", "a bad row is skipped");
 });
 
 test("outside demo mode the demo label comes from the data: none without a hospital, on for demo cases", async () => {
   const s = setup({ env: { DEMO_MODE: "off" } });
   assert.deepEqual((await panel(s, { hospitalId: null })).labels, { demo: false, deidentified: true });
-  const pending = await panel(s);
-  assert.equal(pending.labels.demo, true, "Banyan Tree is a demo hospital");
-  // No SMS outside demo mode, so her yes is stored as the route would store it.
-  createSimilar(s.deps).saveNotice(
-    PID,
-    { answer: "yes", method: "voice", heard: "ஆமாம்", language: "ta-IN" },
-    "a-karthik",
-    "family",
-  );
+  const hip = await panel(s, { procedure: "thr" });
+  assert.equal(hip.status, "too_few");
+  assert.equal(hip.labels.demo, true, "Banyan Tree is a demo hospital");
   const r = await panel(s);
   assert.equal(r.status, "ok");
   assert.equal(r.labels.demo, true);
 });
 
-test("a child is never compared, nor asked", async () => {
+test("a child is never compared", async () => {
   const s = setup();
   s.db.prepare("UPDATE patient SET age_years = 12 WHERE id = ?").run(PID);
-  const b = await signedIn(s, KARTHIK);
-  const r = await b.call("GET", URL_SIMILAR);
-  assert.equal(r.json.status, "excluded");
-  assert.equal(r.json.procedure, null);
-});
-
-test("30 requests a minute per client, then 429", async () => {
-  const s = setup();
-  const b = await signedIn(s, KARTHIK);
-  for (let i = 0; i < 30; i++) assert.equal((await b.call("GET", URL_SIMILAR)).status, 200);
-  const r = await b.call("GET", URL_SIMILAR);
-  assert.equal(r.status, 429);
-  assert.equal(r.json.error.code, "rate_limited");
-  assert.equal(r.res.headers.get("retry-after"), "60");
+  const r = await panel(s);
+  assert.equal(r.status, "excluded");
+  assert.equal(r.procedure, null);
+  assert.deepEqual(r.cases, []);
 });

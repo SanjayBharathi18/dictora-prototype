@@ -35,7 +35,6 @@ test("every string key the patient app uses is in the core dictionary", () => {
 
 test("keys built from a value exist for every value", () => {
   const built = [
-    ...["due", "missed", "upcoming", "taken", "not_taken"].map((s) => `me.status.${s}`),
     ...["F", "M", "O"].map((s) => `me.sex.${s}`),
     ...RELATIONS.map((r) => `me.relation.${r}`),
     ...["provisional", "final", "differential", "rule_out"].map((k) => `me.visit.kind.${k}`),
@@ -47,7 +46,7 @@ test("keys built from a value exist for every value", () => {
   );
 });
 
-// Every dictionary, the knee journey's (CH-16) included.
+// Every dictionary.
 const ALL = DICTIONARIES;
 const LANGS = LANGUAGES.map((l) => l.code);
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
@@ -91,13 +90,13 @@ test("every full key the patient app names, through any helper, is in a dictiona
 });
 
 test("the patient app shows no words of its own: text after an icon or an attribute object comes from t()", () => {
-  // `h("a", { … }, icon("users"), "Switch role")` showed English on her Tamil screen (BUG-141).
+  // `h("a", { … }, icon("users"), "Switch role")` showed English on her Tamil screen.
   const bare = /(?:icon\("[a-z-]+"\)|\})\s*,\s*"([A-Z][^"]*[a-z][^"]*)"/g;
   const found = sources(here).flatMap((src) => [...src.matchAll(bare)].map((m) => m[1]));
   assert.deepEqual(found, []);
 });
 
-test("BUG-188: no patient string tells her about an API key", () => {
+test("no patient string tells her about an API key", () => {
   const jargon = ALL.flatMap((d) =>
     Object.entries(d.ui).flatMap(([key, entry]) =>
       Object.entries(entry)

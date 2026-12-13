@@ -18,7 +18,7 @@ const rx = (line: string) => {
   return r;
 };
 
-test("BUG-102: 'one and a half tablet' is 1½, and dedh / dhai / aadhi are read as said", () => {
+test("'one and a half tablet' is 1½, and dedh / dhai / aadhi are read as said", () => {
   assert.equal(rx("Paracetamol 650 one and a half tablet SOS").dose, "1½ tablet");
   assert.equal(rx("Dolo 650 dedh goli raat ko").dose, "1½ tablet");
   assert.equal(rx("Calpol 250 dhai ml three times a day").dose, "2½ ml");
@@ -33,7 +33,7 @@ test("BUG-102: 'one and a half tablet' is 1½, and dedh / dhai / aadhi are read 
   assert.deepEqual(warnings, []);
 });
 
-test("BUG-103: a comma ends a spoken decimal, so the next vital is kept", () => {
+test("a comma ends a spoken decimal, so the next vital is kept", () => {
   assert.equal(normalizeNumbers("temp hundred point two, one forty by ninety"), "temp 100.2, 140 by 90");
   assert.equal(normalizeNumbers("temperature ninety nine point four"), "temperature 99.4");
   const f = parseFindings("Temp hundred point two, BP one forty by ninety, pulse eighty eight");
@@ -41,14 +41,14 @@ test("BUG-103: a comma ends a spoken decimal, so the next vital is kept", () => 
   assert.deepEqual([f.vitals.bpSystolic, f.vitals.bpDiastolic, f.vitals.pulse], [140, 90, 88]);
 });
 
-test("BUG-104: object keys are not number words", () => {
+test("object keys are not number words", () => {
   assert.equal(
     normalizeNumbers("constructor toString valueOf hasOwnProperty"),
     "constructor toString valueOf hasOwnProperty",
   );
 });
 
-test("BUG-105: a stop instruction is advice, never a new prescription", () => {
+test("a stop instruction is advice, never a new prescription", () => {
   for (const said of ["Stop Pan 40", "Pan 40 band karo", "Discontinue Metformin", "Amlodipine band kar do"]) {
     const p = parsePlan(said);
     assert.equal(p.rx.length, 0, said);
@@ -62,7 +62,7 @@ test("BUG-105: a stop instruction is advice, never a new prescription", () => {
   assert.equal(p.advice.length, 1);
 });
 
-test("BUG-106: once a day at night is a night dose", () => {
+test("once a day at night is a night dose", () => {
   for (const said of [
     "Cetirizine 10 one tablet once daily at night for 5 days",
     "Atorvastatin 10 once a day at bedtime for 1 month",
@@ -75,13 +75,13 @@ test("BUG-106: once a day at night is a night dose", () => {
   assert.equal(rx("Pantop 40 once daily before breakfast").pattern, "1-0-0");
 });
 
-test("BUG-107: oxygen by its short name is a nursing order", () => {
+test("oxygen by its short name is a nursing order", () => {
   const p = parsePlan("Give O2 at 2 litres per minute");
   assert.equal(p.nursing.length, 1);
   assert.equal(p.rx.length + p.advice.length, 0);
 });
 
-test("BUG-108: once every few days is not once a day", () => {
+test("once every few days is not once a day", () => {
   const five = rx("Vitamin D3 60000 har 5 din mein 1 baar 8 hafte");
   assert.equal(five.frequency, "OTHER");
   assert.equal(five.instructions, "once every 5 days");
@@ -90,14 +90,14 @@ test("BUG-108: once every few days is not once a day", () => {
   assert.equal(rx("Telma 40 din mein ek baar").frequency, "OD", "once a day still works");
 });
 
-test("BUG-109: 'abhi se' (from now on) is not STAT", () => {
+test("'abhi se' (from now on) is not STAT", () => {
   const r = rx("Pantop 40 abhi se roz subah 1 mahina");
   assert.notEqual(r.frequency, "STAT");
   assert.equal(r.frequency, "OD");
   assert.equal(rx("Inj Diclofenac 75 abhi").frequency, "STAT");
 });
 
-test("BUG-110: 'Avoid X and Y' keeps its 'avoid'", () => {
+test("'Avoid X and Y' keeps its 'avoid'", () => {
   assert.deepEqual(
     parsePlan("Avoid oily food and cold drinks").advice.map((a) => a.text),
     ["Avoid oily food and cold drinks"],
@@ -106,7 +106,7 @@ test("BUG-110: 'Avoid X and Y' keeps its 'avoid'", () => {
   assert.equal(parsePlan("Warm saline gargles and steam inhalation").advice.length, 2);
 });
 
-test("BUG-111: common spellings of the time-of-day words", () => {
+test("common spellings of the time-of-day words", () => {
   assert.deepEqual(
     [rx("Pantop 40 subha 5 din").frequency, rx("Pantop 40 subha 5 din").pattern],
     ["OD", "1-0-0"],
@@ -115,7 +115,7 @@ test("BUG-111: common spellings of the time-of-day words", () => {
   assert.equal(rx("Shelcal 500 dupahar 1 goli 2 mahine").pattern, "0-1-0");
 });
 
-test("BUG-112: a meal named with the dose says when it is taken", () => {
+test("a meal named with the dose says when it is taken", () => {
   const at = (line: string) => {
     const r = rx(line);
     return `${r.frequency} ${r.pattern}`;
@@ -139,7 +139,7 @@ test("BUG-112: a meal named with the dose says when it is taken", () => {
   assert.equal(rx("Metformin 500 subah aur dinner ke baad 1 mahina").timing, "after_food");
 });
 
-test("BUG-114: two items of different kinds joined by 'and' are both filed", () => {
+test("two items of different kinds joined by 'and' are both filed", () => {
   const p = (t: string) => {
     const r = parsePlan(t);
     return {
@@ -166,7 +166,7 @@ test("BUG-114: two items of different kinds joined by 'and' are both filed", () 
   assert.deepEqual([g.advice, g.followUp], [["Steam inhalation"], "1 weeks"]);
 });
 
-test("BUG-114: words that carry on an item stay with it", () => {
+test("words that carry on an item stay with it", () => {
   const fu = parsePlan("Review after 5 days and earlier if fever persists").followUp;
   assert.equal(fu?.condition, "Earlier if fever persists");
   const rx = parsePlan("Dolo 650 twice a day and at night for 3 days").rx;
@@ -183,7 +183,7 @@ test("BUG-114: words that carry on an item stay with it", () => {
   );
 });
 
-test("BUG-115: quick add in Devanagari keeps the vowel signs and reads टोकन, साल, महिला and हिंदी", () => {
+test("quick add in Devanagari keeps the vowel signs and reads टोकन, साल, महिला and हिंदी", () => {
   assert.deepEqual(parseQuickAdd("टोकन 15, सुनीता देवी, 42 साल, महिला, हिंदी"), {
     tokenNo: 15,
     name: "सुनीता देवी",
@@ -202,7 +202,7 @@ test("BUG-115: quick add in Devanagari keeps the vowel signs and reads टोक
   assert.equal(r.phone, "9845012345");
 });
 
-test("BUG-115: an age said with its unit wins over a bare number before it", () => {
+test("an age said with its unit wins over a bare number before it", () => {
   const r = parseQuickAdd("15 Sunita Devi 42 years female Marathi");
   assert.equal(r.ageYears, 42);
   assert.equal(r.name, "Sunita Devi");
@@ -210,7 +210,7 @@ test("BUG-115: an age said with its unit wins over a bare number before it", () 
   assert.equal(r.language, "mr-IN");
 });
 
-test("BUG-009: browser-mic Hindi with no '?' and no English still pairs questions with answers", () => {
+test("browser-mic Hindi with no '?' and no English still pairs questions with answers", () => {
   const qa = rulesQa(
     [
       "unknown (hi-IN): आपको बुखार कब से है",
@@ -232,7 +232,7 @@ test("BUG-009: browser-mic Hindi with no '?' and no English still pairs question
   );
 });
 
-test("BUG-009: with no question asked, each thing the patient said is its own item", () => {
+test("with no question asked, each thing the patient said is its own item", () => {
   const qa = rulesQa(
     "unknown (hi-IN): Doctor sahab teen din se bukhar hai\nunknown (hi-IN): sar mein dard bhi hai",
   );
@@ -242,7 +242,7 @@ test("BUG-009: with no question asked, each thing the patient said is its own it
   );
 });
 
-test("BUG-010: the chief complaint, current medicines and long-term conditions come from what the patient said", () => {
+test("the chief complaint, current medicines and long-term conditions come from what the patient said", () => {
   const qa = rulesQa(
     [
       "doctor (hi-IN): kya hua?",
@@ -259,7 +259,7 @@ test("BUG-010: the chief complaint, current medicines and long-term conditions c
   assert.equal(rulesQa("patient (hi-IN): मुझे तीन दिन से बुखार है").chiefComplaint, "तीन दिन से बुखार है");
 });
 
-test("BUG-010 / BUG-121: what the patient denies is not recorded; 'koi allergy nahi' names no allergen", () => {
+test("what the patient denies is not recorded; 'koi allergy nahi' names no allergen", () => {
   const qa = rulesQa(
     "patient (hi-IN): khansi nahi hai\npatient (hi-IN): koi allergy nahi hai\npatient (hi-IN): sugar nahi hai, BP ki dawai leta hoon",
   );

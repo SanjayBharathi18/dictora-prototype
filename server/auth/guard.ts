@@ -7,7 +7,7 @@ import type { LangCode } from "../../shared/schemas/api.ts";
 import type { Doctor, Hospital, Profile, Role } from "../../shared/schemas/platform.ts";
 
 /**
- * Who is calling (CH-09). Routes ask here; nothing else reads the session cookies.
+ * Who is calling. Routes ask here; nothing else reads the session cookies.
  *
  *   patientSession  the phone account signed in at this browser, or null
  *   requireAccess   that account's live access to a patient: 401 if nobody is signed in, then 403
@@ -32,7 +32,7 @@ export function requirePatient(c: Context, d: Deps): { accountId: string } {
 }
 
 /**
- * Every `/api/me/patients/:pid/*` route calls this first (R3.1, C18): the account must have live
+ * Every `/api/me/patients/:pid/*` route calls this first: the account must have live
  * access to the patient, as `self` or as `family`. 401 when nobody is signed in, 403 otherwise.
  */
 export function requireAccess(c: Context, d: Deps, pid: string): { accountId: string; role: Role } {
@@ -77,12 +77,12 @@ export function requireDoctor(c: Context, d: Deps): { doctor: Doctor; hospital: 
       401,
       "auth_required",
       "Sign in as a doctor first.",
-      "Pick a doctor in the Demo sign-in list at the top.",
+      "Pick a doctor under Demo sign-in, in the menu at the top right.",
     );
   return s;
 }
 
-/** With no doctor signed in, every doctor-side route works at the default hospital, as before CH-09. */
+/** With no doctor signed in, every doctor-side route works at the default hospital. */
 export function scopeHospitalId(c: Context, d: Deps): string {
   return doctorSession(c, d)?.hospital.id ?? DEFAULT_HOSPITAL_ID;
 }

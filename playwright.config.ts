@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * One browser path (CH-16.R5; CH-08 re-scoped): `npm run test:e2e`, not part of `npm test`. It builds the
+ * One browser path: `npm run test:e2e`, not part of `npm test`. It builds the
  * pages, then starts its own server in demo mode with zero keys on E2E_PORT (default 8126) and its own data
  * folder; the spec resets the demo data first. Once per machine: `npx playwright install chromium`.
  */

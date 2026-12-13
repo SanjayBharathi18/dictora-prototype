@@ -28,7 +28,7 @@ const input = (over: Partial<DraftInput> = {}): DraftInput => ({
   ...over,
 });
 
-test("CH-13.T3 draft: every line is sourced, or says plainly that nothing is there", () => {
+test("draft: every line is sourced, or says plainly that nothing is there", () => {
   const d = draftRequest(input());
   for (const l of d.lines)
     assert.ok(l.source !== null || /^Not (found|saved|kept|known)/.test(l.text), `${l.label}: ${l.text}`);
@@ -54,7 +54,7 @@ test("CH-13.T3 draft: every line is sourced, or says plainly that nothing is the
   assert.match(d.plain, /SAST 1800 425 8330 · National helpline 14555/);
 });
 
-test("CH-13.T3 draft: never more than the last 4 of a card, never Aadhaar", () => {
+test("draft: never more than the last 4 of a card, never Aadhaar", () => {
   const d = draftRequest(input());
   assert.doesNotMatch(d.plain, /\d{6,}/, "no long number");
   assert.doesNotMatch(d.plain, /\b\d{4}\s?\d{4}\s?\d{4}\b/, "no Aadhaar-shaped number");
@@ -72,7 +72,7 @@ test("CH-13.T3 draft: never more than the last 4 of a card, never Aadhaar", () =
   );
 });
 
-test("CH-13.T3 draft: found evidence is quoted with its source", () => {
+test("draft: found evidence is quoted with its source", () => {
   const d = draftRequest(
     input({
       referral: {

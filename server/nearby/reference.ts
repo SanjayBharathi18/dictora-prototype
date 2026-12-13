@@ -11,9 +11,9 @@ import { janAushadhiKeys } from "../../shared/nearby/rank.ts";
 import { PincodeRow, PlaceRow, PriceRow } from "../../shared/schemas/nearby.ts";
 
 /**
- * P1's reference data (CH-14.R2): the research files in `./data` (README there), checked with zod and loaded into
+ * P1's reference data: the research files in `./data` (README there), checked with zod and loaded into
  * `pincode`, `medicine_price` and `pharmacy`; Banyan Tree's own pharmacy (fictional, demo); and demo stock for every
- * place and priced product, with the two cases the demo journey needs near Meenakshi's home (CH-14.R2.3):
+ * place and priced product, with the two cases the demo journey needs near Meenakshi's home:
  *
  *   - the nearest place (Banyan Tree's pharmacy, 0.2 km) has every product but amlodipine 5 mg, which is on both her
  *     GP and her discharge lists;
@@ -22,7 +22,7 @@ import { PincodeRow, PlaceRow, PriceRow } from "../../shared/schemas/nearby.ts";
 
 const DATA_DIR = fileURLToPath(new URL("./data/", import.meta.url));
 
-export type Reference = { places: PlaceRow[]; prices: PriceRow[]; pincodes: PincodeRow[] };
+type Reference = { places: PlaceRow[]; prices: PriceRow[]; pincodes: PincodeRow[] };
 
 function readRows<S extends z.ZodType>(file: string, row: S): z.output<S>[] {
   return z.array(row).parse(JSON.parse(readFileSync(DATA_DIR + file, "utf8")));
@@ -40,7 +40,7 @@ export function readReference(): Reference {
   return cache;
 }
 
-/** Meenakshi's demo home (P1.7): Jayanagar. */
+/** Meenakshi's demo home: Jayanagar. */
 export const DEMO_PINCODE = "560011";
 /** The product the nearest place lacks. */
 const MISSING_AT_NEAREST = "amlodipine|5 mg|tablet";
@@ -150,7 +150,7 @@ export function loadReference(db: Db): void {
         null,
         0,
       );
-    // Banyan Tree's own pharmacy, at the hospital: fictional, no phone, labelled demo (P1.6).
+    // Banyan Tree's own pharmacy, at the hospital: fictional, no phone, labelled demo.
     const h = db
       .prepare("SELECT id, name, address, pincode, lat, lng FROM hospital WHERE id = ?")
       .get(BANYAN_TREE.id) as HospitalRow | undefined;

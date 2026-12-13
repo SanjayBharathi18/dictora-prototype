@@ -14,7 +14,7 @@ import type { Db } from "../db/connection.ts";
 import { nowIso } from "../db/repos.ts";
 import { log } from "../log.ts";
 import { itemLabel } from "../../shared/record/item-label.ts";
-import { extForMime, itemText, transcriptLines } from "../../shared/record/sources.ts";
+import { extForMime, itemText } from "../../shared/record/sources.ts";
 import {
   DEMO_DOCS,
   demoDate,
@@ -25,22 +25,15 @@ import {
 } from "../../shared/record/demo-files.ts";
 import { ExtractMode, parseExtract, type RecordExtract } from "../../shared/schemas/record-extract.ts";
 import { RecordItemKind } from "../../shared/schemas/platform.ts";
-import { LangCode } from "../../shared/schemas/api.ts";
-import {
-  SttKind,
-  type DemoDocKey,
-  type ItemSummary,
-  type ItemView,
-  type RecordingInfo,
-} from "../../shared/schemas/sources.ts";
+import type { LangCode } from "../../shared/schemas/api.ts";
+import type { DemoDocKey, ItemSummary, ItemView } from "../../shared/schemas/sources.ts";
 
 /**
- * Her record items as CH-11 keeps them (`record_item`, kinds upload, recording and abha), their files
- * under DATA_DIR and their recordings' progress (`recording_session`). Routes go through here; nothing
- * else in CH-11 writes these tables.
+ * Her record items as the record sources keep them (`record_item`, kinds upload and abha) and their files under DATA_DIR.
+ * Routes go through here; nothing else in the record sources writes that table.
  *
  * Files: `record_item.file_path` is relative to DATA_DIR (`uploads/<itemId>.<ext>`). Every read resolves
- * it inside DATA_DIR and refuses a path that leaves it (contracts.md).
+ * it inside DATA_DIR and refuses a path that leaves it.
  */
 
 export type ItemRow = {
@@ -79,27 +72,6 @@ export type NewItem = {
   extractMode: ExtractMode | null;
   demo: boolean;
   createdBy: string | null;
-};
-
-export type SessionRow = {
-  id: string;
-  patient_id: string;
-  item_id: string;
-  doctor_ok: string;
-  consent_method: string;
-  consent_transcript: string | null;
-  consent_language: string;
-  by_account: string;
-  language: string;
-  stt: string;
-  doctor: string | null;
-  place: string | null;
-  status: "recording" | "done";
-  last_seq: number;
-  line_count: number;
-  started_at: string;
-  finished_at: string | null;
-  duration_sec: number | null;
 };
 
 const UPLOADS_DIR = "uploads";
@@ -232,10 +204,6 @@ export function createItems(db: Db) {
     uploads: db.prepare(
       "SELECT COUNT(*) AS n FROM record_item WHERE patient_id = ? AND kind = 'upload' AND demo = 0",
     ),
-    session: db.prepare("SELECT * FROM recording_session WHERE item_id = ?"),
-    openSessions: db.prepare(
-      "SELECT * FROM recording_session WHERE patient_id = ? AND status = 'recording' ORDER BY started_at",
-    ),
   };
 
   const items = {
@@ -294,71 +262,9 @@ export function createItems(db: Db) {
         );
       return items.get(patientId, itemId);
     },
-    remove(patientId: string, itemId: string): void {
-      db.prepare("DELETE FROM record_item WHERE id = ? AND patient_id = ?").run(itemId, patientId);
-    },
     /** Her own uploads (demo files don't count). */
     uploadCount(patientId: string): number {
       return (s.uploads.get(patientId) as { n: number }).n;
-    },
-    session(itemId: string): SessionRow | null {
-      return (s.session.get(itemId) as SessionRow | undefined) ?? null;
-    },
-    openSessions(patientId: string): SessionRow[] {
-      return s.openSessions.all(patientId) as SessionRow[];
-    },
-    /** Opens a recording: its item (no words yet) and its consent and progress, in one transaction. */
-    startRecording(
-      item: NewItem,
-      x: {
-        consentMethod: "voice" | "tap";
-        consentTranscript: string | null;
-        consentLanguage: string;
-        byAccount: string;
-        language: string;
-        stt: SttKind;
-        doctor: string | null;
-        place: string | null;
-      },
-    ): ItemRow {
-      return db.transaction(() => {
-        const row = items.insert(item);
-        db.prepare(
-          `INSERT INTO recording_session (id, patient_id, item_id, doctor_ok, consent_method, consent_transcript,
-             consent_language, by_account, language, stt, doctor, place, status, started_at)
-           VALUES (?, ?, ?, 'tap', ?, ?, ?, ?, ?, ?, ?, ?, 'recording', ?)`,
-        ).run(
-          `rs-${randomUUID()}`,
-          row.patient_id,
-          row.id,
-          x.consentMethod,
-          x.consentTranscript,
-          x.consentLanguage,
-          x.byAccount,
-          x.language,
-          x.stt,
-          x.doctor,
-          x.place,
-          nowIso(),
-        );
-        return row;
-      })();
-    },
-    /** A batch of her words: the item's text grows, the batch number and the ways of hearing are kept. */
-    appendWords(session: SessionRow, x: { seq: number; stt: SttKind; text: string; lines: number }): void {
-      const stt = [...new Set([...sttList(session.stt), x.stt])].join(",");
-      db.transaction(() => {
-        db.prepare("UPDATE record_item SET text = ? WHERE id = ?").run(x.text, session.item_id);
-        db.prepare(
-          "UPDATE recording_session SET last_seq = ?, line_count = line_count + ?, stt = ? WHERE id = ?",
-        ).run(x.seq, x.lines, stt, session.id);
-      })();
-    },
-    /** The recording ended: no more words. */
-    finishRecording(session: SessionRow, durationSec: number | null): void {
-      db.prepare(
-        "UPDATE recording_session SET status = 'done', finished_at = ?, duration_sec = ? WHERE id = ?",
-      ).run(nowIso(), durationSec, session.id);
     },
   };
   return items;
@@ -371,42 +277,16 @@ const asMode = (v: string | null): ExtractMode | null => {
   return m.success ? m.data : null;
 };
 
-/** The ways a recording's words were heard, from `recording_session.stt` ("cloud,browser"). */
-function sttList(stt: string): SttKind[] {
-  return stt.split(",").flatMap((x) => {
-    const k = SttKind.safeParse(x.trim());
-    return k.success ? [k.data] : [];
-  });
-}
-
-function recordingInfo(s: SessionRow): RecordingInfo {
-  const lang = LangCode.safeParse(s.language);
-  return {
-    status: s.status,
-    stt: sttList(s.stt),
-    language: lang.success ? lang.data : "en-IN",
-    durationSec: s.duration_sec,
-    lineCount: s.line_count,
-    startedAt: s.started_at,
-  };
-}
-
-/** Whether this item can be read (an upload of hers) or summarised (her finished recording) by the AI. */
-export function readable(r: ItemRow, session: SessionRow | null): boolean {
-  if (r.demo === 1) return false;
-  if (r.kind === "upload") return Boolean(r.file_path);
-  if (r.kind === "recording") return session?.status === "done" && Boolean(r.text?.trim());
-  return false;
+/** Whether the AI can read this item: an upload of hers, with its file. */
+export function readable(r: ItemRow): boolean {
+  return r.demo !== 1 && r.kind === "upload" && Boolean(r.file_path);
 }
 
 /**
- * One item as the patient app shows it, with its one source label (C19), the lines that were read
- * (only when read: live or demo) and, for a recording, its words.
+ * One item as the patient app shows it, with its one source label and the lines that were read (only when
+ * read: live or demo).
  */
-export function itemView(
-  r: ItemRow,
-  o: { lang: LangCode; serverCanRead: boolean; session: SessionRow | null },
-): ItemView | null {
+export function itemView(r: ItemRow, o: { lang: LangCode; serverCanRead: boolean }): ItemView | null {
   const kind = RecordItemKind.safeParse(r.kind);
   if (!kind.success) return null;
   const extract = parseExtract(r.extract_json);
@@ -428,8 +308,7 @@ export function itemView(
     extractMode: mode,
     docType: extract?.docType ?? null,
     lines: read ? (extract?.lines ?? []) : [],
-    text: kind.data === "recording" ? null : r.text,
-    transcript: kind.data === "recording" ? transcriptLines(r.text) : [],
+    text: r.text,
     file: r.file_path
       ? {
           mime: r.mime ?? "application/octet-stream",
@@ -437,27 +316,23 @@ export function itemView(
           url: `/api/me/patients/${encodeURIComponent(r.patient_id)}/items/${encodeURIComponent(r.id)}/file`,
         }
       : null,
-    canRead: o.serverCanRead && readable(r, o.session) && mode !== "live",
-    recording: o.session ? recordingInfo(o.session) : null,
+    canRead: o.serverCanRead && readable(r) && mode !== "live",
     createdAt: r.created_at,
   };
 }
 
-/** The item without its lines and words, for lists. */
-export function itemSummary(
-  r: ItemRow,
-  o: { lang: LangCode; serverCanRead: boolean; session: SessionRow | null },
-): ItemSummary | null {
+/** The item without its lines and text, for lists. */
+export function itemSummary(r: ItemRow, o: { lang: LangCode; serverCanRead: boolean }): ItemSummary | null {
   const v = itemView(r, o);
   if (!v) return null;
-  const { lines, text, transcript, ...rest } = v;
-  return { ...rest, lineCount: v.kind === "recording" ? transcript.length : lines.length };
+  const { lines, text, ...rest } = v;
+  return { ...rest, lineCount: lines.length };
 }
 
 /**
  * A demo document as one of her items, pre-read (`extract_mode` demo, `demo` 1), with its paper written
  * under DATA_DIR: a picker file or a seeded paper is an upload, an ABHA record names its hospital as its
- * source (CH-09 builds the label "ABHA record (demo) · hospital · date" from it).
+ * source (the platform builds the label "ABHA record (demo) · hospital · date" from it).
  */
 export function addDemoItem(
   items: Items,

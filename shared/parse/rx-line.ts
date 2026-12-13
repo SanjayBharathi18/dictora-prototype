@@ -21,7 +21,7 @@ const FORM_MAP: [RegExp, RxForm][] = [
 export const FORM_WORD_RE =
   /\b(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|syp|syrup|susp|suspension|inj|injection|drops|ointment|oint|cream|gel|inhaler|sachet)\b/i;
 
-// BUG-004 / BUG-112: the three times of day, in Hindi and English, with the meals that mark them.
+// The three times of day, in Hindi and English, with the meals that mark them.
 const AM = "subah|subha|subeh|morning|breakfast|nashta|nashte|naashta|naashte";
 const NOON = "dopahar|dupahar|dophar|dopehar|afternoon|lunch";
 const PM = "shaam|sham|raat|sone se pehle|evening|night|bedtime|bed time|dinner|supper";
@@ -35,16 +35,16 @@ const FREQ_MAP: [RegExp, RxFrequency, string | null][] = [
     null,
   ],
   [/\b(stat|immediately|right now|abhi(?!\s+se\b))\b/i, "STAT", null],
-  // BUG-004: normalizeNumbers has already turned "four" and "chaar" into "4".
+  // normalizeNumbers has already turned "four" and "chaar" into "4".
   [/\b(4|four|chaar) (times|baar)\b|\bqid\b/i, "QID", "1-1-1-1"],
   [/\b(tds|tid|thrice|three times|3 times|teen baar|3 baar)\b/i, "TDS", "1-1-1"],
   [/\b(bd|bid|twice|two times|2 times|do baar|2 baar|morning and (night|evening))\b/i, "BD", "1-0-1"],
   [/\bevery 4 ?(hours|hrs|hourly)\b/i, "Q4H", null],
   [/\bevery 6 ?(hours|hrs|hourly)\b/i, "Q6H", null],
   [/\bevery 8 ?(hours|hrs|hourly)\b/i, "Q8H", null],
-  // BUG-004: before "ek baar" (OD).
+  // Before "ek baar" (OD).
   [/\b(weekly|once a week|haft[ae] (mein|me|main) (ek|1) baar)\b/i, "WEEKLY", null],
-  // BUG-004: times of day, before the generic OD row. Two times of day in any order are read
+  // Times of day, before the generic OD row. Two times of day in any order are read
   // first, so "subah aur raat" and "after breakfast and dinner" are never read as once a day.
   [allSaid(AM, NOON, PM), "TDS", "1-1-1"],
   [allSaid(AM, PM), "BD", "1-0-1"],
@@ -54,11 +54,11 @@ const FREQ_MAP: [RegExp, RxFrequency, string | null][] = [
   [/\b(dopahar|dupahar|dophar|dopehar)\b/i, "OD", "0-1-0"],
   [/\b(shaam|sham)\b/i, "OD", "0-0-1"],
   [/\b(raat|sone se pehle)\b/i, "HS", "0-0-1"],
-  // BUG-112: one meal named is one dose at that time.
+  // One meal named is one dose at that time.
   [/\b(breakfast|nashta|nashte|naashta|naashte)\b/i, "OD", "1-0-0"],
   [/\blunch\b/i, "OD", "0-1-0"],
   [/\b(dinner|supper)\b/i, "OD", "0-0-1"],
-  // BUG-106: once a day at night is a night dose, never "in the morning".
+  // Once a day at night is a night dose, never "in the morning".
   [
     /\b(od|once daily|once a day|daily|once|ek baar|1 baar)\b.*\b(at night|night|bedtime|bed time|raat)\b|\b(at night|night|bedtime|bed time|raat)\b.*\b(od|once daily|once a day|daily|once|ek baar|1 baar)\b/i,
     "HS",
@@ -75,7 +75,7 @@ const TIMING_MAP: [RegExp, RxTiming][] = [
     /\b(empty stomach|khali pet|before breakfast|(nashta|nashte|naashta|naashte) se pehle)\b/i,
     "empty_stomach",
   ],
-  // BUG-112: after or before a named meal is after or before food.
+  // After or before a named meal is after or before food.
   [
     /\b(after food|after meals?|after eating|after (breakfast|lunch|dinner|supper)|a\/f|af|pc|(khane|khana|nashta|nashte|naashta|naashte|lunch|dinner) ke baad)\b/i,
     "after_food",
@@ -88,25 +88,25 @@ const TIMING_MAP: [RegExp, RxTiming][] = [
   [/\b(at night|bedtime|bed time|hs|sone se pehle)\b/i, "bedtime"],
 ];
 
-// BUG-005: "N din mein", "a day" and "per day" say how often, not how long.
+// "N din mein", "a day" and "per day" say how often, not how long.
 const PER_DAY = /\b\d+\s*(din|day|haft[ae]|week)\s*(mein|me|main)\b|\b(a|per)\s+day\b/gi;
 const DURATION =
   /(?:\b(?:for|x)\s*(a|one|\d+(?:\.\d+)?)|\b(\d+(?:\.\d+)?))\s*(days?|d|din|weeks?|wk|hafte|hafta|months?|mahine|mahina)\b(?!\s*(?:later|baad))/gi;
-// BUG-005: a number followed by a dose, time or count word is not a strength ("10 din" is not),
+// A number followed by a dose, time or count word is not a strength ("10 din" is not),
 // but one before "din mein" is ("10 mg, N times a day"). Word ends keep "weekly" and "minimum"
 // out, keep "1 goli" from being read as "1 g", and keep "60K" from being read as 60.
 const STRENGTH =
   /^\s*[-:]?\s*(\d+(?:\.\d+)?(?:\s*\+\s*\d+(?:\.\d+)?)?)(?![\d.])\s*((?:mg|mcg|gm|grams?|g|iu|units)(?![a-z])|%)?(?![a-z])(?![\s-]*(?:(?:tab(?:let)?s?|cap(?:sule)?s?|ml|puffs?|drops?|goli|sachets?|tsp|teaspoons?|days?|weeks?|months?|hours?|min(?:s|utes?)?|lit(?:re|er)s?|times|baar|mahin[ae]|(?:din|haft[ae])(?!\s*(?:mein|me|main)\b))\b|-\d))/i;
 const DOSE =
   /(?<![\d.])(\d+½|\d+(?:\.\d+)?|half|½|one|1\/2)\s*(tablets?|tabs?|capsules?|caps?|ml|puffs?|drops?|sachets?|goli|teaspoons?|tsp)\b/i;
-// BUG-102: "1 and a half tablet" is 1½, not ½; Hindi dedh (1½), dhai (2½), aadha/aadhi (½).
+// "1 and a half tablet" is 1½, not ½; Hindi dedh (1½), dhai (2½), aadha/aadhi (½).
 const FRACTION_WORDS: [RegExp, string][] = [
   [/\b(\d+) and a half\b/gi, "$1½"],
   [/\b(dedh|derh)\b/gi, "1½"],
   [/\b(dhai|dhaai|adhai)\b/gi, "2½"],
   [/\b(aadha|aadhi|adha|adhi)\b/gi, "½"],
 ];
-// BUG-108: "every 5 days" is no daily frequency.
+// "every 5 days" is no daily frequency.
 const INTERVAL =
   /\b(?:har|every)\s+(\d+)\s*(?:din|days?)\b|\b(\d+)\s*(?:din|days?)\s*(?:mein|me|main)\s*(?:ek|1)\s*baar\b|\b(alternate days?|din chhod ?ke)\b/i;
 
@@ -118,7 +118,7 @@ const ROUTE_MAP: [RegExp, LlmRx["route"]][] = [
   [/\b(sublingual|sl)\b/i, "SL"],
 ];
 
-// BUG-006: words that are never part of a spoken drug name, so "all tablets", "ice cream",
+// Words that are never part of a spoken drug name, so "all tablets", "ice cream",
 // "cap in the sun" and "walk 30 minutes" do not become medicines.
 const NOT_NAME = new RegExp(
   `^(${[
@@ -134,6 +134,8 @@ const NOT_NAME = new RegExp(
     "ice|fresh|cold|hot|warm|walk|walking|steps|water|fluids|salt|sugar|diet|exercise|sleep|rest",
     "egg|eggs|fruit|fruits|milk|tea|coffee|meal|meals|physiotherapy|physio",
     "bp|thyroid|pain|cough|fever|gas|acidity",
+    // A unit is never a name ("Cotrimoxazole 960 mg 1 tablet" is not a medicine called "mg").
+    "mg|mcg|gm|gms|g|grams?|iu|units?|ml|mls",
   ].join("|")})$`,
   "i",
 );
@@ -147,7 +149,7 @@ const DOSING_START =
 type SpokenDrug = { name: string; start: number; end: number };
 
 /**
- * BUG-006: a medicine the formulary does not know, as the doctor said it. `start` is where the
+ * A medicine the formulary does not know, as the doctor said it. `start` is where the
  * drug phrase begins (with its form word or verb); `end` is where its strength would follow.
  * Null when nothing in the text looks like a drug name.
  */
@@ -220,7 +222,7 @@ export function parseRxLine(clause: string): LlmRx | null {
   const drugs = findDrugs(text);
   const formHit = FORM_MAP.find(([re]) => re.test(text));
   const drug = drugs[0];
-  // BUG-006: with no formulary hit, read the name as spoken; the not-in-formulary flag follows.
+  // With no formulary hit, read the name as spoken; the not-in-formulary flag follows.
   const spoken = drug ? { name: text.slice(drug.start, drug.end), end: drug.end } : unlistedDrug(text);
   if (!spoken) return null;
   const drugSpoken = spoken.name;
@@ -301,7 +303,7 @@ export function parseRxLine(clause: string): LlmRx | null {
     }
   }
 
-  // BUG-005: mask "N din mein" / "a day" first; then the last duration in the clause wins.
+  // Mask "N din mein" / "a day" first; then the last duration in the clause wins.
   const durText = tail.replace(PER_DAY, (m) => " ".repeat(m.length));
   let durM: RegExpMatchArray | null = null;
   for (const m of durText.matchAll(DURATION)) {

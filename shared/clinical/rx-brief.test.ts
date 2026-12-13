@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { Override, RxItem } from "../schemas/note.ts";
-import { howLong, howOften, howToTake, rxBrief } from "./rx-brief.ts";
+import { howLong, howOften, rxBrief } from "./rx-brief.ts";
 
 const asDirected = (field: string): Override => ({
   kind: "missing_field",
@@ -36,7 +36,7 @@ function rx(over: Partial<RxItem>): RxItem {
   };
 }
 
-test("BUG-167: the last visit's line keeps how often a medicine is taken when there is no pattern", () => {
+test("the last visit's line keeps how often a medicine is taken when there is no pattern", () => {
   // The knee discharge (shared/demo/knee-journey.ts), as the doctor's last-visit list says it.
   assert.deepEqual(
     rxBrief(
@@ -64,7 +64,7 @@ test("BUG-167: the last visit's line keeps how often a medicine is taken when th
       }),
     ),
     ["AMLODIPINE", "5 mg", "1-0-0", "as directed"],
-    "a duration the doctor accepted as missing is 'as directed' (hard rule 3)",
+    "a duration the doctor accepted as missing is 'as directed'",
   );
   assert.deepEqual(
     rxBrief(rx({ generic: "Calcium + Vitamin D3", strength: null, pattern: "0-1-0", durationValue: 30 })),
@@ -116,56 +116,5 @@ test("'as directed' is said once on a line", () => {
       }),
     ),
     ["METFORMIN", "500 mg", "as directed"],
-  );
-});
-
-test("BUG-171: the pharmacy counter reads how to take each medicine, with its duration or 'as directed', SOS once", () => {
-  // The knee discharge rows, as an order card shows them.
-  assert.deepEqual(howToTake(rx({ frequency: "BD", pattern: "1-0-1", timing: null, durationValue: 14 })), [
-    "1 tablet",
-    "1-0-1",
-    "14 days",
-  ]);
-  assert.deepEqual(howToTake(rx({})), ["1 tablet", "1-1-1", "after food", "10 days"]);
-  assert.deepEqual(
-    howToTake(rx({ frequency: "SOS", pattern: null, timing: null, durationValue: null, durationUnit: null })),
-    ["1 tablet", "when needed"],
-    "not 'SOS · When needed'",
-  );
-  assert.deepEqual(
-    howToTake(
-      rx({
-        frequency: "OD",
-        pattern: "1-0-0",
-        timing: null,
-        durationValue: null,
-        durationUnit: null,
-        overrides: [asDirected("duration")],
-      }),
-    ),
-    ["1 tablet", "1-0-0", "as directed"],
-  );
-  assert.deepEqual(
-    howToTake(
-      rx({
-        frequency: "BD",
-        pattern: "1-0-1",
-        timing: "after_food",
-        durationValue: null,
-        durationUnit: null,
-        overrides: [asDirected("duration")],
-      }),
-    ),
-    ["1 tablet", "1-0-1", "after food", "as directed"],
-  );
-  assert.deepEqual(howToTake(rx({ dose: null, overrides: [asDirected("dose")] })), [
-    "as directed",
-    "1-1-1",
-    "after food",
-    "10 days",
-  ]);
-  assert.deepEqual(
-    howToTake(rx({ dose: null, frequency: "STAT", pattern: null, timing: null, durationValue: null })),
-    ["STAT"],
   );
 });

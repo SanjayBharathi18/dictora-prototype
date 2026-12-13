@@ -3,16 +3,16 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Dictora · Print</title>
+    <title>Print | Dictora</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
   <body class="print-body">
     <div class="print-toolbar no-print">
-      <a class="btn" href="/doctor/">← Queue</a>
+      <a class="btn ghost" id="print-back" href="/doctor/">Queue</a>
       <div class="seg" id="doc-switch" role="group" aria-label="Document"></div>
-      <button class="btn primary lg" id="print-btn" type="button">Print / Save as PDF</button>
+      <button class="btn primary" id="print-btn" type="button">Print / Save as PDF</button>
     </div>
-    <main id="sheet"></main>
+    <main id="sheet" aria-label="Document preview"></main>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

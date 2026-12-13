@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { sessionTitle } from "./session-title.ts";
 
-test("BUG-174: a visit that has not started says so, not 'No complaint recorded'", () => {
+test("a visit that has not started says so, not 'No complaint recorded'", () => {
   assert.equal(sessionTitle(null, "waiting"), "Not started yet");
   assert.equal(sessionTitle(null, "in_consultation"), "Consultation in progress");
   assert.equal(sessionTitle(null, "no_show"), "Not seen");

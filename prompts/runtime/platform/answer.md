@@ -1,4 +1,4 @@
-# Task: say a checked text in another language (P2, CH-12)
+# Task: say a checked text in another language
 
 The input is JSON: `language` and `languageCode` (the language to write in) and `text` (English that the server has already checked against her record or that her doctor wrote).
 

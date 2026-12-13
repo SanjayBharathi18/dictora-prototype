@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { loadConfig } from "./config.ts";
 import { createSpeech, SpeechError } from "./speech.ts";
 
-/* BUG-097: provider errors keep their meaning. A fake fetch per test; the real provider is never called. */
+/* Provider errors keep their meaning. A fake fetch per test; the real provider is never called. */
 
 globalThis.fetch = (() => {
   throw new Error("tests must not use the network");
@@ -58,7 +58,7 @@ async function failure(p: Promise<unknown>): Promise<SpeechError> {
   assert.fail("expected the call to fail");
 }
 
-test("BUG-097: provider 429 is 'busy' and keeps its Retry-After; no retry", async () => {
+test("provider 429 is 'busy' and keeps its Retry-After; no retry", async () => {
   const f = scripted(json({ error: "rate" }, 429, { "retry-after": "7" }));
   const err = await failure(speechWith(f).translate("Take one tablet.", "en-IN", "hi-IN"));
   assert.equal(err.kind, "busy");
@@ -67,7 +67,7 @@ test("BUG-097: provider 429 is 'busy' and keeps its Retry-After; no retry", asyn
   assert.equal(f.calls(), 1);
 });
 
-test("BUG-097: 401 and 403 mean the key was refused; no retry", async () => {
+test("401 and 403 mean the key was refused; no retry", async () => {
   for (const code of [401, 403]) {
     const f = scripted(json({ error: "auth" }, code));
     const err = await failure(speechWith(f).speak("नमस्ते।", "hi-IN"));
@@ -77,13 +77,13 @@ test("BUG-097: 401 and 403 mean the key was refused; no retry", async () => {
   }
 });
 
-test("BUG-097: one retry on a 5xx", async () => {
+test("one retry on a 5xx", async () => {
   const f = scripted(json({ error: "down" }, 503), json({ translated_text: "एक गोली लें।" }));
   assert.equal(await speechWith(f).translate("Take one tablet.", "en-IN", "hi-IN"), "एक गोली लें।");
   assert.equal(f.calls(), 2);
 });
 
-test("BUG-097: a second 5xx is an upstream failure", async () => {
+test("a second 5xx is an upstream failure", async () => {
   const f = scripted(json({}, 500), json({}, 502), json({ translated_text: "never" }));
   const err = await failure(speechWith(f).translate("Take one tablet.", "en-IN", "hi-IN"));
   assert.equal(err.kind, "upstream");
@@ -91,20 +91,20 @@ test("BUG-097: a second 5xx is an upstream failure", async () => {
   assert.equal(f.calls(), 2, "retried once, not more");
 });
 
-test("BUG-097: a non-JSON body is a bad response, not a SyntaxError", async () => {
+test("a non-JSON body is a bad response, not a SyntaxError", async () => {
   const f = scripted(new Response("<html>gateway</html>", { status: 200 }));
   const err = await failure(speechWith(f).transcribe(wav(), "dictation", "en-IN"));
   assert.equal(err.kind, "bad_response");
 });
 
-test("BUG-097: a reply of the wrong shape is a bad response", async () => {
+test("a reply of the wrong shape is a bad response", async () => {
   const stt = scripted(json({ transcript: 42 }));
   assert.equal((await failure(speechWith(stt).transcribe(wav(), "dictation", "en-IN"))).kind, "bad_response");
   const tts = scripted(json({ audios: "UklGRg==" }));
   assert.equal((await failure(speechWith(tts).speak("Hello.", "en-IN"))).kind, "bad_response");
 });
 
-test("BUG-097: a provider that never answers times out; no retry", async () => {
+test("a provider that never answers times out; no retry", async () => {
   const f = scripted("hang");
   const t0 = performance.now();
   const err = await failure(
@@ -116,7 +116,7 @@ test("BUG-097: a provider that never answers times out; no retry", async () => {
   assert.equal(f.calls(), 1);
 });
 
-test("BUG-097: a valid conversation reply still gives both lines", async () => {
+test("a valid conversation reply still gives both lines", async () => {
   const fn = (async (url: string | URL | Request) =>
     String(url).endsWith("/speech-to-text")
       ? json({ transcript: " बुखार है ", language_code: "hi-IN" })
@@ -125,7 +125,7 @@ test("BUG-097: a valid conversation reply still gives both lines", async () => {
   assert.deepEqual(t, { text: "बुखार है", english: "I have fever", lang: "hi-IN" });
 });
 
-/* BUG-095: models and the voice are pinned when set in env; unset, nothing extra is sent. */
+/* Models and the voice are pinned when set in env; unset, nothing extra is sent. */
 function recording() {
   const seen: { path: string; fields: Record<string, string> }[] = [];
   const fn = (async (url: string | URL | Request, init?: RequestInit) => {
@@ -152,14 +152,14 @@ async function everyCall(s: ReturnType<typeof speechWith>) {
   await s.speak("Aaram karein.", "hi-IN");
 }
 
-test("BUG-095: unset pins send no model or speaker (the provider's defaults, as before)", async () => {
+test("unset pins send no model or speaker (the provider's defaults, as before)", async () => {
   const r = recording();
   await everyCall(speechWith(r));
   for (const c of r.seen) assert.ok(!("model" in c.fields) && !("speaker" in c.fields), JSON.stringify(c));
   assert.deepEqual(r.seen.find((c) => c.path === "speech-to-text")?.fields, { language_code: "unknown" });
 });
 
-test("BUG-095: set pins go to the call they name", async () => {
+test("set pins go to the call they name", async () => {
   const r = recording();
   await everyCall(
     speechWith(r, {

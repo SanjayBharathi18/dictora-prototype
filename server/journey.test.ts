@@ -4,16 +4,14 @@ import { istDay } from "../shared/time/days.ts";
 import { applyPatch } from "../shared/clinical/stage-patch.ts";
 import type { ConsultationNote } from "../shared/schemas/note.ts";
 import { plannedProcedures } from "../shared/record/procedures.ts";
-import { sendAheadText, BANNER } from "../shared/nearby/send-ahead.ts";
 import { KARTHIK, MEENAKSHI, VIKRAM } from "../shared/demo/meenakshi.ts";
 import { AfterSurgeryResult, DISCHARGE_VISIT_ID, PLAN_DAYS_AGO } from "../shared/demo/knee-journey.ts";
 import { daysAgo } from "./db/seed-helpers.ts";
 import { setup, signIn, type Browser } from "./test/kit.ts";
 
 /**
- * CH-16.R4: the knee journey of platform.md §5 as one API test, beats 1–10 in order on one app instance, with
- * zero keys. Every step uses the routes the pages use. The runbook (specs/quality/knee-journey-runbook.md)
- * gives the same beats as clicks.
+ * The knee journey as one API test, beats 1–10 in order on one app instance, with
+ * zero keys. Every step uses the routes the pages use.
  */
 
 /** A consult page's dictation for one stage: structure it (Rules mode), apply, save. */
@@ -29,12 +27,12 @@ async function dictate(b: Browser, visitId: string, stage: string, text: string)
 }
 
 const AMMA = `/api/me/patients/${MEENAKSHI.patientId}`;
-/** Dr Vikram's reply in beat 7, dictated with Wispr Flow (the runbook's words). */
+/** Dr Vikram's reply in beat 7, dictated with Wispr Flow (the demo's words). */
 const VIKRAM_REPLY =
   "Do not take the old diclofenac. For pain, take paracetamol 650 after food; tramadol only if the pain is severe.";
 const at = (hhmm: string) => encodeURIComponent(`${istDay()}T${hhmm}:00+05:30`);
 
-describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => {
+describe("the knee journey: beats 1–10 in order, zero keys", () => {
   const s = setup({ env: { TRUST_PROXY: "on" } });
   const karthik = s.browser("198.51.100.22");
   const her = s.browser("198.51.100.21");
@@ -170,36 +168,20 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     assert.equal(ok.json.visit.status, "done");
   });
 
-  it("beat 5: after her yes to the P5 notice, both see knee replacements like hers at Banyan Tree", async () => {
-    assert.equal((await vikram.call("GET", `${access}/similar`)).json.status, "notice_pending");
-    const first = await karthik.call("GET", `${AMMA}/similar`);
-    assert.equal(first.json.status, "notice_required");
-    const yes = await karthik.call("POST", `${AMMA}/similar/notice`, {
-      answer: "yes",
-      method: "voice",
-      heard: "ஆமாம்",
-      language: "ta-IN",
-    });
-    assert.deepEqual(yes.json, { ok: true, answer: "yes" });
-    const mine = (await karthik.call("GET", `${AMMA}/similar?lang=ta-IN`)).json;
-    assert.equal(mine.status, "ok");
-    assert.ok(mine.k >= 5, "k-anonymity of 5 or more");
-    assert.equal(mine.summary.n, 30);
-    assert.deepEqual(
-      mine.summary.count,
-      { kind: "exact", x: 23 },
-      "walked with a stick or better by 6 weeks",
-    );
-    assert.ok(mine.cases.length > 0 && mine.cases.every((c: any) => c.similarity >= 80), "% match");
+  it("beat 5: Dr Vikram sees knee replacements like hers at Banyan Tree; her app has no such screen", async () => {
+    const his = (await vikram.call("GET", `${access}/similar`)).json;
+    assert.equal(his.status, "ok", "her yes to the share is enough");
+    assert.deepEqual([his.procedure.id, his.hospital.id], ["tkr", "h-banyan"]);
+    assert.ok(his.k >= 5, "k-anonymity of 5 or more");
+    assert.equal(his.summary.n, 30);
+    assert.deepEqual(his.summary.count, { kind: "exact", x: 23 }, "walked with a stick or better by 6 weeks");
+    assert.ok(his.cases.length > 0 && his.cases.every((c: any) => c.similarity >= 80), "% match");
     assert.ok(
-      mine.cases.every((c: any) => c.progress.some((p: any) => p.at === "6w")),
+      his.cases.every((c: any) => c.progress.some((p: any) => p.at === "6w")),
       "progress at 6 weeks",
     );
-    assert.deepEqual(mine.labels, { demo: true, deidentified: true });
-    const his = (await vikram.call("GET", `${access}/similar`)).json;
-    assert.equal(his.status, "ok");
-    assert.equal(his.audience, "doctor");
-    assert.equal(his.cases.length, mine.cases.length);
+    assert.deepEqual(his.labels, { demo: true, deidentified: true });
+    assert.equal((await karthik.call("GET", `${AMMA}/similar`)).status, 404, "for doctors only");
   });
 
   it("beat 6: Karthik saves her card (demo): four answers, the referral found, ₹65,000 [N], indicative only", async () => {
@@ -276,7 +258,7 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     assert.equal(
       q.json.replies[0].text,
       "இதை Dr Vikram Shetty அவர்களுக்கு அனுப்பியுள்ளேன். பதில் இங்கே கிடைக்கும்.",
-      "“I've sent this to Dr Vikram Shetty. You'll hear the reply here.”, never an answer (C16)",
+      "“I've sent this to Dr Vikram Shetty. You'll hear the reply here.”, never an answer",
     );
     assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 1);
     const item = (await vikram.call("GET", "/api/doctor/inbox")).json.items[0];
@@ -372,7 +354,7 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
     assert.equal((await vikram.call("GET", "/api/doctor/inbox/count")).json.open, 0);
   });
 
-  it("beat 9: medicines near home: ranked, demo stock, all items or the missing one, the send-ahead text", async () => {
+  it("beat 9: medicines near home: ranked, demo stock, all items or the missing one; sent to the pharmacy in Dictora", async () => {
     const r = (await karthik.call("GET", `${AMMA}/nearby`)).json;
     assert.equal(r.status, "ok");
     assert.equal(r.home.pincode, "560011");
@@ -393,17 +375,26 @@ describe("the knee journey: beats 1–10 in order, zero keys (CH-16.R4)", () => 
       [amlodipine.id],
       "Banyan Tree's pharmacy has all but her amlodipine",
     );
-    const text = sendAheadText({
-      ...r.prescription,
-      lines: r.items.map((i: any) => i.asPrescribed),
-      pharmacy: top.name,
+    // Send prescription: the order goes to this pharmacy's board in Dictora, as the page sends it.
+    const sent = await karthik.call("POST", `${AMMA}/orders`, {
+      visitId: r.visit.id,
+      pharmacyId: top.id,
+      pharmacyName: top.name,
     });
-    assert.match(
-      text,
-      /^Prescription for Meenakshi Sundaram\nDr Vikram Shetty · Banyan Tree Orthopaedic Hospital/,
+    assert.equal(sent.status, 201, JSON.stringify(sent.json));
+    assert.equal(sent.json.status, "new");
+    const mine = (await karthik.call("GET", `${AMMA}/orders`)).json.orders;
+    assert.deepEqual(
+      mine.map((o: any) => [o.id, o.visitId, o.pharmacyName, o.status]),
+      [[sent.json.id, DISCHARGE_VISIT_ID, "Shriniwas Medicals", "new"]],
+      "in My orders",
     );
-    assert.match(text, /1\. Apixaban 2\.5 mg/);
-    assert.ok(text.endsWith(BANNER));
+    const again = (await karthik.call("GET", `${AMMA}/nearby`)).json;
+    assert.deepEqual(
+      again.pharmacies[0].order,
+      { id: sent.json.id, status: "new" },
+      "the card says it was sent",
+    );
   });
 
   it("beat 10: on the demo clock at 8 PM, “Did you take it?” ஆமா; his brief shows since last visit", async () => {

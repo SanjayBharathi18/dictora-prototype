@@ -1,9 +1,9 @@
 import type { LangCode } from "../../shared/schemas/api.ts";
 
 /**
- * The input of a record panel's server side (CH-09 scaffold): `similarPanel` (CH-15) and `coverPanel`
- * (CH-13). CH-10 calls them for `/api/record-access/:accessId/similar` and `/cover` (the doctor), and the
- * patient app may call them for her own record (the patient).
+ * The input of a record panel's server side: `similarPanel` and `coverPanel`.
+ * The share routes call them for `/api/record-access/:accessId/similar` and `/cover` (the doctor). Only
+ * `coverPanel` reads `audience`: similar patients are for doctors only.
  */
 export type PanelInput = {
   patientId: string;

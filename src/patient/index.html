@@ -3,14 +3,32 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#0a6e6e" />
-    <title>Your medicines · Dictora</title>
+    <meta name="theme-color" content="#ffffff" />
+    <title>Your medicines | Dictora</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
   </head>
-  <body class="patient-page">
-    <main class="patient-main" id="main" aria-live="polite">
-      <p class="muted">Loading your instructions…</p>
-    </main>
+  <body class="th">
+    <!-- On a laptop the take-home page sits in a phone; on a phone (760 px and under) it fills the screen. -->
+    <div class="stage">
+      <div class="phone">
+        <div class="phone-screen" data-toast-host>
+          <div class="status" aria-hidden="true">
+            <span class="clock" id="th-clock">9:41</span><span class="island"></span
+            ><span class="sys">5G <span class="bat"></span></span>
+          </div>
+          <header class="p-top" id="th-top"></header>
+          <main class="scroll th-app" id="main">
+            <div class="p-pad" aria-busy="true">
+              <span class="skel th-skel title"></span>
+              <span class="skel th-skel short"></span>
+              <span class="skel th-skel button"></span>
+              <span class="skel th-skel card"></span>
+              <span class="skel th-skel card"></span>
+            </div>
+          </main>
+        </div>
+      </div>
+    </div>
     <script type="module" src="./main.ts"></script>
   </body>
 </html>

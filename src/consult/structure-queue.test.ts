@@ -60,7 +60,7 @@ function harness() {
   };
 }
 
-test("BUG-020: two overlapping calls keep both results, applied in the order they were given", async () => {
+test("two overlapping calls keep both results, applied in the order they were given", async () => {
   const h = harness();
   const a = deferred<StagePatch>();
   const b = deferred<StagePatch>();
@@ -78,7 +78,7 @@ test("BUG-020: two overlapping calls keep both results, applied in the order the
   );
 });
 
-test("BUG-020: an edit made during a call survives the result", async () => {
+test("an edit made during a call survives the result", async () => {
   const h = harness();
   const a = deferred<StagePatch>();
   const ra = h.run("A", a.promise);
@@ -93,7 +93,7 @@ test("BUG-020: an edit made during a call survives the result", async () => {
   assert.equal(h.note.plan.rx.length, 1);
 });
 
-test("BUG-020: an error removes only that call's quick drafts", async () => {
+test("an error removes only that call's quick drafts", async () => {
   const h = harness();
   const a = deferred<StagePatch>();
   const b = deferred<StagePatch>();
@@ -123,7 +123,7 @@ test("removeIds clears follow-up and referral by id and leaves everything else",
   assert.equal(removeIds(r.note, new Set()), r.note);
 });
 
-test("BUG-021: long transcripts go in windows of whole lines under the server's limit", () => {
+test("long transcripts go in windows of whole lines under the server's limit", () => {
   const short = ["doctor (hi-IN): Bukhar hai?", "patient (hi-IN): Haan."];
   assert.deepEqual(transcriptWindows(short), [{ text: short.join("\n"), end: 2 }]);
   const line = (i: number) => `patient (hi-IN): ${"x".repeat(990)} ${i}`;

@@ -5,7 +5,7 @@ import type { Account, Profile } from "../../shared/schemas/platform.ts";
 import type { Vars } from "../../shared/i18n/t.ts";
 
 /**
- * What every view of the patient app gets (CH-09 scaffold, design.md). A view is a module in
+ * What every view of the patient app gets (docs/design.md). A view is a module in
  * `src/me/views/` exporting `render(ctx: ViewCtx): Promise<void>`; `src/me/main.ts` routes `#/<view>`
  * to it. A view draws into `ctx.el` only, and takes every string from `ctx.t`.
  */
@@ -29,6 +29,14 @@ export type AskYesNoOptions = {
   title?: string;
   /** Say the question aloud before listening (default true). */
   speak?: boolean;
+  /** The words on the yes button (default "Yes"), for a confirm such as "Yes, stop sharing". */
+  yes?: string;
+  /** The words on the no button (default "No"). */
+  no?: string;
+  /** Yes undoes something (stop sharing, remove): the yes button is red. */
+  danger?: boolean;
+  /** Voice on (default): the question is said and the mic listens. Off: a tap-only confirm sheet. */
+  voice?: boolean;
 };
 
 export type ViewCtx = {

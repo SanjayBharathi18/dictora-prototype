@@ -33,7 +33,7 @@ import type { Segment, Store } from "./store.ts";
  * The page's voice: the in-app mic (cloud speech in chunks, or the browser's recognizer), one-shot
  * listening for a short answer, and speaking with the mic closed (code rule 7). What the mic hears goes to
  * a voice command, a conversation line or the open step's dictation box. Cloud speech that keeps failing
- * hands the session over to the browser mic (BUG-033).
+ * hands the session over to the browser mic.
  */
 export function createVoice(deps: {
   cfg: AppConfig;
@@ -58,7 +58,7 @@ export function createVoice(deps: {
   let cloudInflight = 0;
   let micStage: Stage = "talk";
   let lastSttErrorAt = 0;
-  /** Counts cloud speech failures; a usage limit or outage moves the session to the browser mic (BUG-033). */
+  /** Counts cloud speech failures; a usage limit or outage moves the session to the browser mic. */
   const sttFallback = createSttFallback();
   let stopLevel: (() => void) | null = null;
   let silenceTimer: number | undefined;
@@ -77,10 +77,10 @@ export function createVoice(deps: {
     earcon.start();
     const rec = createChunkRecorder({
       silenceMs: conversation ? 1000 : 1300,
-      // A conversation chunk is sent at least every 12 s, even if no pause is found (BUG-040).
+      // A conversation chunk is sent at least every 12 s, even if no pause is found.
       maxChunkMs: conversation ? 12_000 : 24_000,
       onLevel: (v) => dock.setLevel(v),
-      // Only speech keeps the mic open: steady hall noise no longer stops the auto-stop (BUG-040).
+      // Only speech keeps the mic open: steady hall noise no longer stops the auto-stop.
       onSpeech: () => resetSilence(stage),
       onChunk: (wav) => {
         cloudInflight++;
@@ -107,8 +107,12 @@ export function createVoice(deps: {
     if (cloudRec !== rec) return;
     dock.setState(
       "listening",
-      conversation ? `Listening · ${languageName(lang)} · tap to stop` : "Listening… tap or pause to finish",
-      conversation ? "Say “Dictora …” for commands" : "English or your language — written in English",
+      conversation
+        ? `Listening in ${languageName(lang)}. Tap to stop.`
+        : "Listening. Tap or pause to finish.",
+      conversation
+        ? "Say “Dictora …” for commands"
+        : "Speak English or your language; it is written in English",
     );
     resetSilence(stage);
   }
@@ -124,6 +128,33 @@ export function createVoice(deps: {
     const text = t.text.trim();
     const english = (t.english || t.text).trim();
     if (!text && !english) return;
+    if (stage === "talk" && t.turns?.length) {
+      // Heard by voice: one line per turn, each with its own speaker. "Auto" takes the server's roles. A
+      // speaker the doctor picked by hand wins for a clip of one voice; when two or more were heard, theirs stand.
+      const voices = new Set(t.turns.map((x) => `${x.speaker}:${x.label ?? ""}`)).size;
+      const pinned = voices === 1 ? store.get().speaker : "unknown";
+      for (const turn of t.turns) {
+        const said = turn.text.trim();
+        const meaning = (turn.english || turn.text).trim();
+        if (!said && !meaning) continue;
+        const turnCmd = parseCommand(meaning, "conversation") ?? parseCommand(said, "conversation");
+        if (turnCmd) {
+          command(turnCmd);
+          continue;
+        }
+        const speaker = pinned !== "unknown" ? pinned : turn.speaker;
+        heard({
+          speaker,
+          ...(speaker === "companion" && turn.label ? { label: turn.label } : {}),
+          lang: turn.lang || t.lang || patientLang(),
+          text: said || meaning,
+          english: meaning && meaning !== said ? meaning : undefined,
+          at: new Date().toISOString(),
+          source: "cloud",
+        });
+      }
+      return;
+    }
     const ctx = stage === "talk" ? "conversation" : "dictation";
     const cmd = parseCommand(english, ctx) ?? (english !== text ? parseCommand(text, ctx) : null);
     if (cmd) {
@@ -169,7 +200,7 @@ export function createVoice(deps: {
 
   /**
    * Cloud speech is out for this session (a usage limit, an outage): carry on with the browser mic,
-   * with one toast. An open mic moves over at once and keeps what the box already holds (BUG-033).
+   * with one toast. An open mic moves over at once and keeps what the box already holds.
    */
   function switchToBrowserMic(): void {
     useBrowserMic(cfg);
@@ -193,7 +224,7 @@ export function createVoice(deps: {
     }
   }
 
-  /** The mic did not start: say why, in words the user can act on (BUG-046). */
+  /** The mic did not start: say why, in words the user can act on. */
   function showMicProblem(err: unknown): void {
     const p = micProblem(err);
     dock.setState(p.lasting ? "blocked" : "idle", p.title, p.hint);
@@ -277,7 +308,9 @@ export function createVoice(deps: {
     stopLevel = startLevelMeter((v) => dock.setLevel(v));
     dock.setState(
       "listening",
-      conversation ? `Listening · ${languageName(lang)} · tap to stop` : "Listening… tap or pause to finish",
+      conversation
+        ? `Listening in ${languageName(lang)}. Tap to stop.`
+        : "Listening. Tap or pause to finish.",
       conversation ? "Say “Dictora …” for commands" : "",
     );
     resetSilence(stage);
@@ -343,17 +376,17 @@ export function createVoice(deps: {
     return r;
   }
 
-  /** Back to idle, unless a recording started meanwhile: that recording owns the dock (BUG-045). */
+  /** Back to idle, unless a recording started meanwhile: that recording owns the dock. */
   function idleDock(sub = ""): void {
     if (!micOpen()) dock.setState("idle", dock.label(store.get().stage), sub);
   }
 
-  /** Why nothing was heard; null when it was spoken or stopped on purpose (BUG-037). */
+  /** Why nothing was heard; null when it was spoken or stopped on purpose. */
   function silentReason(r: SpeakResult, lang: string): string | null {
     if (r.spoken || r.stopped) return null;
     return r.blocked
-      ? "The browser blocked sound on this page — click anywhere on it once, then try again."
-      : `No ${languageName(lang)} voice on this device — text shown on screen.`;
+      ? "The browser blocked sound on this page. Click anywhere on it once, then try again."
+      : `No ${languageName(lang)} voice on this device. The text is on screen.`;
   }
 
   /** False, and the dock says why, when there is neither cloud speech nor a browser recognizer. */
@@ -380,7 +413,7 @@ export function createVoice(deps: {
     idleDock,
     showMicProblem,
     onListenError,
-    /** Cloud speech answered: the count toward the browser-mic switch starts over (BUG-033). */
+    /** Cloud speech answered: the count toward the browser-mic switch starts over. */
     cloudAnswered: (): void => sttFallback.succeeded(),
   };
 }

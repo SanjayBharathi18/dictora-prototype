@@ -57,7 +57,7 @@ export function patientRoutes(d: Deps, limits: Limits) {
         label: "quick_add",
         signal: deadline(c, d.cfg.LLM_TIMEOUT_MS + 2000),
       });
-      // The rules' fields stay; the LLM only fills empty ones with what was said (BUG-081 f).
+      // The rules' fields stay; the LLM only fills empty ones with what was said.
       const g = groundQuickAdd(text, rules, ai);
       if (g.dropped.length) log("warn", "quick_add_ungrounded", { fields: g.dropped }); // names only
       return c.json({ fields: g.fields, mode: g.used.length ? "live" : "rules" });
@@ -71,7 +71,7 @@ export function patientRoutes(d: Deps, limits: Limits) {
 
 /**
  * A patient and her last confirmed visit. With `hospitalId`, the last visit at that hospital only:
- * a hospital sees its own notes, and others' only through her share (CH-09, C18).
+ * a hospital sees its own notes, and others' only through her share.
  */
 export function summary(d: Deps, patientId: string, hospitalId?: string): PatientSummary | null {
   const patient = d.repos.patients.get(patientId);
@@ -83,7 +83,7 @@ export function summary(d: Deps, patientId: string, hospitalId?: string): Patien
       ? {
           date: last.visit.visitDate,
           diagnosis: last.note.diagnosis.map((x) => x.text),
-          // How often and how long, with SOS and "as directed" (BUG-167); the read-out says the same.
+          // How often and how long, with SOS and "as directed"; the read-out says the same.
           rx: last.note.plan.rx.map((x) => rxBrief(x).join(" ")),
           rxItems: last.note.plan.rx,
         }

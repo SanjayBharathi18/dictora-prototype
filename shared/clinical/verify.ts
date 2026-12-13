@@ -4,8 +4,8 @@ import type { LlmFindings, LlmRx } from "../schemas/llm.ts";
 import type { DurationUnit } from "../schemas/note.ts";
 
 /*
- * The grounding guard: an AI item is kept only if its `sourceText` was said (BUG-066), and its
- * numbers only if they were said (BUG-067). Pure functions; the server applies them in
+ * The grounding guard: an AI item is kept only if its `sourceText` was said, and its
+ * numbers only if they were said. Pure functions; the server applies them in
  * server/ai/stage-runner.ts `ground()`.
  */
 
@@ -30,7 +30,7 @@ function wordsToDigits(text: string): string {
 
 /**
  * Words for matching: NFKC, lower case, digits of any script and number words as ASCII numbers.
- * Keeps letters, combining marks and digits. BUG-066: dropping \p{M} broke Indic words into letters.
+ * Keeps letters, combining marks and digits: dropping \p{M} broke Indic words into letters.
  */
 export function tokens(text: string): string[] {
   return wordsToDigits(canonical(text))
@@ -40,7 +40,7 @@ export function tokens(text: string): string[] {
     .filter((t) => t.length > 0);
 }
 
-// ---------------------------------------------------------------- grounding (BUG-066)
+// ---------------------------------------------------------------- grounding
 
 const MIN_COVERAGE = 0.8;
 const MIN_RUN = 3;
@@ -110,7 +110,7 @@ export function contiguousSupport(source: string, input: string): boolean {
   return contiguousIn(tokens(source), haystack(input));
 }
 
-/** BUG-066: contiguous and ≥ 0.8 coverage. Coverage alone kept invented Hindi items. */
+/** Contiguous and ≥ 0.8 coverage. Coverage alone kept invented Hindi items. */
 export function isGrounded(source: string, input: string): boolean {
   return groundedIn(tokens(source), haystack(input));
 }
@@ -127,7 +127,7 @@ export function groundList<T extends { sourceText: string }>(
   return { kept, dropped };
 }
 
-// ---------------------------------------------------------------- value checks (BUG-067)
+// ---------------------------------------------------------------- value checks
 
 const DOSE_UNITS = [
   "tablet",
@@ -277,7 +277,7 @@ export function valueSupported(v: number, source: string, unit?: DurationUnit): 
 export type RxField = "strength" | "dose" | "duration";
 
 /**
- * Plan stage (BUG-067): the leading number of `strength`, each number in `dose`, and
+ * Plan stage: the leading number of `strength`, each number in `dose`, and
  * `durationValue` must be in the row's own quote and in what was said: a quote can pass grounding
  * with one invented word ("for 7 days"). A failing field is nulled, never replaced. For dose and
  * duration the null then raises the missing_field flag, which blocks confirm.
@@ -323,7 +323,7 @@ function durationText(value: number, unit: DurationUnit | null): string {
 }
 
 /**
- * Findings stage (BUG-067, Should): every vital must be a number said in the dictation; a
+ * Findings stage: every vital must be a number said in the dictation; a
  * temperature may also be the °C/°F conversion of one, within 0.2. A failing vital is dropped
  * with its unit or type (BP as a pair) and a warning. Nothing is filled in instead.
  */

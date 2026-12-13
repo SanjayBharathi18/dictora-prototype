@@ -20,7 +20,7 @@ export const Flag = z.object({
   message: z.string(),
   severity: z.enum(["amber", "red"]),
   options: z.array(z.string()).default([]),
-  /** What exactly was flagged (kind, field, drug, allergen); overrides are matched on it (BUG-070). */
+  /** What exactly was flagged (kind, field, drug, allergen); overrides are matched on it. */
   key: z.string().optional(),
 });
 export type Flag = z.infer<typeof Flag>;
@@ -54,7 +54,10 @@ export type QaItem = z.infer<typeof QaItem>;
 /** One cleaned-up turn of the doctor–patient conversation, in English. */
 export const ConversationTurn = z.object({
   ...base,
-  speaker: z.enum(["doctor", "patient"]),
+  /** "companion": someone with the patient who spoke (a parent, a spouse, an attendant). */
+  speaker: z.enum(["doctor", "patient", "companion"]),
+  /** A companion's relation to the patient ("Father"); absent or null for the doctor and the patient. */
+  label: z.string().nullish(),
   english: z.string(),
   original: z.string(),
   originalLang: z.string(),

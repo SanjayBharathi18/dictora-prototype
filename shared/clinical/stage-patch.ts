@@ -25,7 +25,7 @@ export type StagePatch =
   | {
       stage: "findings";
       vitals: Partial<Vitals>;
-      /** Who filled the vitals, so rules or demo vitals are never tagged "AI draft" (BUG-072). */
+      /** Who filled the vitals, so rules or demo vitals are never tagged "AI draft". */
       vitalsProvenance: Provenance;
       exam: ExamFinding[];
       notes: string | null;
@@ -55,7 +55,7 @@ const WHOLE_VITALS = new Set<string>(["bpSystolic", "bpDiastolic", "pulse", "spo
 
 /**
  * The note stores BP, pulse, SpO2 and respiratory rate as whole numbers, but an LLM can return
- * `spo2: 97.5`. One decimal there made every later autosave fail (BUG-079), so round here.
+ * `spo2: 97.5`. One decimal there made every later autosave fail, so round here.
  * Temperature keeps one decimal.
  */
 function cleanVitals(raw: LlmFindings["vitals"]): Partial<Vitals> {
@@ -94,6 +94,8 @@ export function toPatch(
         conversation: r.turns.map((t) => ({
           ...base(t.sourceText),
           speaker: t.speaker,
+          // A companion's relation ("Father") reaches the note; nobody else has one.
+          label: t.speaker === "companion" ? t.label?.trim() || null : null,
           english: t.english,
           original: t.original,
           originalLang: t.originalLang,

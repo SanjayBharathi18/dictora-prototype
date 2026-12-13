@@ -1,7 +1,7 @@
 import type { ConsultationNote } from "../../shared/schemas/note.ts";
 
 /**
- * Dictations are sent at once but applied in the order they were given (BUG-020). Each result is
+ * Dictations are sent at once but applied in the order they were given. Each result is
  * applied to the note as it is when the result arrives, never to a copy taken before the call, so
  * edits, deletes, read-back ticks and other dictations made meanwhile are kept.
  */
@@ -60,7 +60,7 @@ export function removeIds(note: ConsultationNote, ids: ReadonlySet<string>): Con
 
 /**
  * Splits a transcript into requests of at most `max` characters, whole lines only: the server takes
- * 20,000 at most (BUG-021). `end` is how many lines are written up once that window is done.
+ * 20,000 at most. `end` is how many lines are written up once that window is done.
  */
 export function transcriptWindows(blocks: string[], max = 15_000): { text: string; end: number }[] {
   const out: { text: string; end: number }[] = [];

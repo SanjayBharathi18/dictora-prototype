@@ -10,7 +10,7 @@ import { t } from "../../shared/i18n/t.ts";
 /** At most this many feelings, newest first. */
 const MAX_FEELINGS = 10;
 
-/** "How she felt", from a check-in's `feeling_json`: English first, whatever shape CH-12 stores. */
+/** "How she felt", from a check-in's `feeling_json`: English first, whatever shape the assistant stores. */
 function feelingText(json: string | null): string | null {
   if (!json) return null;
   try {
@@ -29,7 +29,7 @@ function feelingText(json: string | null): string | null {
   return null;
 }
 
-/** Her daily answer (CH-12 stores better, same or worse) as the doctor reads it: "Felt better". */
+/** Her daily answer (stored as better, same or worse) as the doctor reads it: "Felt better". */
 function feelingWords(feeling: string): string {
   const key = `p2.feeling.${feeling}`;
   const word = t(key, "en-IN");
@@ -37,9 +37,9 @@ function feelingWords(feeling: string): string {
 }
 
 /**
- * Since last visit (contracts.md, P4.3): her dose check-ins (taken, not taken, unsure) and how she said she
- * felt, from `checkin` rows due at or after `sinceIso` and her daily feelings in the thread (CH-12); her
- * questions and alerts come from CH-12's `sinceThread`. Synchronous; nothing here is logged.
+ * Since last visit: her dose check-ins (taken, not taken, unsure) and how she said she
+ * felt, from `checkin` rows due at or after `sinceIso` and her daily feelings in the thread; her
+ * questions and alerts come from the assistant's `sinceThread`. Synchronous; nothing here is logged.
  */
 function sinceLastVisit(d: Deps, patientId: string, sinceIso: string): SinceLastVisit {
   const t = Date.parse(sinceIso);
@@ -74,7 +74,7 @@ function sinceLastVisit(d: Deps, patientId: string, sinceIso: string): SinceLast
 }
 
 /**
- * The brief's "since last visit" (R7.2): from her latest visible visit at the viewer's hospital, else her
+ * The brief's "since last visit": from her latest visible visit at the viewer's hospital, else her
  * latest visible visit anywhere (a guest has no hospital). Null when she has no visible visit.
  */
 export function briefSince(d: Deps, record: RecordView, viewerHospitalId: string | null): BriefSince | null {

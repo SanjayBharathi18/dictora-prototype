@@ -11,7 +11,7 @@ import { itemDay, type RecordItem, type RecordView, type RecordVisit } from "./v
 import { ITEM_SOURCE, itemLabel } from "./item-label.ts";
 
 /**
- * Open loops (CH-10.R4, P4.4): only what earlier visits left open, never the AI's own ideas (C1).
+ * Open loops: only what earlier visits left open, never the AI's own ideas.
  *
  *   test       ordered in a visit, with no later result in the record (a later visit's findings, or an item
  *              whose title or extracted line names the same test, `test-names.ts`)

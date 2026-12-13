@@ -136,7 +136,7 @@ const allText = (r: CoverResult) =>
     r.draft?.plain ?? "",
   ].join("\n");
 
-test("CH-13.T3 the planned procedure comes from the referral, so no hospital is assumed", () => {
+test("the planned procedure comes from the referral, so no hospital is assumed", () => {
   const planned = findPlanned(gpVisits("ta-IN"), "ta-IN");
   assert.ok(planned);
   assert.equal(planned.procedureId, "tkr");
@@ -145,11 +145,11 @@ test("CH-13.T3 the planned procedure comes from the referral, so no hospital is 
   assert.equal(planned.name, "முழங்கால் மூட்டு மாற்று அறுவை சிகிச்சை");
   assert.equal(planned.label.key, "doctor_confirmed");
   assert.equal(defaultHospitalId(planned), null, "the referral sends her elsewhere");
-  // A diagnosis alone names no procedure (C1): her first two visits plan nothing.
+  // A diagnosis alone names no procedure: her first two visits plan nothing.
   assert.equal(findPlanned(gpVisits("en-IN").slice(1), "en-IN"), null);
 });
 
-test("CH-13.T3 the demo case: TKR at Banyan Tree with the demo card, in English", () => {
+test("the demo case: TKR at Banyan Tree with the demo card, in English", () => {
   const r = coverAnswers(demoInput("en-IN"));
   assert.equal(r.status, "ok");
   assert.deepEqual(r.procedure, { id: "tkr", name: "Total knee replacement", short: "TKR", side: null });
@@ -163,7 +163,10 @@ test("CH-13.T3 the demo case: TKR at Banyan Tree with the demo card, in English"
   const a1 = r.answers[0]!;
   assert.equal(a1.lines[0]!.key, "p3.a1.listed");
   assert.equal(a1.lines[0]!.kind, "demo");
-  assert.match(a1.lines[0]!.text, /Banyan Tree Orthopaedic Hospital is listed for PM-JAY in orthopaedics/);
+  assert.match(
+    a1.lines[0]!.text,
+    /Banyan Tree Orthopaedic Hospital is on this insurance's list for orthopaedics/,
+  );
   assert.deepEqual(keys(r, "cashless").slice(1), [
     "p3.a1.checkSite",
     "p3.a1.notAccepted",
@@ -226,7 +229,7 @@ test("CH-13.T3 the demo case: TKR at Banyan Tree with the demo card, in English"
     "At Banyan Tree Orthopaedic Hospital: Arogya Mitra desk, ground floor.",
   );
 
-  // Every answer ends with the closing and a desk (C21).
+  // Every answer ends with the closing and a desk.
   for (const a of r.answers)
     assert.deepEqual(a.closing, [
       "Indicative only; the scheme decides.",
@@ -251,7 +254,7 @@ test("CH-13.T3 the demo case: TKR at Banyan Tree with the demo card, in English"
   assert.deepEqual(r.say.slice(-2), r.closing);
 });
 
-test("CH-13.T3 the draft request: English, every line sourced, the referral quoted", () => {
+test("the draft request: English, every line sourced, the referral quoted", () => {
   const r = coverAnswers(demoInput("ta-IN"));
   const d = r.draft!;
   assert.equal(d.to, "To: Arogya Mitra desk, ground floor (demo), Banyan Tree Orthopaedic Hospital");
@@ -277,7 +280,7 @@ test("CH-13.T3 the draft request: English, every line sourced, the referral quot
   );
 });
 
-test("CH-13.T3 in all 7 languages: the closing, the desk, ₹65,000 and the phone numbers survive", () => {
+test("in all 7 languages: the closing, the desk, ₹65,000 and the phone numbers survive", () => {
   for (const lang of LANGS) {
     const r = coverAnswers(demoInput(lang));
     for (const a of r.answers) {
@@ -310,7 +313,7 @@ test("CH-13.T3 in all 7 languages: the closing, the desk, ₹65,000 and the phon
   assert.match(ta.answers[1]!.lines.find((l) => l.key === "p3.a2.referralFound")!.text, /12 அக்டோபர்,? 2026/);
 });
 
-test("CH-13.T3 never 'you are covered' or 'not covered', and nothing unverified, in any case", () => {
+test("never 'you are covered' or 'not covered', and nothing unverified, in any case", () => {
   const cases: Partial<CoverInput>[] = [
     {},
     { hospital: CITY },
@@ -331,12 +334,12 @@ test("CH-13.T3 never 'you are covered' or 'not covered', and nothing unverified,
   assert.ok(FACTS.length >= 27);
 });
 
-test("CH-13.T3 a government hospital: no referral rule, referral not needed, not listed for orthopaedics", () => {
+test("a government hospital: no referral rule, referral not needed, not listed for orthopaedics", () => {
   const r = coverAnswers(demoInput("en-IN", { hospital: CITY }));
   assert.equal(keys(r, "cashless")[0], "p3.a1.notListed");
   assert.match(
     r.answers[0]!.lines[0]!.text,
-    /City District Hospital is not listed for PM-JAY in orthopaedics/,
+    /City District Hospital is not on this insurance's list for orthopaedics/,
   );
   const k = keys(r, "procedure");
   assert.ok(k.includes("p3.a2.public"));
@@ -349,7 +352,7 @@ test("CH-13.T3 a government hospital: no referral rule, referral not needed, not
   assert.ok(!r.say.includes(t("p3.say.private", "en-IN")));
 });
 
-test("CH-13.T3 a pilot hospital treats without a referral", () => {
+test("a pilot hospital treats without a referral", () => {
   const r = coverAnswers(demoInput("en-IN", { hospital: PILOT }));
   const k = keys(r, "procedure");
   assert.ok(k.includes("p3.a2.isPilot"));
@@ -362,7 +365,7 @@ test("CH-13.T3 a pilot hospital treats without a referral", () => {
   assert.ok(!keys(r, "preauth").includes("p3.a4.where"), "no desk known: no desk line");
 });
 
-test("CH-13.T3 no hospital (a guest doctor): the general rules and any desk", () => {
+test("no hospital (a guest doctor): the general rules and any desk", () => {
   const r = coverAnswers(demoInput("en-IN", { hospital: null, audience: "doctor" }));
   assert.equal(r.audience, "doctor");
   assert.equal(r.hospital, null);
@@ -376,7 +379,7 @@ test("CH-13.T3 no hospital (a guest doctor): the general rules and any desk", ()
   assert.equal(r.say[0], "About Total knee replacement.");
 });
 
-test("CH-13.T3 an unknown or missing procedure: say so, and name the desk", () => {
+test("an unknown or missing procedure: say so, and name the desk", () => {
   const u = coverAnswers(demoInput("en-IN", { asked: "cataract operation" }));
   assert.equal(u.status, "unknown_procedure");
   assert.equal(u.asked, "cataract operation");
@@ -396,7 +399,7 @@ test("CH-13.T3 an unknown or missing procedure: say so, and name the desk", () =
   assert.deepEqual(n.say.slice(-2), n.closing);
 });
 
-test("CH-13.T3 no card: eligibility and the enrolment steps in her language", () => {
+test("no card: eligibility and the enrolment steps in her language", () => {
   const r = coverAnswers(demoInput("ta-IN", { card: null }));
   assert.ok(r.eligibility);
   assert.deepEqual(
@@ -426,7 +429,7 @@ test("CH-13.T3 no card: eligibility and the enrolment steps in her language", ()
   );
 });
 
-test("CH-13.T3 under 70 with a family card: no 70+ caveat; under 70 with no card: ask 14555", () => {
+test("under 70 with a family card: no 70+ caveat; under 70 with no card: ask 14555", () => {
   const card: CoverCard = { ...DEMO_CARD, scheme: "pmjay", demo: false, method: "voice", mode: "rules" };
   const r = coverAnswers(demoInput("en-IN", { patient: { name: "X", ageYears: 60, sex: "M" }, card }));
   assert.deepEqual(keys(r, "cashless"), ["p3.a1.listed", "p3.a1.checkSite"]);
@@ -436,7 +439,7 @@ test("CH-13.T3 under 70 with a family card: no 70+ caveat; under 70 with no card
   assert.match(n.eligibility!.lines[1]!.text, /under 70.*14555/);
 });
 
-test("CH-13.T3 a referral from a private hospital is not the government referral", () => {
+test("a referral from a private hospital is not the government referral", () => {
   const note = emptyNote();
   note.plan.referral = {
     id: "r1",
@@ -460,7 +463,7 @@ test("CH-13.T3 a referral from a private hospital is not the government referral
   assert.equal(r.checklist.find((c) => c.id === "referral")!.status, "missing");
 });
 
-test("CH-13.T3 the doctor's note and the X-ray report tick only from what is there", () => {
+test("the doctor's note and the X-ray report tick only from what is there", () => {
   const plan = emptyNote();
   plan.diagnosis = [
     {
@@ -538,7 +541,7 @@ test("CH-13.T3 the doctor's note and the X-ray report tick only from what is the
   );
 });
 
-test("CH-13.T3 the procedure: an id, her words in any script, or the planned one", () => {
+test("the procedure: an id, her words in any script, or the planned one", () => {
   const planned = findPlanned(gpVisits("en-IN"), "en-IN");
   assert.equal(resolveProcedure("tkr", null).procedure?.id, "tkr");
   assert.equal(resolveProcedure("THR", null).procedure?.id, "thr");
@@ -554,7 +557,7 @@ test("CH-13.T3 the procedure: an id, her words in any script, or the planned one
   assert.equal(resolveProcedure("  ", null).status, "no_procedure");
 });
 
-test("BUG-184: the desk and ₹5 lakh are in her language; the desk's draft stays English", () => {
+test("the desk and ₹5 lakh are in her language; the desk's draft stays English", () => {
   for (const lang of LANGS) {
     const r = coverAnswers(demoInput(lang, { card: null }));
     const where = r.answers[3]!.lines.find((l) => l.key === "p3.a4.where")!.text;

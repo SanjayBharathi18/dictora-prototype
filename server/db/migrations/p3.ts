@@ -1,14 +1,13 @@
 /**
- * CH-13 (P3 · is it covered here): this feature's own schema. Owned by CH-13.
+ * P3 · is it covered here: this feature's own schema.
  *
  * Append one SQL string per migration; never edit, remove or reorder a merged one. Each string runs
  * once, in its own transaction, after the core migrations in `server/db/connection.ts`;
  * `schema_migration` row 'p3' counts how many have run. A foreign key to a core table (patient,
- * visit, account, hospital, doctor, …) uses `ON DELETE CASCADE`: a demo reset deletes the core rows
- * (CH-09 design, "Demo data").
+ * visit, account, hospital, doctor, …) uses `ON DELETE CASCADE`: a demo reset deletes the core rows.
  */
 export const migrations: string[] = [
-  // 1 (CH-13): her PM-JAY card, one per patient. Only the last 4 characters of the number are kept; the
+  // 1: her PM-JAY card, one per patient. Only the last 4 characters of the number are kept; the
   // photo and the full number never are. `by_account` has no foreign key: the card is hers, whoever saved
   // it. And the curated packages, a rate only where a source gives one, each with its tag, link and date.
   `

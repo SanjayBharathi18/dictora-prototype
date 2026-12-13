@@ -6,7 +6,7 @@ import type { ConsultationNote } from "../../shared/schemas/note.ts";
 import { firstStage } from "./stages.ts";
 import type { Loaded, Segment, State, Store } from "./store.ts";
 
-/** Loads the visit, and starts it if the patient was waiting. A failure shows the boot card (BUG-036). */
+/** Loads the visit, and starts it if the patient was waiting. A failure shows the boot card. */
 export async function openVisit(visitId: string): Promise<Loaded> {
   const loaded = await boot(() => api<Loaded>("GET", `/visits/${visitId}`));
   if (loaded.visit.status !== "waiting") return loaded;
@@ -15,7 +15,7 @@ export async function openVisit(visitId: string): Promise<Loaded> {
 }
 
 /*
- * The transcript survives a reload (BUG-022): the stored lines come back, and lines already written
+ * The transcript survives a reload: the stored lines come back, and lines already written
  * up stay written up. That count is kept per visit on this device. Without it, every line counts as
  * written up once the note has conversation or Q&A items, so nothing is written up twice.
  */
@@ -32,6 +32,7 @@ export async function restoreTranscript(
   return {
     segments: restored.map((x) => ({
       speaker: x.speaker,
+      ...(x.label ? { label: x.label } : {}),
       lang: x.lang,
       text: x.text,
       ...(x.english ? { english: x.english } : {}),

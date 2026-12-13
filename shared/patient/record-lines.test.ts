@@ -6,7 +6,7 @@ import { templateAnswer } from "./answer-templates.ts";
 
 const TODAY = "2026-12-11";
 
-test("CH-12.T4 every line of her record, newest visit first, with the doctor's own words to quote", () => {
+test("every line of her record, newest visit first, with the doctor's own words to quote", () => {
   const lines = recordLines(testRecord(TODAY));
   assert.equal(lines[0]?.visit?.visitId, "t-discharge");
   const metformin = lines.find((l) => l.itemId === "m3-rx-metformin");
@@ -23,7 +23,7 @@ test("CH-12.T4 every line of her record, newest visit first, with the doctor's o
   assert.equal(upload?.text, "Lab report: HbA1c 7.8 %");
 });
 
-test("CH-12.T4 a line as a source carries its label's doctor, hospital and date (C19)", () => {
+test("a line as a source carries its label's doctor, hospital and date", () => {
   const lines = recordLines(testRecord(TODAY));
   const stop = lines.find((l) => l.itemId === "m1-advice-diclofenac")!;
   assert.deepEqual(toSource(stop), {
@@ -42,7 +42,7 @@ test("CH-12.T4 a line as a source carries its label's doctor, hospital and date 
   assert.equal(upload.hospital, "Anand Diagnostics");
 });
 
-test("CH-12.T4 a hidden visit is seen only by its own hospital; a hidden item by no doctor (C18)", () => {
+test("a hidden visit is seen only by its own hospital; a hidden item by no doctor", () => {
   const data = testRecord(TODAY, { hidden: true });
   data.items[0]!.hidden = true;
   const lines = recordLines(data);
@@ -58,7 +58,7 @@ test("CH-12.T4 a hidden visit is seen only by its own hospital; a hidden item by
   assert.ok(visibleTo(metformin, { hospitalId: "h-banyan" }));
 });
 
-test("CH-12.T4 search words: record words in her language, her English words, no filler", () => {
+test("search words: record words in her language, her English words, no filler", () => {
   assert.ok(searchWords("எக்ஸ்ரே என்ன சொல்லுது?", null).includes("x ray"));
   assert.ok(searchWords("एक्स-रे में क्या आया?", null).includes("x ray"));
   assert.ok(searchWords("xray kya bola", null).includes("x ray"));
@@ -70,7 +70,7 @@ test("CH-12.T4 search words: record words in her language, her English words, no
   assert.deepEqual(searchWords("நன்றி", null), []);
 });
 
-test("CH-12.T4 search lines: best match first, a term finds its plural and its spaced spelling", () => {
+test("search lines: best match first, a term finds its plural and its spaced spelling", () => {
   const lines = recordLines(testRecord(TODAY, { discharge: false }));
   const xray = searchLines(lines, ["x ray"]);
   assert.ok(xray.length >= 2);

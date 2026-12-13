@@ -20,7 +20,7 @@ import { TOPIC_IDS, TOPIC_TERMS, type TopicId } from "../../shared/patient/topic
 import { leadSentences, verifySummary } from "../../shared/patient/verify-summary.ts";
 
 /**
- * General health information, only after her yes (CH-12.R5, P2.3). Live (with the LLM): only the English topic
+ * General health information, only after her yes. Live (with the LLM): only the English topic
  * term goes to the MedlinePlus web service, with a timeout; the LLM summarises the fetched text, and only
  * sentences grounded in it are kept, then said in her language under the checks. Zero keys, or MedlinePlus
  * down: the saved copy shipped with the app (`data/medlineplus.json`, public domain, credited). Either way

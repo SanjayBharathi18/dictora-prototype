@@ -6,16 +6,12 @@ import {
   cleanExtract,
   extForMime,
   fromLlm,
-  groundRecordingLines,
   isPastDate,
   itemText,
   maskAbha,
   normalizeAbha,
   pdfPageCount,
-  recordingTitle,
   sniffMime,
-  transcriptLines,
-  transcriptText,
   uploadTitle,
 } from "./sources.ts";
 
@@ -66,16 +62,6 @@ test("titles say what the paper is and that it was not read", () => {
     uploadTitle("discharge_summary", "application/pdf", "failed"),
     "Discharge summary (PDF) · reading failed",
   );
-  assert.equal(
-    recordingTitle("Dr Rao", "Lakeside Clinic", "open"),
-    "Visit recording · Dr Rao, Lakeside Clinic · in progress",
-  );
-  assert.equal(recordingTitle(null, " ", "summarised"), "Visit recording");
-  assert.equal(recordingTitle("Dr Rao", null, "not_summarised"), "Visit recording · Dr Rao · not summarised");
-  assert.equal(
-    recordingTitle(null, "Lakeside", "summary_failed"),
-    "Visit recording · Lakeside · summary failed",
-  );
   assert.equal(extForMime("image/jpeg"), "jpg");
   assert.equal(extForMime("image/svg+xml"), "svg");
   assert.equal(extForMime("text/html"), "bin");
@@ -101,8 +87,8 @@ const read: RecordExtract = {
   ],
 };
 
-test("an extract is kept tidy: ids in order, pages in the file, no future date, no quotes for uploads", () => {
-  const x = cleanExtract(read, { pages: 2, today: "2026-12-11", keepSourceText: false });
+test("an extract is kept tidy: ids in order, pages in the file, no future date, no quotes", () => {
+  const x = cleanExtract(read, { pages: 2, today: "2026-12-11" });
   assert.equal(x.title, "Renal function test");
   assert.equal(x.date, null, "a date after today is not trusted");
   assert.equal(x.facility, "Demo Lab");
@@ -114,84 +100,14 @@ test("an extract is kept tidy: ids in order, pages in the file, no future date, 
     ],
   );
   assert.ok(RecordExtract.safeParse(x).success);
-  const rec = cleanExtract(read, { pages: null, today: "2031-06-01", keepSourceText: true });
-  assert.equal(rec.date, "2031-01-01");
-  assert.equal(rec.lines[0]!.sourceText, "said");
-  assert.equal(rec.lines[0]!.page, 4);
+  const later = cleanExtract(read, { pages: null, today: "2031-06-01" });
+  assert.equal(later.date, "2031-01-01");
+  assert.equal(later.lines[0]!.page, 4);
 });
 
 test("the item's text puts the report's conclusions first", () => {
-  const x = cleanExtract(read, { pages: 2, today: "2026-12-11", keepSourceText: false });
+  const x = cleanExtract(read, { pages: 2, today: "2026-12-11" });
   assert.equal(itemText(x), "Normal renal function\nCreatinine 0.9 mg/dL");
-});
-
-test("a transcript keeps each utterance and its English, in the scribe's format", () => {
-  const lines = [
-    { text: "முழங்கால் வலி  இருக்கு", english: "The knee hurts" },
-    { text: "Take paracetamol 650 after food", english: "Take paracetamol 650 after food" },
-    { text: "சரி", english: null },
-  ];
-  const text = transcriptText(lines);
-  assert.equal(text, "முழங்கால் வலி இருக்கு\n[English: The knee hurts]\nTake paracetamol 650 after food\nசரி");
-  assert.deepEqual(transcriptLines(text), [
-    { text: "முழங்கால் வலி இருக்கு", english: "The knee hurts" },
-    { text: "Take paracetamol 650 after food", english: null },
-    { text: "சரி", english: null },
-  ]);
-  assert.deepEqual(transcriptLines(null), []);
-});
-
-const TRANSCRIPT = transcriptText([
-  { text: "Doctor said take paracetamol 650 twice a day for five days", english: null },
-  { text: "முழங்கால் வலிக்கு physiotherapy பண்ணுங்க", english: "Do physiotherapy for the knee pain" },
-  { text: "Come back after two weeks", english: null },
-]);
-
-test("a summary line stays only if its quote was said and its numbers were said", () => {
-  const lines = [
-    extractLine({
-      id: "l1",
-      kind: "medicine",
-      text: "Paracetamol 650 twice a day for 5 days",
-      sourceText: "take paracetamol 650 twice a day for five days",
-      medicine: { name: "Paracetamol", strength: "650", dose: null, frequency: "BD", duration: "5 days" },
-    }),
-    extractLine({
-      id: "l2",
-      kind: "advice",
-      text: "Physiotherapy for the knee pain",
-      sourceText: "முழங்கால் வலிக்கு physiotherapy பண்ணுங்க",
-    }),
-    extractLine({
-      id: "l3",
-      kind: "medicine",
-      text: "Paracetamol 1000 three times a day",
-      sourceText: "take paracetamol 650 twice a day",
-    }),
-    extractLine({
-      id: "l4",
-      kind: "diagnosis",
-      text: "Osteoarthritis",
-      sourceText: "the X-ray shows arthritis",
-    }),
-    extractLine({ id: "l5", kind: "follow_up", text: "Come back after 2 weeks", sourceText: null }),
-    extractLine({
-      id: "l6",
-      kind: "follow_up",
-      text: "Come back after 2 weeks",
-      sourceText: "Come back after two weeks",
-    }),
-  ];
-  const { kept, dropped } = groundRecordingLines(lines, TRANSCRIPT);
-  assert.deepEqual(
-    kept.map((l) => l.id),
-    ["l1", "l2", "l6"],
-  );
-  assert.deepEqual(
-    dropped.map((l) => l.id),
-    ["l3", "l4", "l5"],
-    "a number not said, words not said, no quote",
-  );
 });
 
 test("an upload body: base64 only, within 6 MB", () => {
@@ -246,7 +162,7 @@ test("the LLM's answer becomes an extract: limits applied without cutting a valu
     ],
   };
   assert.ok(LlmExtract.safeParse(raw).success);
-  const x = fromLlm(raw, { pages: 2, today: "2026-12-11", keepSourceText: false });
+  const x = fromLlm(raw, { pages: 2, today: "2026-12-11" });
   assert.ok(RecordExtract.safeParse(x).success);
   assert.equal(x.date, null, "not an ISO date");
   assert.deepEqual(x.lines[0]!.medicine, {

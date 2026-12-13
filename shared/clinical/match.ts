@@ -66,7 +66,7 @@ export type DrugHit = {
 const FORM_WORDS =
   /^(tab|tabs|tablet|tablets|cap|caps|capsule|capsules|syp|syrup|susp|suspension|inj|injection|drops?|oint|ointment|cream|gel|inhaler|sachet|gargles?|mouthwash)$/;
 
-// BUG-078: brands this short are everyday words too ("pan", "O2"), so they need a form word,
+// Brands this short are everyday words too ("pan", "O2"), so they need a form word,
 // a strength or a dose word within 3 words. Form words as in rx-line FORM_WORD_RE: "gargle" is
 // left out ("garam pani se gargle karo").
 const SHORT_BRAND = 3;
@@ -78,7 +78,7 @@ const DOSING_ABBREV = /^(od|bd|bid|tds|tid|qid|qds|hs)$/;
 const STRENGTH_WORD = /^\d+(\.\d+)?(mg|mcg|g|gm|iu)?$/;
 const NOT_A_STRENGTH_UNIT =
   /^(l|lpm|l\/min|litres?|liters?|min|mins|minutes?|hours?|hrs?|days?|din|weeks?|hafte|months?|mahine|years?|saal|times|baar|%|percent|kg|by)$/;
-// BUG-078: phrases in which "O2" or "pan" is not a medicine.
+// Phrases in which "O2" or "pan" is not a medicine.
 const STOP_PHRASES =
   /\bo2\b.{0,20}?\b(lit(re|er)s?|l ?\/ ?min|l per min|lpm|mask|cannula|prongs?|sat|saturation)\b|\bpan masala\b|\bpan (parag|bahar)\b/g;
 

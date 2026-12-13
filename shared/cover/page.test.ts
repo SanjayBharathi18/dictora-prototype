@@ -22,7 +22,7 @@ const card = (over: Partial<CardDraft> = {}): CardDraft => ({
   ...over,
 });
 
-test("CH-13.T6 page: the answer's query leaves out what is not picked", () => {
+test("page: the answer's query leaves out what is not picked", () => {
   assert.equal(
     coverQuery({ hospital: "h-banyan", procedure: "tkr", lang: "ta-IN" }),
     "hospital=h-banyan&procedure=tkr&lang=ta-IN",
@@ -38,7 +38,7 @@ test("CH-13.T6 page: the answer's query leaves out what is not picked", () => {
   );
 });
 
-test("CH-13.T6 page: her words become a known procedure, else stay as asked", () => {
+test("page: her words become a known procedure, else stay as asked", () => {
   assert.equal(procedureChoice("knee replacement"), "tkr");
   assert.equal(procedureChoice("முழங்கால் மூட்டு மாற்று அறுவை சிகிச்சை"), "tkr");
   assert.equal(procedureChoice("hip replacement"), "thr");
@@ -46,7 +46,7 @@ test("CH-13.T6 page: her words become a known procedure, else stay as asked", ()
   assert.equal(procedureChoice("   "), null);
 });
 
-test("CH-13.T6 page: the card is read back with its last 4 digit by digit, in her language", () => {
+test("page: the card is read back with its last 4 digit by digit, in her language", () => {
   const ta = (key: string, vars?: Record<string, string | number>) => t(key, "ta-IN", vars);
   const en = (key: string, vars?: Record<string, string | number>) => t(key, "en-IN", vars);
   assert.equal(
@@ -69,7 +69,7 @@ test("CH-13.T6 page: the card is read back with its last 4 digit by digit, in he
   assert.equal(spacedDigits("A7K2"), "A 7 K 2");
 });
 
-test("CH-13.T6 page: only 4 letters or digits are kept as a last 4", () => {
+test("page: only 4 letters or digits are kept as a last 4", () => {
   assert.equal(cleanLast4(" 4821 "), "4821");
   assert.equal(cleanLast4("a7k2"), "A7K2");
   assert.equal(cleanLast4("48210"), null);
@@ -77,7 +77,7 @@ test("CH-13.T6 page: only 4 letters or digits are kept as a last 4", () => {
   assert.equal(cleanLast4(null), null);
 });
 
-test("CH-13.T6 page: a card's name as the page says it is understood when she says it back", () => {
+test("page: a card's name as the page says it is understood when she says it back", () => {
   for (const { code: lang } of LANGUAGES)
     for (const scheme of SCHEMES)
       assert.equal(parseCover(t(`p3.scheme.${scheme}`, lang)).scheme, scheme, `${scheme} ${lang}`);

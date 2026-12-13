@@ -2,7 +2,7 @@ import { h } from "./dom.ts";
 
 /**
  * Asks for a short line of text in a modal dialog; resolves null when the user cancels.
- * Replaces `window.prompt`, which can't be styled, labelled or kept open on an error (BUG-059).
+ * Replaces `window.prompt`, which can't be styled, labelled or kept open on an error.
  * A plain text field, so Wispr Flow dictation works in it.
  */
 export function askText(opts: {

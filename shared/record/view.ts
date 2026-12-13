@@ -4,7 +4,7 @@ import type { RecordItemKind, TranscriptLine } from "../schemas/platform.ts";
 import type { ExtractMode, RecordExtract } from "../schemas/record-extract.ts";
 
 /**
- * Her record as the brief, the open loops, the chunks and the ask engine read it (CH-10): plain data, loaded
+ * Her record as the brief, the open loops, the chunks and the ask engine read it: plain data, loaded
  * once per request by `loadRecord()` (server/record/record.ts) for one audience. For a doctor she shares with,
  * hidden visits and items are already left out and only counted.
  */
@@ -22,7 +22,7 @@ export type RecordVisit = {
   doctor: string | null;
   specialty: string | null;
   hidden: boolean;
-  /** At a fictional demo hospital (C9). */
+  /** At a fictional demo hospital. */
   demo: boolean;
   noteVersion: number;
   note: ConsultationNote;

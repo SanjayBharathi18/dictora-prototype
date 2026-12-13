@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { feelingAskFrom, parseFeeling } from "./feeling.ts";
 
-test("CH-12.T3 better, same or worse in 7 languages, in their script and typed", () => {
+test("better, same or worse in 7 languages, in their script and typed", () => {
   const cases: [string, "better" | "same" | "worse"][] = [
     ["Better", "better"],
     ["much better today", "better"],
@@ -34,7 +34,7 @@ test("CH-12.T3 better, same or worse in 7 languages, in their script and typed",
   for (const [text, want] of cases) assert.equal(parseFeeling(text), want, text);
 });
 
-test("CH-12.T3 'not worse' is the same, 'not better' and 'not good' are worse", () => {
+test("'not worse' is the same, 'not better' and 'not good' are worse", () => {
   assert.equal(parseFeeling("not worse"), "same");
   assert.equal(parseFeeling("no change"), "same");
   assert.equal(parseFeeling("not better"), "worse");
@@ -44,7 +44,7 @@ test("CH-12.T3 'not worse' is the same, 'not better' and 'not good' are worse", 
   assert.equal(parseFeeling(""), null);
 });
 
-test("CH-12.T3 the daily question names her knee or hip from the record, else asks in general", () => {
+test("the daily question names her knee or hip from the record, else asks in general", () => {
   assert.equal(feelingAskFrom(["Osteoarthritis right knee"]), "knee");
   assert.equal(feelingAskFrom(["Total knee replacement (TKR)"]), "knee");
   assert.equal(feelingAskFrom(["Fracture neck of femur", "Total hip replacement"]), "hip");

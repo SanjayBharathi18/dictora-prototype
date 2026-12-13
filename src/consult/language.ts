@@ -7,7 +7,7 @@ import type { Voice } from "./voice.ts";
 
 /**
  * The language this patient speaks drives consent, speech and instructions. Opening a visit never
- * rewrites it: the header picker follows the patient instead (BUG-043). The app UI stays English.
+ * rewrites it: the header picker follows the patient instead. The app UI stays English.
  */
 export function createPatientLanguage(initial: LangCode) {
   let patientLangCode = initial;

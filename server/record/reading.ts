@@ -1,14 +1,11 @@
 import type { Context } from "hono";
 import { ApiError, deadline, type Deps } from "../http.ts";
-import type { Limits } from "../guard.ts";
 import { log } from "../log.ts";
-import { readable, readItemFile, type ItemRow, type Items, type SessionRow } from "./items.ts";
+import { readable, readItemFile, type ItemRow, type Items } from "./items.ts";
 import { readUpload } from "./read-upload.ts";
-import { summariseRecording } from "./summarise-recording.ts";
 import { istDay } from "../../shared/time/days.ts";
-import { itemText, recordingTitle, uploadTitle, type RecordingState } from "../../shared/record/sources.ts";
-import { LangCode } from "../../shared/schemas/api.ts";
-import { parseExtract, type RecordExtract } from "../../shared/schemas/record-extract.ts";
+import { itemText, uploadTitle } from "../../shared/record/sources.ts";
+import { parseExtract } from "../../shared/schemas/record-extract.ts";
 import { UploadDocType, UploadMime, type ReadReason } from "../../shared/schemas/sources.ts";
 
 /** A read stops within LLM_TIMEOUT_MS plus this: under the client's 30 s (AI_TIMEOUT_MS). */
@@ -16,7 +13,6 @@ const READ_EXTRA_MS = 2000;
 
 type ReadingDeps = {
   d: Deps;
-  limits: Limits;
   items: Items;
   /** DATA_DIR, where her files are. */
   root: string;
@@ -25,21 +21,21 @@ type ReadingDeps = {
 };
 
 /**
- * Her items read by the LLM (CH-11): an upload read into lines, a finished recording summarised, and what
- * is kept when that can't happen: the words only. Each read is audited and logged, never with her words.
+ * Her uploads read by the LLM: the lines printed on the paper, or `failed` when that can't happen (she
+ * can try again). Each read is audited and logged, never with what was read.
  */
-export function createReading({ d, limits, items, root, itemNotFound }: ReadingDeps) {
-  /** The LLM can read files and summarise words: a key, and the live mode. */
+export function createReading({ d, items, root, itemNotFound }: ReadingDeps) {
+  /** The LLM can read files: a key, and the live mode. */
   const serverCanRead = () => d.llm !== null && d.cfg.llmMode === "live";
 
-  /** Why a read can't start: not hers to read (demo, ABHA, an open recording), already read, or no key. */
+  /** Why a read can't start: not hers to read (demo, ABHA), already read, or no key. */
   const readGate = (row: ItemRow): void => {
-    if (!readable(row, items.session(row.id)))
+    if (!readable(row))
       throw new ApiError(
         409,
         "not_readable",
         "This item can't be read by AI.",
-        "Demo files and ABHA records come already read; a recording is summarised when it ends.",
+        "Demo files and ABHA records come already read.",
       );
     if (row.extract_mode === "live")
       throw new ApiError(
@@ -110,105 +106,5 @@ export function createReading({ d, limits, items, root, itemNotFound }: ReadingD
     return { after, reason: out.ok ? null : out.reason };
   };
 
-  /** A recording's extract with no lines (not summarised, or the summary failed): its title and place. */
-  const wordsOnly = (row: ItemRow, session: SessionRow, title: string): RecordExtract => ({
-    docType: "visit_recording",
-    title: title.slice(0, 120),
-    date: row.item_date,
-    facility: session.place?.slice(0, 120) ?? null,
-    author: null,
-    lines: [],
-  });
-
-  /**
-   * Her finished recording: summarised when the server can (`live`, or `failed` with its reason), else
-   * kept as words only (`none`, "not summarised"; the item shows "Browser mic" or "Cloud speech").
-   */
-  const summarise = async (
-    c: Context,
-    accountId: string,
-    pid: string,
-    row: ItemRow,
-    session: SessionRow,
-  ): Promise<{ after: ItemRow | null; reason: ReadReason | null }> => {
-    const title = (state: RecordingState) => recordingTitle(session.doctor, session.place, state);
-    if (!serverCanRead()) {
-      const t = title("not_summarised");
-      return {
-        after: items.update(pid, row.id, {
-          title: t,
-          extract: wordsOnly(row, session, t),
-          extract_mode: "none",
-        }),
-        reason: null,
-      };
-    }
-    const failed = (reason: ReadReason) => {
-      const t = title("summary_failed");
-      d.repos.audit.add(
-        null,
-        "recording_summary",
-        { patientId: pid, itemId: row.id, mode: "failed", reason },
-        `account:${accountId}`,
-      );
-      log("info", "recording_summary", { mode: "failed", reason });
-      return {
-        after: items.update(pid, row.id, {
-          title: t,
-          extract: wordsOnly(row, session, t),
-          extract_mode: "failed",
-        }),
-        reason,
-      };
-    };
-    try {
-      limits.ai(c);
-    } catch {
-      return failed("busy");
-    }
-    const lang = LangCode.safeParse(session.language);
-    const out = await summariseRecording(
-      d.llm!,
-      row.text ?? "",
-      {
-        language: lang.success ? lang.data : "en-IN",
-        title: title("summarised"),
-        date: row.item_date,
-        place: session.place,
-        today: istDay(),
-      },
-      deadline(c, d.cfg.LLM_TIMEOUT_MS + READ_EXTRA_MS),
-    );
-    if (!out.ok) return failed(out.reason);
-    d.repos.audit.add(
-      null,
-      "recording_summary",
-      { patientId: pid, itemId: row.id, mode: "live", lines: out.extract.lines.length, dropped: out.dropped },
-      `account:${accountId}`,
-    );
-    log("info", "recording_summary", { mode: "live", lines: out.extract.lines.length, dropped: out.dropped });
-    return {
-      after: items.update(pid, row.id, {
-        title: title("summarised"),
-        extract: out.extract,
-        extract_mode: "live",
-      }),
-      reason: null,
-    };
-  };
-
-  /** A recording left open (a closed tab, a dead phone) ends: kept as words only, or gone if it has none. */
-  const closeStale = (pid: string, session: SessionRow): void => {
-    const row = items.get(pid, session.item_id);
-    if (!row) return;
-    if (session.line_count === 0 || !row.text?.trim()) {
-      items.remove(pid, row.id);
-      return;
-    }
-    items.finishRecording(session, null);
-    const t = recordingTitle(session.doctor, session.place, "not_summarised");
-    items.update(pid, row.id, { title: t, extract: wordsOnly(row, session, t), extract_mode: "none" });
-  };
-
-  return { serverCanRead, readGate, readFile, summarise, closeStale };
+  return { serverCanRead, readGate, readFile };
 }

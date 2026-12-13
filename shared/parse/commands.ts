@@ -95,7 +95,7 @@ function normalizeUtterance(text: string): string {
 
 /**
  * Yes / no for consent and read-back. The whole answer counts, not its first word, and a no
- * anywhere wins over a polite "ji": "ji nahi" is a no (BUG-029). A mix of both is asked again.
+ * anywhere wins over a polite "ji": "ji nahi" is a no. A mix of both is asked again.
  */
 export function parseYesNo(text: string): "yes" | "no" | "repeat" | null {
   const t = normalizeUtterance(text);

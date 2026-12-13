@@ -21,7 +21,7 @@ const row = (o: Partial<RxLike>): RxLike => ({
   ...o,
 });
 
-test("CH-14.R4.1: 'Paracetamol 650', 'PCM 650' and 'Dolo 650' are one item; the brand is kept", () => {
+test("'Paracetamol 650', 'PCM 650' and 'Dolo 650' are one item; the brand is kept", () => {
   const plain = itemKey(row({ drugSpoken: "Paracetamol 650" }));
   const pcm = itemKey(row({ drugSpoken: "PCM 650" }));
   const dolo = itemKey(row({ drugSpoken: "Dolo 650" }));
@@ -58,7 +58,7 @@ test("item key: brands as the parsers write them, and brands only P1's price lis
   assert.equal(itemKey(row({ drugSpoken: "Tramad 50" })).key, "tramadol|50 mg|tablet");
 });
 
-test("item key: an unknown name keys as itself, never as a near guess (C1)", () => {
+test("item key: an unknown name keys as itself, never as a near guess", () => {
   // "Zerodol" is a formulary brand (aceclofenac); "Zerodol-P" is another product.
   const z = itemKey(row({ drugSpoken: "Zerodol-P 100" }));
   assert.deepEqual([z.key, z.generic, z.brand], ["zerodol p|100 mg|tablet", null, null]);

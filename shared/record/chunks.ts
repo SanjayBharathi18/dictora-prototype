@@ -8,8 +8,8 @@ import { lineText, type RecordItem, type RecordView, type RecordVisit } from "./
 import { ITEM_SOURCE, itemLabel } from "./item-label.ts";
 
 /**
- * Her record in small, citable pieces (platform.md §6.4, contracts.md): each note field, prescription row,
- * transcript line, item text and extracted line is one chunk with its source label (C19). The ask engine
+ * Her record in small, citable pieces: each note field, prescription row,
+ * transcript line, item text and extracted line is one chunk with its source label. The ask engine
  * retrieves and cites them; the brief's source dialog opens them. Chunks are built from what the audience may
  * see (`loadRecord`), so a doctor's chunks never hold a hidden entry.
  */
@@ -184,7 +184,14 @@ function visitChunks(v: RecordVisit, lang: LangCode): Chunk[] {
 
   const tLabel = sourceLabel("transcript", meta, lang).text;
   v.transcript.forEach((l, i) => {
-    const who = l.speaker === "doctor" ? "Doctor" : l.speaker === "patient" ? "Patient" : "Other";
+    const who =
+      l.speaker === "doctor"
+        ? "Doctor"
+        : l.speaker === "patient"
+          ? "Patient"
+          : l.speaker === "companion"
+            ? (l.label ?? "Companion") // someone with her, by relation as heard
+            : "Other";
     const text = lineText(l);
     if (text)
       out.push({

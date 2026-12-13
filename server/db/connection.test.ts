@@ -2,8 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import Database from "better-sqlite3";
 import { FEATURE_MIGRATIONS, MIGRATIONS, migrate, openDb, type Db } from "./connection.ts";
+import { createRepos } from "./repos.ts";
 
-/* CH-09.T1: core migration 4 and the named feature-migration runner. */
+/* Core migration 4 and the named feature-migration runner. */
 
 const columns = (db: Db, table: string) =>
   (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).map((c) => c.name);
@@ -12,7 +13,7 @@ const tables = (db: Db) =>
     (t) => t.name,
   );
 
-test("CH-09.T1: a fresh database gets the platform tables", () => {
+test("a fresh database gets the platform tables", () => {
   const db = openDb(":memory:");
   assert.equal(db.pragma("user_version", { simple: true }), MIGRATIONS.length);
   for (const t of [
@@ -31,11 +32,11 @@ test("CH-09.T1: a fresh database gets the platform tables", () => {
   // Every feature list is empty until its change appends to it.
   assert.deepEqual(
     FEATURE_MIGRATIONS.map((f) => f.feature),
-    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "orders"],
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "orders", "voice"],
   );
 });
 
-test("CH-09.T1: a database already at user_version 3 migrates, and its visits join the default hospital", () => {
+test("a database already at user_version 3 migrates, and its visits join the default hospital", () => {
   const db = new Database(":memory:");
   db.pragma("foreign_keys = ON");
   for (const sql of MIGRATIONS.slice(0, 3)) db.exec(sql);
@@ -57,7 +58,7 @@ test("CH-09.T1: a database already at user_version 3 migrates, and its visits jo
   assert.equal(db.pragma("user_version", { simple: true }), MIGRATIONS.length);
 });
 
-test("CH-09.T1: each feature's list runs once, by name; a failed migration leaves its count alone", () => {
+test("each feature's list runs once, by name; a failed migration leaves its count alone", () => {
   const db = openDb(":memory:");
   const one = [{ feature: "demo", migrations: ["CREATE TABLE demo_a (x TEXT)"] }];
   migrate(db, one);
@@ -88,4 +89,24 @@ test("CH-09.T1: each feature's list runs once, by name; a failed migration leave
   assert.throws(() => migrate(db, broken), /no such table/);
   assert.equal(count(), 2);
   assert.ok(!tables(db).includes("demo_c"), "the failed migration was rolled back whole");
+});
+
+test("a transcript line keeps a companion's relation; the others have none", () => {
+  const db = openDb(":memory:");
+  const repos = createRepos(db);
+  const cols = db.prepare("PRAGMA table_info(transcript_segment)").all() as { name: string }[];
+  assert.ok(cols.some((c) => c.name === "label"));
+  const line = {
+    stage: "talk",
+    lang: "ta-IN",
+    source: "cloud" as const,
+    confidence: null,
+    at: "2026-12-13T05:00:00Z",
+  };
+  repos.segments.add("v-companion", { ...line, speaker: "companion", label: "Father", text: "அவளுக்கு ஜுரம்" });
+  repos.segments.add("v-companion", { ...line, speaker: "doctor", label: "Father", text: "Since when?" });
+  const [a, b] = repos.segments.list("v-companion");
+  assert.equal(a!.speaker, "companion");
+  assert.equal(a!.label, "Father");
+  assert.equal(b!.label, null, "only a companion carries a relation");
 });

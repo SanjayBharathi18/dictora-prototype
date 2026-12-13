@@ -20,10 +20,10 @@ import type { PromptName } from "./prompts.ts";
 const SCHEMAS = { qa: LlmQa, findings: LlmFindings, diagnosis: LlmDiagnosis, plan: LlmPlan } as const;
 type Raw = z.infer<(typeof SCHEMAS)[StageName]>;
 
-export function rulesFor(stage: StageName, text: string): Raw {
+export function rulesFor(stage: StageName, text: string, patientAgeYears?: number | null): Raw {
   switch (stage) {
     case "qa":
-      return rulesQa(text);
+      return rulesQa(text, { patientAgeYears });
     case "findings":
       return parseFindings(splitFindingsAndDiagnosis(text).findings);
     case "diagnosis":
@@ -35,7 +35,7 @@ export function rulesFor(stage: StageName, text: string): Raw {
 
 /**
  * The model's input. User and note text goes through promptText(), so it can't close or open a
- * tag (BUG-088). Grounding uses the raw text.
+ * tag. Grounding uses the raw text.
  */
 function renderInput(stage: StageName, raw: string, patient: Patient, note: ConsultationNote): string {
   const text = promptText(raw);
@@ -78,7 +78,7 @@ export async function runStage(args: {
   const started = performance.now();
   const warnings: string[] = [];
   // "live" only when the model answered. Anything else came from the rules parser and says so,
-  // whatever LLM_MODE is (BUG-080).
+  // whatever LLM_MODE is.
   let mode: "live" | "rules" = "rules";
   let raw: Raw | null = null;
 
@@ -96,7 +96,7 @@ export async function runStage(args: {
       warnings.push("AI unavailable — used quick rules");
     }
   }
-  if (!raw) raw = rulesFor(args.stage, args.text);
+  if (!raw) raw = rulesFor(args.stage, args.text, args.patient.ageYears);
 
   raw = ground(args.stage, raw, args.text, warnings);
   const provenance = mode === "live" ? "ai" : "rules";
@@ -112,8 +112,8 @@ export async function runStage(args: {
 }
 
 /**
- * Drops items whose quote was not said (BUG-066) and nulls Rx numbers and vitals that were not
- * said (BUG-067). Each change becomes a warning for the doctor; nothing is filled in instead.
+ * Drops items whose quote was not said and nulls Rx numbers and vitals that were not
+ * said. Each change becomes a warning for the doctor; nothing is filled in instead.
  */
 export function ground(stage: StageName, raw: Raw, input: string, warnings: string[]): Raw {
   const dropped: { sourceText: string }[] = [];

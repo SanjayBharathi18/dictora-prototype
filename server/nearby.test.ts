@@ -20,7 +20,7 @@ import { NearbyResponse } from "../shared/schemas/nearby.ts";
 import { emptyNote, type RxItem } from "../shared/schemas/note.ts";
 import { count, logged, setup, signIn } from "./test/kit.ts";
 
-/** CH-14: P1's reference data, demo stock and seed; then its API. */
+/** P1's reference data, demo stock and seed; then its API. */
 
 type Row = Record<string, unknown>;
 
@@ -36,7 +36,7 @@ function snapshot(db: Db): string {
   ]);
 }
 
-test("CH-14.R2.1: the seed loads the research files, Banyan Tree's pharmacy and her home", () => {
+test("the seed loads the research files, Banyan Tree's pharmacy and her home", () => {
   const { db } = setup();
   const ref = readReference();
   assert.equal(count(db, "SELECT COUNT(*) AS n FROM pincode"), ref.pincodes.length);
@@ -70,7 +70,7 @@ test("CH-14.R2.1: the seed loads the research files, Banyan Tree's pharmacy and 
   assert.match(String(osm.source_ref), /^https:\/\/www\.openstreetmap\.org\//);
 });
 
-test("CH-14.R2.1: the seed runs twice, and after a demo reset, without a change", () => {
+test("the seed runs twice, and after a demo reset, without a change", () => {
   const s = setup();
   const before = snapshot(s.db);
   seedFeatures(s.db);
@@ -79,7 +79,7 @@ test("CH-14.R2.1: the seed runs twice, and after a demo reset, without a change"
   assert.equal(snapshot(s.db), before);
 });
 
-test("CH-14.R2.1: a home someone else set stays when the seed runs again", () => {
+test("a home someone else set stays when the seed runs again", () => {
   const { db } = setup();
   const other = db.prepare("SELECT id FROM patient WHERE id <> ? LIMIT 1").get(MEENAKSHI.patientId) as {
     id: string;
@@ -91,7 +91,7 @@ test("CH-14.R2.1: a home someone else set stays when the seed runs again", () =>
   assert.equal(count(db, "SELECT COUNT(*) AS n FROM patient_home"), 2);
 });
 
-test("CH-14.R2.4: no Jan Aushadhi owner names or mobile numbers in the data", () => {
+test("no Jan Aushadhi owner names or mobile numbers in the data", () => {
   const raw = readFileSync(new URL("./nearby/data/pharmacies.json", import.meta.url), "utf8");
   const rows = JSON.parse(raw) as Row[];
   const fields = [
@@ -119,7 +119,7 @@ test("CH-14.R2.4: no Jan Aushadhi owner names or mobile numbers in the data", ()
   assert.doesNotMatch(raw, /"(owner|contactPerson|contact_person|mobile|mobileNo|proprietor)"/i);
 });
 
-// --- The two cases the journey needs near her home (CH-14.R2.3)
+// --- The two cases the journey needs near her home
 
 type DbPlace = RankPlace & { phone: string | null; demo: number };
 
@@ -172,7 +172,7 @@ const rx = (id: string, generic: string, strength: string | null): RxLike & { id
   form: "tablet",
 });
 
-/** The discharge prescription after her right knee replacement (briefs/contracts.md; CH-16 seeds it). */
+/** The discharge prescription after her right knee replacement (the knee journey seeds it). */
 const DISCHARGE = [
   rx("d1", "Apixaban", "2.5 mg"),
   rx("d2", "Paracetamol", "650 mg"),
@@ -188,7 +188,7 @@ for (const [name, rows] of [
   ["discharge", DISCHARGE],
   ["GP", GP],
 ] as const) {
-  test(`CH-14.R2.3: near 560011, her ${name} list: one place within 2 km has all; the nearest misses one`, () => {
+  test(`near 560011, her ${name} list: one place within 2 km has all; the nearest misses one`, () => {
     const { db } = setup();
     const { ranked, items, nearest } = rankAt(db, DEMO_PINCODE, rows as (RxLike & { id: string })[]);
     assert.ok(
@@ -216,7 +216,7 @@ for (const [name, rows] of [
   });
 }
 
-test("CH-14.R4.3: no Kendra has her whole discharge list (calcium is written without a strength)", () => {
+test("no Kendra has her whole discharge list (calcium is written without a strength)", () => {
   const { db } = setup();
   const { ranked, items } = rankAt(db, DEMO_PINCODE, DISCHARGE);
   const cal = items.find((i) => i.id === "d4")!;
@@ -230,11 +230,11 @@ test("CH-14.R4.3: no Kendra has her whole discharge list (calcium is written wit
   }
 });
 
-// --- The API (CH-14.R1, R3–R6, R8)
+// --- The API
 
 const AMMA = `/api/me/patients/${MEENAKSHI.patientId}`;
 
-test("CH-14.R8.1: every P1 route needs a session, then access to her profile", async () => {
+test("every P1 route needs a session, then access to her profile", async () => {
   const s = setup();
   const anon = s.browser();
   for (const [method, path, body] of [
@@ -243,7 +243,7 @@ test("CH-14.R8.1: every P1 route needs a session, then access to her profile", a
     ["GET", `${AMMA}/nearby`],
   ] as const)
     assert.equal((await anon.call(method, path, body)).status, 401, `${method} ${path}`);
-  // Karthik is her family, not a Round 2 patient's.
+  // Karthik is her family, not a first demo patient's.
   const karthik = s.browser();
   await signIn(karthik, KARTHIK.phone);
   const other = s.db.prepare("SELECT id FROM patient WHERE id <> ? LIMIT 1").get(MEENAKSHI.patientId) as {
@@ -253,7 +253,7 @@ test("CH-14.R8.1: every P1 route needs a session, then access to her profile", a
   assert.equal((await karthik.call("GET", `/api/me/patients/${other.id}/home`)).status, 403);
 });
 
-test("CH-14.R1.1: Karthik opens Amma's Nearby: 560011 is there, and her GP prescription is ranked", async () => {
+test("Karthik opens Amma's Nearby: 560011 is there, and her GP prescription is ranked", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -292,7 +292,6 @@ test("CH-14.R1.1: Karthik opens Amma's Nearby: 560011 is there, and her GP presc
     [res.items[0]!.ceiling?.type, res.items[0]!.ceiling?.mrpInr, res.items[0]!.ceiling?.sourceDate],
     ["nppa_ceiling", 2.07, "2026-03-25"],
   );
-  assert.equal(res.prescription?.patientName, "Meenakshi Sundaram");
   assert.equal(res.pmjay, null, "the visit is 60 days old");
   assert.deepEqual(res.labels, {
     stock: "Demo stock",
@@ -339,7 +338,7 @@ test("CH-14.R1.1: Karthik opens Amma's Nearby: 560011 is there, and her GP presc
   assert.ok(res.pharmacies.every((p) => p.distanceKm <= res.maxKm));
 });
 
-test("CH-14.R7.2: labels and the distance note in her language; an unknown language is a 400", async () => {
+test("labels and the distance note in her language; an unknown language is a 400", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -351,7 +350,7 @@ test("CH-14.R7.2: labels and the distance note in her language; an unknown langu
   assert.deepEqual([bad.status, bad.json.error.code], [400, "invalid_query"]);
 });
 
-test("BUG-180: how to take each medicine is in her language; the pharmacy's text stays English", async () => {
+test("how to take each medicine is in her language; the pharmacy's text stays English", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -374,7 +373,7 @@ test("BUG-180: how to take each medicine is in her language; the pharmacy's text
     ta.items.map((i) => i.doctorNote),
     ["Not more than 3 tablets a day", "Before breakfast"],
   );
-  // The pharmacy reads the send-ahead text in English, whatever her language.
+  // The row as prescribed stays in English, whatever her language.
   assert.equal(
     ta.items[0]!.asPrescribed,
     "Paracetamol 650 mg tablet · 1 tablet — SOS, After food, 15 days (Not more than 3 tablets a day)",
@@ -390,7 +389,7 @@ test("BUG-180: how to take each medicine is in her language; the pharmacy's text
   );
 });
 
-test("CH-14.R1.4: another prescription by visitId; not hers or unknown is a 404", async () => {
+test("another prescription by visitId; not hers or unknown is a 404", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -410,7 +409,7 @@ test("CH-14.R1.4: another prescription by visitId; not hers or unknown is a 404"
   assert.equal((await b.call("GET", `${AMMA}/nearby?visitId=`)).status, 400);
 });
 
-test("CH-14.R1.2: family sets her home; a bad pincode is a 400; the statuses follow", async () => {
+test("family sets her home; a bad pincode is a 400; the statuses follow", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -449,7 +448,7 @@ test("CH-14.R1.2: family sets her home; a bad pincode is a 400; the statuses fol
   assert.equal((await b.call("GET", `${AMMA}/nearby`)).json.status, "no_home");
 });
 
-test("CH-14.R1.1: no confirmed prescription: no_rx", () => {
+test("no confirmed prescription: no_rx", () => {
   const s = setup();
   const p = s.repos.patients.create({
     name: "Asha Devi",
@@ -478,7 +477,7 @@ test("CH-14.R1.1: no confirmed prescription: no_rx", () => {
   assert.deepEqual([res.status, res.visit, res.items, res.pharmacies], ["no_rx", null, [], []]);
 });
 
-test("CH-14.R8.1: her pincode is never logged", async () => {
+test("her pincode is never logged", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -491,7 +490,7 @@ test("CH-14.R8.1: her pincode is never logged", async () => {
   assert.ok(lines.every((l) => !l.includes("560069")));
 });
 
-/** A row of the discharge prescription, as CH-16 will seed it (briefs/contracts.md). */
+/** A row of the discharge prescription, as the knee journey seeds it. */
 const dischargeRx = (
   id: string,
   generic: string,
@@ -521,7 +520,7 @@ const dischargeRx = (
   ...f,
 });
 
-test("CH-14.R6.1: three days after her knee replacement, the discharge list and the PM-JAY note", async () => {
+test("three days after her knee replacement, the discharge list and the PM-JAY note", async () => {
   const s = setup();
   const note = emptyNote();
   note.chiefComplaint = "Discharge after right total knee replacement";
@@ -574,15 +573,13 @@ test("CH-14.R6.1: three days after her knee replacement, the discharge list and 
   await signIn(b, KARTHIK.phone);
   const res = NearbyResponse.parse((await b.call("GET", `${AMMA}/nearby`)).json);
   assert.equal(res.visit?.id, "v-test-discharge");
-  assert.deepEqual(res.prescription, {
-    patientName: "Meenakshi Sundaram",
-    doctor: "Dr Vikram Shetty",
-    hospital: "Banyan Tree Orthopaedic Hospital",
-    date,
-  });
+  assert.deepEqual(
+    [res.visit?.doctor, res.visit?.hospital, res.visit?.date],
+    ["Dr Vikram Shetty", "Banyan Tree Orthopaedic Hospital", date],
+  );
   assert.deepEqual(res.pmjay, {
     procedure: "Total knee replacement",
-    text: "If your surgery was under PM-JAY, medicines for the first 15 days after discharge are part of the package. Ask the hospital's Arogya Mitra desk.",
+    text: "If your surgery was covered by your insurance, medicines for the first 15 days after discharge are part of the package. Ask the hospital's Arogya Mitra desk.",
     source: "Source: Press Information Bureau (PIB), Government of India",
     url: "https://www.pib.gov.in/PressNoteDetails.aspx?NoteId=153181&ModuleId=3",
   });
@@ -606,10 +603,10 @@ test("CH-14.R6.1: three days after her knee replacement, the discharge list and 
   // In Tamil, the procedure and the note are hers.
   const ta = (await b.call("GET", `${AMMA}/nearby?lang=ta-IN`)).json;
   assert.equal(ta.pmjay.procedure, "முழங்கால் மூட்டு மாற்று அறுவை சிகிச்சை");
-  assert.match(ta.pmjay.text, /PM-JAY/);
+  assert.match(ta.pmjay.text, /காப்பீ/); // "insurance": the patient app names the scheme only on her card
 });
 
-test("BUG-180: two rows of the same product are one item, each row's words kept", async () => {
+test("two rows of the same product are one item, each row's words kept", async () => {
   const s = setup();
   const note = emptyNote();
   note.plan.rx = [
@@ -635,7 +632,7 @@ test("BUG-180: two rows of the same product are one item, each row's words kept"
   assert.equal(one!.asPrescribed.split("; ").length, 2);
 });
 
-test("BUG-182: a place she already sent this prescription to says so, until that order is closed", async () => {
+test("a place she already sent this prescription to says so, until that order is closed", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, MEENAKSHI.phone);
@@ -686,7 +683,7 @@ const sourcesOf = (r: NearbyResponse): string[] => [
   ]),
 ];
 
-test("BUG-185: the places' and prices' sources in her language; in English, as the research files write them", async () => {
+test("the places' and prices' sources in her language; in English, as the research files write them", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, KARTHIK.phone);
@@ -711,7 +708,7 @@ test("BUG-185: the places' and prices' sources in her language; in English, as t
   assert.equal(ta.pharmacies[0]!.source, "OpenStreetMap");
 });
 
-test("BUG-185: each research source has its name in the 7 languages, the English as written", () => {
+test("each research source has its name in the 7 languages, the English as written", () => {
   const ref = readReference();
   const sources = new Set([
     ...ref.places.map((p) => p.source),

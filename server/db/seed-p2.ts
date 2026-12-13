@@ -12,13 +12,13 @@ const DEMO_QUESTION = {
 };
 
 /**
- * CH-12 (P2 · talk to my prescription): this feature's demo data. Owned by CH-12.
+ * P2 · talk to my prescription: this feature's demo data.
  *
  * `server/db/seed.ts` calls it after `seedPlatform` (hospitals, doctors, Meenakshi and Karthik, from
  * `shared/demo/meenakshi.ts`), on an empty database, at a demo reset, and once on a database that lacks
- * the platform seed. It clears `thread_message`, then adds one answered example for Meenakshi, labelled demo
- * (C9): she asked in Tamil when to take her sugar tablet, and the answer is her October prescription row
- * read through the fixed instruction words, with its source (C15). A second call changes nothing.
+ * the platform seed. It clears `thread_message`, then adds one answered example for Meenakshi, labelled demo:
+ * she asked in Tamil when to take her sugar tablet, and the answer is her October prescription row
+ * read through the fixed instruction words, with its source. A second call changes nothing.
  */
 export function seed(db: Db): void {
   db.prepare("DELETE FROM thread_message").run();

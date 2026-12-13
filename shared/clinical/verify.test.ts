@@ -19,7 +19,7 @@ import { emptyLlmVitals } from "../parse/findings.ts";
 import { emptyNote } from "../schemas/note.ts";
 import type { LlmFindings, LlmPlan, LlmQa, LlmRx, StageName } from "../schemas/llm.ts";
 
-// Fever-only transcripts. The Hindi one is the server audit's SV-19 probe input (BUG-066).
+// Fever-only transcripts. The Hindi one is a server audit's probe input.
 const HI_FEVER = "डॉक्टर साहब चार दिन से बुखार है रात को ज़्यादा होता है";
 const TA_FEVER = "டாக்டர், நாலு நாளா காய்ச்சல் இருக்கு, ராத்திரி அதிகமா இருக்கு.";
 const KN_FEVER = "ಡಾಕ್ಟರೇ, ನಾಲ್ಕು ದಿನದಿಂದ ಜ್ವರ ಇದೆ, ರಾತ್ರಿ ಜಾಸ್ತಿ ಆಗುತ್ತೆ.";
@@ -55,7 +55,7 @@ function plan(rows: LlmRx[]): LlmPlan {
   return { rx: rows, investigations: [], nursing: [], advice: [], followUp: null, referral: null };
 }
 
-test("tokens: Indic words keep their combining marks; NFKC, lower case, one form per number (BUG-066)", () => {
+test("tokens: Indic words keep their combining marks; NFKC, lower case, one form per number", () => {
   assert.deepEqual(tokens("बुखार है।"), ["बुखार", "है"]);
   assert.deepEqual(tokens("காய்ச்சல் இருக்கு."), ["காய்ச்சல்", "இருக்கு"]);
   assert.deepEqual(tokens("ಜ್ವರ ಇದೆ,"), ["ಜ್ವರ", "ಇದೆ"]);
@@ -69,7 +69,7 @@ test("tokens: Indic words keep their combining marks; NFKC, lower case, one form
   assert.deepEqual(tokens("grade two"), tokens("grade 2"));
 });
 
-test("grounding: both BUG-066 Hindi probes are dropped against the fever-only transcript", () => {
+test("grounding: both Hindi probes are dropped against the fever-only transcript", () => {
   // With combining marks stripped these scored 0.67 and 0.63 and were kept.
   assert.equal(isGrounded("सिर में दर्द है", HI_FEVER), false);
   assert.equal(isGrounded("खून की उल्टी हो रही है", HI_FEVER), false);
@@ -98,7 +98,7 @@ test("grounding: Kannada invented symptoms are dropped, the real quote is kept",
 });
 
 test("grounding: words that were said, but not in that order, are dropped", () => {
-  // BUG-067's example: coverage 0.8, but no run of 3 words was said.
+  // An example: coverage 0.8, but no run of 3 words was said.
   const said = "Paracetamol 650 at night. Review after 5 days.";
   assert.equal(coverage("paracetamol 650 for 5 days", said), 0.8);
   assert.equal(contiguousSupport("paracetamol 650 for 5 days", said), false);
@@ -238,7 +238,7 @@ test("valueSupported: a/an/one/ek count as 1; weeks and months convert to days",
   assert.equal(valueSupported(1, "half a tablet at night"), false);
 });
 
-test("Rx check: an invented duration for 'Cetirizine 10 at night' is nulled with a warning (BUG-067)", () => {
+test("Rx check: an invented duration for 'Cetirizine 10 at night' is nulled with a warning", () => {
   const said = "Cetirizine 10 at night";
   const row = rx(said, {
     drugSpoken: "Cetirizine",
@@ -352,7 +352,7 @@ test("Rx check via ground(): a quote that passes grounding doesn't vouch for its
   assert.deepEqual(warnings, ["Paracetamol: couldn't find duration 7 days in what was said — check"]);
 });
 
-test("vitals: a number that wasn't said is dropped with a warning; BP drops as a pair (BUG-067, Should)", () => {
+test("vitals: a number that wasn't said is dropped with a warning; BP drops as a pair", () => {
   const said = "BP 140 by 90, pulse 88, temp 100.2, SpO2 97, RBS 180, throat congested";
   const r = checkVitals(
     {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { classesIn, classOf, medicineTerms, namesIn, rxMatches } from "./drug-classes.ts";
 
-test("CH-12.T3 classes people say instead of names, in 7 languages, in their script and typed", () => {
+test("classes people say instead of names, in 7 languages, in their script and typed", () => {
   const cases: [string, string][] = [
     ["When do I take the blood thinner?", "blood_thinner"],
     ["இரத்தம் உறைதல் மாத்திரை எப்போது?", "blood_thinner"],
@@ -46,14 +46,14 @@ test("CH-12.T3 classes people say instead of names, in 7 languages, in their scr
     assert.ok(classesIn(text).includes(want as never), `${text} → ${classesIn(text)}`);
 });
 
-test("CH-12.T3 key words alone are not a class: 'BP check', 'knee pain'", () => {
+test("key words alone are not a class: 'BP check', 'knee pain'", () => {
   assert.deepEqual(classesIn("BP check every day?"), []);
   assert.deepEqual(classesIn("my knee pain is better"), []);
   assert.deepEqual(classesIn("When I take a walk, pain comes"), []);
   assert.deepEqual(classesIn(""), []);
 });
 
-test("CH-12.T3 names: typed, brands, and in Indian scripts", () => {
+test("names: typed, brands, and in Indian scripts", () => {
   assert.deepEqual(namesIn("apixaban kab leni hai"), ["apixaban"]);
   assert.deepEqual(namesIn("Eliquis"), ["apixaban"]);
   assert.deepEqual(namesIn("அபிக்சபான் எப்போது?"), ["apixaban"]);
@@ -64,7 +64,7 @@ test("CH-12.T3 names: typed, brands, and in Indian scripts", () => {
   assert.deepEqual(namesIn("Can I take my old pain tablet?"), [], "'pain' is not the brand Pan");
 });
 
-test("CH-12.T3 a prescription row matches by name or by class", () => {
+test("a prescription row matches by name or by class", () => {
   const apixaban = { generic: "Apixaban", drugSpoken: "apixaban 2.5", brand: null };
   const paracetamol = { generic: "Paracetamol", drugSpoken: "Dolo 650", brand: "Dolo" };
   const metformin = { generic: "Metformin", drugSpoken: "metformin 500", brand: null };
@@ -80,7 +80,7 @@ test("CH-12.T3 a prescription row matches by name or by class", () => {
   assert.ok(!rxMatches({ generic: null, drugSpoken: null }, blood));
 });
 
-test("CH-12.T3 the class of a medicine, from any of its names", () => {
+test("the class of a medicine, from any of its names", () => {
   assert.equal(classOf("Apixaban 2.5"), "blood_thinner");
   assert.equal(classOf("Dolo 650"), "pain");
   assert.equal(classOf("Diclofenac"), "pain");

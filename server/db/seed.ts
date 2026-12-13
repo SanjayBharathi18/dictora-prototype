@@ -88,8 +88,8 @@ const PATIENTS: SeedPatient[] = [
 ];
 
 /**
- * Each feature's demo data (CH-10 to CH-15), run in this order after the core seed, inside the same
- * transaction (CH-09 scaffold). Each `seed(db)` deletes its own rows first, so it can run again.
+ * Each feature's demo data, run in this order after the core seed, inside the same
+ * transaction. Each `seed(db)` deletes its own rows first, so it can run again.
  */
 export const FEATURE_SEEDS: readonly { feature: string; seed: (db: Db) => void }[] = [
   { feature: "p4share", seed: seedP4share },
@@ -98,7 +98,7 @@ export const FEATURE_SEEDS: readonly { feature: string; seed: (db: Db) => void }
   { feature: "p3", seed: seedP3 },
   { feature: "p1", seed: seedP1 },
   { feature: "p5", seed: seedP5 },
-  // Last: the knee journey (CH-16) reads every feature's start state.
+  // Last: the knee journey reads every feature's start state.
   { feature: "journey", seed: seedJourney },
 ];
 
@@ -107,8 +107,8 @@ export function seedFeatures(db: Db): void {
 }
 
 /**
- * At boot, in demo mode. An empty database gets all the demo data. One that already holds Round 2 data
- * but not the platform seed (the hosted volume from before CH-09) gets the platform seed and every
+ * At boot, in demo mode. An empty database gets all the demo data. One that already holds only the first demo data
+ * but not the platform seed (a hosted volume from before the patient platform) gets the platform seed and every
  * feature seed once, in one transaction, without a change to its own rows. Says which it did.
  */
 export function seedIfEmpty(d: SeedDeps): "all" | "platform" | null {
@@ -128,7 +128,7 @@ export function seedIfEmpty(d: SeedDeps): "all" | "platform" | null {
 /**
  * The core tables a reset empties, children before parents, so no delete breaks a foreign key. Sessions
  * stay: a demo account or doctor signed in before a reset has the same id after it. Feature tables
- * follow the rule in CH-09's design: their foreign keys to core tables cascade, and their seeds delete
+ * follow one rule: their foreign keys to core tables cascade, and their seeds delete
  * their own rows first.
  */
 const RESET_TABLES = [
@@ -148,7 +148,7 @@ const RESET_TABLES = [
   "hospital",
 ];
 
-/** Wipes and re-seeds in one transaction, so a failure never leaves a half-empty database (BUG-092). */
+/** Wipes and re-seeds in one transaction, so a failure never leaves a half-empty database. */
 export function resetDemo(d: SeedDeps): void {
   d.db.transaction(() => {
     d.db.exec(RESET_TABLES.map((t) => `DELETE FROM ${t};`).join(" "));
@@ -156,7 +156,7 @@ export function resetDemo(d: SeedDeps): void {
   })();
 }
 
-/** All the demo data: the Round 2 patients and visits, then the platform (CH-09), then each feature. */
+/** All the demo data: the first demo patients and visits, then the platform, then each feature. */
 function seed(d: SeedDeps): void {
   d.db.transaction(() => {
     seedRound2(d.repos);
@@ -165,7 +165,7 @@ function seed(d: SeedDeps): void {
   })();
 }
 
-/** The six Round 2 patients and their visits (docs/demo.md), at the default hospital. */
+/** The six first demo patients and their visits (docs/demo.md), at the default hospital. */
 function seedRound2(repos: Repos): void {
   const ids: Record<string, string> = {};
   repos.db.transaction(() => {

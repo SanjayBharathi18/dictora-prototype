@@ -9,13 +9,13 @@ import { linkAbha } from "../record/abha-demo.ts";
 export const MEENAKSHI_ABHA_MASKED = "xx-xxxx-xxxx-4821";
 
 /**
- * CH-11 (record sources: uploads, recordings, ABHA (demo)): this feature's demo data. Owned by CH-11.
+ * Record sources, uploads and ABHA (demo): this feature's demo data.
  *
  * `server/db/seed.ts` calls it after `seedPlatform` (hospitals, doctors, Meenakshi and Karthik, from
  * `shared/demo/meenakshi.ts`), on an empty database, at a demo reset, and once on a database that lacks
  * the platform seed. Rules: delete this feature's own rows first, so a second call changes nothing; touch
  * only this feature's tables; fictional data only, marked demo. Its tables' foreign keys to core tables
- * cascade (CH-09 design, "Demo data").
+ * cascade.
  *
  * Meenakshi gets her knee X-ray report (just after the September visit that ordered it), an old 2025
  * prescription (diclofenac 50 mg BD) and her ABHA (demo) link with its two records (a 2019 cataract

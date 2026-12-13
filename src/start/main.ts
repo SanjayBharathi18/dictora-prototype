@@ -1,92 +1,102 @@
-import "@fontsource-variable/inter";
+import "../styles/fonts.css";
 import "../styles/tokens.css";
 import "../styles/base.css";
 import "../styles/components.css";
-import "../styles/roles.css";
+import "../styles/start.css";
+import { bootCover, coverTo } from "../lib/cover.ts";
+import { logoMark } from "../lib/brand.ts";
 import { $, h, icon, replace, type IconName } from "../lib/dom.ts";
-import { getRole, ROLE_HOME, setRole, type Role } from "../lib/role.ts";
+import { words } from "../lib/ui.ts";
+import { ROLE_HOME, setRole, type Role } from "../lib/role.ts";
 
 /**
- * The start page (CH-18): the app asks who is using it, then opens that role's own screens. Each role's
- * pages keep to that role, so a doctor never sees the pharmacy board and a patient never sees the queue.
+ * The start page: the line, what Dictora is,
+ * and "Continue as" with one row per role. A role row keeps the role in this tab and moves to that role's own screens
+ * under the cover, so a doctor never sees the pharmacy board and a patient never sees the queue. Nothing here is
+ * remembered from an earlier visit, and the page shows no data, so it carries no badges: each role's pages do.
  */
-const ROLES: { role: Role; title: string; icon: IconName; blurb: string; steps: string[] }[] = [
+bootCover();
+
+const ROLES: { role: Role; title: string; icon: IconName; line: string }[] = [
   {
     role: "patient",
-    title: "Patient",
-    icon: "heart",
-    blurb: "Your own visits, prescriptions and the pharmacies near you.",
-    steps: [
-      "My records and visit history",
-      "Summary, details and prescription",
-      "Pharmacies that have my medicines",
-    ],
+    title: "Patient or family",
+    icon: "users",
+    line: "Records, reminders and answers in your language",
   },
-  {
-    role: "doctor",
-    title: "Doctor",
-    icon: "stethoscope",
-    blurb: "Your patients, their sessions and prescriptions.",
-    steps: [
-      "Patients and today's queue",
-      "Each patient's session record",
-      "New session by voice, then prescription",
-    ],
-  },
+  { role: "doctor", title: "Doctor", icon: "stethoscope", line: "Speak the consult, then sign the record" },
   {
     role: "pharmacy",
     title: "Pharmacy",
-    icon: "pill",
-    blurb: "Orders from patients, and prescriptions ready to fill.",
-    steps: [
-      "Orders that patients send you",
-      "Accept, mark what is missing, mark ready",
-      "Walk-in prescriptions and dispensing",
-    ],
+    icon: "store",
+    line: "Doctor-verified prescriptions that patients send",
   },
 ];
 
-replace(
-  $("#start-header"),
-  h("span", { class: "brand" }, h("span", { class: "mark" }, icon("mic")), "Dictora"),
-);
+/** Into a role: keep it in this tab, then go under the cover. A new-tab click keeps the browser's own behaviour. */
+function enter(role: Role) {
+  return (e: Event) => {
+    setRole(role);
+    const m = e as MouseEvent;
+    if (m.metaKey || m.ctrlKey || m.shiftKey || m.altKey || m.button > 0) return;
+    e.preventDefault();
+    coverTo(ROLE_HOME[role]);
+  };
+}
 
-const last = getRole();
+function roleRow(r: (typeof ROLES)[number], i: number): HTMLElement {
+  return h(
+    "a",
+    {
+      class: "role enter",
+      style: `--d:${300 + i * 60}`,
+      href: ROLE_HOME[r.role],
+      "aria-labelledby": `role-${r.role}`,
+      "aria-describedby": `role-${r.role}-line`,
+      onclick: enter(r.role),
+    },
+    h("span", { class: "ri", "aria-hidden": "true" }, icon(r.icon)),
+    h(
+      "span",
+      {},
+      h("b", { id: `role-${r.role}` }, r.title),
+      h("span", { class: "d", id: `role-${r.role}-line` }, r.line),
+    ),
+    h("span", { class: "go", "aria-hidden": "true" }, icon("right")),
+  );
+}
+
 replace(
-  $("#main"),
+  $("#site"),
+  h("div", { class: "texture", "aria-hidden": "true" }),
+  h("header", { class: "site-head" }, h("a", { class: "logo", href: "/" }, logoMark(), "Dictora")),
   h(
-    "div",
-    { class: "stack" },
+    "main",
+    { class: "hero" },
     h(
       "div",
-      { class: "role-hero" },
-      h("h1", {}, "Who is using Dictora?"),
-      h("p", { class: "muted" }, "Each role sees only its own screens. You can switch at any time."),
+      { class: "statement" },
+      h(
+        "h1",
+        { class: "reveal" },
+        ...words("The doctor speaks."),
+        h("br"),
+        ...words("Dictora understands.", 3),
+        h("br"),
+        h("span", { class: "own" }, ...words("You own the record.", 6)),
+      ),
+      h(
+        "p",
+        { class: "lead enter", style: "--d:520" },
+        h("strong", {}, "Voice-first clinical records for India."),
+        " Doctors spend the consultation with the patient, not the keyboard. Patients leave with a record they can read, hear and share, in their own language.",
+      ),
     ),
     h(
-      "div",
-      { class: "role-grid" },
-      ROLES.map((r) =>
-        h(
-          "a",
-          { class: "card role-card", href: ROLE_HOME[r.role], onclick: () => setRole(r.role) },
-          h("span", { class: "role-icon" }, icon(r.icon)),
-          h("h2", {}, r.title),
-          h("p", { class: "muted" }, r.blurb),
-          h(
-            "ul",
-            { class: "role-steps" },
-            r.steps.map((s) => h("li", {}, s)),
-          ),
-          h(
-            "span",
-            { class: r.role === last ? "btn primary" : "btn" },
-            r.role === last ? "Continue as " : "Open as ",
-            r.title.toLowerCase(),
-            icon("right"),
-          ),
-        ),
-      ),
+      "section",
+      { class: "roles", "aria-labelledby": "roles-title" },
+      h("h2", { id: "roles-title" }, "Continue as"),
+      ROLES.map(roleRow),
     ),
   ),
 );

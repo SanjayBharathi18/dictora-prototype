@@ -1,47 +1,31 @@
-import "../styles/boards.css";
+import "../styles/fonts.css";
+import "../styles/tokens.css";
+import "../styles/base.css";
+import "../styles/components.css";
+import "../styles/record.css";
 import { initShell } from "../lib/shell.ts";
 import { api, ApiErr } from "../lib/api.ts";
 import { boot } from "../lib/boot.ts";
 import { $, h, icon, param, replace } from "../lib/dom.ts";
 import type { AccessStatus, ClaimResult } from "../../shared/schemas/record.ts";
-import { createAccess, ENDED, forgetToken, takeToken } from "./access.ts";
-import { claimError, renderClaim, renderWaiting } from "./claim.ts";
+import { createAccess, forgetToken, takeToken } from "./access.ts";
+import { claimError, renderClaim, renderEnded, renderWaiting } from "./claim.ts";
 import { renderRecord } from "./record-view.ts";
 import { createSourceDialog } from "./source.ts";
 
-// The doctor's view of a record a patient shares (CH-10): claim by QR or code, wait for her yes, then the
-// brief, the sources, "Ask her record", the consult or note, the timeline and the panels.
+// The doctor's view of a record a patient shares: claim by QR or code, wait for her yes, then the
+// brief, the timeline, "Ask her record", and the panels.
 const cfg = await boot(() => initShell("record"));
 const main = $("#main");
 const access = createAccess((code) => ended(code));
 const open = createSourceDialog(access);
 
-/** Any 403 from the share check replaces the page with why (R1.5). */
+/** Any 403 from the share check replaces the page with why. */
 function ended(code: string): void {
   if (code === "share_pending") return void resume();
   for (const d of document.querySelectorAll<HTMLDialogElement>("dialog[open]")) d.close();
-  const words = ENDED[code] ?? ENDED["share_not_found"]!;
   access.clear();
-  replace(
-    main,
-    h("h1", {}, icon("share"), " Shared record"),
-    h(
-      "section",
-      { class: "card stack", role: "alert" },
-      h("h2", {}, words.title),
-      h("p", {}, words.text),
-      h(
-        "div",
-        { class: "row" },
-        h(
-          "button",
-          { class: "btn primary", type: "button", onclick: () => claimForm() },
-          icon("qr"),
-          "Type a new code",
-        ),
-      ),
-    ),
-  );
+  renderEnded(main, code, () => claimForm());
 }
 
 function claimForm(error?: string): void {
@@ -67,6 +51,7 @@ function route(s: AccessStatus): void {
   if (s.status === "approved") return void renderRecord(main, access, cfg, s, open);
   if (s.status === "claimed")
     return renderWaiting(main, access, {
+      cfg,
       onApproved: route,
       onEnded: ended,
       onCancel: () => {
@@ -85,11 +70,25 @@ async function resume(): Promise<void> {
     replace(
       main,
       h(
-        "p",
-        { class: "error-text", role: "alert" },
-        err instanceof ApiErr ? `${err.message} ${err.hint}` : "Try again.",
+        "section",
+        { class: "rec-step", role: "alert" },
+        h(
+          "section",
+          { class: "dgreet" },
+          h("h1", {}, "Couldn't open the record"),
+          h("p", {}, err instanceof ApiErr ? `${err.message} ${err.hint}` : "Try again."),
+        ),
+        h(
+          "p",
+          { class: "rec-again" },
+          h(
+            "button",
+            { class: "btn primary lg", type: "button", onclick: () => void resume() },
+            icon("reset"),
+            "Try again",
+          ),
+        ),
       ),
-      h("button", { class: "btn", type: "button", onclick: () => void resume() }, icon("reset"), "Retry"),
     );
   }
 }
@@ -99,7 +98,16 @@ const token = takeToken(param("t"));
 if (token && cfg.signedInDoctor) {
   replace(
     main,
-    h("p", { class: "muted", role: "status" }, icon("loader"), " Opening the record she shared…"),
+    h(
+      "section",
+      { class: "rec-step" },
+      h(
+        "section",
+        { class: "dgreet" },
+        h("h1", {}, "Open a shared record"),
+        h("p", { role: "status" }, "Opening the record she shared…"),
+      ),
+    ),
   );
   try {
     claimed(await api<ClaimResult>("POST", "/record-access/claim", { token }));

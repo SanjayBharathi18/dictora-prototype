@@ -1,6 +1,5 @@
 import { ApiErr } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
-import { LABEL_CHIP } from "../lib/label-chip.ts";
 import { ui } from "../../shared/i18n/ui/p3.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
 import type {
@@ -12,6 +11,8 @@ import type {
   RecordRef,
 } from "../../shared/schemas/cover.ts";
 import type { PanelCtx } from "./panel-ctx.ts";
+import { sheetRow } from "./sheet.ts";
+import { provenance } from "./source.ts";
 
 type Vars = Record<string, string | number>;
 type Tr = (key: string, vars?: Vars) => string;
@@ -25,27 +26,32 @@ const trFor =
     );
 
 /**
- * "Is it covered here?" on a record she shares (CH-13.R6.2): the same four answers as her own page, compact,
+ * "Is it covered here?" on a record she shares: the same four answers as her own page, compact,
  * in English (the doctor's screens are English; `coverPanel` answers a doctor in English). Each line keeps its
- * [P]/[N] source with its date, its record label (C19), and its demo or "not known" mark. The papers follow the
+ * [P]/[N] source with its date, its record label, and its demo or "not known" mark. The papers follow the
  * line that names them, the NPPA table the cost line that points to it, and the draft request for the Arogya
  * Mitra desk (folded) the pre-authorisation answer; it ends "Indicative only; the scheme decides" and names
- * the desk (C21). Hidden visits never reach it (the server leaves them out, C18).
+ * the desk. Hidden visits never reach it (the server leaves them out).
  *
- * Data: `GET /api/record-access/:accessId/cover?procedure=`, served by CH-10 from `coverPanel` after its share
+ * Data: `GET /api/record-access/:accessId/cover?procedure=`, served from `coverPanel` after the share
  * check. With no access id (the page opened without a share) it says so and asks for nothing.
  */
 export async function renderCover(host: HTMLElement, ctx: PanelCtx): Promise<void> {
   let tr = trFor(ctx.lang);
-  const frame = (...children: (Node | null)[]) =>
+  // One row in the side card; the four answers open in its sheet (read when cover comes up, not every visit).
+  const sheet = sheetRow({ id: "panel-cover", icon: "cover", title: tr("p3.panel.title") });
+  replace(host, ...sheet.els);
+  const frame = (line: string, ...children: (Node | null)[]) => sheet.set(line, ...children);
+  if (!ctx.accessId) return frame(tr("p3.panel.noAccess"));
+  frame(
+    tr("p3.panel.loading"),
     h(
-      "section",
-      { class: "card stack", "aria-labelledby": "panel-cover", "data-access": ctx.accessId },
-      h("h2", { id: "panel-cover" }, icon("shield"), " ", tr("p3.panel.title")),
-      ...children,
-    );
-  if (!ctx.accessId) return replace(host, frame(h("p", { class: "muted" }, tr("p3.panel.noAccess"))));
-  replace(host, frame(h("p", { class: "muted", role: "status" }, tr("p3.panel.loading"))));
+      "div",
+      { class: "rec-skel", role: "status", "aria-label": tr("p3.panel.loading") },
+      h("span", { class: "skel" }),
+      h("span", { class: "skel" }),
+    ),
+  );
 
   const procedure = ctx.procedure?.trim().slice(0, 200) ?? "";
   let res: CoverResult;
@@ -62,11 +68,12 @@ export async function renderCover(host: HTMLElement, ctx: PanelCtx): Promise<voi
         : status === 404
           ? "p3.panel.notFound"
           : "p3.panel.failed";
-    return replace(host, frame(h("p", { role: "alert" }, tr(key))));
+    return frame(tr(key), h("p", { role: "alert" }, tr(key)));
   }
-  // The frame in the answer's own language, so the two never mix.
+  // The answers in their own language, so the two never mix.
   tr = trFor(res.lang);
-  replace(host, frame(...coverBody(res, tr)));
+  const what = res.procedure?.name ?? res.asked ?? "";
+  frame([what, res.hospital?.name].filter(Boolean).join(" at "), ...coverBody(res, tr));
 }
 
 /** The line that introduces the papers ("Papers usually asked for…:"): the checklist follows it. */
@@ -80,7 +87,7 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
   const lines = (list: readonly CoverLine[]) =>
     h(
       "ul",
-      { class: "me-lines" },
+      { class: "rec-plist" },
       list.flatMap((l) => [
         lineItem(l, facts, tr),
         ...(l.key === PAPERS_LINE ? res.checklist.map((c) => checkItem(c)) : []),
@@ -98,12 +105,18 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
       "p",
       { class: "small" },
       h("strong", {}, res.procedure?.name ?? res.asked ?? "—"),
-      res.hospital ? ` · ${res.hospital.name}` : "",
+      res.hospital ? ` at ${res.hospital.name}` : "",
       res.hospital?.demo ? " " : "",
-      res.hospital?.demo ? h("span", { class: "chip" }, tr("p3.demo")) : null,
+      res.hospital?.demo ? h("span", { class: "badge" }, tr("p3.demo")) : null,
     ),
     ...res.answers.map((a) =>
-      h("div", { class: "stack", "data-answer": a.id }, h("h3", {}, a.title), lines(a.lines), after(a.id)),
+      h(
+        "div",
+        { class: "rec-cover-answer", "data-answer": a.id },
+        h("h3", {}, a.title),
+        lines(a.lines),
+        after(a.id),
+      ),
     ),
     res.eligibility
       ? h(
@@ -120,11 +133,11 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
           h(
             "summary",
             {},
-            `${tr("p3.checklist.title")} · ${tr("p3.say.papers", { found, total: counted.length })}`,
+            `${tr("p3.checklist.title")}: ${tr("p3.say.papers", { found, total: counted.length })}`,
           ),
           h(
             "ul",
-            { class: "me-lines" },
+            { class: "rec-plist" },
             res.checklist.map((c) => checkItem(c)),
           ),
         )
@@ -132,12 +145,9 @@ function coverBody(res: CoverResult, tr: Tr): (Node | null)[] {
     res.draft && !res.answers.some((a) => a.id === "preauth") ? draftItem(res.draft, tr) : null,
     h(
       "p",
-      { class: "small", role: "note" },
+      { class: "rec-cover-close small", role: "note" },
       icon("info"),
-      " ",
-      h("strong", {}, res.closing[0] ?? ""),
-      " ",
-      res.closing.slice(1).join(" "),
+      h("span", {}, h("strong", {}, res.closing[0] ?? ""), " ", res.closing.slice(1).join(" ")),
     ),
     h("p", { class: "small muted" }, tr("p3.legend")),
   ];
@@ -165,8 +175,8 @@ function capsTable(caps: NonNullable<CoverResult["caps"]>, tr: Tr): HTMLElement 
 function recordChip(r: RecordRef): HTMLElement {
   return h(
     "span",
-    { class: "chips" },
-    h("span", { class: `chip ${LABEL_CHIP[r.label.key]}` }, r.label.text),
+    { class: "rec-cover-src" },
+    provenance(r.label.key, r.label.text),
     r.quote ? h("span", { class: "small muted" }, `“${r.quote}”`) : null,
   );
 }
@@ -181,7 +191,7 @@ function factChip(f: FactOut, tr: Tr): HTMLElement {
       rel: "noopener noreferrer",
       title: tr(`p3.tag.${f.tag}`),
     },
-    `[${f.tag}] ${f.source} · ${f.dateText}`,
+    `[${f.tag}] ${f.source}, ${f.dateText}`,
   );
 }
 
@@ -191,12 +201,12 @@ function lineItem(l: CoverLine, facts: Map<string, FactOut>, tr: Tr): HTMLElemen
     const f = facts.get(id);
     if (f) chips.push(factChip(f, tr));
   }
-  if (l.kind === "demo") chips.push(h("span", { class: "chip" }, tr("p3.demo")));
+  if (l.kind === "demo") chips.push(h("span", { class: "badge" }, tr("p3.demo")));
   if (l.kind === "unknown") chips.push(h("span", { class: "chip warn" }, tr("p3.kind.unknown")));
   return h(
     "li",
-    { class: "stack", "data-line": l.key, "data-kind": l.kind },
-    h("span", { class: "small" }, l.text),
+    { "data-line": l.key, "data-kind": l.kind },
+    h("span", {}, l.text),
     chips.length ? h("span", { class: "chips" }, chips) : null,
     l.record ? recordChip(l.record) : null,
   );
@@ -205,16 +215,12 @@ function lineItem(l: CoverLine, facts: Map<string, FactOut>, tr: Tr): HTMLElemen
 function checkItem(c: ChecklistItem): HTMLElement {
   return h(
     "li",
-    { class: "stack", "data-check": c.id, "data-status": c.status },
+    { class: "rec-check", "data-check": c.id, "data-status": c.status },
     h(
       "span",
-      { class: "small" },
+      {},
       icon(c.status === "have" ? "checkCircle" : c.status === "missing" ? "x" : "info"),
-      " ",
-      h("strong", {}, c.label),
-      " · ",
-      c.statusText,
-      c.detail ? ` · ${c.detail}` : "",
+      h("span", {}, h("strong", {}, c.label), `: ${c.statusText}`, c.detail ? `, ${c.detail}` : ""),
     ),
     c.record ? recordChip(c.record) : null,
   );
@@ -238,17 +244,17 @@ function draftItem(d: DraftRequest, tr: Tr): HTMLElement {
     h("summary", {}, tr("p3.draft.title")),
     h(
       "ul",
-      { class: "me-lines", lang: "en" },
-      h("li", { class: "small" }, h("strong", {}, d.title), " · ", d.to),
+      { class: "rec-plist", lang: "en" },
+      h("li", {}, h("strong", {}, d.title), `, ${d.to}`),
       d.lines.map((l) =>
         h(
           "li",
-          { class: "stack small" },
+          {},
           h("span", {}, h("strong", {}, l.label), ": ", l.text),
-          l.source ? h("span", { class: "muted" }, l.source) : null,
+          l.source ? h("span", { class: "rec-plist-sub" }, l.source) : null,
         ),
       ),
-      h("li", { class: "small" }, d.request),
+      h("li", {}, d.request),
     ),
     h(
       "div",

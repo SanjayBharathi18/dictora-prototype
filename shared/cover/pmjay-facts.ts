@@ -1,6 +1,6 @@
 /**
- * The P3 fact base (CH-13.R1, C21): every line tagged [P] (primary source) or [N] (news report) in
- * specs/product/p3-pmjay-karnataka.md, as the research recorded it on 10 Dec 2026. Anything P3 shows as a
+ * The P3 fact base: every line tagged [P] (primary source) or [N] (news report),
+ * as the research recorded it on 10 Dec 2026. Anything P3 shows as a
  * fact comes from here, with its tag, its date and a link to its source.
  *
  * Nothing tagged [UNVERIFIED] is here, and nothing may be added from such a line: the national TKR package
@@ -42,7 +42,7 @@ const HINDU_70PLUS =
 const checked = { asOf: RESEARCH_CHECKED, dated: "checked" as const };
 
 export const FACTS: readonly Fact[] = [
-  // National rules for everyone aged 70+ (p3 research §1)
+  // National rules for everyone aged 70+
   {
     id: "nat-70plus-all",
     text: "Everyone aged 70 or more is covered by PM-JAY regardless of income, with a separate card.",
@@ -78,7 +78,7 @@ export const FACTS: readonly Fact[] = [
     sourceUrl: PIB_70PLUS,
     ...checked,
   },
-  // Karnataka and the 70+ card (§1)
+  // Karnataka and the 70+ card
   {
     id: "ka-70plus-notification",
     text: "A Karnataka notification of 17 Sep 2025 extends AB-ArK benefits to everyone aged 70+, with no income ceiling, enrolling through the same app or portal.",
@@ -126,7 +126,7 @@ export const FACTS: readonly Fact[] = [
     asOf: "2026-12-10",
     dated: "source",
   },
-  // Karnataka's referral rule (§2)
+  // Karnataka's referral rule
   {
     id: "ka-reserved-procedures",
     text: "AB-ArK has 1,650 procedures, 294 of them for government hospitals only.",
@@ -173,7 +173,7 @@ export const FACTS: readonly Fact[] = [
     asOf: "2026-02",
     dated: "source",
   },
-  // The knee and hip packages (§3)
+  // The knee and hip packages
   {
     id: "nat-tkr-covered",
     text: "Total knee replacement, primary and revision, is covered under Orthopaedics (a Lok Sabha reply of 5 Dec 2025).",
@@ -222,7 +222,7 @@ export const FACTS: readonly Fact[] = [
     asOf: "2026-11-16",
     dated: "source",
   },
-  // Checking a hospital, and who helps (§4)
+  // Checking a hospital, and who helps
   {
     id: "nat-empanelment-search",
     text: "Empanelled hospitals can be searched on hospitals.pmjay.gov.in by state, district, speciality (such as “SB-Orthopaedics” or “JR-Joint Replacement”) and name; the list also shows suspended hospitals.",
@@ -255,7 +255,7 @@ export const FACTS: readonly Fact[] = [
     sourceUrl: "https://arogya.karnataka.gov.in/Forms/Contact.aspx",
     ...checked,
   },
-  // Out-of-pocket costs (§5)
+  // Out-of-pocket costs
   {
     id: "nat-cashless",
     text: "PM-JAY is cashless, “eliminating the need for out-of-pocket payments”, and covers up to 3 days before and 15 days after hospitalisation, including diagnostics and medicines.",
@@ -284,7 +284,7 @@ export const FACTS: readonly Fact[] = [
     asOf: "2026-11-11",
     dated: "source",
   },
-  // The package list (§6)
+  // The package list
   {
     id: "ka-hbp2022-portability",
     text: "Karnataka uses its own AB-ArK list of 1,650 procedures at 2018 rates; a Government Order of 9 Dec 2026 adopts HBP-2022 for portability and keeps the 294 reserved procedures out.",
@@ -295,7 +295,7 @@ export const FACTS: readonly Fact[] = [
     asOf: "2026-12-09",
     dated: "source",
   },
-  // Tamil Nadu, for reference only: P3 answers for Karnataka (§7)
+  // Tamil Nadu, for reference only: P3 answers for Karnataka
   {
     id: "tn-70plus-go",
     text: "Tamil Nadu: a Government Order of 16 Nov 2026 created a state scheme for everyone aged 70+, following the PM-JAY extension.",
@@ -317,7 +317,7 @@ export function fact(id: string): Fact {
   return f;
 }
 
-/** NPPA knee-implant price caps [P] (research §3), in rupees as the notification prints them. */
+/** NPPA knee-implant price caps [P], in rupees as the notification prints them. */
 export const KNEE_IMPLANT_CAPS: readonly { component: string; capInr: number }[] = [
   { component: "Femoral, cobalt-chromium", capInr: 32063.79 },
   { component: "Femoral, titanium or oxidised zirconium", capInr: 51562.94 },
@@ -331,8 +331,8 @@ export const KNEE_IMPLANT_CAPS: readonly { component: string; capInr: number }[]
 ];
 
 /**
- * Where she is sent, every time (P3.6): the hospital's Arogya Mitra desk, Karnataka's SAST helpline and the
- * national 14555 [P]. The numbers go into phrases as variables, so they survive translation (C5).
+ * Where she is sent, every time: the hospital's Arogya Mitra desk, Karnataka's SAST helpline and the
+ * national 14555 [P]. The numbers go into phrases as variables, so they survive translation.
  */
 export const DESK = {
   sast: "1800 425 8330",

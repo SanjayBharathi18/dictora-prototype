@@ -49,6 +49,7 @@ type VisitRow = {
   duration_seconds: number | null;
   consent_json: string | null;
   share_code: string | null;
+  /** Unused since the pharmacy board dropped walk-in prescriptions (13 Dec 2026); kept, so no migration. */
   dispensed_at: string | null;
   teachback_at: string | null;
   hospital_id: string;
@@ -86,15 +87,13 @@ function toVisit(r: VisitRow): Visit {
     durationSeconds: r.duration_seconds,
     consent: r.consent_json ? Consent.parse(JSON.parse(r.consent_json)) : null,
     shareCode: r.share_code,
-    dispensedAt: r.dispensed_at,
-    teachBackAt: r.teachback_at,
     hospitalId: r.hospital_id,
     doctorId: r.doctor_id,
     hidden: r.hidden === 1,
   };
 }
 
-/** The all-days queue lists the latest visits only, so it stays quick as a shared demo fills up (BUG-101). */
+/** The all-days queue lists the latest visits only, so it stays quick as a shared demo fills up. */
 const ALL_DAYS_MAX = 500;
 
 export function createRepos(db: Db) {
@@ -105,7 +104,7 @@ export function createRepos(db: Db) {
     },
     create(input: PatientInput, id: string = randomUUID()): Patient {
       // The next MRN after the highest one, read and used in one write transaction: COUNT(*) + 1
-      // gave a taken MRN once a row was deleted (BUG-081 h).
+      // gave a taken MRN once a row was deleted.
       db.transaction(() => {
         const top = db
           .prepare("SELECT MAX(CAST(SUBSTR(mrn, 4) AS INTEGER)) AS n FROM patient WHERE mrn LIKE 'DT-%'")
@@ -184,8 +183,8 @@ export function createRepos(db: Db) {
       return r ? toVisit(r) : null;
     },
     /**
-     * The visit and its empty note, together or not at all (BUG-099). `at` is where and by whom
-     * (CH-09); left out, the visit is at the default hospital with no doctor, as before.
+     * The visit and its empty note, together or not at all. `at` is where and by whom;
+     * left out, the visit is at the default hospital with no doctor, as before.
      */
     create(
       patientId: string,
@@ -209,7 +208,7 @@ export function createRepos(db: Db) {
     },
     /**
      * One day's visits by token, or (no date) the latest `limit` visits: newest day first, then by
-     * token. Two queries, not one per row (BUG-101). With `hospitalId`, that hospital's only (CH-09);
+     * token. Two queries, not one per row. With `hospitalId`, that hospital's only;
      * "returning" means an earlier visit at the same hospital.
      */
     listByDate(date?: string, limit = ALL_DAYS_MAX, hospitalId?: string): QueueRow[] {
@@ -262,7 +261,7 @@ export function createRepos(db: Db) {
       db.prepare("UPDATE visit SET consent_json = ? WHERE id = ?").run(JSON.stringify(consent), id);
       return visits.get(id);
     },
-    /** `durationSeconds` is null for a visit that was never started (BUG-077). */
+    /** `durationSeconds` is null for a visit that was never started. */
     confirm(id: string, at: string, durationSeconds: number | null): string {
       const code = randomBytes(8).toString("base64url").slice(0, 10);
       db.prepare(
@@ -270,16 +269,13 @@ export function createRepos(db: Db) {
       ).run(at, durationSeconds, code, id);
       return code;
     },
-    mark(id: string, field: "dispensed_at" | "teachback_at"): void {
-      db.prepare(`UPDATE visit SET ${field} = COALESCE(${field}, ?) WHERE id = ?`).run(nowIso(), id);
-    },
     byShareCode(code: string): Visit | null {
       const r = db.prepare("SELECT * FROM visit WHERE share_code = ?").get(code) as VisitRow | undefined;
       return r ? toVisit(r) : null;
     },
     /**
      * The latest confirmed visit before a day. With `hospitalId`, at that hospital only: a hospital
-     * sees its own visits, and others only through the patient's share (B1, C18).
+     * sees its own visits, and others only through the patient's share.
      */
     lastConfirmed(
       patientId: string,
@@ -303,7 +299,7 @@ export function createRepos(db: Db) {
       const n = notes.tryGet(r.id);
       return n ? { visit: toVisit(r), note: n.note } : null;
     },
-    /** Her confirmed visits at every hospital, newest first: her own record (CH-09.R4.1). */
+    /** Her confirmed visits at every hospital, newest first: her own record. */
     confirmedFor(patientId: string): Visit[] {
       return (
         db
@@ -313,17 +309,17 @@ export function createRepos(db: Db) {
           .all(patientId) as VisitRow[]
       ).map(toVisit);
     },
-    /** She hides a visit from doctors she shares with, or shows it again (CH-09.R4.4). */
+    /** She hides a visit from doctors she shares with, or shows it again. */
     setHidden(id: string, hidden: boolean): void {
       db.prepare("UPDATE visit SET hidden = ? WHERE id = ?").run(hidden ? 1 : 0, id);
     },
-    /** A visit still waiting on an earlier day was never seen: it becomes a no-show (BUG-089). */
+    /** A visit still waiting on an earlier day was never seen: it becomes a no-show. */
     sweepNoShows(today: string): number {
       return db
         .prepare("UPDATE visit SET status = 'no_show' WHERE status = 'waiting' AND visit_date < ?")
         .run(today).changes;
     },
-    /** Every row of the visit, or none (BUG-099). */
+    /** Every row of the visit, or none. */
     deleteVisit(id: string): void {
       db.transaction(() => {
         db.prepare("DELETE FROM nursing_task WHERE visit_id = ?").run(id);
@@ -335,10 +331,10 @@ export function createRepos(db: Db) {
     },
     /**
      * Stats for one day (at one hospital, when given). "minutesSavedToday" and "waiting" mean nothing
-     * summed over all days (BUG-089).
+     * summed over all days.
      */
     stats(date: string, baselineSec: number, hospitalId?: string): QueueStats {
-      // Counted in SQL: no patients loaded, no audit rows parsed in JavaScript (BUG-101).
+      // Counted in SQL: no patients loaded, no audit rows parsed in JavaScript.
       const where = hospitalId ? "AND hospital_id = ?" : "";
       const scope = hospitalId ? [hospitalId] : [];
       const rows = db
@@ -349,7 +345,7 @@ export function createRepos(db: Db) {
         ? Math.round(done.reduce((s, r) => s + r.duration_seconds!, 0) / done.length)
         : null;
       const saved = done.reduce((s, r) => s + Math.max(0, baselineSec - r.duration_seconds!), 0) / 60;
-      // Only live-AI fills: rules and demo fills are not AI output (BUG-081 e). A payload that is not
+      // Only live-AI fills: rules and demo fills are not AI output. A payload that is not
       // valid JSON counts as nothing, as before.
       const ev = db
         .prepare(
@@ -382,7 +378,7 @@ export function createRepos(db: Db) {
     },
     /**
      * One visit's note. A stored note that no longer fits the schema answers 500 "note_corrupt" for
-     * that visit only; it is logged with the failing paths, never the content (BUG-100).
+     * that visit only; it is logged with the failing paths, never the content.
      */
     get(visitId: string): StoredNote | null {
       const r = notes.read(visitId);
@@ -395,7 +391,7 @@ export function createRepos(db: Db) {
         );
       return r;
     },
-    /** Like get(), but a corrupt note gives null, so one bad row can't break a list (BUG-100). */
+    /** Like get(), but a corrupt note gives null, so one bad row can't break a list. */
     tryGet(visitId: string): StoredNote | null {
       const r = notes.read(visitId);
       return r === "corrupt" ? null : r;
@@ -444,7 +440,7 @@ export function createRepos(db: Db) {
     },
     /**
      * Keeps one language's patient instructions in a confirmed note. The note is read again inside
-     * the write, so languages made at the same time are all kept (BUG-099).
+     * the write, so languages made at the same time are all kept.
      */
     cacheInstructions(visitId: string, language: LangCode, text: string): void {
       db.transaction(() => {
@@ -459,12 +455,13 @@ export function createRepos(db: Db) {
   const segments = {
     add(visitId: string, s: SegmentInput): void {
       db.prepare(
-        "INSERT INTO transcript_segment (id, visit_id, stage, speaker, lang, text, english, source, confidence, at) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO transcript_segment (id, visit_id, stage, speaker, label, lang, text, english, source, confidence, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
       ).run(
         randomUUID(),
         visitId,
         s.stage,
         s.speaker,
+        s.speaker === "companion" ? (s.label ?? null) : null,
         s.lang,
         s.text,
         s.english ?? null,
@@ -473,15 +470,15 @@ export function createRepos(db: Db) {
         s.at,
       );
     },
-    /** The visit's transcript, oldest first, so a reloaded consult page can show it again (BUG-022). */
+    /** The visit's transcript, oldest first, so a reloaded consult page can show it again. */
     list(visitId: string): SegmentOut[] {
       return db
         .prepare(
-          "SELECT speaker, lang, text, english, source, at FROM transcript_segment WHERE visit_id = ? ORDER BY at, rowid",
+          "SELECT speaker, label, lang, text, english, source, at FROM transcript_segment WHERE visit_id = ? ORDER BY at, rowid",
         )
         .all(visitId) as SegmentOut[];
     },
-    /** A batch of segments, stored whole or not at all (BUG-099). */
+    /** A batch of segments, stored whole or not at all. */
     addMany(visitId: string, list: SegmentInput[]): void {
       db.transaction(() => {
         for (const s of list) segments.add(visitId, s);

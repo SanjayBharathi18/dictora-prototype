@@ -24,7 +24,7 @@ const all = () => {
   log("error", "e");
 };
 
-test("BUG-081 (g): LOG_LEVEL decides which lines are written", () => {
+test("LOG_LEVEL decides which lines are written", () => {
   try {
     setLogLevel("warn");
     assert.deepEqual(captured(all), ["w", "e"]);

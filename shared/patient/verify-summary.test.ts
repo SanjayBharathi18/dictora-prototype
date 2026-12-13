@@ -6,7 +6,7 @@ const SOURCE =
   "Deep vein thrombosis, or DVT, is a blood clot that forms in a vein deep in the body. Most deep vein clots occur in the lower leg or thigh.\n" +
   "Sitting still for a long time can make you more likely to get a DVT. Common symptoms are:\n- Warmth and tenderness over the vein\n- Pain or swelling in the part of the body affected";
 
-test("CH-12.T6 a sentence stays only if its quote is in the fetched text and it adds nothing of its own", () => {
+test("a sentence stays only if its quote is in the fetched text and it adds nothing of its own", () => {
   assert.ok(
     sentenceSupported(SOURCE, {
       text: "DVT is a blood clot that forms in a vein deep in the body.",
@@ -43,7 +43,7 @@ test("CH-12.T6 a sentence stays only if its quote is in the fetched text and it 
   );
 });
 
-test("CH-12.T6 the summary keeps the supported sentences in order, at most four; the lead is the text itself", () => {
+test("the summary keeps the supported sentences in order, at most four; the lead is the text itself", () => {
   const kept = verifySummary(SOURCE, [
     {
       text: "DVT is a blood clot deep in the body.",

@@ -5,7 +5,7 @@ import { RecordExtract } from "../../shared/schemas/record-extract.ts";
 import { LlmExtract, type UploadDocType, type UploadMime } from "../../shared/schemas/sources.ts";
 
 /**
- * Reading an upload with the LLM (CH-11.R1.3, C1): the lines printed on the paper, copied as written,
+ * Reading an upload with the LLM: the lines printed on the paper, copied as written,
  * each with its page. An image that is not a paper (an X-ray film, a scan) is never interpreted: the
  * prompt asks for `readable: false`, and the item stays unread.
  */
@@ -52,7 +52,7 @@ export async function readUpload(
   }
   if (!raw.readable) return { ok: false, reason: "nothing_read" };
   const extract = RecordExtract.safeParse(
-    fromLlm(raw, { pages: file.mime === "application/pdf" ? file.pages : 1, today, keepSourceText: false }),
+    fromLlm(raw, { pages: file.mime === "application/pdf" ? file.pages : 1, today }),
   );
   if (!extract.success) return { ok: false, reason: "llm_failed" };
   if (extract.data.lines.length === 0) return { ok: false, reason: "nothing_read" };

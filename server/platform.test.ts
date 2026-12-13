@@ -15,7 +15,7 @@ import { createAccounts } from "./platform/accounts.ts";
 import { createSessions } from "./auth/sessions.ts";
 import { logged, setup, signIn, type Setup } from "./test/kit.ts";
 
-/** CH-09: hospitals and doctors, sign-in, accounts and the patient's record, through the API. */
+/** Hospitals and doctors, sign-in, accounts and the patient's record, through the API. */
 
 const newPatient = (s: Setup, name: string) =>
   s.repos.patients.create({
@@ -44,7 +44,7 @@ function addHospital(s: Setup) {
     .run(at);
 }
 
-test("CH-09 boot: the env clinic and doctor are h-default and d-default", () => {
+test("boot: the env clinic and doctor are h-default and d-default", () => {
   const s = setup({ env: { CLINIC_NAME: "Test District Hospital", DOCTOR_NAME: "Dr Env" } });
   const h = s.db.prepare("SELECT name, ownership, demo FROM hospital WHERE id = 'h-default'").get();
   assert.deepEqual({ ...(h as object) }, { name: "Test District Hospital", ownership: "public", demo: 1 });
@@ -52,7 +52,7 @@ test("CH-09 boot: the env clinic and doctor are h-default and d-default", () => 
   assert.deepEqual({ ...(d as object) }, { name: "Dr Env", hospital_id: "h-default" });
 });
 
-test("CH-09 no doctor signed in: config, queue and visits behave as before", async () => {
+test("no doctor signed in: config, queue and visits behave as before", async () => {
   const s = setup();
   const { call } = s.browser();
   const cfg = await call("GET", "/api/config");
@@ -78,7 +78,7 @@ test("CH-09 no doctor signed in: config, queue and visits behave as before", asy
   assert.equal((await call("POST", "/api/visits", { patientId: other.id, tokenNo: 31 })).status, 409);
 });
 
-test("CH-09 demo doctor sign-in scopes config, queue, boards and new visits to the hospital", async () => {
+test("demo doctor sign-in scopes config, queue, boards and new visits to the hospital", async () => {
   const s = setup();
   addHospital(s);
   const doc = s.browser();
@@ -111,7 +111,7 @@ test("CH-09 demo doctor sign-in scopes config, queue, boards and new visits to t
   assert.equal(cfg.json.clinic.department, "Orthopaedics OPD");
   assert.equal(cfg.json.doctor.name, "Dr Test");
 
-  // Her visits at the default hospital are not on this hospital's queue or in its lookup (C18).
+  // Her visits at the default hospital are not on this hospital's queue or in its lookup.
   const empty = await doc.call("GET", "/api/queue");
   assert.equal(empty.json.visits.length, 0);
   assert.equal(empty.json.total, 0);
@@ -140,8 +140,6 @@ test("CH-09 demo doctor sign-in scopes config, queue, boards and new visits to t
   const def = await nobody.call("GET", "/api/queue");
   assert.ok(def.json.visits.length > 0);
   assert.ok(def.json.visits.every((r: any) => r.visit.hospitalId === "h-default"));
-  assert.equal((await nobody.call("GET", `/api/pharmacy`)).json.rows.length > 0, true);
-  assert.equal((await doc.call("GET", `/api/pharmacy`)).json.rows.length, 0);
   assert.equal((await doc.call("GET", `/api/nursing`)).json.tasks.length, 0);
 
   // Signing out ends the session; the queue is the default hospital's again.
@@ -152,7 +150,7 @@ test("CH-09 demo doctor sign-in scopes config, queue, boards and new visits to t
   assert.equal((await doc.call("GET", "/api/config")).json.signedInDoctor, null);
 });
 
-test("CH-09 demo doctor sign-in: unknown doctor 404, stale cookie ignored, Secure when hosted", async () => {
+test("demo doctor sign-in: unknown doctor 404, stale cookie ignored, Secure when hosted", async () => {
   const s = setup({ env: { PUBLIC_URL: "https://dictora.example" } });
   const doc = s.browser();
   assert.equal((await doc.call("POST", "/api/auth/doctor", { doctorId: "d-nobody" })).status, 404);
@@ -169,7 +167,7 @@ test("CH-09 demo doctor sign-in: unknown doctor 404, stale cookie ignored, Secur
   assert.equal(stale.json.signedInDoctor, null);
 });
 
-test("CH-09 demo doctor sign-in is off without demo mode", async () => {
+test("demo doctor sign-in is off without demo mode", async () => {
   const s = setup({ env: { DEMO_MODE: "off" } });
   const { call } = s.browser();
   assert.equal((await call("GET", "/api/doctors")).status, 404);
@@ -177,7 +175,7 @@ test("CH-09 demo doctor sign-in is off without demo mode", async () => {
   assert.equal((await call("GET", "/api/config")).json.signedInDoctor, null);
 });
 
-test("CH-09 phone sign-in: code, verify, me; her own patients are linked by phone", async () => {
+test("phone sign-in: code, verify, me; her own patients are linked by phone", async () => {
   const s = setup();
   const b = s.browser();
   const otp = await b.call("POST", "/api/auth/otp", { phone: "+91 98450 12345" });
@@ -228,7 +226,7 @@ test("CH-09 phone sign-in: code, verify, me; her own patients are linked by phon
   assert.equal(stale.status, 401);
 });
 
-test("CH-09 phone sign-in: wrong codes count down, a code is used once, and expires", async () => {
+test("phone sign-in: wrong codes count down, a code is used once, and expires", async () => {
   const s = setup();
   const b = s.browser();
   const { json } = await b.call("POST", "/api/auth/otp", { phone: "9123456789" });
@@ -259,7 +257,7 @@ test("CH-09 phone sign-in: wrong codes count down, a code is used once, and expi
   assert.ok(expired.json.error.hint);
 });
 
-test("CH-09 phone sign-in: rate limit per phone, bad numbers, and no SMS without demo mode", async () => {
+test("phone sign-in: rate limit per phone, bad numbers, and no SMS without demo mode", async () => {
   const s = setup();
   const b = s.browser();
   for (let i = 0; i < 3; i++)
@@ -279,7 +277,7 @@ test("CH-09 phone sign-in: rate limit per phone, bad numbers, and no SMS without
   assert.equal(r.json.demoCode, undefined);
 });
 
-test("CH-09 phone sign-in: logs carry a masked phone and never the code", async () => {
+test("phone sign-in: logs carry a masked phone and never the code", async () => {
   const s = setup();
   const b = s.browser();
   const logs = await logged(async () => {
@@ -296,7 +294,7 @@ test("CH-09 phone sign-in: logs carry a masked phone and never the code", async 
   assert.ok(text.includes("98xxxxxx45"));
 });
 
-test("CH-09 an account with no profile creates one, linked as self", async () => {
+test("an account with no profile creates one, linked as self", async () => {
   const s = setup();
   const b = s.browser();
   const none = await b.call("POST", "/api/me/patients", {
@@ -323,7 +321,7 @@ test("CH-09 an account with no profile creates one, linked as self", async () =>
   assert.equal(bad.status, 400);
 });
 
-test("CH-09 requireAccess: 401 when nobody is signed in, then 403 without a live link", async () => {
+test("requireAccess: 401 when nobody is signed in, then 403 without a live link", async () => {
   const s = setup();
   const deps = s.deps;
   const probe = new Hono();
@@ -355,7 +353,7 @@ const RAMESH_PHONE = "9845012345";
 const SURESH_PHONE = "9000000013";
 const yes = { given: true, method: "voice", transcript: "haan", language: "hi-IN" };
 
-test("CH-09 record: her confirmed visits with labels, the visit view and its instructions", async () => {
+test("record: her confirmed visits with labels, the visit view and its instructions", async () => {
   const s = setup();
   const b = s.browser();
   const pid = (await signIn(b, RAMESH_PHONE)).json.profiles[0].patientId as string;
@@ -412,7 +410,7 @@ test("CH-09 record: her confirmed visits with labels, the visit view and its ins
   assert.equal((await suresh.call("GET", `/api/me/patients/${spid}/visits/${e.id}`)).status, 404);
 });
 
-test("CH-09 access: nobody signed in is 401; a stranger is 403 on every profile route", async () => {
+test("access: nobody signed in is 401; a stranger is 403 on every profile route", async () => {
   const s = setup();
   const pid = (await signIn(s.browser(), RAMESH_PHONE)).json.profiles[0].patientId as string;
   const anon = s.browser();
@@ -439,7 +437,7 @@ test("CH-09 access: nobody signed in is 401; a stranger is 403 on every profile 
   }
 });
 
-test("CH-09 family: invite after a yes, the member sees her profile, removal ends it at once", async () => {
+test("family: invite after a yes, the member sees her profile, removal ends it at once", async () => {
   const s = setup();
   const ramesh = s.browser();
   const pid = (await signIn(ramesh, RAMESH_PHONE)).json.profiles[0].patientId as string;
@@ -477,7 +475,7 @@ test("CH-09 family: invite after a yes, the member sees her profile, removal end
   );
   assert.equal((await son.call("GET", `/api/me/patients/${pid}/record`)).status, 200);
   assert.equal((await son.call("GET", `/api/me/patients/${pid}/family`)).status, 200);
-  // Family never changes sharing (C18): no hiding, no adding or removing family.
+  // Family never changes sharing: no hiding, no adding or removing family.
   const entry = (await son.call("GET", `/api/me/patients/${pid}/record`)).json.entries[0];
   assert.equal(
     (await son.call("PATCH", `/api/me/patients/${pid}/visits/${entry.id}`, { hidden: true })).status,
@@ -526,7 +524,7 @@ test("CH-09 family: invite after a yes, the member sees her profile, removal end
   assert.equal((await son.call("GET", `/api/me/patients/${pid}/record`)).status, 200);
 });
 
-test("CH-09 hiding: she hides a visit; it stays in her timeline, marked", async () => {
+test("hiding: she hides a visit; it stays in her timeline, marked", async () => {
   const s = setup();
   const b = s.browser();
   const pid = (await signIn(b, RAMESH_PHONE)).json.profiles[0].patientId as string;
@@ -550,7 +548,7 @@ test("CH-09 hiding: she hides a visit; it stays in her timeline, marked", async 
     400,
   );
 
-  // A record item (CH-11 adds them) is in the timeline with its label, and can be hidden too.
+  // A record item (an upload, for example) is in the timeline with its label, and can be hidden too.
   s.db
     .prepare(
       "INSERT INTO record_item (id, patient_id, kind, title, item_date, source, author, text, demo, created_at) VALUES ('ri-1', ?, 'abha', 'Discharge summary', '2026-01-05', 'Some Hospital', NULL, 'Admitted for fever.', 1, ?)",
@@ -568,7 +566,7 @@ test("CH-09 hiding: she hides a visit; it stays in her timeline, marked", async 
   );
 });
 
-test("CH-09 the account's own language may differ from hers", async () => {
+test("the account's own language may differ from hers", async () => {
   const s = setup();
   const b = s.browser();
   await signIn(b, RAMESH_PHONE);
@@ -581,7 +579,7 @@ test("CH-09 the account's own language may differ from hers", async () => {
 
 const IRFAN_PHONE = "9000000012";
 
-test("CH-09 today: doses from her confirmed prescriptions at the demo clock's time, and check-ins", async () => {
+test("today: doses from her confirmed prescriptions at the demo clock's time, and check-ins", async () => {
   const s = setup();
   const b = s.browser();
   const me = await signIn(b, IRFAN_PHONE);
@@ -591,7 +589,6 @@ test("CH-09 today: doses from her confirmed prescriptions at the demo clock's ti
   const t = await b.call("GET", `/api/me/patients/${pid}/today?now=${encodeURIComponent(at)}`);
   assert.equal(t.status, 200);
   assert.equal(t.json.now, new Date(at).toISOString());
-  assert.equal(t.json.demoClock, true);
   // Today's visit renews his metformin (BD) and telmisartan (OD): the newer rows, once each.
   const doses = t.json.doses as any[];
   assert.deepEqual(
@@ -652,7 +649,7 @@ test("CH-09 today: doses from her confirmed prescriptions at the demo clock's ti
   assert.equal((await b.call("GET", `/api/me/patients/${pid}/today?now=soon`)).status, 400);
 });
 
-test("CH-09 today: without demo mode the clock can't be moved", async () => {
+test("today: without demo mode the clock can't be moved", async () => {
   const s = setup({ env: { DEMO_MODE: "off" } });
   const account = createAccounts(s.db).signIn(IRFAN_PHONE);
   const token = createSessions(s.db).start("patient", { accountId: account.id });
@@ -661,12 +658,11 @@ test("CH-09 today: without demo mode the clock can't be moved", async () => {
   b.jar.set("dx_pat", token);
   const t = await b.call("GET", `/api/me/patients/${pid}/today?now=2000-01-01T00:00:00Z`);
   assert.equal(t.status, 200);
-  assert.equal(t.json.demoClock, false);
   assert.ok(Math.abs(Date.parse(t.json.now) - Date.now()) < 60_000, "the real clock");
   assert.equal((await b.call("GET", `/api/me/patients/${pid}/today?now=soon`)).status, 200, "ignored");
 });
 
-test("CH-09 scaffold: each feature's router, seed, migrations, strings and panels are wired once", async () => {
+test("scaffold: each feature's router, seed, migrations, strings and panels are wired once", async () => {
   const s = setup();
   const d = s.deps;
   // Routers: one per feature, each a Hono router (mounted under /api by createApp).
@@ -677,7 +673,6 @@ test("CH-09 scaffold: each feature's router, seed, migrations, strings and panel
     ["p2-assistant", "p2AssistantRoutes"],
     ["p3-cover", "p3CoverRoutes"],
     ["p1-nearby", "p1NearbyRoutes"],
-    ["p5-similar", "p5SimilarRoutes"],
   ] as const) {
     const m = (await import(`./routes/${file}.ts`)) as Record<string, unknown>;
     const make = m[name] as (d: Deps, l: typeof limits) => unknown;
@@ -694,7 +689,7 @@ test("CH-09 scaffold: each feature's router, seed, migrations, strings and panel
   // Migrations: one list per feature, each run to its end (schema_migration counts them).
   assert.deepEqual(
     FEATURE_MIGRATIONS.map((f) => f.feature),
-    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "orders"],
+    ["p4share", "p4sources", "p2", "p3", "p1", "p5", "orders", "voice"],
   );
   const ran = s.db.prepare("SELECT version FROM schema_migration WHERE feature = ?");
   for (const f of FEATURE_MIGRATIONS)
@@ -702,9 +697,9 @@ test("CH-09 scaffold: each feature's router, seed, migrations, strings and panel
   // Strings: one dictionary per feature.
   assert.deepEqual(
     DICTIONARIES.map((x) => x.feature),
-    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5", "journey"],
+    ["core", "p4share", "p4sources", "p2", "p3", "p1", "p5", "guide"],
   );
-  // Panels (CH-15, CH-13): the server side exists for CH-10 to call.
+  // Panels: the server side exists for the share routes to call.
   assert.equal(typeof similarPanel, "function");
   assert.equal(typeof coverPanel, "function");
 });

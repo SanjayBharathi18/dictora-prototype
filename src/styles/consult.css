@@ -1,900 +1,1807 @@
+/* The consultation (docs/product.md):
+   the patient strip, the step row with its sliding highlight, then the conversation (lines, the open step's
+   dictation box, the dock) beside the open step's panel. The page fills the window and each column scrolls on its
+   own, so the mic and the step's one action stay on screen at 1280 x 800 and 1024 x 768. */
+
+body:has(> main.consult) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+/* Toasts float above the mic dock and the panel's sticky foot, so Read back, Stop and the step's action stay
+   clickable while a "Filed under ..." toast shows. */
+body:has(> main.consult) .toasts:not(.in-host) {
+  bottom: 112px;
+}
+
 .consult {
-  display: grid;
-  grid-template-columns: 280px 1fr;
-  min-height: calc(100dvh - 90px);
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  min-height: 0;
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: 20px 26px 16px;
 }
 
-.rail {
-  background: var(--c-surface);
-  border-right: 1px solid var(--c-line);
-  padding: var(--s-5) var(--s-4);
-}
-
-.patient-card {
-  position: sticky;
-  top: 110px;
-  display: grid;
-  gap: var(--s-2);
-}
-
-.patient-name {
-  font-size: var(--t-xl);
-}
-
-.token.big {
-  font-size: var(--t-xl);
-  height: 44px;
-  background: var(--c-primary-tint);
-  color: var(--c-primary-strong);
-}
-
-.rail-block {
-  border-top: 1px solid var(--c-line);
-  padding-top: var(--s-3);
-  margin-top: var(--s-1);
-  display: grid;
-  gap: var(--s-1);
-}
-
-.last-visit ul {
-  margin: 0;
-  padding-left: 1.1em;
-  font-size: var(--t-sm);
-}
-
-/* A medicine's strength, pattern and duration each stay on one line (BUG-168). */
-.last-visit li span {
+.consult .nowrap {
   white-space: nowrap;
 }
 
-.small {
+/* ---------- The patient strip ---------- */
+.pstrip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px;
+}
+
+.pstrip .token {
+  min-width: 70px;
+  padding: 8px 10px;
+}
+
+.pwho {
+  min-width: 0;
+}
+
+.pwho h1 {
+  font-size: 1.875rem;
+}
+
+.pwho .facts {
+  margin-top: 2px;
+  color: var(--c-ink-2);
+  font-size: var(--t-md);
+}
+
+.chips2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-inline-start: auto;
+}
+
+/* The badges: small, tight pills. */
+.chips2 .chip,
+.row-h .chip,
+.row-h .ai-tag,
+.rxrow .st .chip {
+  padding: 0.45em 0.7em;
+  font-size: var(--t-xs);
+  font-weight: 620;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.chips2 .lv-btn {
+  anchor-name: --last-visit;
+}
+
+.chips2 .mrn {
+  color: var(--c-ink-3);
+  font-size: var(--t-xs);
+}
+
+@media (pointer: fine) {
+  .chips2 button.chip {
+    min-height: 28px;
+  }
+}
+
+/* The last visit, under its chip. */
+.lv-pop {
+  position-anchor: --last-visit;
+  position-area: bottom span-left;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  width: min(380px, calc(100vw - 32px));
+  margin: 8px 0;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+}
+
+.lv-pop h2 {
+  font-size: var(--t-md);
+}
+
+.lv-pop dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 6px 14px;
+  margin: 10px 0 12px;
   font-size: var(--t-sm);
 }
 
-.consult-main {
-  min-width: 0;
+.lv-pop dt {
+  color: var(--c-ink-2);
+  font-weight: 560;
+}
+
+.lv-pop dd {
+  margin: 0;
+}
+
+.lv-pop .small {
+  margin-top: 10px;
+  font-size: var(--t-xs);
+}
+
+.lv-rx {
   display: grid;
-  grid-template-rows: auto 1fr;
-}
-
-.stage-tabs {
-  background: var(--c-surface);
-  border-bottom: 1px solid var(--c-line);
-  padding: 0 var(--s-5);
-  position: sticky;
-  top: 56px;
-  z-index: 10;
-}
-
-.stage-tabs ol {
-  display: flex;
-  gap: var(--s-1);
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
-  overflow-x: auto;
+  font-size: var(--t-sm);
 }
 
-.tab {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--s-2);
-  min-height: 52px;
-  padding: 0 var(--s-3);
-  border: 0;
-  border-bottom: 3px solid transparent;
-  background: none;
-  cursor: pointer;
-  font-weight: 600;
-  color: var(--c-ink-2);
+.lv-rx .nowrap {
   white-space: nowrap;
 }
 
-.tab[aria-current="step"] {
-  color: var(--c-primary-strong);
-  border-bottom-color: var(--c-primary);
-  font-weight: 750;
+/* ---------- The steps: Q&A, Diagnosis, Plan, Prescription, Send ---------- */
+.steps {
+  --n: 5;
+  --i: 0;
+  position: relative;
+  margin-top: 18px;
+  padding: 4px;
+  border-radius: calc(var(--r-md) + 4px);
+  background: var(--c-surface);
 }
 
-.tab:disabled {
-  opacity: 0.45;
+.steps ol {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The highlight slides to the open step. */
+.steps .hl {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: calc(4px + var(--i) * (100% - 8px) / var(--n));
+  width: calc((100% - 8px) / var(--n));
+  border-radius: var(--r-md);
+  background: var(--c-bg);
+  box-shadow: var(--shadow-sm);
+  transition: left 360ms var(--ease-out);
+}
+
+.step {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink-2);
+  font-weight: 620;
+  cursor: pointer;
+  transition: color var(--m-base) var(--ease-out);
+}
+
+.step[aria-current="step"] {
+  color: var(--c-ink);
+}
+
+.step:disabled {
+  color: var(--c-ink-3);
   cursor: default;
 }
 
-.tab-num {
-  display: inline-grid;
+.step .n {
+  display: grid;
+  flex: none;
   place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-full);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
   background: var(--c-surface-2);
-  font-size: var(--t-xs);
+  font-size: 0.75rem;
   font-weight: 700;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    color var(--m-base) var(--ease-out);
 }
 
-.tab[aria-current="step"] .tab-num {
-  background: var(--c-primary);
-  color: var(--c-on-fill);
+/* The number gives way to a tick when the step is done (a cross when the patient said no to recording). */
+.step .n > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity var(--m-base) var(--ease-out),
+    scale var(--m-base) var(--ease-out);
 }
 
-.tab-num .icon {
+.step .n svg {
   width: 14px;
   height: 14px;
-  color: var(--c-verified);
+  opacity: 0;
+  scale: 0.5;
 }
 
-.tab[aria-current="step"] .tab-num .icon {
+.step.done .n .num,
+.step.declined .n .num {
+  opacity: 0;
+  scale: 0.5;
+}
+
+.step.done .n svg[data-icon="check"],
+.step.declined .n svg[data-icon="x"] {
+  opacity: 1;
+  scale: 1;
+}
+
+.step.done .n {
+  background: var(--c-verified);
   color: var(--c-on-fill);
 }
 
-.consult-body {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 240px;
-  gap: var(--s-4);
-  padding: var(--s-4);
-  align-items: start;
-}
-
-.stage-area {
-  min-width: 0;
-}
-
-.table-scroll {
-  overflow-x: auto;
-  border-radius: var(--r-md);
-}
-
-.rx-table td.nowrap,
-.rx-table th {
-  white-space: nowrap;
-}
-
-@media (max-width: 1439px) {
-  .consult {
-    grid-template-columns: 240px 1fr;
-  }
-  .dock-help ul {
-    display: none;
-  }
-}
-
-.dock-area {
-  position: sticky;
-  top: 130px;
-  display: grid;
-  gap: var(--s-3);
-}
-
-.dock-help {
-  padding: var(--s-3) var(--s-4);
-  border: 1px dashed var(--c-line);
-  border-radius: var(--r-md);
+.step.declined .n {
   color: var(--c-ink-2);
 }
 
-.dock-help ul {
-  margin: var(--s-1) 0;
+@media (hover: hover) and (pointer: fine) {
+  .step:not(:disabled, [aria-current="step"]):hover {
+    color: var(--c-ink);
+  }
 }
 
-.panel {
+/* ---------- The two columns ---------- */
+.cgrid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--s-4);
-  background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-5);
+  flex: 1 1 0;
+  grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+  gap: 20px;
+  min-height: 400px;
+  margin-top: 18px;
 }
 
-ul.plain,
-ol.plain {
-  list-style: none;
+/* ---------- The conversation ---------- */
+.convo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border-radius: var(--r-lg);
+  background: var(--c-surface);
+}
+
+.convo-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px 0;
+}
+
+.who-lbl {
+  color: var(--c-ink-2);
+  font-size: var(--t-xs);
+  font-weight: 620;
+}
+
+.convo-head .seg > button {
+  min-height: 34px;
+  padding: 0 12px;
+  font-size: var(--t-sm);
+}
+
+.lines {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: 10px;
+  min-height: 0;
+  padding: 16px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.talk {
+  display: grid;
+  gap: 10px;
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+
+/* The patient's lines on the left with English under them, the doctor's on the right. */
+.line {
   display: grid;
-  gap: var(--s-2);
+  gap: 2px;
+  max-width: 92%;
+}
+
+.line.pt,
+.line.unk {
+  justify-self: start;
+}
+
+.line.dr {
+  justify-self: end;
+  text-align: end;
+}
+
+/* Someone with the patient (a child's father, an elderly patient's son): on her side, quieter, with a rule. */
+.line.co {
+  justify-self: start;
+  padding-inline-start: 10px;
+  border-inline-start: 2px solid color-mix(in srgb, var(--c-ink-3) 45%, transparent);
+}
+
+.line.co .said {
+  color: var(--c-ink-2);
+}
+
+.who2 {
+  color: var(--c-ink-3);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.line .said {
+  font-size: 1rem;
+}
+
+.line .en {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
 }
 
 .empty-line {
-  padding: var(--s-3) 0;
-}
-
-.linklike {
-  border: 0;
-  background: none;
-  padding: 0;
-  color: var(--c-primary);
-  font-weight: 600;
-  cursor: pointer;
-  text-align: left;
-}
-
-.icon-btn.tiny {
-  width: 28px;
-  height: 28px;
-  border-color: transparent;
-  background: transparent;
-  vertical-align: middle;
-}
-
-.icon-btn.tiny:hover {
-  background: var(--c-danger-tint);
-  color: var(--c-danger);
-}
-
-/* consent */
-.consent-card {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.consent-text {
-  font-size: var(--t-xl);
-  line-height: 1.6;
-  padding: var(--s-4);
-  border-radius: var(--r-md);
-  background: var(--c-primary-tint);
-}
-
-.big-chip {
-  font-size: var(--t-md);
-  padding: var(--s-2) var(--s-4);
-  border-radius: var(--r-md);
-  width: fit-content;
-}
-
-/* talk */
-.talk-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-4);
-}
-
-.card-lite {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-4);
-  display: grid;
-  gap: var(--s-3);
-  align-content: start;
-  min-width: 0;
-}
-
-.transcript {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--s-2);
-  max-height: 46vh;
-  overflow-y: auto;
-}
-
-.transcript li {
-  display: grid;
-  grid-template-columns: 32px 1fr auto;
-  gap: var(--s-2);
-  align-items: baseline;
-}
-
-/* The empty transcript's hint is a sentence, not a turn: no who / said / time columns (BUG-166). */
-.transcript li.empty-line {
-  display: block;
-}
-
-.transcript li.pending .said {
-  border-left: 3px solid var(--c-record);
-  padding-left: var(--s-2);
-}
-
-.who {
-  font-size: var(--t-xs);
-  font-weight: 750;
-  text-align: center;
-  border-radius: var(--r-sm);
-  padding: 2px 0;
-  background: var(--c-surface-2);
+  max-width: 44ch;
   color: var(--c-ink-2);
-}
-
-.who.doctor {
-  background: var(--c-primary-tint);
-  color: var(--c-primary-strong);
-}
-
-.who.patient {
-  background: var(--c-info-tint);
-  color: var(--c-info);
-}
-
-.said {
-  font-size: 1.0625rem;
+  font-size: var(--t-sm);
 }
 
 .interim {
-  min-height: 1.5em;
   color: var(--c-ink-3);
   font-style: italic;
 }
 
-.qa {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: var(--s-3);
+.interim:empty {
+  display: none;
 }
 
-.qa-item {
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-sm);
+/* Consent first (docs/safety.md): the question in her language, and her answer. */
+.consent {
+  display: grid;
+  gap: 10px;
+  margin: 16px;
+  padding: 16px;
+  border-radius: var(--r-lg);
   background: var(--c-bg);
-  display: grid;
-  gap: 2px;
+  box-shadow: var(--ring);
 }
 
-.qa-item .q {
+.consent-t {
+  font-size: 1rem;
+  font-weight: 700;
+  font-stretch: 100%;
+  letter-spacing: 0;
+  line-height: 1.5;
+}
+
+.consent .ta {
+  font-size: 1.125rem;
+  font-weight: 620;
+}
+
+.consent .en {
   color: var(--c-ink-2);
+  font-size: 0.9rem;
 }
 
-.qa-item .a {
-  font-size: 1.0625rem;
-}
-
-.qa-item details summary {
+.consent-result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: var(--r-md);
   font-size: var(--t-sm);
-  color: var(--c-ink-3);
-  cursor: pointer;
+  font-weight: 560;
 }
 
-.cc {
-  font-weight: 650;
+.consent-result .icon {
+  margin-top: 1px;
+}
+
+.consent-result.yes {
+  background: var(--c-verified-tint);
+  color: var(--c-verified);
+}
+
+.consent-result.no {
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+}
+
+.consent-result q {
   color: var(--c-ink);
 }
 
-/* exam */
-.vitals {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
-  gap: var(--s-2);
+.consent-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
-.vital {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-2) var(--s-3);
-  display: grid;
+.consent-actions .ask {
+  margin-inline-start: auto;
 }
 
-.vital .label {
-  font-size: var(--t-sm);
-  color: var(--c-ink-2);
+/* The open step's dictation box (Wispr Flow, typing or F2; docs/safety.md), between the lines and the dock. */
+.composer {
+  padding: 0 16px 12px;
+}
+
+.composer:not(:has(> .dictation:not([hidden]))) {
+  display: none;
+}
+
+.composer .dictation {
+  gap: 4px;
+}
+
+.composer .dictation textarea {
+  min-height: 56px;
+  max-height: 160px;
+  padding: 10px 14px;
+  background: var(--c-bg);
+  font-size: 1rem;
+  resize: none;
+  field-sizing: content;
+}
+
+.composer .dictation .hint {
+  flex-wrap: nowrap;
+  min-height: 26px;
+  overflow: hidden;
+  font-size: var(--t-xs);
+  white-space: nowrap;
+}
+
+.composer .dictation .hint > * {
+  flex: none;
+}
+
+.composer .dictation .hint > span:not(.ready, .typed-hint) {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* One line here, so the box keeps its height whether or not the chip shows. */
+.composer .dictation .ready {
+  display: none;
+  padding: 0.25em 0.6em;
+  font-size: var(--t-xs);
+}
+
+.composer .dictation:focus-within .ready {
+  display: inline-flex;
+}
+
+.composer .dictation .hint:has(> .typed-hint:not([hidden])) > span:not(.ready, .typed-hint) {
+  display: none;
+}
+
+/* The dock: the mic, what a tap does now, the wave, and the commands one tap away. */
+.ddock {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  background: var(--c-band);
+  color: var(--c-on-band);
+}
+
+.ddock-in {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ddock .mic {
+  flex: none;
+  width: 56px;
+  height: 56px;
+}
+
+.ddock .mic svg {
+  width: 26px;
+  height: 26px;
+}
+
+.ddock .mic[data-state="processing"] {
+  background: var(--c-band-2);
+}
+
+.ddock .mic[data-state="blocked"],
+.ddock .mic:disabled {
+  background: var(--c-band-2);
+  color: var(--c-on-band-2);
+}
+
+.ddock .swap {
+  display: inline-grid;
+  place-items: center;
+}
+
+.ddock .swap > * {
+  grid-area: 1 / 1;
+  transition:
+    opacity 220ms var(--ease-out),
+    filter 220ms var(--ease-out),
+    transform 220ms var(--ease-out);
+}
+
+.ddock .swap > :last-child,
+.ddock .swap.on > :first-child {
+  opacity: 0;
+  filter: blur(6px);
+  transform: scale(0.6);
+}
+
+.ddock .swap.on > :last-child {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+
+.vtext {
+  display: grid;
+  flex: 0 1 auto;
+  min-width: 150px;
+  max-width: 60%;
+  color: var(--c-on-band-2);
+  font-size: 0.9375rem;
+  font-weight: 560;
+  line-height: 1.35;
+}
+
+.vtext b {
+  color: var(--c-on-band);
   font-weight: 650;
 }
 
-.vital .value {
-  font-size: var(--t-xl);
-  font-weight: 750;
-}
-
-.vital.empty .value {
-  color: var(--c-ink-3);
-}
-
-.vital .unit {
-  font-size: var(--t-xs);
-  color: var(--c-ink-3);
-  min-height: 1em;
-}
-
-.exam-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: var(--s-3);
-}
-
-.exam-sys {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-3);
-}
-
-.exam-sys li {
-  padding-left: var(--s-2);
-}
-
-/* diagnosis */
-.dx {
+.vline {
   display: flex;
-  align-items: center;
-  gap: var(--s-3);
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-sm);
-  background: var(--c-bg);
-  font-size: var(--t-lg);
+  gap: 8px;
+  min-width: 0;
 }
 
-.dx-text {
-  font-size: var(--t-lg);
-  color: var(--c-ink);
+.vsub {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.cell-input {
-  min-width: 140px;
-  width: 100%;
+.vline .timer {
+  color: var(--c-on-band);
 }
 
-/* plan & rx */
-.plan-sec h3 {
+.wave {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  gap: var(--s-2);
-  margin-bottom: var(--s-2);
-}
-
-.plan-sec .count {
-  font-size: var(--t-xs);
-  background: var(--c-surface-2);
-  border-radius: var(--r-full);
-  padding: 1px 8px;
-}
-
-.plan-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
-  gap: var(--s-3);
-  margin-top: var(--s-4);
-}
-
-.plan-grid .plan-sec {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-3);
-}
-
-.plan-grid li {
-  padding-left: var(--s-2);
-}
-
-.rx-table {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
+  gap: 3px;
+  min-width: 40px;
+  height: 44px;
   overflow: hidden;
 }
 
-.rx-table td {
+.wave i {
+  flex: 1;
+  height: 4px;
+  border-radius: 99px;
+  background: var(--c-on-band-2);
+  opacity: 0.55;
+  transition: height 90ms linear;
+}
+
+.wave.on i {
+  background: var(--c-record);
+  opacity: 1;
+}
+
+/* No level from this mic: the wave breathes instead of lying flat. */
+.wave.on:not(.lvl) i {
+  animation: consult-breathe 1.6s var(--ease-io) infinite;
+  animation-delay: calc(var(--k) * 50ms);
+}
+
+.wave.think i {
+  animation: consult-think 1.2s var(--ease-io) infinite;
+  animation-delay: calc(var(--k) * 60ms);
+}
+
+.wave.speak i {
+  animation: consult-speak 900ms var(--ease-io) infinite;
+  animation-delay: calc(var(--k) * 35ms);
+}
+
+@keyframes consult-breathe {
+  0%,
+  100% {
+    height: 4px;
+  }
+
+  50% {
+    height: 12px;
+  }
+}
+
+@keyframes consult-think {
+  0%,
+  100% {
+    height: 4px;
+    opacity: 0.35;
+  }
+
+  50% {
+    height: 14px;
+    opacity: 1;
+  }
+}
+
+@keyframes consult-speak {
+  0%,
+  100% {
+    height: 6px;
+  }
+
+  50% {
+    height: 26px;
+  }
+}
+
+.ddock .keys-btn {
+  anchor-name: --voice-help;
+  color: var(--c-on-band-2);
+}
+
+body:has(> #voice-help:popover-open) .ddock .keys-btn {
+  background: var(--c-band-2);
+  color: var(--c-on-band);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ddock .keys-btn:hover {
+    background: var(--c-band-2);
+    color: var(--c-on-band);
+  }
+}
+
+.voice-help {
+  position-anchor: --voice-help;
+  position-area: top span-left;
+  position-try-fallbacks: flip-block;
+  inset: auto;
+  width: min(360px, calc(100vw - 32px));
+  max-height: min(70dvh, 520px);
+  margin: 10px 0;
+  padding: 16px 18px;
+  overflow: auto;
+  border: 0;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  color: var(--c-ink);
+  box-shadow: var(--shadow);
+}
+
+.voice-help h2 {
   font-size: var(--t-md);
 }
 
-.rx-table .med strong {
-  font-size: 1.0625rem;
-  letter-spacing: 0.01em;
+.voice-help h2 + .why {
+  margin-top: 2px;
 }
 
-.rx-table .form {
-  font-size: var(--t-xs);
-  color: var(--c-ink-3);
+.voice-help .say {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 8px 0 16px;
+  padding: 0;
+  list-style: none;
+}
+
+.voice-help .say li {
+  padding: 0.3em 0.7em;
+  border-radius: var(--r-full);
+  background: var(--c-surface);
+  font-size: var(--t-sm);
+  font-weight: 560;
+}
+
+.voice-help .keys {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: 8px 12px;
+  margin: 8px 0 0;
+  font-size: var(--t-sm);
+}
+
+.voice-help .keys dt {
+  white-space: nowrap;
+}
+
+.voice-help .keys dd {
+  margin: 0;
+  color: var(--c-ink-2);
+}
+
+@supports not (position-area: top) {
+  .voice-help {
+    inset: auto 24px 110px auto;
+  }
+
+  .lv-pop {
+    inset: 150px 24px auto auto;
+  }
+}
+
+/* ---------- The open step's panel ---------- */
+.panel {
+  position: relative;
+  min-height: 0;
+  padding: 18px;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-radius: var(--r-lg);
+  background: var(--c-bg);
+  box-shadow: var(--ring);
+  container-type: inline-size;
+}
+
+.pane {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+
+.panel h2 {
+  font-size: 1.375rem;
+}
+
+.row-h {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+}
+
+.tags {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.lead,
+.rx-note {
+  color: var(--c-ink-2);
+}
+
+.why {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 560;
+}
+
+.danger-text {
+  color: var(--c-danger);
   font-weight: 700;
 }
 
-.rx-table .brand {
+.src .icon {
+  width: 1.05em;
+  height: 1.05em;
+}
+
+/* A short term on the left, what was said on the right. */
+.kv {
+  display: grid;
+  grid-template-columns: 130px minmax(0, 1fr);
+  gap: 10px 16px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+.kv dt {
   color: var(--c-ink-2);
-  font-size: var(--t-sm);
+  font-weight: 560;
+  overflow-wrap: anywhere;
 }
 
-.rx-table td.missing {
-  background: var(--c-warn-tint);
+.kv dd {
+  min-width: 0;
+  margin: 0;
 }
 
-.rx-table tr.flag-amber td:first-child {
-  box-shadow: var(--mark-warn);
-}
-
-.rx-table tr.flag-red td:first-child {
-  box-shadow: var(--mark-danger);
-}
-
-.rx-table tr.flag-red > td {
-  background: var(--c-danger-tint);
-}
-
-.rx-table tr.ai-draft:not(.flag-amber):not(.flag-red) td:first-child {
-  box-shadow: var(--mark-ai);
-}
-
-.rx-table tr.reading > td {
-  outline: 2px solid var(--c-primary);
-  outline-offset: -2px;
-  background: var(--c-primary-tint);
-}
-
-.flags-row td {
-  padding-top: 0 !important;
-}
-
-.flags-row.flag-amber > td {
-  background: var(--c-warn-tint);
-}
-
-.flags {
+.kv-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--s-2);
+  gap: 8px;
+  margin-top: 8px;
 }
 
-.flag {
-  display: inline-flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--s-2);
-  padding: 4px 4px 4px 10px;
-  border-radius: var(--r-sm);
-  font-weight: 600;
-  font-size: var(--t-sm);
+/* A value with its tools: Remove shows on hover or focus with a mouse, always on touch. */
+.v-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.flag.amber {
-  color: var(--c-warn);
-  border: 1px solid var(--c-warn-line);
-  background: var(--c-surface);
+.v-main {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
-.flag.red {
-  color: var(--c-danger);
-  border: 1px solid var(--c-danger);
-  background: var(--c-surface);
+.v-main > * + * {
+  margin-top: 4px;
 }
 
-.cell-btn {
-  border: 1px dashed transparent;
-  background: none;
-  padding: 4px 6px;
-  border-radius: var(--r-sm);
-  cursor: text;
-  font-variant-numeric: tabular-nums;
-  text-align: left;
-  min-width: 2.5em;
+.v-tools {
+  flex: none;
+  margin-block: -6px;
 }
 
-.cell-btn:hover {
-  border-color: var(--c-line);
-  background: var(--c-surface);
-}
-
-/* review */
-.readback {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-4);
-  background: var(--c-bg);
-}
-
-.readback.active {
-  border: 2px solid var(--c-primary);
-  background: var(--c-primary-tint);
+.vlist {
   display: grid;
-  gap: var(--s-3);
-}
-
-.readback-text {
-  font-size: var(--t-xl);
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.review-sec {
-  border-bottom: 1px solid var(--c-line);
-  padding: var(--s-3) 0;
-  display: grid;
-  gap: var(--s-2);
-}
-
-.qa-compact li {
-  font-size: var(--t-sm);
-}
-
-.blocking {
-  border: 1px solid var(--c-warn-line);
-  background: var(--c-warn-tint);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-  margin-bottom: var(--s-3);
-}
-
-.blocking .linklike {
-  color: var(--c-warn);
-}
-
-/* done */
-.done-head {
-  display: grid;
-  gap: var(--s-4);
-}
-
-.instructions-card {
-  border: 2px solid var(--c-primary);
-  border-radius: var(--r-md);
-  padding: var(--s-5);
-  display: grid;
-  gap: var(--s-4);
-  background: var(--c-surface);
-}
-
-.instructions-text {
-  white-space: pre-line;
-  font-size: var(--t-xl);
-  line-height: 1.7;
-}
-
-.take-home img {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-sm);
-}
-
-@media (max-width: 1180px) {
-  .consult-body {
-    grid-template-columns: 1fr;
-    align-content: start;
-  }
-  .dock-area {
-    position: fixed;
-    right: var(--s-4);
-    bottom: var(--s-4);
-    top: auto;
-    z-index: 30;
-  }
-  .dock-help {
-    display: none;
-  }
-  .mic-dock {
-    padding: var(--s-3);
-    max-width: 260px; /* long status lines wrap instead of widening the dock (BUG-057) */
-  }
-  .mic {
-    width: 88px;
-    height: 88px;
-  }
-  .panel {
-    padding-bottom: 180px;
-  }
-  /* Consent comes first (hard rule 5): on this short card the dock in the corner covered the English
-     sentence and "Patient agreed (tap)", so here it follows the card instead (BUG-165). */
-  .dock-area[data-stage="consent"] {
-    position: static;
-    justify-items: end;
-  }
-  .panel[data-stage="consent"] {
-    padding-bottom: var(--s-5);
-  }
-}
-
-@media (max-width: 900px) {
-  .consult {
-    grid-template-columns: 1fr;
-  }
-  .rail {
-    border-right: 0;
-    border-bottom: 1px solid var(--c-line);
-  }
-  .patient-card {
-    position: static;
-  }
-  .talk-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* mic dock: language the mic listens in */
-.dock-lang {
-  font-size: var(--t-xs);
-  font-weight: 650;
-  color: var(--c-primary-strong);
-  background: var(--c-primary-tint);
-  border-radius: var(--r-full);
-  padding: 2px 10px;
-  text-align: center;
-}
-
-/* Q&A: live transcript keeps original + English */
-.said {
-  display: grid;
-  gap: 2px;
-}
-
-.said-en {
-  font-size: var(--t-sm);
-  color: var(--c-ink-2);
-}
-
-/* Q&A: conversation as Doctor / Patient turns */
-.convo {
-  list-style: none;
+  gap: 8px;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--s-2);
-  max-height: 52vh;
-  overflow-y: auto;
+  list-style: none;
 }
 
-.turn {
-  max-width: 88%;
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-md);
-  display: grid;
-  gap: 2px;
+.vitals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-.turn.doctor {
-  justify-self: start;
-  background: var(--c-primary-tint);
-  border-top-left-radius: 2px;
-}
-
-.turn.patient {
-  justify-self: end;
-  background: var(--c-info-tint);
-  border-top-right-radius: 2px;
-}
-
-.turn.ai-draft {
-  box-shadow: var(--mark-ai);
-}
-
-.turn-who {
-  font-size: var(--t-xs);
-  font-weight: 750;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+.vitals b {
   color: var(--c-ink-2);
+  font-weight: 560;
 }
 
-.turn.doctor .turn-who {
-  color: var(--c-primary-strong);
-}
-
-.turn.patient .turn-who {
-  color: var(--c-info);
-}
-
-.turn-en {
+.dx-text {
   margin: 0;
-  font-size: 1.0625rem;
+  padding: 0 4px;
+  margin-inline: -4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-weight: 650;
+  text-align: start;
+  cursor: text;
+  transition: background-color var(--m-base) var(--ease-out);
 }
 
-.turn-orig {
-  margin: 0;
-  font-size: var(--t-sm);
+.chip.kind {
+  margin-inline-start: 8px;
+  padding: 0.2em 0.6em;
+  font-size: var(--t-xs);
+}
+
+.v-main .cell-input {
+  width: 100%;
+}
+
+.del {
   color: var(--c-ink-3);
 }
 
-.empty-line {
+.icon-btn.tiny .icon {
+  width: 18px;
+  height: 18px;
+}
+
+@media (pointer: fine) {
+  .icon-btn.tiny {
+    width: 32px;
+    height: 32px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .v-row .del,
+  .rxrow .del {
+    opacity: 0;
+    transition:
+      opacity var(--m-base) var(--ease-out),
+      background-color var(--m-base) var(--ease-out),
+      color var(--m-base) var(--ease-out);
+  }
+
+  .v-row:hover .del,
+  .v-row:focus-within .del,
+  .rxrow:hover .del,
+  .rxrow:focus-within .del {
+    opacity: 1;
+  }
+
+  .del:hover {
+    background: var(--c-danger-tint);
+    color: var(--c-danger);
+  }
+
+  .dx-text:hover {
+    background: var(--c-surface);
+  }
+}
+
+/* Where a drafted value came from: the words it was made from, one tap away. */
+.src-q {
+  margin-top: 4px;
+}
+
+.src-q > summary,
+.convo-en > summary {
+  width: fit-content;
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+  font-weight: 560;
+  cursor: pointer;
+}
+
+.src-q blockquote {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--c-surface);
+  color: var(--c-ink-2);
+  font-size: 0.9rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .src-q > summary:hover,
+  .convo-en > summary:hover {
+    color: var(--c-ink);
+  }
+}
+
+/* Writing it up: only the real steps, each ticked when done. */
+.scribe {
+  display: grid;
+  gap: 10px;
+  padding: 8px 2px;
+}
+
+.scribe > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: var(--t-md);
+  font-weight: 560;
+}
+
+.scribe.fresh > div {
+  animation: arrive-soft 360ms var(--ease-out) both;
+}
+
+.scribe .ok {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--c-verified);
+  color: var(--c-on-fill);
+}
+
+.scribe.fresh .ok {
+  animation: consult-pop 360ms var(--spring) both;
+}
+
+.scribe .ok .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.scribe .spin {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: 2.5px solid var(--c-surface-2);
+  border-top-color: var(--c-primary);
+  border-radius: 50%;
+}
+
+@keyframes consult-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+}
+
+/* The conversation in English, under the Q&A. */
+#convo {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 0;
   list-style: none;
 }
 
-.qa-summary summary,
-.record-summary summary,
-.message-preview summary {
-  cursor: pointer;
-  font-weight: 600;
+.turn {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--c-surface);
+}
+
+.turn.co {
+  background: transparent;
+  box-shadow: var(--ring);
+}
+
+.turn.co.ai-draft {
+  box-shadow: var(--ring), var(--mark-ai);
+}
+
+.turn .orig {
   color: var(--c-ink-2);
+  font-size: 0.875rem;
 }
 
-.qa-summary .qa {
-  margin-top: var(--s-2);
-}
-
-/* Diagnosis + Plan: bullet points */
-.dx-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-4);
-}
-
-.bullets {
-  margin: 0;
-  padding-left: 1.25em;
-  display: grid;
-  gap: var(--s-2);
-}
-
-.bullets li {
-  padding-left: var(--s-1);
-}
-
-.bullets li.ai-draft::marker {
-  color: var(--c-ai);
-}
-
-.bullets .dx-text {
-  font-size: 1.0625rem;
-  font-weight: 600;
-}
-
-.rx-note {
+/* The step's one action sits at the foot of the panel; with more than fits, it stays in view. */
+.confirm-row {
   display: flex;
-  align-items: center;
-  gap: var(--s-1);
-  padding: var(--s-2) var(--s-3);
-  border-radius: var(--r-sm);
-  background: var(--c-surface-2);
-}
-
-.record-summary {
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-md);
-  padding: var(--s-3) var(--s-4);
-}
-
-.record-summary[open] summary {
-  margin-bottom: var(--s-3);
-}
-
-/* Send */
-.send-card {
-  border: 2px solid var(--c-verified);
-  border-radius: var(--r-md);
-  padding: var(--s-5);
-  display: grid;
-  gap: var(--s-3);
-  background: var(--c-verified-tint);
-}
-
-.send-card h2 {
-  display: flex;
-  align-items: center;
-  gap: var(--s-2);
-  margin: 0;
-}
-
-.send-row {
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
 }
 
-.send-label {
-  font-weight: 600;
+/* A sticky box stops at the panel's padding: -18px takes it to the panel's edge, and the negative margin gives back
+   the space its bottom padding takes, so nothing scrolls into view under it. */
+.pane > .confirm-row:last-child,
+.decide,
+.send-actions {
+  position: sticky;
+  bottom: -18px;
+  z-index: 2;
+  margin-bottom: -18px;
+  padding-block: 10px 18px;
+  background: var(--c-bg);
+  container-type: scroll-state;
 }
 
-.phone-prefix {
-  font-weight: 600;
-  color: var(--c-ink-2);
+/* Not the last thing in the pane: the sections under it keep their place. */
+.send-actions {
+  margin-top: -10px;
 }
 
-.phone-input {
-  width: 11ch;
-  font-size: var(--t-lg);
+.send-actions + .more {
+  margin-top: 4px;
+}
+
+@container scroll-state(stuck: bottom) {
+  #confirm-area::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: -18px;
+    left: -18px;
+    height: 1px;
+    background: var(--c-line);
+  }
+}
+
+.btn .count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--c-on-fill) 22%, transparent);
+  font-size: var(--t-xs);
+  font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.message-preview pre {
+/* ---------- The prescription ---------- */
+.rx {
+  display: grid;
+  gap: 8px;
+}
+
+.rxrow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  transition:
+    opacity 300ms var(--ease-out),
+    filter 300ms var(--ease-out),
+    box-shadow 300ms var(--ease-out),
+    background-color 300ms var(--ease-out),
+    transform 300ms var(--ease-out);
+}
+
+.rxrow.flag-amber {
+  box-shadow: var(--mark-warn);
+}
+
+.rxrow.flag-red {
+  box-shadow: var(--mark-danger);
+}
+
+.rxrow .nm {
+  min-width: 0;
+  font-size: var(--t-md);
+  font-weight: 700;
+}
+
+.rxrow .nm .form {
+  margin-inline-end: 6px;
+  color: var(--c-ink-3);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rxrow .nm .brand {
+  color: var(--c-ink-2);
+  font-weight: 450;
+}
+
+.rxrow .nm .mono {
+  font-weight: 600;
+}
+
+.rxrow .how {
+  grid-column: 1;
+  color: var(--c-ink-2);
+  font-size: var(--t-sm);
+}
+
+.rxrow .st {
+  display: inline-flex;
+  grid-row: span 2;
+  align-items: center;
+  justify-self: end;
+  gap: 4px;
+}
+
+.rxrow > .instr,
+.rxrow > .flags-row,
+.rxrow > .rb-act,
+.rxrow > .src-q {
+  grid-column: 1 / -1;
+}
+
+.rxrow .instr {
+  color: var(--c-ink-2);
+  font-size: 0.875rem;
+}
+
+.chip.reading {
+  background: var(--c-primary-tint);
+  color: var(--c-primary);
+}
+
+.chip.pop {
+  animation: consult-pop 360ms var(--spring) both;
+}
+
+/* Each part of a medicine opens for editing: type it or dictate it. Doses, patterns and durations in mono. */
+.cell-btn {
+  display: inline;
+  margin: 0 -3px;
+  padding: 1px 3px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  text-align: start;
+  cursor: pointer;
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out);
+}
+
+.cell-btn.mono,
+.part.mono {
+  font-family: var(--f-mono);
+  font-size: 0.92em;
+  font-weight: 500;
+}
+
+.cell-btn.missing,
+.part.missing {
+  color: var(--c-warn);
+  font-weight: 650;
+}
+
+.cell-btn.add {
+  color: var(--c-primary);
+  font-size: var(--t-xs);
+  font-weight: 620;
+}
+
+.adds {
+  display: inline-flex;
+  gap: 10px;
+  margin-inline-start: 10px;
+}
+
+.editing .cell-input {
+  display: inline-block;
+  width: auto;
+  min-width: 8ch;
+  max-width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  background: var(--c-bg);
+  font-size: var(--t-sm);
+  field-sizing: content;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .cell-btn:hover {
+    background: var(--c-bg);
+    box-shadow: var(--ring);
+  }
+}
+
+/* A safety flag: an icon and words, never colour alone. */
+.flags-row {
+  display: grid;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.flag {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: var(--t-sm);
+  font-weight: 560;
+}
+
+.flag > .icon {
+  flex: none;
+}
+
+.flag.amber {
+  background: var(--c-warn-tint);
+  color: var(--c-warn);
+}
+
+.flag.red {
+  background: var(--c-danger-tint);
+  color: var(--c-danger);
+}
+
+.flag-msg {
+  flex: 1 1 180px;
+  color: var(--c-ink);
+}
+
+.flag.red .flag-msg {
+  font-weight: 650;
+}
+
+.flag-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The read-back: the row being read is lit and the rest dim. */
+.rx.staging .rxrow {
+  opacity: 0.35;
+  filter: saturate(0.4);
+}
+
+.rx.staging .rxrow.reading {
+  background: var(--c-bg);
+  opacity: 1;
+  filter: none;
+  outline: 2px solid var(--c-record);
+  outline-offset: -2px;
+  box-shadow: var(--shadow);
+  transform: scale(1.01);
+}
+
+.rx.staging .rxrow.ok {
+  opacity: 0.85;
+  filter: none;
+}
+
+.rb-act {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.readback-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--c-ink);
+  font-size: var(--t-sm);
+  font-weight: 560;
+}
+
+.readback-text .icon {
+  margin-top: 1px;
+  color: var(--c-primary);
+}
+
+.rb-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ---------- Confirm, the signature, Send ---------- */
+.decide {
+  display: grid;
+  gap: 10px;
+}
+
+.confirm-box {
+  display: grid;
+  gap: 10px;
+}
+
+.rb-lead {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rb-lead:empty {
+  display: none;
+}
+
+.rb-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--c-verified);
+  font-size: var(--t-sm);
+  font-weight: 620;
+}
+
+.confirm-foot {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.rb-skip:empty {
+  display: none;
+}
+
+.rb-skip .btn {
+  margin-inline-start: -10px;
+  color: var(--c-ink-2);
+}
+
+#why-confirm {
+  flex: 1 1 auto;
+  text-align: end;
+}
+
+.rb-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#confirm-btn.done .fill {
+  clip-path: inset(0 0 0 0);
+  transition: none;
+}
+
+/* Signed: the pen draws the signature, then the stamp lands. */
+.sign {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-height: 120px;
+  padding: 14px 16px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.sign svg {
+  flex: none;
+  width: 210px;
+  height: 80px;
+  overflow: visible;
+}
+
+.sign path {
+  fill: none;
+  stroke: var(--c-ink);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1000;
+}
+
+.signer {
+  min-width: 0;
+  line-height: 1.45;
+}
+
+.stamp {
+  display: grid;
+  flex: none;
+  justify-items: center;
+  gap: 2px;
+  margin-inline-start: auto;
+  padding: 10px 14px;
+  border: 3px solid var(--c-verified);
+  border-radius: 12px;
+  color: var(--c-verified);
+  font-size: var(--t-sm);
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-align: center;
+  text-transform: uppercase;
+  rotate: -3deg;
+  mix-blend-mode: multiply;
+}
+
+.stamp small {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: none;
+}
+
+@container (max-width: 540px) {
+  .kv {
+    grid-template-columns: 104px minmax(0, 1fr);
+    gap: 10px 12px;
+  }
+
+  .sign {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 2px 14px;
+  }
+
+  .sign svg {
+    width: 150px;
+    height: 56px;
+  }
+
+  .sign .stamp {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+
+/* Send: her summary to her phone, then the slip prints. */
+.send {
+  display: grid;
+  gap: 14px;
+}
+
+.send-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.send-row label {
+  color: var(--c-ink-2);
+  font-weight: 560;
+}
+
+.phone-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 14px;
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+  box-shadow: var(--ring);
+  transition:
+    background-color var(--m-base) var(--ease-out),
+    box-shadow var(--m-base) var(--ease-out);
+}
+
+.phone-field:focus-within {
+  background: var(--c-bg);
+  box-shadow: var(--ring-primary);
+}
+
+.phone-field > .mono {
+  color: var(--c-ink-3);
+  font-weight: 600;
+}
+
+.phone-field .phone-input,
+.phone-field .phone-input:focus {
+  width: 13ch;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  box-shadow: none;
+  font-family: var(--f-mono);
+  font-size: 1.25rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.send-out {
+  display: grid;
+  gap: 14px;
+}
+
+.send-out:empty {
+  display: none;
+}
+
+.printer {
+  position: relative;
+  padding-top: 4px;
+}
+
+.printer .slot {
+  position: relative;
+  z-index: 2;
+  height: 18px;
+  border-radius: 10px;
+  background: linear-gradient(
+    var(--c-band) 0 calc(100% - 4px),
+    color-mix(in srgb, var(--c-band) 55%, var(--c-ink)) 0
+  );
+}
+
+.printer .slot::after {
+  content: "";
+  position: absolute;
+  right: 18px;
+  bottom: -7px;
+  left: 18px;
+  height: 7px;
+  background: color-mix(in srgb, var(--c-ink) 28%, transparent);
+  filter: blur(4px);
+}
+
+.printer .paper-wrap {
+  margin: -8px 14px 0;
+  overflow: hidden;
+}
+
+/* A torn edge: opaque inside a 90 degree wedge from each tooth's point (Temani Afif's zig-zag). */
+.slip {
+  padding: 22px 18px 26px;
+  background: var(--c-paper);
+  color: var(--c-paper-ink);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+  mask: conic-gradient(from -45deg at bottom, transparent, var(--c-mask) 1deg 89deg, transparent 90deg) 50% /
+    14px 100%;
+}
+
+.slip-text {
+  display: -webkit-box;
+  overflow: hidden;
   white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 6;
+}
+
+.slip .muted {
+  margin-top: 8px;
+  color: var(--c-paper-ink-2);
+  font-size: var(--t-xs);
+}
+
+.sent-ok {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--c-verified);
+  font-weight: 650;
+}
+
+/* The rare things wait in sections: the instructions with the take-home QR, other ways to send, the whole note. */
+.more,
+.whole-note {
+  border-radius: var(--r-md);
+  background: var(--c-surface);
+}
+
+.more > summary,
+.whole-note > summary {
+  padding: 12px 14px;
+  border-radius: var(--r-md);
+  font-weight: 620;
+  cursor: pointer;
+}
+
+.more-body,
+#review-body {
+  display: grid;
+  gap: 12px;
+  padding: 0 14px 14px;
+}
+
+.instructions-text {
+  white-space: pre-wrap;
+}
+
+.instructions-text.error {
+  color: var(--c-danger);
+}
+
+.take-home {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.take-home img {
+  flex: none;
+  border-radius: var(--r-sm);
+  background: var(--c-paper);
+}
+
+.take-home > div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.share-url {
+  font-size: var(--t-xs);
+  overflow-wrap: anywhere;
+}
+
+.message-preview {
+  max-height: 240px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 10px;
+  background: var(--c-bg);
   font-family: var(--f-ui);
   font-size: var(--t-sm);
-  background: var(--c-surface);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-sm);
-  padding: var(--s-3);
-  margin: var(--s-2) 0 0;
-  max-height: 260px;
-  overflow-y: auto;
+  white-space: pre-wrap;
 }
 
+.review-sec {
+  display: grid;
+  gap: 4px;
+}
+
+.review-sec header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.review-sec h3 {
+  font-size: var(--t-md);
+  letter-spacing: 0;
+}
+
+.review-sec p,
+.review-sec li {
+  font-size: var(--t-sm);
+}
+
+.review-sec .small {
+  font-size: var(--t-xs);
+}
+
+.qa-compact {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .more > summary:hover,
+  .whole-note > summary:hover {
+    background: var(--c-surface-2);
+  }
+}
+
+/* ---------- Smaller screens ---------- */
+@media (max-width: 1100px) {
+  .consult {
+    padding: 14px 16px 12px;
+  }
+
+  .pwho h1 {
+    font-size: 1.625rem;
+  }
+
+  .steps,
+  .cgrid {
+    margin-top: 14px;
+  }
+
+  .cgrid {
+    gap: 14px;
+  }
+
+  .vtext {
+    min-width: 120px;
+  }
+}
+
+/* Below a tablet the columns stack and the page scrolls. */
 @media (max-width: 900px) {
-  .dx-grid {
-    grid-template-columns: 1fr;
+  body:has(> main.consult) {
+    height: auto;
   }
-}
 
-/* Touch screens: table cells and text buttons are at least 48 px to tap (BUG-060). */
-@media (pointer: coarse) {
-  .cell-btn,
-  .linklike {
-    min-height: 48px;
-    min-width: 48px;
+  .cgrid {
+    grid-template-columns: minmax(0, 1fr);
   }
-  .icon-btn.tiny {
-    width: 48px;
-    height: 48px;
+
+  .convo {
+    height: 70dvh;
   }
 }

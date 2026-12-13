@@ -6,7 +6,7 @@ import { looksEnglish } from "./phrases.ts";
 
 const intentOf = (text: string, herMedicines?: string[]) => classifyIntent(text, { herMedicines }).intent;
 
-test("CH-12.T3 the demo questions", () => {
+test("the demo questions", () => {
   assert.equal(intentOf("இரத்தம் உறைதல் மாத்திரை எப்போது?"), "record");
   const old = classifyIntent("Can I take my old pain tablet?");
   assert.equal(old.intent, "treatment");
@@ -17,7 +17,7 @@ test("CH-12.T3 the demo questions", () => {
   assert.equal(dvt.topic, "dvt");
 });
 
-test("CH-12.T3 record questions in 7 languages, and typed Hinglish, Tanglish and the rest", () => {
+test("record questions in 7 languages, and typed Hinglish, Tanglish and the rest", () => {
   const record = [
     "When do I take the blood thinner?",
     "When is my next visit?",
@@ -44,7 +44,7 @@ test("CH-12.T3 record questions in 7 languages, and typed Hinglish, Tanglish and
   for (const q of record) assert.equal(intentOf(q), "record", q);
 });
 
-test("CH-12.T3 treatment questions in 7 languages: permission, change, new symptom", () => {
+test("treatment questions in 7 languages: permission, change, new symptom", () => {
   const treatment = [
     "Can I take my old pain tablet?",
     "I missed a dose last night",
@@ -73,7 +73,7 @@ test("CH-12.T3 treatment questions in 7 languages: permission, change, new sympt
   for (const q of treatment) assert.equal(intentOf(q), "treatment", q);
 });
 
-test("CH-12.T3 education questions name a topic, in 7 languages", () => {
+test("education questions name a topic, in 7 languages", () => {
   const education: [string, string][] = [
     ["What is DVT?", "dvt"],
     ["DVT என்றால் என்ன?", "dvt"],
@@ -95,18 +95,18 @@ test("CH-12.T3 education questions name a topic, in 7 languages", () => {
   }
 });
 
-test("CH-12.T3 'what is' about her own medicine is a record question; about another, education", () => {
+test("'what is' about her own medicine is a record question; about another, education", () => {
   assert.equal(intentOf("What is apixaban?", ["Apixaban", "Paracetamol"]), "record");
   const other = classifyIntent("What is warfarin?", { herMedicines: ["Apixaban"] });
   assert.equal(other.intent, "education");
   assert.equal(other.topic, "blood-thinners");
 });
 
-test("CH-12.T3 anything else is other", () => {
+test("anything else is other", () => {
   for (const q of ["Thank you", "Hello", "நன்றி", "", "   "]) assert.equal(intentOf(q), "other", q);
 });
 
-test("CH-12.T3 the merge never lowers treatment; the LLM fills in only when the rules found nothing", () => {
+test("the merge never lowers treatment; the LLM fills in only when the rules found nothing", () => {
   const treatment = classifyIntent("Can I take my old pain tablet?");
   const record = classifyIntent("When do I take the blood thinner?");
   const other = classifyIntent("Thank you");
@@ -118,7 +118,7 @@ test("CH-12.T3 the merge never lowers treatment; the LLM fills in only when the 
   assert.equal(mergeIntent(other, null), "other");
 });
 
-test("CH-12.T3 topics: words in any language, and the English term", () => {
+test("topics: words in any language, and the English term", () => {
   assert.equal(topicIn("ரத்த உறைவு என்றால் என்ன"), "dvt");
   assert.equal(topicIn("घुटने का ऑपरेशन"), "knee-replacement");
   assert.equal(topicIn("nothing here"), null);
@@ -127,7 +127,7 @@ test("CH-12.T3 topics: words in any language, and the English term", () => {
   assert.equal(topicFromTerm("cellulitis"), null);
 });
 
-test("CH-12.T5 typed English is told from Hinglish and Tanglish (her words go to her doctor as they are)", () => {
+test("typed English is told from Hinglish and Tanglish (her words go to her doctor as they are)", () => {
   for (const q of [
     "Can I take my old pain tablet?",
     "When is my next visit?",

@@ -38,11 +38,12 @@ const NEXT: Record<OrderStatus, OrderStatus[]> = {
 };
 
 /**
- * CH-18 (patient → pharmacy orders), mounted under `/api` by `server/app.ts`.
+ * Patient → pharmacy orders, mounted under `/api` by `server/app.ts`.
  *
  *   POST /me/patients/:pid/orders          { visitId, pharmacyId, pharmacyName }: she sends a confirmed prescription
  *   GET  /me/patients/:pid/orders          her orders, newest first
- *   GET  /pharmacy/orders                  the orders sent to pharmacies, with what filling them needs (no diagnosis)
+ *   GET  /pharmacy/orders                  the orders sent to pharmacies, with what filling them needs (no diagnosis
+ *                                          and no allergies)
  *   POST /pharmacy/orders/:id              { status?, missing?, note? }: accept, decline, mark ready, mark collected
  *   GET  /doctor/visits/:id/orders         where a prescription of this hospital's was sent
  *
@@ -81,9 +82,8 @@ export function orderRoutes(d: Deps, _limits: Limits): Hono {
         firstName: p.name.split(" ")[0] ?? p.name,
         ageYears: p.ageYears,
         sex: p.sex,
-        allergies: p.allergies,
       },
-      // Who signed it and when, as the printed prescription shows them (BUG-179).
+      // Who signed it and when, as the printed prescription shows them.
       doctorName: v ? (hospitals.forVisit(v).doctor?.name ?? null) : null,
       prescribedAt: v ? (v.confirmedAt ?? v.visitDate) : null,
       rx: rxOf(o.visit_id),

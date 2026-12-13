@@ -8,7 +8,7 @@ import type { RecordItem, RecordView, RecordVisit } from "./view.ts";
 /**
  * Meenakshi's record as a `RecordView`, from `shared/demo/meenakshi.ts`, for the unit tests of the brief, the
  * loops, the chunks and the ask engine: the same three visits the seed writes, dated back from `today`, at
- * City District Hospital with Dr Ananya Rao. Fictional (C9).
+ * City District Hospital with Dr Ananya Rao. Fictional.
  */
 
 export function demoRecord(today = "2026-12-11"): RecordView {
@@ -54,9 +54,9 @@ export function demoRecord(today = "2026-12-11"): RecordView {
 }
 
 /**
- * Her record after the "After surgery" demo step (CH-16): the GP visits, then Dr Vikram Shetty's planning visit
+ * Her record after the "After surgery" demo step: the GP visits, then Dr Vikram Shetty's planning visit
  * (20 days back: "I advise a right total knee replacement") and his discharge visit (7 days back: "Status post
- * right total knee replacement"), at Banyan Tree. Fictional (C9).
+ * right total knee replacement"), at Banyan Tree. Fictional.
  */
 export function kneeRecord(today = "2026-12-12"): RecordView {
   const record = demoRecord(today);
@@ -89,7 +89,7 @@ export function kneeRecord(today = "2026-12-12"): RecordView {
   return record;
 }
 
-/** A lab report upload with an HbA1c line, as CH-11 would store it read by AI. */
+/** A lab report upload with an HbA1c line, as the record sources store it read by AI. */
 export function hba1cReport(date: string, id = "item-hba1c"): RecordItem {
   const extract: RecordExtract = {
     docType: "lab_report",

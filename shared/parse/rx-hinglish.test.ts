@@ -1,4 +1,4 @@
-// CH-04.T5: Hinglish prescriptions in rules mode (BUG-004, BUG-005, BUG-006, BUG-078).
+// Hinglish prescriptions in rules mode.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
@@ -49,8 +49,8 @@ function flagKinds(text: string, allergies: string[] = []): string[] {
 
 const none = { dose: null, timing: null, duration: null } as const;
 
-// BUG-004: every row of the table in the bug backlog.
-const BUG_004: [string, View][] = [
+// Spoken Hinglish prescriptions and the rows they must give.
+const HINGLISH_ROWS: [string, View][] = [
   [
     "Pantop 40 ek goli subah khali pet 5 din",
     {
@@ -117,14 +117,14 @@ const BUG_004: [string, View][] = [
   ],
 ];
 
-for (const [input, want] of BUG_004) {
-  test(`BUG-004: "${input}"`, () => {
+for (const [input, want] of HINGLISH_ROWS) {
+  test(`"${input}"`, () => {
     assert.deepEqual(view(parseRxLine(input)), want);
     assert.deepEqual(view(only(input)), want);
   });
 }
 
-test("BUG-004: a bare time phrase typed into the frequency cell (consult editRx path)", () => {
+test("a bare time phrase typed into the frequency cell (consult editRx path)", () => {
   // src/consult/main.ts re-parses `${rxDisplayName(rx)} ${typed}` with parsePlan.
   const tds = parsePlan("PARACETAMOL subah dopahar shaam").rx[0];
   assert.equal(tds?.frequency, "TDS");
@@ -133,7 +133,7 @@ test("BUG-004: a bare time phrase typed into the frequency cell (consult editRx 
   assert.equal(weekly?.frequency, "WEEKLY");
 });
 
-test("BUG-004: 'subah aur shaam', 'chaar baar' and 'sone se pehle'", () => {
+test("'subah aur shaam', 'chaar baar' and 'sone se pehle'", () => {
   const bd = parseRxLine("Metformin 500 subah aur shaam khane ke baad")!;
   assert.equal(bd.frequency, "BD");
   assert.equal(bd.pattern, "1-0-1");
@@ -147,7 +147,7 @@ test("BUG-004: 'subah aur shaam', 'chaar baar' and 'sone se pehle'", () => {
   assert.equal(hs.pattern, "0-0-1");
 });
 
-test("BUG-004: two times of day are never read as one dose a day", () => {
+test("two times of day are never read as one dose a day", () => {
   const morningNight = parseRxLine("Metformin 500 subah aur raat ko khane ke baad")!;
   assert.equal(morningNight.frequency, "BD");
   assert.equal(morningNight.pattern, "1-0-1");
@@ -159,14 +159,14 @@ test("BUG-004: two times of day are never read as one dose a day", () => {
   assert.equal(night.pattern, "0-0-1");
 });
 
-test("BUG-004: words that already worked still work", () => {
+test("words that already worked still work", () => {
   assert.equal(parseRxLine("Cetirizine 10 raat ko 5 din")!.frequency, "HS");
   assert.equal(parseRxLine("Dolo 650 do baar 3 din")!.frequency, "BD");
   assert.equal(parseRxLine("Dolo 650 teen baar 3 din")!.frequency, "TDS");
   assert.equal(parseRxLine("Pantop 40 ek baar 5 din")!.frequency, "OD");
 });
 
-test('T5 / safety probe: "Pantop 40 subah 5 din" → OD, 1-0-0, 5 days', () => {
+test('safety probe: "Pantop 40 subah 5 din" → OD, 1-0-0, 5 days', () => {
   assert.deepEqual(view(only("Pantop 40 subah 5 din")), {
     ...none,
     generic: "Pantoprazole",
@@ -177,8 +177,8 @@ test('T5 / safety probe: "Pantop 40 subah 5 din" → OD, 1-0-0, 5 days', () => {
   });
 });
 
-// BUG-005: "din mein" is how often, not how long.
-const BUG_005: [string, View][] = [
+// "din mein" is how often, not how long.
+const DIN_MEIN_ROWS: [string, View][] = [
   [
     "Cetirizine 10 din mein do baar 5 din",
     {
@@ -214,20 +214,20 @@ const BUG_005: [string, View][] = [
   ],
 ];
 
-for (const [input, want] of BUG_005) {
-  test(`BUG-005: "${input}"`, () => {
+for (const [input, want] of DIN_MEIN_ROWS) {
+  test(`"${input}"`, () => {
     assert.deepEqual(view(parseRxLine(input)), want);
     assert.deepEqual(view(only(input)), want);
   });
 }
 
-test("BUG-005: the last duration in a clause wins (a spoken correction)", () => {
+test("the last duration in a clause wins (a spoken correction)", () => {
   const r = parseRxLine("Dolo 650 BD 3 din nahi 5 din")!;
   assert.deepEqual(r.durationValue, 5);
   assert.equal(r.durationUnit, "days");
 });
 
-test("BUG-005: a frequency or dose word after a number is not a strength", () => {
+test("a frequency or dose word after a number is not a strength", () => {
   const freq = parseRxLine("Dolo teen baar 3 din")!;
   assert.equal(freq.strength, null);
   assert.equal(freq.frequency, "TDS");
@@ -240,8 +240,8 @@ test("BUG-005: a frequency or dose word after a number is not a strength", () =>
   assert.equal(weeks.durationUnit, "weeks");
 });
 
-// BUG-006: a medicine that is not in the formulary still gets an Rx row with flags.
-test('BUG-006: "Vitamin D 60000 hafte mein ek baar 8 hafte" → one Rx row with flags', () => {
+// A medicine that is not in the formulary still gets an Rx row with flags.
+test('"Vitamin D 60000 hafte mein ek baar 8 hafte" → one Rx row with flags', () => {
   const input = "Vitamin D 60000 hafte mein ek baar 8 hafte";
   const r = only(input);
   assert.equal(r.drugSpoken, "Vitamin D");
@@ -258,7 +258,7 @@ test('BUG-006: "Vitamin D 60000 hafte mein ek baar 8 hafte" → one Rx row with 
   assert.deepEqual(flagKinds(input), ["missing_field:dose", "not_in_formulary:drug"]);
 });
 
-test('BUG-006: "Tab Vitamin D3 60000 weekly for 8 weeks" keeps "D3" and the strength', () => {
+test('"Tab Vitamin D3 60000 weekly for 8 weeks" keeps "D3" and the strength', () => {
   const input = "Tab Vitamin D3 60000 weekly for 8 weeks";
   const r = only(input);
   assert.equal(r.drugSpoken, "Vitamin D3");
@@ -274,7 +274,7 @@ test('BUG-006: "Tab Vitamin D3 60000 weekly for 8 weeks" keeps "D3" and the stre
   assert.deepEqual(flagKinds(input), ["missing_field:dose", "not_in_formulary:drug"]);
 });
 
-test("BUG-006: an Rx clause the parser cannot read still yields a row, never advice", () => {
+test("an Rx clause the parser cannot read still yields a row, never advice", () => {
   const r = only("Rx: same as before");
   assert.equal(r.drugSpoken, "same as before");
   assert.equal(r.sourceText, "Rx: same as before");
@@ -293,7 +293,28 @@ test("BUG-006: an Rx clause the parser cannot read still yields a row, never adv
   ]);
 });
 
-test("BUG-006: an unlisted name before its form word gets a row", () => {
+// In "<unlisted name> 960 mg 1 tablet" the unit word was read as the medicine's name, so the
+// allergy check never saw "Cotrimoxazole" and a sulfa allergy went unflagged.
+test('"Cotrimoxazole 960 mg one tablet twice a day for 5 days" keeps the name, and her sulfa allergy is flagged', () => {
+  const input = "Cotrimoxazole 960 mg one tablet twice a day for 5 days";
+  const r = only(input);
+  assert.equal(r.drugSpoken, "Cotrimoxazole");
+  assert.equal(r.strength, "960 mg");
+  assert.equal(r.dose, "1 tablet");
+  assert.equal(r.frequency, "BD");
+  assert.equal(r.generic, "Cotrimoxazole", "never another drug (Clotrimazole) by a fuzzy match");
+  assert.ok(
+    flagKinds(input, ["Sulfa drugs (rash)"]).some((k) => k.startsWith("allergy")),
+    "the sulfa allergy is flagged",
+  );
+});
+
+test("a unit word is never an unlisted medicine's name (mg, mcg, ml)", () => {
+  assert.equal(only("Methylcobalamin 1500 mcg one tablet daily for 30 days").drugSpoken, "Methylcobalamin");
+  assert.equal(only("Lactulose 15 ml two times a day for 7 days").drugSpoken, "Lactulose");
+});
+
+test("an unlisted name before its form word gets a row", () => {
   const eye = only("Moxifloxacin eye drops 4 times a day for 5 days");
   assert.equal(eye.drugSpoken, "Moxifloxacin eye drops");
   assert.equal(eye.form, "drops");
@@ -310,7 +331,7 @@ test("BUG-006: an unlisted name before its form word gets a row", () => {
   assert.equal(tab.generic, null);
 });
 
-test("BUG-006: an unlisted medicine after 'and' gets its own row and its own duration", () => {
+test("an unlisted medicine after 'and' gets its own row and its own duration", () => {
   const p = parsePlan("Paracetamol 650 BD for 3 days and Vitamin D 60000 weekly for 8 weeks");
   assert.deepEqual(
     p.rx.map((r) => [r.drugSpoken, r.frequency, r.durationValue, r.durationUnit]),
@@ -322,7 +343,7 @@ test("BUG-006: an unlisted medicine after 'and' gets its own row and its own dur
   assert.deepEqual(p.advice, []);
 });
 
-test("BUG-006/BUG-078: advice phrases never become an Rx row", () => {
+test("advice phrases never become an Rx row", () => {
   for (const advice of [
     "Avoid cold drinks and ice cream",
     "Stop all tablets",
@@ -347,21 +368,21 @@ test("BUG-006/BUG-078: advice phrases never become an Rx row", () => {
   );
 });
 
-// BUG-078: short brands and stop phrases.
-test('BUG-078: "Give O2 at 2 litres per minute" creates no medicine', () => {
+// Short brands and stop phrases.
+test('"Give O2 at 2 litres per minute" creates no medicine', () => {
   const p = parsePlan("Give O2 at 2 litres per minute");
   assert.deepEqual(p.rx, []);
   assert.ok(p.nursing.every((n) => n.drug === null));
   assert.deepEqual(findDrugs("Give O2 at 2 litres per minute"), []);
 });
 
-test('BUG-078: "Pan masala band karo" creates no medicine', () => {
+test('"Pan masala band karo" creates no medicine', () => {
   const p = parsePlan("Pan masala band karo");
   assert.deepEqual(p.rx, []);
   assert.deepEqual(findDrugs("Pan masala band karo"), []);
 });
 
-test("BUG-078: other non-medicine uses of O2 and pan", () => {
+test("other non-medicine uses of O2 and pan", () => {
   for (const text of [
     "O2 sat 97 percent on room air",
     "Start O2 at 4 L per min via nasal prongs",
@@ -376,7 +397,7 @@ test("BUG-078: other non-medicine uses of O2 and pan", () => {
   }
 });
 
-test("BUG-078: a brand of 3 characters or fewer counts near a form word, strength or dose word", () => {
+test("a brand of 3 characters or fewer counts near a form word, strength or dose word", () => {
   const generic = (text: string) => findDrugs(text).map((h) => h.entry.generic);
   assert.deepEqual(generic("Tab Pan"), ["Pantoprazole"]);
   assert.deepEqual(generic("Pan 40 OD"), ["Pantoprazole"]);

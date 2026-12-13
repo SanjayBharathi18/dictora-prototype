@@ -6,10 +6,10 @@ import { ui as p2 } from "./ui/p2.ts";
 import { ui as p3 } from "./ui/p3.ts";
 import { ui as p1 } from "./ui/p1.ts";
 import { ui as p5 } from "./ui/p5.ts";
-import { ui as journey } from "./ui/journey.ts";
+import { ui as guide } from "./ui/guide.ts";
 
 /**
- * Interface text for the patient side (CH-09, C10). Every string the patient app shows or speaks
+ * Interface text for the patient side. Every string the patient app shows or speaks
  * comes from `t()`. Each feature owns one dictionary in `shared/i18n/ui/` and prefixes its keys with
  * its own name (`p4share.…`, `p2.…`); core uses `me.…`, `label.…` and `say.…`. A key must not be in
  * two dictionaries (a test checks).
@@ -33,7 +33,7 @@ export const DICTIONARIES: readonly { feature: string; ui: Dict }[] = [
   { feature: "p3", ui: p3 },
   { feature: "p1", ui: p1 },
   { feature: "p5", ui: p5 },
-  { feature: "journey", ui: journey },
+  { feature: "guide", ui: guide },
 ];
 
 /** `{name}` → vars.name. A placeholder with no value is left as it is. */

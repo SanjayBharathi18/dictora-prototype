@@ -7,7 +7,7 @@ import type { CoverScheme } from "../../shared/schemas/cover.ts";
 import type { LangCode } from "../../shared/schemas/api.ts";
 
 /**
- * The two LLM steps of P3 (CH-13.R2.1, R2.3). Both are optional: with no key the app offers the demo card, a
+ * The two LLM steps of P3. Both are optional: with no key the app offers the demo card, a
  * tap and the rules.
  *
  *   read_card    a photo of her card → scheme, name, number. The number is cut to its last 4 characters here,

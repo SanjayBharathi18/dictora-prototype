@@ -10,9 +10,9 @@ import type { Store } from "./store.ts";
 import type { Voice } from "./voice.ts";
 
 /**
- * The doctor confirms the note (hard rule 2). Every blocking issue is fixed or accepted first, a
- * pending read-back runs first, and a note changed in another tab is never confirmed unseen (BUG-091).
- * Once confirmed, the visit is locked and the Send step opens.
+ * The doctor confirms the note (docs/safety.md). Every blocking issue is fixed or accepted first, a
+ * pending read-back runs first, and a note changed in another tab is never confirmed unseen.
+ * Once confirmed, the visit is locked and signed, and Send is the next step.
  */
 export function createConfirm(deps: {
   cfg: AppConfig;
@@ -25,7 +25,7 @@ export function createConfirm(deps: {
 }) {
   const { cfg, store, voice, readBack, goto, loadDone } = deps;
 
-  /** Resolves true only once the visit is confirmed and locked (BUG-014). */
+  /** Resolves true only once the visit is confirmed and locked. */
   async function confirm(): Promise<boolean> {
     const s = store.get();
     if (s.locked) return true;
@@ -48,7 +48,7 @@ export function createConfirm(deps: {
         return false;
       }
     }
-    // A note changed in another tab since this doctor last looked is never confirmed unseen (BUG-091).
+    // A note changed in another tab since this doctor last looked is never confirmed unseen.
     const changedElsewhere = () =>
       toast("The note was changed in another tab. Check the latest version, then confirm again.", {
         tone: "warn",
@@ -83,8 +83,11 @@ export function createConfirm(deps: {
     store.set({ visit: res.visit, locked: true });
     store.ui({ shareUrl: shareLink(cfg, res.shareCode) });
     earcon.done();
-    goto("done");
-    // The visit is confirmed from here on: a failed instructions load must not say otherwise (BUG-050).
+    // No Undo: a confirmed visit cannot be reopened (the server has no route for it), so none is offered.
+    toast("Confirmed and signed.");
+    // The signature is drawn on the prescription just confirmed; Send is one tap from there.
+    goto("review");
+    // The visit is confirmed from here on: a failed instructions load must not say otherwise.
     await loadDone().catch(() => undefined);
     return true;
   }

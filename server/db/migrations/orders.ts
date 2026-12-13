@@ -1,5 +1,5 @@
 /**
- * CH-18 (patient → pharmacy orders): this feature's own schema. Owned by CH-18.
+ * Patient → pharmacy orders: this feature's own schema.
  *
  * Append one SQL string per migration; never edit, remove or reorder a merged one. `schema_migration`
  * row 'orders' counts how many have run. The foreign keys cascade, so a demo reset clears the orders.

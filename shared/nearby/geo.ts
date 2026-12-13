@@ -1,5 +1,5 @@
 /**
- * Straight-line distances for P1 (CH-14.R3.3). Every distance is measured from the centre of her home pincode,
+ * Straight-line distances for P1. Every distance is measured from the centre of her home pincode,
  * not along roads, and the screen says so.
  */
 export type LatLng = { lat: number; lng: number };

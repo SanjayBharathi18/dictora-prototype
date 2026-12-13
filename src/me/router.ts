@@ -24,3 +24,16 @@ export function routeHref(view: string, params: Record<string, string> = {}): st
   const q = new URLSearchParams(params).toString();
   return `#/${view}${q ? `?${q}` : ""}`;
 }
+
+/** The views that live inside My record: a visit, and adding a report. */
+const IN_RECORD = new Set(["visit", "upload"]);
+
+/**
+ * Where Back goes when there is no earlier screen in this tab (a link opened straight on a visit): one
+ * item → its list (Add a report); a visit or Add a report → My record; anything else → home.
+ */
+export function parentHref(route: Route): string {
+  if (route.view === "upload" && route.params["item"]) return routeHref("upload");
+  if (IN_RECORD.has(route.view)) return routeHref("record");
+  return routeHref(HOME);
+}

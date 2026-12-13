@@ -1,6 +1,5 @@
 import { ApiErr } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
-import { sourceChip } from "../lib/label-chip.ts";
 import { t, type Vars } from "../../shared/i18n/t.ts";
 import type { P5Key } from "../../shared/i18n/ui/p5.ts";
 import { procedureById } from "../../shared/record/procedures.ts";
@@ -21,18 +20,21 @@ import {
   type Joint,
 } from "../../shared/similar/explain.ts";
 import type { PanelCtx } from "./panel-ctx.ts";
+import { sheetRow } from "./sheet.ts";
+import { provenance } from "./source.ts";
 
 /**
- * "Patients like this one" on the shared record (CH-15, P5), for doctor B, in English: how past patients like
- * her did after the procedure at this doctor's hospital. De-identified, consented, shown only for groups of k
- * or more (C20), labelled as demo data (C9). Nothing is shown until she has said yes to her one-time notice
- * (C4), nothing from what she hid, and nothing but the reason when fewer than k are similar.
+ * "Patients like her" on the shared record (P5), for doctor B, in English: how past patients like
+ * her did after the procedure at this doctor's hospital. It is for doctors only: her app has no such screen.
+ * De-identified, consented, shown only for groups of k or more, labelled as demo data. Nothing from
+ * what she hid, nothing if she said no to the one-time notice her app used to ask, and nothing but the reason
+ * when fewer than k are similar.
  *
- * Data: `SimilarResult` from `GET /api/record-access/:accessId/similar?procedure=` (CH-10 serves
+ * Data: `SimilarResult` from `GET /api/record-access/:accessId/similar?procedure=` (the share serves
  * `similarPanel`). The procedure select asks again for any curated procedure.
  */
 
-/** P5's fixed phrases in English: the panel is English [P5.1]. */
+/** P5's fixed phrases in English: the panel is English. */
 const en = (key: P5Key, vars?: Vars) => t(key, "en-IN", vars);
 
 const INTERVALS: readonly Interval[] = ["2w", "6w", "3m", "1y"];
@@ -46,9 +48,6 @@ const list = (phrases: ShownCase["matches"]) => phrases.map((p) => phraseText(p,
 /** What a state without cases says (the doctor-only ones included). */
 function stateLine(r: SimilarResult): string | null {
   switch (r.status) {
-    case "notice_pending":
-    case "notice_required":
-      return "Waiting for her OK: she hasn't answered the one-time notice for comparing her record yet. Nothing is shown until she says yes in her app.";
     case "declined":
       return "She said no to comparing her record, so nothing is shown.";
     case "no_procedure":
@@ -93,7 +92,7 @@ function procedureSelect(r: SimilarResult, pick: (id: string) => void): HTMLElem
   return h("label", { class: "field" }, "Procedure", select);
 }
 
-/** The procedure and hospital compared, where the procedure comes from (C19), and the picker. */
+/** The procedure and hospital compared, where the procedure comes from, and the picker. */
 function about(r: SimilarResult, pick: (id: string) => void): HTMLElement {
   const pr = r.procedure;
   const canPick =
@@ -107,7 +106,7 @@ function about(r: SimilarResult, pick: (id: string) => void): HTMLElement {
           "p",
           { class: "small" },
           "Planned in her notes ",
-          pr.label ? sourceChip(pr.label) : null,
+          pr.label ? provenance(pr.label.key, pr.label.text) : null,
           pr.sourceText ? h("span", { class: "muted" }, ` “${pr.sourceText}”`) : null,
         )
       : pr
@@ -160,14 +159,14 @@ function caseCard(c: ShownCase, joint: Joint): HTMLElement {
   });
   return h(
     "article",
-    { class: "card stack", "data-case": c.n },
+    { class: "rec-case", "data-case": c.n },
     h(
       "div",
       { class: "row between" },
-      h("h3", {}, `Patient ${c.n}`),
-      h("span", { class: "chip done" }, `${c.similarity}% similar`),
+      h("h4", {}, `Patient ${c.n}`),
+      h("span", { class: "chip verified num" }, `${c.similarity}% similar`),
     ),
-    h("p", { class: "small" }, shown.join(" · ")),
+    h("p", { class: "small" }, shown.join(", ")),
     h("p", { class: "small muted" }, icon("clock"), " ", en(SINCE[c.since])),
     c.matches.length ? h("p", { class: "small" }, h("strong", {}, "Like her: "), list(c.matches)) : null,
     c.differs.length ? h("p", { class: "small" }, h("strong", {}, "Different: "), list(c.differs)) : null,
@@ -175,7 +174,7 @@ function caseCard(c: ShownCase, joint: Joint): HTMLElement {
   );
 }
 
-/** Her details compared, each with its source (C19); nothing from what she hid. */
+/** Her details compared, each with its source; nothing from what she hid. */
 function details(rows: readonly FeatureRow[]): HTMLElement {
   return h(
     "details",
@@ -183,7 +182,7 @@ function details(rows: readonly FeatureRow[]): HTMLElement {
     h("summary", {}, "Her details compared"),
     h(
       "ul",
-      { class: "stack" },
+      { class: "rec-plist" },
       rows.map((row) =>
         h(
           "li",
@@ -198,7 +197,7 @@ function details(rows: readonly FeatureRow[]): HTMLElement {
                 row.source.kind === "profile"
                   ? h("span", { class: "chip" }, "Her profile")
                   : row.source.label
-                    ? sourceChip(row.source.label)
+                    ? provenance(row.source.label.key, row.source.label.text)
                     : h("span", { class: "chip" }, "Her record"),
                 row.source.quote ? h("span", { class: "muted" }, ` “${row.source.quote}”`) : null,
               )
@@ -236,27 +235,50 @@ function content(r: SimilarResult, pick: (id: string) => void): (Node | null)[] 
   ];
 }
 
+/** The closed card's one line: where the comparison stands. */
+function gist(r: SimilarResult): string {
+  switch (r.status) {
+    case "declined":
+      return "She said no to comparing her record";
+    case "no_procedure":
+      return "No procedure planned in her notes";
+    case "no_hospital":
+      return "Compared within a doctor's hospital: none for a guest";
+    case "too_few":
+      return `Fewer than ${r.k} similar past patients here`;
+    case "excluded":
+      return "Not shown for patients under 18";
+    case "ok":
+      return r.summary
+        ? phraseText(summaryPhrase(r.summary), "en-IN")
+        : `${r.cases.length} similar past patients`;
+  }
+}
+
 export async function renderSimilar(host: HTMLElement, ctx: PanelCtx): Promise<void> {
   let procedure = ctx.procedure?.trim() || null;
-  const frame = (r: SimilarResult | null, ...body: (Node | null)[]) =>
-    h(
-      "section",
-      { class: "card stack", "aria-labelledby": "panel-similar", "data-access": ctx.accessId },
-      h("h2", { id: "panel-similar" }, icon("users"), " Patients like this one"),
-      r ? labels(r) : null,
-      ...body,
-    );
+  // One row in the side card; the comparison opens in its sheet (a rare look, not part of every visit).
+  const sheet = sheetRow({ id: "panel-similar", icon: "similar", title: "Patients like her" });
+  replace(host, ...sheet.els);
+  const frame = (line: string, r: SimilarResult | null, ...body: (Node | null)[]) =>
+    sheet.set(line, r ? labels(r) : null, ...body);
 
   if (!ctx.accessId) {
-    replace(
-      host,
-      frame(null, h("p", { class: "muted" }, "Open this from a record a patient shared with you.")),
-    );
+    frame("Open this from a record a patient shared with you", null);
     return;
   }
 
   const draw = async (): Promise<void> => {
-    replace(host, frame(null, h("p", { class: "muted", role: "status" }, "Loading…")));
+    frame(
+      "Loading…",
+      null,
+      h(
+        "div",
+        { class: "rec-skel", role: "status", "aria-label": "Loading" },
+        h("span", { class: "skel" }),
+        h("span", { class: "skel" }),
+      ),
+    );
     const q = procedure ? `?procedure=${encodeURIComponent(procedure)}` : "";
     let r: SimilarResult;
     try {
@@ -265,18 +287,21 @@ export async function renderSimilar(host: HTMLElement, ctx: PanelCtx): Promise<v
         `/record-access/${encodeURIComponent(ctx.accessId)}/similar${q}`,
       );
     } catch (err) {
-      replace(
-        host,
-        frame(
-          null,
-          h(
-            "p",
-            { class: "error-text", role: "alert" },
-            err instanceof ApiErr
-              ? [err.message, err.hint].filter(Boolean).join(" ")
-              : "Couldn't load similar patients.",
-          ),
-          h("button", { class: "btn", type: "button", onclick: () => void draw() }, icon("reset"), "Retry"),
+      frame(
+        "Couldn't load similar patients",
+        null,
+        h(
+          "p",
+          { class: "rec-error", role: "alert" },
+          err instanceof ApiErr
+            ? [err.message, err.hint].filter(Boolean).join(" ")
+            : "Couldn't load similar patients.",
+        ),
+        h(
+          "button",
+          { class: "btn sm", type: "button", onclick: () => void draw() },
+          icon("reset"),
+          "Try again",
         ),
       );
       return;
@@ -285,7 +310,7 @@ export async function renderSimilar(host: HTMLElement, ctx: PanelCtx): Promise<v
       procedure = id;
       void draw();
     };
-    replace(host, frame(r, ...content(r, pick)));
+    frame(gist(r), r, ...content(r, pick));
   };
   await draw();
 }

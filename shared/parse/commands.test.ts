@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseCommand, parseYesNo } from "./commands.ts";
 
-test("BUG-029: a polite no is a no", () => {
+test("a polite no is a no", () => {
   for (const no of [
     "ji nahi",
     "जी नहीं",
@@ -20,7 +20,7 @@ test("BUG-029: a polite no is a no", () => {
     assert.equal(parseYesNo(no), "no", no);
 });
 
-test("BUG-029: yes in its many forms", () => {
+test("yes in its many forms", () => {
   for (const yes of [
     "haan ji",
     "ji haan",
@@ -38,7 +38,7 @@ test("BUG-029: yes in its many forms", () => {
     assert.equal(parseYesNo(yes), "yes", yes);
 });
 
-test("BUG-029: a mixed or unclear answer is asked again", () => {
+test("a mixed or unclear answer is asked again", () => {
   for (const unclear of ["haan nahi", "haan, koi problem nahi", "maybe", "kal aaunga", ""])
     assert.equal(parseYesNo(unclear), null, unclear);
   assert.equal(parseYesNo("phir se"), "repeat");

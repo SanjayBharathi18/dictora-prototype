@@ -16,7 +16,7 @@ const CARRIES_ON = new RegExp(
 // "After 5 days …" starts the follow-up, a new item.
 const FOLLOW_UP = /^after\s+(\d|one|two|three|four|five|six|seven|ten|a)\b/i;
 
-/** True when the text carries on the phrase before it (BUG-113, BUG-114). */
+/** True when the text carries on the phrase before it. */
 export function carriesOn(text: string): boolean {
   const t = text.trim();
   return CARRIES_ON.test(t) && !FOLLOW_UP.test(t);

@@ -52,7 +52,7 @@ const TENS: Record<string, number> = {
 
 type Tok = { word: string; raw: string };
 
-// Own keys only: "constructor" or "toString" are not number words (BUG-104).
+// Own keys only: "constructor" or "toString" are not number words.
 const isUnit = (w: string) => Object.hasOwn(UNITS, w);
 const isTen = (w: string) => Object.hasOwn(TENS, w);
 const trailOf = (raw: string) => /([^A-Za-z0-9]*)$/.exec(raw)?.[1] ?? "";
@@ -113,7 +113,7 @@ export function normalizeNumbers(text: string): string {
       }
     }
     // Decimals: "hundred point two". Punctuation ends the number, so "point two, one forty by
-    // ninety" keeps the BP instead of reading 100.21 (BUG-103).
+    // ninety" keeps the BP instead of reading 100.21.
     let decimals = "";
     let trailing = trailOf(run[run.length - 1]!.raw);
     if (

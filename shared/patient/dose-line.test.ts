@@ -32,7 +32,7 @@ test("doseWhat: morning and afternoon, and rows with less detail", () => {
       "ta-IN",
     ),
     "காலை 8 மணி மருந்து: Amlodipine 5 — 1 மாத்திரை.",
-    "BUG-148: a dash after the strength, as on the visit page; not “5, 1”, which reads as two numbers",
+    "a dash after the strength, as on the visit page; not “5, 1”, which reads as two numbers",
   );
   assert.equal(
     doseWhat(

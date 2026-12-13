@@ -81,6 +81,27 @@ test("dosesForDay: only rows whose course covers the day, counted from the visit
   assert.equal(dosesForDay(open, "2026-12-31", now, []).length, 0);
 });
 
+test("dosesForDay: which day of the course, only when the doctor said how long", () => {
+  const plan = (r: RxItem): VisitPlan[] => [{ visitId: "v1", visitDate: "2026-12-10", rx: [r] }];
+  const on = (r: RxItem, day: string) => dosesForDay(plan(r), day, at(day, "07:00"), [])[0]?.course;
+  const od = { frequency: "OD" as const };
+  assert.deepEqual(on(rx({ ...od, durationValue: 14, durationUnit: "days" }), "2026-12-12"), {
+    day: 3,
+    days: 14,
+  });
+  assert.deepEqual(on(rx({ ...od, durationValue: 14, durationUnit: "days" }), "2026-12-10"), {
+    day: 1,
+    days: 14,
+  });
+  assert.deepEqual(on(rx({ ...od, durationValue: 3, durationUnit: "months" }), "2026-12-12"), {
+    day: 3,
+    days: 90,
+  });
+  // No duration said: the reminder runs for the 30 days assumed, with no course line.
+  assert.equal(on(rx({ ...od, durationValue: null, durationUnit: null }), "2026-12-12"), null);
+  assert.equal(on(rx({ ...od, durationValue: 5, durationUnit: null }), "2026-12-12"), null);
+});
+
 test("dosesForDay: due within ±60 minutes, missed after, upcoming before", () => {
   const plans: VisitPlan[] = [
     { visitId: "v1", visitDate: "2026-12-01", rx: [rx({ id: "a", pattern: "1-1-1", durationValue: 30 })] },
@@ -103,6 +124,7 @@ test("dosesForDay: due within ±60 minutes, missed after, upcoming before", () =
     status: "due",
     strength: "650 mg",
     form: "tablet",
+    course: { day: 10, days: 30 },
   });
 });
 

@@ -1,26 +1,36 @@
 import { api, ApiErr } from "../lib/api.ts";
 import { h, icon, replace } from "../lib/dom.ts";
 import { toast } from "../lib/toast.ts";
+import { flip } from "../lib/ui.ts";
 import { isDictationBurst } from "../voice/burst.ts";
 import { listenOnceCloud } from "../voice/cloud.ts";
 import { stopSpeaking } from "../voice/speak.ts";
 import { listenOnce, speechRecognitionAvailable } from "../voice/webspeech.ts";
+import { languageName } from "../../shared/i18n/languages.ts";
 import type { AppConfig } from "../../shared/schemas/api.ts";
 import type { InboxItem, InboxResponse, ReplyPreview } from "../../shared/schemas/patient.ts";
 import {
+  aboutLine,
   askedByLine,
   englishLine,
+  inboxOrder,
   kindLine,
   needsPreview,
-  patientLine,
+  needsYou,
   previewNote,
   quoteLines,
+  snippet,
   statusLine,
+  shortWhen,
+  waitingLine,
   whenText,
 } from "./inbox-text.ts";
+import { provenance } from "../record/source.ts";
 
 /** How long the mic stays open for one part of a reply. */
 const LISTEN_MS = 20_000;
+/** New questions and alerts show up without a reload. */
+const POLL_MS = 20_000;
 
 type Source = "voice" | "wispr" | "typed";
 
@@ -36,135 +46,336 @@ function refreshCount(): void {
     .catch(() => undefined);
 }
 
+/** The queue's greeting head: "Inbox", and one line that says what waits (kept current as items change). */
+function pageHead(line: string): { el: HTMLElement; set(text: string): void } {
+  const p = h("p", { role: "status" }, line);
+  return {
+    el: h("section", { class: "dgreet ib-head" }, h("h1", {}, "Inbox"), p),
+    set: (text) => {
+      if (p.textContent !== text) p.textContent = text;
+    },
+  };
+}
+
 function signInHint(): HTMLElement {
   return h(
     "section",
-    { class: "card stack" },
-    h("h2", {}, icon("stethoscope"), " Sign in to see your patients' questions"),
+    { class: "panel ib-signin enter", "aria-labelledby": "ib-signin-title" },
+    h("h2", { id: "ib-signin-title" }, "Sign in as a doctor"),
     h(
       "p",
       {},
-      "Use ",
-      h("strong", {}, "Demo sign-in"),
-      " at the top right and pick a doctor (for example Dr Vikram Shetty or Dr Ananya Rao). Questions your patients' app sent to that doctor, and emergency alerts about their patients, appear here.",
+      "Pick a doctor under Demo sign-in, in the menu at the top right, for example Dr Vikram Shetty.",
+    ),
+    h(
+      "button",
+      { class: "btn primary lg", type: "button", popovertarget: "header-menu" },
+      icon("stethoscope"),
+      "Open the menu",
     ),
   );
 }
 
 /**
- * `/inbox/` (CH-12.R6): the signed-in doctor's emergency alerts and the questions forwarded to them, each with
- * her words, the English, and the record lines it is about. The doctor replies in English by the mic, Wispr
- * Flow or typing; Preview shows what she will read (her language and its back-translation, or the English with
- * a note when there is no key), and Send stores exactly that.
+ * `/inbox/`: the signed-in doctor's emergency alerts and the questions forwarded to them. A list on
+ * the left (new alerts, then questions waiting for a reply, then the rest) and the open item on the right: her
+ * words, the English, and the record lines it is about. The doctor replies in English by the mic, Wispr Flow or
+ * typing; Preview shows what she will read (her language and its back-translation, or the English with a note
+ * when there is no key), and Send stores exactly that.
  */
 export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void> {
-  const title = h("h1", {}, icon("message"), " Patient questions");
-  const intro = h(
-    "p",
-    { class: "muted" },
-    "Questions your patients' app sent to you, and emergency alerts about your patients. The app never answers a treatment question itself. Reply in English; she gets it in her language.",
-  );
-  if (!cfg.signedInDoctor) return replace(el, title, intro, signInHint());
+  const signedOut = () =>
+    replace(
+      el,
+      pageHead("Questions your patients' app sends you, and emergency alerts about them.").el,
+      signInHint(),
+    );
+  if (!cfg.signedInDoctor) return signedOut();
   let items: InboxItem[];
   try {
-    items = (await api<InboxResponse>("GET", "/doctor/inbox")).items;
+    items = inboxOrder((await api<InboxResponse>("GET", "/doctor/inbox")).items);
   } catch (err) {
-    if (err instanceof ApiErr && err.status === 401) return replace(el, title, intro, signInHint());
+    if (err instanceof ApiErr && err.status === 401) return signedOut();
     throw err;
   }
 
-  const list = h("div", { class: "stack" });
-  const draw = () =>
-    replace(
-      list,
-      ...(items.length
-        ? items.map(card)
-        : [h("p", { class: "empty" }, "Nothing yet. When a patient's question needs you, it appears here.")]),
+  const hashId = () => decodeURIComponent(location.hash.slice(1));
+  let selected: string | null = items.some((i) => i.id === hashId()) ? hashId() : (items[0]?.id ?? null);
+  const head = pageHead(waitingLine(items));
+  const listPane = h("nav", { class: "ib-list-pane", "aria-label": "Questions and alerts" });
+  const detail = h("div", { class: "ib-detail-pane" });
+  /** Each item's row: the same <li> across repaints, so a row that moves can slide (FLIP). */
+  const rowItems = new Map<string, HTMLLIElement>();
+  const rows = new Map<string, HTMLElement>();
+  /** Unsent replies by item: switching items never loses one. */
+  const drafts = new Map<string, string>();
+  /** Whether the open item's composer is in use: then a refresh leaves it alone. */
+  let composerBusy = () => false;
+  /** Closes the open reply box's mic, if it listens: the mic never stays open for a box that is gone or folded. */
+  let cancelMic = () => {};
+
+  const row = (item: InboxItem): HTMLLIElement => {
+    const alert = item.kind === "alert";
+    const btn = h(
+      "button",
+      {
+        type: "button",
+        class: "qrow ib-row",
+        "data-id": item.id,
+        "data-kind": item.kind,
+        "data-needs": String(needsYou(item)),
+        "aria-current": item.id === selected ? "true" : null,
+        onclick: () => select(item.id),
+      },
+      h(
+        "span",
+        { class: "ib-tile", "aria-hidden": "true" },
+        icon(alert ? "siren" : "message", { fill: alert }),
+      ),
+      h(
+        "span",
+        { class: "ib-row-main" },
+        h(
+          "span",
+          { class: "ib-row-top" },
+          h("span", { class: "nm" }, item.patient.name || "Patient"),
+          h("time", { class: "wait mono", datetime: item.at, title: whenText(item.at) }, shortWhen(item.at)),
+        ),
+        h(
+          "span",
+          { class: "ib-row-kind" },
+          needsYou(item)
+            ? [h("span", { class: "ib-dot" }), h("span", { class: "visually-hidden" }, "Needs you: ")]
+            : null,
+          kindLine(item),
+        ),
+        h(
+          "span",
+          { class: "facts ib-row-snip", lang: item.english ? "en" : item.lang.slice(0, 2) },
+          snippet(item),
+        ),
+      ),
     );
+    rows.set(item.id, btn);
+    let li = rowItems.get(item.id);
+    if (!li) rowItems.set(item.id, (li = h("li", {})));
+    replace(li, btn);
+    return li;
+  };
+
+  const drawList = (animate = false) => {
+    const before = [...rowItems.values()].filter((li) => li.isConnected);
+    const paint = () => {
+      rows.clear();
+      const now = items.filter(needsYou);
+      const earlier = items.filter((i) => !needsYou(i));
+      const group = (title: string, list: InboxItem[]) =>
+        list.length
+          ? [h("h2", { class: "qlabel" }, title), h("ul", { class: "qlist ib-list" }, list.map(row))]
+          : [];
+      replace(listPane, ...group("Needs you", now), ...group("Earlier", earlier));
+      head.set(waitingLine(items));
+    };
+    if (!animate) return paint();
+    // A row that moves (answered, seen) slides to its new place instead of jumping; a new one arrives.
+    flip(before, paint);
+    for (const li of rowItems.values())
+      if (li.isConnected && !before.includes(li)) li.classList.add("new-item");
+  };
+
+  /** Opens an item. A click arrives softly; arrow keys switch at once (nothing animates on repeated keys). */
+  const select = (id: string, animate = true) => {
+    if (selected === id && detail.firstElementChild) return;
+    selected = id;
+    history.replaceState(null, "", `#${encodeURIComponent(id)}`);
+    for (const [rid, b] of rows) b.setAttribute("aria-current", String(rid === id));
+    drawDetail(animate);
+  };
+
   const update = (item: InboxItem) => {
-    items = items.map((i) => (i.id === item.id ? item : i));
-    draw();
+    items = inboxOrder(items.map((i) => (i.id === item.id ? item : i)));
+    drawList(true);
+    drawDetail(false);
     refreshCount();
   };
 
-  function card(item: InboxItem): HTMLElement {
+  // Arrow keys move through the list; Enter or a click opens the row.
+  listPane.addEventListener("keydown", (e) => {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    const all = [...listPane.querySelectorAll<HTMLButtonElement>(".ib-row")];
+    const at = all.indexOf(document.activeElement as HTMLButtonElement);
+    if (at < 0) return;
+    e.preventDefault();
+    const next = all[Math.max(0, Math.min(all.length - 1, at + (e.key === "ArrowDown" ? 1 : -1)))];
+    next?.focus();
+    if (next?.dataset["id"]) select(next.dataset["id"], false);
+  });
+
+  function drawDetail(animate = true): void {
+    const item = items.find((i) => i.id === selected);
+    cancelMic();
+    cancelMic = () => {};
+    composerBusy = () => false;
+    if (!item) {
+      replace(
+        detail,
+        h("div", { class: "panel ib-pick" }, h("p", { class: "why" }, "Pick a question or an alert.")),
+      );
+      return;
+    }
+    const v = view(item);
+    if (animate) v.classList.add("enter");
+    replace(detail, v);
+  }
+
+  function view(item: InboxItem): HTMLElement {
     const status = statusLine(item);
     const english = englishLine(item);
     const asked = askedByLine(item);
     const quotes = quoteLines(item);
+    const alert = item.kind === "alert";
     const seen =
-      item.kind === "alert" && item.status === "new"
+      alert && item.status === "new"
         ? h(
             "button",
             {
-              class: "btn sm",
+              class: "btn sm outline",
               type: "button",
-              onclick: () =>
-                void api("POST", `/doctor/inbox/${encodeURIComponent(item.id)}/seen`, {}).then(() =>
-                  update({ ...item, status: "seen" }),
-                ),
+              onclick: (e: Event) => {
+                const b = e.currentTarget as HTMLButtonElement;
+                b.disabled = true;
+                void api("POST", `/doctor/inbox/${encodeURIComponent(item.id)}/seen`, {})
+                  .then(() => {
+                    toast("Marked as seen.");
+                    update({ ...item, status: "seen" });
+                  })
+                  .catch((err: unknown) => {
+                    b.disabled = false;
+                    toast(
+                      err instanceof ApiErr ? `${err.message} ${err.hint}` : "Couldn't mark it as seen.",
+                      { tone: "danger" },
+                    );
+                  });
+              },
             },
             icon("check"),
             "Mark as seen",
           )
         : null;
+    const compose = composer(item);
+    const label = alert ? "She said" : asked ? "They asked" : "She asked";
     return h(
       "article",
-      { class: "card stack", "data-id": item.id, "aria-label": `${kindLine(item)}: ${item.patient.name}` },
+      { class: "panel ib-detail", "data-id": item.id, "aria-labelledby": "ib-title" },
       h(
         "div",
-        { class: "row between" },
+        { class: "row-h ib-detail-head" },
         h(
           "div",
-          { class: "chips" },
+          {},
+          h("h2", { id: "ib-title", tabindex: "-1" }, item.patient.name || "Patient"),
+          h(
+            "p",
+            { class: "facts" },
+            [aboutLine(item), asked].filter(Boolean).join(". "),
+            ". ",
+            h("span", { class: "mono" }, whenText(item.at)),
+          ),
+        ),
+        h(
+          "div",
+          { class: "chips2" },
+          alert
+            ? h("span", { class: "badge danger" }, icon("siren", { fill: true }), kindLine(item))
+            : h("span", { class: "badge info" }, icon("message"), kindLine(item)),
           h(
             "span",
-            { class: `chip ${item.kind === "alert" ? "danger" : "info"}` },
-            icon(item.kind === "alert" ? "octagon" : "message"),
-            kindLine(item),
+            { class: `badge ${status.tone === "verified" ? "ok" : status.tone}`.trim() },
+            status.text,
           ),
-          h("span", { class: `chip ${status.tone}` }, status.text),
-          item.demo ? h("span", { class: "badge scripted" }, "Demo data") : null,
         ),
-        h("small", { class: "muted" }, whenText(item.at)),
       ),
-      h("p", {}, h("strong", {}, patientLine(item)), asked ? ` · ${asked}` : ""),
-      h("blockquote", { lang: item.lang.slice(0, 2) }, item.text),
-      english ? h("p", { class: item.english ? "" : "muted" }, english) : null,
-      quotes.length
+      alert
         ? h(
             "div",
-            { class: "stack" },
-            h("strong", {}, "From her record"),
-            h(
-              "ul",
-              { class: "me-lines" },
-              ...quotes.map((q) =>
-                h("li", {}, h("small", { class: "muted" }, q.label), h("br"), `“${q.quote}”`),
-              ),
-            ),
+            { class: "emer ib-emer", role: "note" },
+            h("b", {}, "Her app told her at once to go to the nearest hospital now, or call 108."),
+            h("p", {}, "This alert went to each of her doctors. Dictora answered nothing else."),
+            seen,
           )
         : null,
-      item.replies.length
-        ? h(
-            "ul",
-            { class: "me-lines", "aria-label": "Your replies" },
-            ...item.replies.map((r) =>
+      h(
+        "dl",
+        { class: "kv ib-kv" },
+        h("dt", {}, label),
+        h(
+          "dd",
+          {},
+          h("blockquote", { class: "ib-said", lang: item.lang.slice(0, 2) }, item.text),
+          english ? h("p", { class: item.english ? "ib-english" : "ib-english why" }, english) : null,
+        ),
+        quotes.length
+          ? [
+              h("dt", {}, "Her record"),
               h(
-                "li",
+                "dd",
                 {},
-                h("small", { class: "muted" }, `You replied · ${whenText(r.at)}`),
-                h("br"),
-                r.text,
-                r.translated ? h("p", { lang: r.lang.slice(0, 2) }, r.translated) : null,
-                r.translated ? null : h("small", { class: "muted" }, "Sent in English"),
+                h(
+                  "ul",
+                  { class: "ib-quotes" },
+                  quotes.map((q) => h("li", {}, h("q", {}, q.quote), provenance(q.key, q.label))),
+                ),
               ),
-            ),
-          )
-        : null,
-      seen ? h("div", { class: "row" }, seen) : null,
-      composer(item),
+            ]
+          : null,
+        item.replies.length
+          ? [
+              h("dt", {}, item.replies.length === 1 ? "Your reply" : "Your replies"),
+              h(
+                "dd",
+                {},
+                h(
+                  "ol",
+                  { class: "ib-replies" },
+                  item.replies.map((r) =>
+                    h(
+                      "li",
+                      {},
+                      h("p", {}, r.text),
+                      r.translated
+                        ? h("p", { class: "ib-translated", lang: r.lang.slice(0, 2) }, r.translated)
+                        : null,
+                      h(
+                        "p",
+                        { class: "why" },
+                        h("span", { class: "mono" }, whenText(r.at)),
+                        ". ",
+                        r.translated
+                          ? `Sent in ${languageName(r.lang)}.`
+                          : r.lang === "en-IN"
+                            ? "She reads English."
+                            : `Sent in English, with a note in ${languageName(r.lang)}.`,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ]
+          : null,
+      ),
+      item.replies.length || (alert && item.status !== "new")
+        ? again(item.replies.length ? "Reply again" : "Reply", compose)
+        : compose,
     );
+  }
+
+  /** "Reply again": the reply box, folded away; folding it closes its mic. */
+  function again(label: string, compose: HTMLElement): HTMLElement {
+    const fold = h("details", { class: "ib-again" }, h("summary", {}, icon("message"), label), compose);
+    fold.addEventListener("toggle", () => {
+      if (!fold.open) cancelMic();
+    });
+    return fold;
   }
 
   function composer(item: InboxItem): HTMLElement {
@@ -172,26 +383,30 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
     let source: Source = "typed";
     let preview: ReplyPreview | null = null;
     let previewed: string | null = null;
-    let listening: AbortController | null = null;
+    let listening: { ctl: AbortController; cancelled: boolean } | null = null;
     const box = h("textarea", {
       id,
-      rows: 3,
+      rows: 4,
       placeholder: "Type, dictate with Wispr Flow, or press the mic",
       autocomplete: "off",
       lang: "en",
+      "aria-describedby": `${id}-hint`,
     });
-    const status = h("p", { class: "mic-label", role: "status" });
-    const shown = h("div", { class: "stack", "aria-live": "polite" });
+    box.value = drafts.get(item.id) ?? "";
+    const status = h("span", { class: "rec-mic-status", role: "status" });
+    const shown = h("div", { class: "ib-preview", "aria-live": "polite" });
     const previewBtn = h("button", { class: "btn", type: "button" }, icon("languages"), "Preview");
     const sendBtn = h(
       "button",
-      { class: "btn primary", type: "button", disabled: true },
+      { class: "btn primary", type: "submit", disabled: true },
       icon("send"),
       "Send",
     );
+    composerBusy = () => Boolean(box.value.trim()) || listening !== null || document.activeElement === box;
     const sync = () => {
       const stale = needsPreview(box.value, previewed);
       sendBtn.disabled = stale || !preview;
+      sendBtn.title = sendBtn.disabled ? "Preview first, so you see what she will read" : "";
       if (stale && preview) {
         preview = null;
         replace(shown);
@@ -201,25 +416,41 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
       const ie = e as InputEvent;
       if (isDictationBurst(ie.inputType, ie.data ?? ie.dataTransfer?.getData("text/plain"))) source = "wispr";
       else if (source !== "wispr" && source !== "voice") source = "typed";
+      drafts.set(item.id, box.value);
       sync();
     });
 
     const mic = h(
       "button",
-      { class: "mic", type: "button", "aria-label": "Dictate the reply with the in-app mic" },
-      icon("mic"),
+      {
+        class: "mic",
+        type: "button",
+        "aria-label": "Dictate the reply with the in-app mic",
+        "aria-pressed": "false",
+      },
+      icon("mic", { fill: true }),
     );
+    const micState = (state: "" | "listening" | "processing") => {
+      mic.dataset["state"] = state;
+      mic.setAttribute("aria-pressed", String(state !== ""));
+    };
     mic.addEventListener("click", () => void dictate());
+    cancelMic = () => {
+      if (!listening) return;
+      listening.cancelled = true;
+      listening.ctl.abort();
+    };
     async function dictate(): Promise<void> {
-      if (listening) return listening.abort();
-      stopSpeaking();
+      if (listening) return listening.ctl.abort();
+      stopSpeaking(); // no sound while a mic is open
       const cloud = cfg.sttProvider === "cloud";
       if (!cloud && !speechRecognitionAvailable())
-        return replace(status, "No speech recognition in this browser: type or use Wispr Flow.");
-      const ctl = new AbortController();
-      listening = ctl;
-      mic.dataset["state"] = "listening";
-      replace(status, "Listening… speak your reply in English.");
+        return replace(status, "No speech recognition in this browser. Type, or use Wispr Flow.");
+      const run = { ctl: new AbortController(), cancelled: false };
+      const ctl = run.ctl;
+      listening = run;
+      micState("listening");
+      replace(status, "Listening… say your reply in English.");
       const before = box.value.trim();
       let micFailed = false;
       let heard: string | null;
@@ -229,8 +460,8 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
             mode: "dictation",
             signal: ctl.signal,
             onStatus: () => {
-              mic.dataset["state"] = "processing";
-              replace(status, "Transcribing…");
+              micState("processing");
+              replace(status, "Writing it down…");
             },
             onMicError: () => (micFailed = true),
           });
@@ -245,15 +476,20 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
           );
         }
       } finally {
-        mic.dataset["state"] = "";
+        micState("");
         listening = null;
       }
-      if (micFailed) return replace(status, "The microphone is blocked: allow it in the browser, or type.");
+      if (run.cancelled) {
+        box.value = before;
+        return replace(status, "");
+      }
+      if (micFailed) return replace(status, "The microphone is blocked. Allow it in the browser, or type.");
       if (!heard?.trim()) {
         box.value = before;
-        return replace(status, "Didn't catch that. Press the mic and try again.");
+        return replace(status, ctl.signal.aborted ? "" : "Didn't catch that. Press the mic and try again.");
       }
       box.value = before ? `${before} ${heard.trim()}` : heard.trim();
+      drafts.set(item.id, box.value);
       source = "voice";
       replace(status, "");
       sync();
@@ -263,9 +499,17 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
     previewBtn.addEventListener("click", () => void doPreview());
     async function doPreview(): Promise<void> {
       const text = box.value.trim();
-      if (!text) return replace(status, "Write or say the reply first.");
+      if (!text) {
+        replace(status, "Write or say the reply first.");
+        box.focus();
+        return;
+      }
       previewBtn.disabled = true;
       replace(status, "Preparing the preview…");
+      replace(
+        shown,
+        h("div", { class: "rec-skel" }, h("span", { class: "skel" }), h("span", { class: "skel" })),
+      );
       try {
         const p = await api<ReplyPreview>(
           "POST",
@@ -278,30 +522,26 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
         replace(status, "");
         replace(
           shown,
-          h("p", { class: p.mode === "live" ? "" : "muted" }, icon("info"), " ", previewNote(p)),
-          p.translated
-            ? h(
-                "ul",
-                { class: "me-lines" },
-                h(
-                  "li",
+          h(
+            "div",
+            { class: "ib-preview-card enter" },
+            h("p", { class: "ib-preview-note" }, icon("info"), h("span", {}, previewNote(p))),
+            p.translated
+              ? h(
+                  "dl",
                   {},
-                  h("small", { class: "muted" }, "She will read"),
-                  h("br"),
-                  h("span", { lang: p.lang.slice(0, 2) }, p.translated),
-                ),
-                h(
-                  "li",
-                  {},
-                  h("small", { class: "muted" }, "Back to English (machine)"),
-                  h("br"),
-                  p.backTranslation ?? "",
-                ),
-              )
-            : null,
+                  h("dt", {}, `She will read (${languageName(p.lang)})`),
+                  h("dd", { lang: p.lang.slice(0, 2) }, p.translated),
+                  h("dt", {}, "Back to English (machine)"),
+                  h("dd", {}, p.backTranslation ?? ""),
+                )
+              : h("dl", {}, h("dt", {}, "She will read"), h("dd", { lang: "en" }, text)),
+          ),
         );
         sync();
+        sendBtn.focus({ preventScroll: true });
       } catch (err) {
+        replace(shown);
         replace(
           status,
           err instanceof ApiErr ? `${err.message} ${err.hint}` : "The preview failed. Try again.",
@@ -311,10 +551,49 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
       }
     }
 
-    sendBtn.addEventListener("click", () => void doSend());
+    const form = h(
+      "form",
+      { class: "ib-compose", novalidate: true },
+      h("label", { class: "ib-compose-label", for: id }, "Your reply, in English"),
+      h(
+        "div",
+        { class: "dictation" },
+        box,
+        h(
+          "div",
+          { class: "hint", id: `${id}-hint` },
+          h("span", { class: "chip info ready" }, icon("mic"), "Wispr Flow ready"),
+          h(
+            "span",
+            {},
+            "Hold ",
+            h("kbd", {}, "Ctrl"),
+            "+",
+            h("kbd", {}, "Win"),
+            " (Mac: ",
+            h("kbd", {}, "Fn"),
+            ") to dictate with Wispr Flow, or press the mic",
+          ),
+        ),
+      ),
+      h(
+        "div",
+        { class: "ib-compose-bar" },
+        h("div", { class: "rec-mic" }, mic, status),
+        h("div", { class: "ib-compose-acts" }, previewBtn, sendBtn),
+      ),
+      shown,
+    );
+    form.addEventListener("submit", (e) => {
+      e.preventDefault();
+      void doSend();
+    });
     async function doSend(): Promise<void> {
       const text = box.value.trim();
-      if (!preview || needsPreview(text, previewed)) return replace(status, "Press Preview first.");
+      if (!preview || needsPreview(text, previewed)) {
+        replace(status, "Press Preview first, so you see what she will read.");
+        return;
+      }
       sendBtn.disabled = true;
       try {
         const res = await api<{ item: InboxItem }>(
@@ -328,6 +607,7 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
             token: preview.token,
           },
         );
+        drafts.delete(item.id);
         toast(`Sent. ${item.patient.name || "She"} will see it in her app.`);
         update(res.item);
       } catch (err) {
@@ -340,40 +620,59 @@ export async function renderInbox(el: HTMLElement, cfg: AppConfig): Promise<void
         sync();
       }
     }
-
-    const open = item.kind === "forward" ? item.status === "open" : item.status === "new";
-    return h(
-      "details",
-      { open: open || null },
-      h("summary", {}, item.replies.length ? "Reply again" : "Reply"),
-      h(
-        "div",
-        { class: "stack" },
-        h("label", { for: id }, h("strong", {}, "Your reply in English")),
-        box,
-        h(
-          "p",
-          { class: "muted" },
-          h("span", { class: "chip info" }, icon("mic"), "Wispr Flow ready"),
-          " Hold ",
-          h("kbd", {}, "Ctrl"),
-          "+",
-          h("kbd", {}, "Win"),
-          " (Mac: ",
-          h("kbd", {}, "Fn"),
-          ") to dictate with Wispr Flow, or press the mic.",
-        ),
-        h(
-          "div",
-          { class: "row between" },
-          h("div", { class: "row" }, mic, status),
-          h("div", { class: "row" }, previewBtn, sendBtn),
-        ),
-        shown,
-      ),
-    );
+    return form;
   }
 
-  draw();
-  replace(el, title, intro, list);
+  /** New questions and alerts arrive without a reload; a draft in the reply box is never touched. */
+  const poll = async () => {
+    if (document.hidden || !listPane.isConnected) return;
+    const fresh = inboxOrder((await api<InboxResponse>("GET", "/doctor/inbox")).items);
+    const sig = (list: InboxItem[]) => list.map((i) => `${i.id}:${i.status}:${i.replies.length}`).join("|");
+    if (sig(fresh) === sig(items)) return;
+    const was = items.find((i) => i.id === selected);
+    const before = selected;
+    items = fresh;
+    if (!selected || !items.some((i) => i.id === selected)) selected = items[0]?.id ?? null;
+    drawList(true);
+    const now = items.find((i) => i.id === selected);
+    if (selected !== before || !was || (now && sig([now]) !== sig([was]) && !composerBusy()))
+      drawDetail(false);
+    refreshCount();
+  };
+  setInterval(() => void poll().catch(() => undefined), POLL_MS);
+  document.addEventListener("visibilitychange", () => void poll().catch(() => undefined));
+
+  if (!items.length) {
+    replace(
+      el,
+      head.el,
+      h(
+        "section",
+        { class: "panel ib-empty enter" },
+        h("span", { class: "texture", "aria-hidden": "true" }),
+        h("h2", {}, "Nothing here yet"),
+        h("p", { class: "why" }, "When a patient's question needs you, or an alert comes in, it shows here."),
+      ),
+    );
+    // The first item to arrive replaces the empty card with the two panes.
+    const firstPoll = setInterval(() => {
+      void api<InboxResponse>("GET", "/doctor/inbox")
+        .then((r) => {
+          if (!r.items.length || !el.isConnected) return;
+          clearInterval(firstPoll);
+          items = inboxOrder(r.items);
+          selected = items[0]?.id ?? null;
+          drawList();
+          drawDetail();
+          replace(el, head.el, h("div", { class: "ib" }, listPane, detail));
+          refreshCount();
+        })
+        .catch(() => undefined);
+    }, POLL_MS);
+    return;
+  }
+  drawList();
+  drawDetail();
+  if (selected) history.replaceState(null, "", `#${encodeURIComponent(selected)}`);
+  replace(el, head.el, h("div", { class: "ib" }, listPane, detail));
 }

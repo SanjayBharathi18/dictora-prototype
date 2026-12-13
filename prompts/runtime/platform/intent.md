@@ -1,4 +1,4 @@
-# Task: what kind of question is this? (P2, CH-12)
+# Task: what kind of question is this?
 
 A patient (or her family) asked a question in the app, in an Indian language, in English, or typed in English letters (Hinglish, Tanglish and so on). The input is JSON: `question` (her words) and `english` (an English translation, or null).
 
