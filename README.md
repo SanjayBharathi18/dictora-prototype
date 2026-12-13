@@ -1,6 +1,6 @@
 <div align="center">
 
-<h1><img src="src/public/favicon.svg" alt="Dictora logo" width="52" height="52" align="center">&nbsp;Dictora</h1>
+<h1><img src="src/public/favicon.svg" alt="Dictora logo" width="40" height="40" align="top">&nbsp;Dictora</h1>
 
 **A voice scribe for busy hospital OPDs in India.**
 
