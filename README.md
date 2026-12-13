@@ -15,15 +15,7 @@ Built for India Runs on Voice (Scaler × Wispr Flow), Healthcare track.
 
 ## Demo video
 
-<div align="center">
-
-<a href="https://drive.google.com/file/d/1GQ_50P9_Md-rbAZdncCsrBt7KDDg4f5n/view?usp=sharing" title="Play the Dictora demo video">
-  <img src="docs/images/demo-video.svg" alt="Dictora demo video. Click to play." width="820">
-</a>
-
-▶ [Play the demo video](https://drive.google.com/file/d/1GQ_50P9_Md-rbAZdncCsrBt7KDDg4f5n/view?usp=sharing) (opens in Google Drive)
-
-</div>
+https://github.com/user-attachments/assets/e8e858f4-1533-408c-aef5-eefe8f8f8656
 
 ## The problem
 
