@@ -7,7 +7,7 @@
 The doctor and the patient talk in the patient's language.<br>
 Dictora writes the record and the prescription, and sends them to the patient's phone.
 
-[Live demo](https://dictora-prototype-production.up.railway.app/) · [Docs](#docs)
+[Live demo](https://dictora-prototype-production-7ccf6065.up.railway.app/) · [Docs](#docs)
 
 Built for India Runs on Voice (Scaler × Wispr Flow), Healthcare track.
 
@@ -112,7 +112,7 @@ The AI writes drafts. Our code checks each draft.
 
 ### Hosted demo
 
-1. Open the [live demo](https://dictora-prototype-production.up.railway.app/) in Chrome or Edge.
+1. Open the [live demo](https://dictora-prototype-production-7ccf6065.up.railway.app/) in Chrome or Edge.
 2. Select **Doctor** on the start page.
 3. Click **Add a patient by voice**, or click **Call next**.
 4. Select the language in **Patients speak**, and allow the microphone.
