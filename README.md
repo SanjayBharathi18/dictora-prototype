@@ -1,6 +1,6 @@
 <div align="center">
 
-# Dictora
+<h1><img src="src/public/favicon.svg" alt="Dictora logo" width="52" height="52" align="center">&nbsp;Dictora</h1>
 
 **A voice scribe for busy hospital OPDs in India.**
 
@@ -15,8 +15,15 @@ Built for India Runs on Voice (Scaler × Wispr Flow), Healthcare track.
 
 ## Demo video
 
-<!-- DEMO VIDEO: put the GitHub video link on the next line. Keep it alone on its line, so that GitHub shows a player. -->
-[Watch the demo video](#demo-video) (link to come)
+<div align="center">
+
+<a href="https://drive.google.com/file/d/1GQ_50P9_Md-rbAZdncCsrBt7KDDg4f5n/view?usp=sharing" title="Play the Dictora demo video">
+  <img src="docs/images/demo-video.svg" alt="Dictora demo video. Click to play." width="820">
+</a>
+
+▶ [Play the demo video](https://drive.google.com/file/d/1GQ_50P9_Md-rbAZdncCsrBt7KDDg4f5n/view?usp=sharing) (opens in Google Drive)
+
+</div>
 
 ## The problem
 
